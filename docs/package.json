@@ -1,6 +1,6 @@
 {
-	"name": "@onwidget/astrowind",
-	"description": "AstroWind: A free template using Astro 4.0 and Tailwind CSS. Astro starter theme.",
+	"name": "web-fragments-docs",
+	"description": "Web Fragments official documentation and API reference website",
 	"type": "module",
 	"private": true,
 	"engines": {
