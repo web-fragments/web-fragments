@@ -205,6 +205,10 @@ export interface FragmentConfig {
 	 * It allows the gateway to serve the provided fallback response instead of an error response straight
 	 * from the server.
 	 *
+	 * It is also called when the fragment endpoint can't be reached for a non-document request (an asset, data or
+	 * soft navigation request). Check the request's `sec-fetch-dest` header to tell these apart. There is no app shell
+	 * to embed the response into for such requests, so the response is served as is, whatever `overrideResponse` says.
+	 *
 	 * @param req the request sent to the fragment
 	 * @param failedRes the failed response (with a 4xx or 5xx status) or the thrown error
 	 * @returns the response to use for the document's ssr

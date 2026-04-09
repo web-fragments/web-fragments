@@ -131,7 +131,13 @@ export function getWebMiddleware(
 				.catch(renderErrorResponse);
 		}
 
-		const fragmentResponse = await fragmentResponsePromise!;
+		// There is no app shell to embed an error response into, so serve it even if onSsrFetchError asked to override.
+		const fragmentResponse = await fragmentResponsePromise!.catch((error) =>
+			handleFetchErrors(error).catch((response) => {
+				if (response instanceof Response) return response;
+				throw response;
+			}),
+		);
 
 		/**
 		 * Handle SSR request from a soft navigation
