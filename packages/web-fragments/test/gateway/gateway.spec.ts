@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach, vi, type MockInstance } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach, vi, type MockInstance } from 'vitest';
 import { FragmentGateway } from '../../src/gateway/fragment-gateway';
 import { getNodeMiddleware } from '../../src/gateway/middleware/node';
 import { getWebMiddleware } from '../../src/gateway/middleware/web';
@@ -63,6 +63,7 @@ const environments = [];
 environments.push('web');
 environments.push('connect');
 environments.push('express');
+environments.push('service-worker');
 
 for (const environment of environments) {
 	describe(`${environment} middleware`, () => {
@@ -75,6 +76,30 @@ for (const environment of environments) {
 			((req: Request, responseOrError: Response | Error) => Promise<{ response: Response }>) | null = null;
 		// what the fragmentConfigurableFetcher endpoint returns
 		let configurableFetcherResponse: (request: Request) => Response | Promise<Response> = () => new Response('');
+
+		if (environment === 'service-worker') {
+			// Node.js has no ServiceWorkerGlobalScope: pretend that globalThis is one, so the web middleware behaves as it
+			// does in a Service Worker. Not stubbed with vi.stubGlobal(), since some tests call vi.unstubAllGlobals().
+			beforeAll(() => {
+				Object.defineProperty(globalThis, 'ServiceWorkerGlobalScope', {
+					configurable: true,
+					value: class ServiceWorkerGlobalScope {
+						static [Symbol.hasInstance](instance: unknown) {
+							return instance === globalThis;
+						}
+					},
+				});
+				// the app's origin, which the test requests use
+				Object.defineProperty(globalThis, 'location', { configurable: true, value: { origin: 'http://localhost' } });
+				// a real Service Worker has a registration, unlike Cloudflare Workers, whose global is a ServiceWorkerGlobalScope too
+				Object.defineProperty(globalThis, 'registration', { configurable: true, value: {} });
+			});
+			afterAll(() => {
+				delete (globalThis as { ServiceWorkerGlobalScope?: unknown }).ServiceWorkerGlobalScope;
+				delete (globalThis as { location?: unknown }).location;
+				delete (globalThis as { registration?: unknown }).registration;
+			});
+		}
 
 		describe(`app shell requests`, () => {
 			it(`should serve requests from the app shell when no fragments matched`, async () => {
@@ -134,6 +159,48 @@ for (const environment of environments) {
 				expect(response404.statusText).toBe('Found');
 				expect(response404.headers.get('location')).toBe('/bar');
 			});
+
+			if (environment === 'service-worker') {
+				it('should pass requests to other origins on untouched', async () => {
+					// a Service Worker also intercepts requests to other origins, e.g. a CDN whose paths match a fragment route
+					const cdnResponse = new Response('cdn asset');
+					mockShellAppResponse(cdnResponse);
+
+					const response = await testRequest(new Request('https://cdn.example.com/foo/image.png'));
+
+					expect(response).toBe(cdnResponse);
+				});
+
+				it('should turn a fragment redirect that it followed into a redirect on the app origin', async () => {
+					// a Service Worker follows fragment redirects, and the client must still see the redirect (see reframed)
+					const redirectTarget = new Response('<p>redirect target</p>', { headers: { 'content-type': 'text/html' } });
+					Object.defineProperty(redirectTarget, 'redirected', { value: true });
+					Object.defineProperty(redirectTarget, 'url', { value: 'http://foo.test:1234/foo/target?x=1' });
+					mockFragmentFooResponse('/foo/start', redirectTarget);
+
+					const response = await testRequest(
+						new Request('http://localhost/foo/start', {
+							headers: { 'sec-fetch-dest': 'empty', 'x-fragment-mode': 'embedded' },
+						}),
+					);
+
+					expect(response.status).toBe(302);
+					expect(response.headers.get('location')).toBe('http://localhost/foo/target?x=1');
+				});
+
+				it('should pass an opaque redirect from the app shell on as is', async () => {
+					// a Service Worker gets an opaque redirect when it fetches a redirected navigation; it can't be copied
+					for (const url of ['http://localhost/', 'http://localhost/foo']) {
+						const opaqueRedirect = new Response(null);
+						Object.defineProperty(opaqueRedirect, 'type', { value: 'opaqueredirect' });
+						mockShellAppResponse(opaqueRedirect);
+
+						const response = await testRequest(new Request(url, { headers: { 'sec-fetch-dest': 'document' } }));
+
+						expect(response).toBe(opaqueRedirect);
+					}
+				});
+			}
 		});
 
 		describe(`pierced fragment requests`, () => {
@@ -847,7 +914,12 @@ for (const environment of environments) {
 
 					const response = await testRequest(
 						new Request('http://localhost/foo', {
-							headers: { 'sec-fetch-dest': 'document', range: 'bytes=0-10', 'if-range': '"shell-1"' },
+							headers: {
+								'sec-fetch-dest': 'document',
+								accept: 'text/html',
+								range: 'bytes=0-10',
+								'if-range': '"shell-1"',
+							},
 						}),
 					);
 
@@ -855,8 +927,8 @@ for (const environment of environments) {
 					expect(await response.text()).toBe(pierced);
 					expect(mockShellAppResponse.requestHeaders!.has('range')).toBe(false);
 					expect(mockShellAppResponse.requestHeaders!.has('if-range')).toBe(false);
-					// the other request headers still reach the app shell
-					expect(mockShellAppResponse.requestHeaders!.get('sec-fetch-dest')).toBe('document');
+					// the other request headers still reach the app shell (a Service Worker never sees sec-fetch-dest)
+					expect(mockShellAppResponse.requestHeaders!.get('accept')).toBe('text/html');
 				});
 
 				it(`should keep the validators of a route that doesn't pierce, and let the app shell revalidate it`, async () => {
@@ -923,6 +995,27 @@ for (const environment of environments) {
 					);
 					expect(revalidated.status).toBe(304);
 				});
+			});
+
+			it(`should pass the fragment id that the client sent on to the fragment endpoint`, async () => {
+				// <web-fragment> names its fragment in this header; a fragment endpoint on another origin must allow it in
+				// CORS requests from a Service Worker gateway, so every runtime forwards it the same way
+				fetchMock.doMockIf((request) => {
+					if (request.url.toString() === 'http://foo.test:1234/foo') {
+						expect(request.headers.get('x-web-fragment-id')).toBe('fragmentFoo');
+						return true;
+					}
+					return false;
+				}, new Response('<p>foo fragment</p>'));
+
+				const response = await testRequest(
+					new Request('http://localhost/foo', {
+						headers: { 'sec-fetch-dest': 'empty', 'x-web-fragment-id': 'fragmentFoo' },
+					}),
+				);
+
+				expect(response.status).toBe(200);
+				expect(await response.text()).toBe('<p>foo fragment</p>');
 			});
 
 			it(`should append additional headers to the SSR request for the fragment`, async () => {
@@ -1432,7 +1525,8 @@ for (const environment of environments) {
 					});
 				}
 
-				if (environment === 'web') {
+				// the web and service-worker environments call the middleware directly, the others go through an HTTP server
+				if (environment === 'web' || environment === 'service-worker') {
 					it('should not leave a failed fragment fetch unhandled when the app shell fails', async () => {
 						const unhandledRejections: unknown[] = [];
 						const onUnhandledRejection = (reason: unknown) => unhandledRejections.push(reason);
@@ -1952,7 +2046,7 @@ for (const environment of environments) {
 				expect(response.headers.get('content-encoding')).toBe('br');
 				// the web middleware hands back the raw Response; an HTTP client decodes the body itself
 				const body =
-					environment === 'web'
+					environment === 'web' || environment === 'service-worker'
 						? zlib.brotliDecompressSync(await response.arrayBuffer()).toString()
 						: await response.text();
 				expect(body).toBe(ENCODED_HTML);
@@ -1991,7 +2085,7 @@ for (const environment of environments) {
 				expect(response.headers.get('content-encoding')).toBe('gzip');
 				// the web middleware hands back the raw Response; an HTTP client decodes the body itself
 				const body =
-					environment === 'web'
+					environment === 'web' || environment === 'service-worker'
 						? await new Response(response.body!.pipeThrough(new DecompressionStream('gzip'))).text()
 						: await response.text();
 				expect(body).toBe(ENCODED_JSON);
@@ -2117,7 +2211,7 @@ for (const environment of environments) {
 				expect(response.headers.get('etag')).toBe('"encoded-bytes"');
 				// the web middleware hands back the raw Response; an HTTP client decodes the body itself
 				const body =
-					environment === 'web'
+					environment === 'web' || environment === 'service-worker'
 						? await new Response(response.body!.pipeThrough(new DecompressionStream('gzip'))).text()
 						: await response.text();
 				expect(body).toBe(ENCODED_HTML);
@@ -2134,7 +2228,7 @@ for (const environment of environments) {
 				// a soft navigation would have asked for gzip or deflate only, to be able to rewrite the html
 				expect(response.headers.get('content-encoding')).toBe('br');
 				const body =
-					environment === 'web'
+					environment === 'web' || environment === 'service-worker'
 						? zlib.brotliDecompressSync(await response.arrayBuffer()).toString()
 						: await response.text();
 				expect(body).toBe('<p>' + ENCODED_FETCHER_HTML + '</p>');
@@ -2272,7 +2366,9 @@ for (const environment of environments) {
 					}),
 				);
 
-				const imgResponse = await testRequest(new Request('http://localhost/_fragment/foo/image.jpg'));
+				const imgResponse = await testRequest(
+					new Request('http://localhost/_fragment/foo/image.jpg', { headers: { 'sec-fetch-dest': 'image' } }),
+				);
 
 				expect(imgResponse.status).toBe(200);
 				expect(await imgResponse.text()).toBe(`lol cat img`);
@@ -2433,7 +2529,7 @@ for (const environment of environments) {
 				expect(jsResponse.headers.get('content-encoding')).toBe('gzip');
 				// the web middleware hands back the raw Response; an HTTP client decodes the body itself
 				const body =
-					environment === 'web'
+					environment === 'web' || environment === 'service-worker'
 						? await new Response(jsResponse.body!.pipeThrough(new DecompressionStream('gzip'))).text()
 						: await jsResponse.text();
 				expect(body).toBe(ENCODED_FETCHER_BODY);
@@ -2913,6 +3009,33 @@ for (const environment of environments) {
 
 					break;
 				}
+				case 'service-worker': {
+					const serviceWorkerMiddleware = getWebMiddleware(fragmentGateway, {
+						additionalHeaders: {
+							'accept-language': 'sk-SK',
+							'x-color-mode': 'dark',
+						},
+					});
+
+					// Like the web case, but the request looks like one that a Service Worker intercepts: the browser adds
+					// the Fetch Metadata headers only after the Service Worker, which uses Request.destination instead.
+					testRequest = function serviceWorkerTestRequest(request: Request): Promise<Response> {
+						const swRequest = toServiceWorkerRequest(request);
+						return serviceWorkerMiddleware(swRequest, async function nextFn(shellRequest = swRequest) {
+							// read the body like a Service Worker's next() that fetches event.request does
+							if (shellRequest.method !== 'GET' && shellRequest.method !== 'HEAD') {
+								mockShellAppResponse.requestBody = await shellRequest.text();
+							}
+							const appShellResponse = mockShellAppResponse.getResponse(shellRequest.headers);
+							if (!appShellResponse) {
+								throw new Error('No app shell response provided, use mockShellAppResponse to set it');
+							}
+							return appShellResponse;
+						});
+					};
+
+					break;
+				}
 				case 'connect':
 				case 'express': {
 					// We use an actual connect server here with an ephemeral port
@@ -3057,4 +3180,25 @@ mockShellAppResponse.getResponse = function (requestHeaders: Headers): Response 
 
 function stripMultipleSpaces(str: string) {
 	return str.replace(/\s+/g, ' ');
+}
+
+/**
+ * Turns a test request into one like a Service Worker sees: without Sec-Fetch-* headers, with the destination that
+ * Sec-Fetch-Dest named, and with the mode and redirect mode of a navigation for document and iframe requests.
+ */
+function toServiceWorkerRequest(request: Request): Request {
+	const secFetchDest = request.headers.get('sec-fetch-dest');
+	const headers = new Headers(request.headers);
+	for (const name of [...headers.keys()]) {
+		if (name.startsWith('sec-fetch-')) headers.delete(name);
+	}
+
+	const swRequest = new Request(request, { headers });
+	const isNavigation = secFetchDest === 'document' || secFetchDest === 'iframe';
+	Object.defineProperties(swRequest, {
+		destination: { value: !secFetchDest || secFetchDest === 'empty' ? '' : secFetchDest },
+		mode: { value: isNavigation ? 'navigate' : swRequest.mode },
+		redirect: { value: isNavigation ? 'manual' : swRequest.redirect },
+	});
+	return swRequest;
 }

@@ -1,0 +1,1 @@
+window.fragmentAssetRan = true;

@@ -31,7 +31,7 @@ describe('identifyRequestType()', () => {
 	});
 
 	describe('in a Service Worker', () => {
-		function stubServiceWorkerGlobalScope() {
+		function stubServiceWorkerGlobalScope({ registration = true } = {}) {
 			vi.stubGlobal(
 				'ServiceWorkerGlobalScope',
 				class {
@@ -40,6 +40,7 @@ describe('identifyRequestType()', () => {
 					}
 				},
 			);
+			if (registration) vi.stubGlobal('registration', {});
 		}
 
 		test.each([
@@ -55,6 +56,11 @@ describe('identifyRequestType()', () => {
 				expect(identifyRequestType(request(headers, destination))).toBe(type);
 			},
 		);
+
+		test('should ignore the request destination in Cloudflare Workers, whose global has no registration', () => {
+			stubServiceWorkerGlobalScope({ registration: false });
+			expect(identifyRequestType(request({}, 'document'))).toBe('asset');
+		});
 
 		test('should prefer the Sec-Fetch-Dest header when present', () => {
 			stubServiceWorkerGlobalScope();

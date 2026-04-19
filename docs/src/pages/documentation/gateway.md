@@ -1,7 +1,7 @@
 ---
 title: 'Gateway'
 layout: '~/layouts/MarkdownLayout.astro'
-updateDate: 2025-03-19
+updateDate: 2026-12-08
 ---
 
 ## What is the Fragments Gateway
@@ -52,6 +52,54 @@ gateway.registerFragment({
 	endpoint: 'https://mycart.example.com',
 });
 ```
+
+## Running the gateway in a Service Worker
+
+An application that is served from a static host, with no server or edge runtime to run middleware in, can run the gateway in a [Service Worker](https://developer.mozilla.org/en-US/docs/Web/API/Service_Worker_API) instead.
+The Service Worker intercepts the browser's requests and pierces fragments into the application's pages, just like the server-side middleware does.
+
+```javascript
+// sw.js, registered with navigator.serviceWorker.register('/sw.js', { type: 'module' })
+import { FragmentGateway, getWebMiddleware } from 'web-fragments/gateway';
+
+const gateway = new FragmentGateway();
+gateway.registerFragment({
+	fragmentId: 'cart',
+	routePatterns: ['/_fragment/cart/:_*', '/shop/:_*'],
+	endpoint: 'https://mycart.example.com',
+});
+
+const middleware = getWebMiddleware(gateway);
+
+self.addEventListener('install', () => self.skipWaiting());
+self.addEventListener('activate', (event) => event.waitUntil(self.clients.claim()));
+self.addEventListener('fetch', (event) => {
+	event.respondWith(middleware(event.request, () => fetch(event.request)));
+});
+```
+
+Bundle the Service Worker with a bundler that resolves the `browser` export condition, such as Vite: the gateway rewrites HTML with a WebAssembly build of `HTMLRewriter`, which the bundler emits as an asset.
+
+Keep in mind how a Service Worker differs from a server-side gateway:
+
+- **The first visit isn't served by the Service Worker.** A Service Worker only handles requests once it controls the page, so the page that registers it is served by the static host as is. Initialize Web Fragments only once the Service Worker controls the page, for example:
+
+  ```javascript
+  import { initializeWebFragments } from 'web-fragments';
+
+  if (navigator.serviceWorker.controller) {
+  	initializeWebFragments();
+  } else {
+  	navigator.serviceWorker
+  		.register('/sw.js', { type: 'module' })
+  		.then(() => navigator.serviceWorker.ready)
+  		.then(() => location.reload());
+  }
+  ```
+
+- **The browser fetches the fragments.** A fragment endpoint on another origin must allow [CORS](https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/CORS) requests from the application's origin, including the `x-forwarded-host`, `x-forwarded-proto` and `x-fragment-mode` request headers (and any `additionalHeaders`) that the gateway adds. Cookies are only sent to an endpoint on the application's origin.
+- **Redirects from a fragment endpoint are followed** for soft navigations and assets, since a Service Worker can't pass them on to the page.
+- **Search engines and other clients without JavaScript don't see the fragments**, since only browsers run the Service Worker.
 
 ## Requirements and conventions
 

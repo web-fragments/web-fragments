@@ -1,0 +1,35 @@
+<!doctype html>
+<html>
+	<head>
+		<meta charset="UTF-8" />
+		<title>WF Playground: service-worker-composition</title>
+	</head>
+	<body>
+		<h1>WF Playground: service-worker-composition</h1>
+
+		<script type="module">
+			import { initializeWebFragments } from 'web-fragments';
+
+			// The vite server doesn't run a gateway for this scenario (see vite.config.ts), so the page is served as is
+			// until the Service Worker below controls it. Then the Service Worker, which combines the gateway with its own caching, pierces the fragment into it.
+			if (navigator.serviceWorker.controller) {
+				// record whether the gateway pierced the fragment before the elements portal it into <web-fragment>
+				window.piercedFragmentHost = !!document
+					.querySelector('web-fragment')
+					.shadowRoot?.querySelector('web-fragment-host[data-piercing="true"]');
+				initializeWebFragments();
+			} else {
+				// vite.config.ts builds the Service Worker as its own entry; the dev server serves its source
+				const swUrl = new URL(import.meta.env.DEV ? 'sw.ts' : 'sw.js', location.href);
+				// #piercing=false turns piercing off, so that <web-fragment> fetches the fragment through the Service Worker
+				swUrl.search = location.hash.slice(1);
+				navigator.serviceWorker
+					.register(swUrl, { type: 'module' })
+					.then(() => navigator.serviceWorker.ready)
+					.then(() => location.reload());
+			}
+		</script>
+
+		<web-fragment fragment-id="service-worker-composition"></web-fragment>
+	</body>
+</html>
