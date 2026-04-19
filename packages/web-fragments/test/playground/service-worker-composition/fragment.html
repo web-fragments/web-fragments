@@ -1,0 +1,15 @@
+<!doctype html>
+<html>
+	<head>
+		<meta charset="UTF-8" />
+		<title>service-worker-composition fragment</title>
+	</head>
+	<body>
+		<h2>Hello from a fragment served by a combined Service Worker!</h2>
+		<!-- an asset of the fragment, which the Service Worker gateway proxies to the fragment endpoint -->
+		<script src="/service-worker-composition/asset.js" vite-ignore></script>
+		<script>
+			window.fragmentScriptRan = true;
+		</script>
+	</body>
+</html>

@@ -240,8 +240,14 @@ async function reframeWithFetch(
 		);
 	}
 
-	// fetch() follows redirects, so a redirect returned by the fragment endpoint is only visible via response.redirected
-	const redirect = reframedHtmlResponse.redirected ? classifyRedirect(reframedHtmlResponse, options.name) : null;
+	// fetch() follows redirects, so a redirect returned by the fragment endpoint is only visible via response.redirected.
+	// WebKit reports redirected: false when a Service Worker answered with the redirect, so compare the URLs too.
+	const requestedUrl = new URL(reframedSrc, location.href);
+	requestedUrl.hash = '';
+	const redirected =
+		reframedHtmlResponse.redirected ||
+		(reframedHtmlResponse.url !== '' && reframedHtmlResponse.url !== requestedUrl.href);
+	const redirect = redirected ? classifyRedirect(reframedHtmlResponse, options.name) : null;
 
 	if (redirect?.leavesFragment && options.bound) {
 		// The redirect points to a page that this fragment doesn't serve (e.g. a login page served by the app shell).

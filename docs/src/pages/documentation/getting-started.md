@@ -124,6 +124,8 @@ app.use(getNodeMiddleware(myGateway));
 
 See also: [express example](https://github.com/web-fragments/web-fragments/blob/main/e2e/node-servers/app/server/src/express.ts) or [connect example](https://github.com/web-fragments/web-fragments/blob/main/e2e/node-servers/app/server/src/connect.ts)
 
+If your application is served from a static host with no server-side middleware, you can [run the gateway in a Service Worker](./gateway#running-the-gateway-in-a-service-worker) instead.
+
 ### f. Build and deploy
 
 Now build and deploy your existing application with the web fragment enhancements.

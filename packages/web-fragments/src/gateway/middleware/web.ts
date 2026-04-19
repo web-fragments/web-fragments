@@ -5,7 +5,7 @@
 import { FragmentGateway, FragmentMiddlewareOptions, FragmentConfig, FragmentGatewayConfig } from '../fragment-gateway';
 import { HTMLRewriter } from 'htmlrewriter';
 import { WF_DOCUMENT_STYLES, WF_HOST_STYLES } from '../default-styles';
-import { FragmentRequestType, identifyRequestType } from '../request-type';
+import { FragmentRequestType, identifyRequestType, isServiceWorker } from '../request-type';
 
 const isNativeHtmlRewriter = HTMLRewriter.toString().endsWith('{ [native code] }');
 
@@ -30,7 +30,13 @@ function isBodilessMethod(method: string): boolean {
 }
 
 /**
- * Creates middleware for handling web-based fragment rendering.
+ * Creates middleware for handling web-based fragment rendering, for runtimes with the fetch API, such as Cloudflare
+ * Workers, Deno, Bun or a Service Worker.
+ *
+ * In a Service Worker, the middleware adapts to the browser: it sees requests before the browser adds the Fetch
+ * Metadata headers, so it identifies them by `Request.destination`, and it fetches fragments as a browser does (as CORS
+ * requests that follow redirects).
+ *
  * @param {FragmentGateway} gateway - The fragment gateway instance.
  * @param {FragmentMiddlewareOptions} [options={}] - Optional middleware settings.
  * @returns {Function} - A middleware function for processing web requests.
@@ -39,10 +45,18 @@ export function getWebMiddleware(
 	gateway: FragmentGateway,
 	options: FragmentMiddlewareOptions = {},
 ): (request: Request, next: () => Promise<Response>) => Promise<Response> {
+	const inServiceWorker = isServiceWorker();
 	const { additionalHeaders = {}, mode = 'development' }: FragmentMiddlewareOptions = options;
 
 	return async (request: Request, next: () => Promise<Response>): Promise<Response> => {
-		const { pathname, search = '' } = new URL(request.url);
+		const { origin, pathname, search = '' } = new URL(request.url);
+
+		// A Service Worker also intercepts requests to other origins, such as a CDN or a fragment endpoint. Fragment
+		// routes only apply to the app's own origin, so pass the others on untouched.
+		if (inServiceWorker && origin !== (globalThis as { location?: { origin: string } }).location?.origin) {
+			return next();
+		}
+
 		const requestFragmentId = request.headers.get('x-web-fragment-id') ?? undefined;
 		const matchedFragment = gateway.matchRequestToFragment(`${pathname}${search}`, requestFragmentId);
 
@@ -55,6 +69,7 @@ export function getWebMiddleware(
 		if (!matchedFragment) {
 			// Fetch the app shell response from the origin and clone it so we can modify it
 			const originalNextResponse = await next();
+			if (isOpaqueResponse(originalNextResponse)) return originalNextResponse;
 			const appShellResponse = new Response(originalNextResponse.body, originalNextResponse);
 			appShellResponse.headers.append('x-web-fragment-id', '<app-shell>');
 			return appShellResponse;
@@ -118,6 +133,10 @@ export function getWebMiddleware(
 				discardFragmentResponse();
 				throw error;
 			}
+			if (isOpaqueResponse(originalNextResponse)) {
+				discardFragmentResponse();
+				return originalNextResponse;
+			}
 			const appShellResponse = new Response(originalNextResponse.body, originalNextResponse);
 
 			const isHTMLResponse = appShellResponse.headers.get('content-type')?.startsWith('text/html');
@@ -176,6 +195,7 @@ export function getWebMiddleware(
 				throw response;
 			}),
 		);
+		if (isOpaqueResponse(fragmentResponse) || serviceWorkerRedirects.has(fragmentResponse)) return fragmentResponse;
 
 		/**
 		 * Handle SSR request from a soft navigation
@@ -300,6 +320,7 @@ export function getWebMiddleware(
 	 * Fetches a fragment from a specified endpoint.
 	 *
 	 * @param {Request} originalRequest - The original request object.
+	 * @param {FragmentRequestType} requestType - The type of the original request.
 	 * @param {FragmentConfig} fragmentConfig - Configuration containing the fragment endpoint.
 	 * @param {Record<string, string>} additionalHeaders - Additional headers to include in the request.
 	 * @param {string} mode - The environment mode (e.g., 'development').
@@ -329,6 +350,8 @@ export function getWebMiddleware(
 		 * which owns the document. A body can be read only once, so the app shell gets the request with its body
 		 * through next(), and the fragment to pierce renders the same URL with a GET, just like after a POST-redirect-GET.
 		 * See https://github.com/web-fragments/web-fragments/issues/368
+		 *
+		 * In a Service Worker, this also leaves the body of event.request unread, so next() can still fetch it.
 		 */
 		const fragmentReq =
 			fetchingToPierce && !isBodilessMethod(originalRequest.method)
@@ -337,7 +360,10 @@ export function getWebMiddleware(
 						headers: originalRequest.headers,
 						signal: originalRequest.signal,
 					})
-				: new Request(fragmentReqUrl, originalRequest);
+				: new Request(
+						fragmentReqUrl,
+						inServiceWorker ? await serviceWorkerFragmentRequestInit(originalRequest) : originalRequest,
+					);
 
 		// if we are about to pierce a fragment, drop headers that apply only to the overall document request
 		if (fetchingToPierce) {
@@ -399,7 +425,15 @@ export function getWebMiddleware(
 		// make the request and ensure we don't follow redirects
 		// redirects should be sent all the way to the client, which can then decide to follow them or not
 		// this ensures that window.location is updated in the reframed iframe if the fragment returns a redirect
-		const fragmentResponse = await fragmentFetch(fragmentReq, { redirect: 'manual' });
+		// A Service Worker can't pass a redirect on (fetch() turns it into an opaque response) unless it answers a
+		// navigation, so there it handles redirects the way the original request asked for.
+		const fragmentResponse = await fragmentFetch(fragmentReq, {
+			redirect: inServiceWorker ? originalRequest.redirect : 'manual',
+		});
+
+		if (inServiceWorker && fragmentResponse.redirected) {
+			return redirectThroughServiceWorker(fragmentResponse, fragmentReqUrl, requestUrl);
+		}
 
 		// Only our own fetch() is known to decode the body. A fetcher endpoint may return a body that is
 		// still encoded (e.g. an app with compression middleware), so its headers must stay as they are.
@@ -520,6 +554,59 @@ export function getWebMiddleware(
 				.transform(appShellResponse);
 		}
 	}
+}
+
+/**
+ * Only a Service Worker gets opaque responses (status 0), e.g. for a redirected navigation or a no-cors request.
+ * They can't be read or copied into a new Response, so the gateway passes them on as they are.
+ */
+function isOpaqueResponse(response: Response): boolean {
+	return response.type === 'opaque' || response.type === 'opaqueredirect';
+}
+
+// Redirects from redirectThroughServiceWorker(), recognized by identity: nothing between it and the check in the
+// middleware may clone or rewrap the Response, or the redirect is handled as a fragment response.
+const serviceWorkerRedirects = new WeakSet<Response>();
+
+/**
+ * Turns a fragment response that a Service Worker got by following redirects back into a redirect.
+ *
+ * A Service Worker follows a fragment endpoint's redirects itself, since it can only pass an opaque redirect on to a
+ * navigation. Passing the final response on as is would hide the redirect from the client (reframed relies on
+ * `response.redirected` and `response.url`), and would serve the target from the fragment endpoint even when the app
+ * shell or another fragment owns it. Instead, the client gets a redirect to the target on the app's origin, which
+ * the browser follows through the Service Worker, so that the gateway routes it like any other request.
+ *
+ * The redirect is a 302, since the original status isn't known after following it: a POST that was redirected with
+ * a 307 or 308 is retried as a GET.
+ */
+function redirectThroughServiceWorker(response: Response, fragmentReqUrl: URL, requestUrl: URL): Response {
+	response.body?.cancel();
+	const target = new URL(response.url);
+	const appTarget =
+		target.origin === fragmentReqUrl.origin ? new URL(`${target.pathname}${target.search}`, requestUrl.origin) : target;
+	const redirect = Response.redirect(appTarget.href, 302);
+	serviceWorkerRedirects.add(redirect);
+	return redirect;
+}
+
+/**
+ * Builds the init for a fragment request made from a Service Worker.
+ *
+ * The browser doesn't let a Service Worker copy every property of the request it intercepted: a navigation's mode
+ * can't be set by script, and a no-cors request would drop the headers that the gateway adds. The fragment request
+ * is a CORS request, which sends cookies only to a same-origin fragment endpoint.
+ */
+async function serviceWorkerFragmentRequestInit(request: Request): Promise<RequestInit> {
+	return {
+		method: request.method,
+		headers: request.headers,
+		// browsers stream a request body only with duplex: 'half' over HTTP/2, so buffer it instead
+		body: isBodilessMethod(request.method) ? null : await request.blob(),
+		mode: 'cors',
+		credentials: 'same-origin',
+		signal: request.signal,
+	};
 }
 
 /**
