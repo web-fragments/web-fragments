@@ -1,4 +1,4 @@
-import { defineConfig, ViteDevServer, PreviewServer } from 'vite';
+import { build, defineConfig, ViteDevServer, PreviewServer } from 'vite';
 import { glob } from 'glob';
 import { once } from 'node:events';
 import fs from 'node:fs';
@@ -7,6 +7,10 @@ import type { AddressInfo } from 'node:net';
 import path from 'node:path';
 import { FragmentGateway } from '../../src/gateway';
 import { getNodeMiddleware } from '../../src/gateway/middleware/node';
+
+// These scenarios run the gateway in a Service Worker, so the server doesn't run one for them.
+const SERVICE_WORKER_SCENARIOS = ['service-worker-gateway', 'service-worker-composition'];
+const SERVICE_WORKER_ENTRIES = SERVICE_WORKER_SCENARIOS.map((scenario) => `${scenario}/sw`);
 
 export default defineConfig({
 	appType: 'mpa',
@@ -19,14 +23,21 @@ export default defineConfig({
 		outDir: 'node_modules/.playground/dist',
 		emptyOutDir: true,
 		rollupOptions: {
-			input:
+			input: {
 				// create an input map for rollup from all html files in the current directory
-				(await glob('**/*.html', { ignore: 'dist/**' })).reduce<Record<string, string>>((config, path) => {
+				...(await glob('**/*.html', { ignore: 'dist/**' })).reduce<Record<string, string>>((config, path) => {
 					// the key will become a filename for the js bundle, so escape all / to _
 					const scriptName = path.replaceAll('/', '_');
 					config[scriptName] = path;
 					return config;
 				}, {}),
+				// a Service Worker must be served from a stable URL within its scope
+				...Object.fromEntries(SERVICE_WORKER_ENTRIES.map((entry) => [entry, `${entry}.ts`])),
+			},
+			output: {
+				entryFileNames: (chunk) =>
+					SERVICE_WORKER_ENTRIES.includes(chunk.name) ? '[name].js' : 'assets/[name]-[hash].js',
+			},
 		},
 	},
 
@@ -57,6 +68,36 @@ export default defineConfig({
 			name: 'web-fragments-middleware',
 			configureServer: configureGatewayMiddleware,
 			configurePreviewServer: configureGatewayMiddleware,
+		},
+		{
+			// A smoke test registers the service-worker-gateway scenario's Service Worker as a classic script, to check that
+			// the gateway, and the WebAssembly file of its HTML rewriter, still load from a classic bundle.
+			name: 'classic-service-worker',
+			apply: 'build',
+			async closeBundle() {
+				await build({
+					configFile: false,
+					publicDir: false,
+					logLevel: 'error',
+					// A classic script has no import.meta.url, and no document to resolve asset URLs against, so resolve the
+					// WebAssembly file's URL against the Service Worker's own URL. A data: URL won't do: Chromium's Service
+					// Workers can't fetch() them, so the file is emitted next to the Service Worker.
+					define: { 'import.meta.url': 'self.location.href' },
+					experimental: {
+						renderBuiltUrl: (filename) => ({
+							runtime: `new URL(${JSON.stringify(filename)}, self.location.href).href`,
+						}),
+					},
+					build: {
+						outDir: 'node_modules/.playground/dist/service-worker-gateway',
+						emptyOutDir: false,
+						rollupOptions: {
+							input: 'service-worker-gateway/sw.ts',
+							output: { format: 'iife', entryFileNames: 'sw-classic.js' },
+						},
+					},
+				});
+			},
 		},
 	],
 });
@@ -153,6 +194,7 @@ async function getFragmentGatewayMiddleware(getServerUrl: () => string) {
 
 		// don't register fragment for a special test that validates we don't infinitely recurse when a fragment is not registered
 		if (appDir === 'fragment-infinite-recursion-breaker') return;
+		if (SERVICE_WORKER_SCENARIOS.includes(appDir)) return;
 
 		const fragmentId = path.basename(appDir);
 
@@ -220,10 +262,11 @@ async function getFragmentGatewayMiddleware(getServerUrl: () => string) {
 		// There isn't conclusive way to identify requests from the gateway, but this combo should do for now.
 
 		if (req.headers['x-fragment-mode'] && req.headers['x-forwarded-host']) {
-			// the fragment-redirects fragment responds to these paths with a redirect
+			// the fragment-redirects and service-worker-gateway fragments respond to these paths with a redirect
 			const redirects: Record<string, string> = {
 				'/fragment-redirects/app/redirect-in': '/fragment-redirects/app/redirected',
 				'/fragment-redirects/app/redirect-out': '/fragment-redirects/?out',
+				'/service-worker-gateway/redirect-in': '/service-worker-gateway/redirected',
 			};
 			if (req.url && redirects[req.url]) {
 				res.writeHead(302, { Location: redirects[req.url] });
@@ -232,6 +275,9 @@ async function getFragmentGatewayMiddleware(getServerUrl: () => string) {
 			}
 			if (req.url === '/fragment-redirects/app/redirected') {
 				req.url = '/fragment-redirects/fragment.html';
+			}
+			if (req.url === '/service-worker-gateway/redirected') {
+				req.url = '/service-worker-gateway/fragment.html';
 			}
 
 			if (req.url?.endsWith('/')) {

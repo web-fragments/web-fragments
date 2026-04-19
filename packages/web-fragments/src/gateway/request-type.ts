@@ -48,7 +48,11 @@ function destinationToSecFetchDest(destination: RequestDestination | undefined):
 	return destination === '' ? 'empty' : destination;
 }
 
-function isServiceWorker(): boolean {
+/**
+ * Whether the gateway runs in a Service Worker.
+ */
+export function isServiceWorker(): boolean {
 	const ServiceWorkerScope = (globalThis as { ServiceWorkerGlobalScope?: new () => unknown }).ServiceWorkerGlobalScope;
-	return ServiceWorkerScope !== undefined && globalThis instanceof ServiceWorkerScope;
+	// Cloudflare Workers' global is a ServiceWorkerGlobalScope too, but has no registration
+	return ServiceWorkerScope !== undefined && globalThis instanceof ServiceWorkerScope && 'registration' in globalThis;
 }
