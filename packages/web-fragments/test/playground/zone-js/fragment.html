@@ -1,0 +1,53 @@
+<!doctype html>
+<html>
+	<head>
+		<meta charset="UTF-8" />
+		<title>zone-js fragment</title>
+	</head>
+	<body>
+		<h2>zone.js fragment</h2>
+		<div id="container"></div>
+		<script type="module">
+			import 'zone.js';
+
+			// Like Angular's NgZone, run the app in a child zone, and record the zone each listener runs in
+			const appZone = Zone.current.fork({ name: 'app' });
+			window.zoneLog = [];
+			const listeners = [];
+			const listen = (target, eventName, label) => {
+				const listener = () => window.zoneLog.push(`${label}: ${Zone.current.name}`);
+				target.addEventListener(eventName, listener);
+				listeners.push(() => target.removeEventListener(eventName, listener));
+			};
+			window.removeListeners = () => listeners.forEach((removeListener) => removeListener());
+
+			customElements.define('zone-element', class extends HTMLElement {});
+
+			appZone.run(() => {
+				// elements without a dash in their name are created in the main realm, custom elements in the iframe realm
+				const createdButton = document.createElement('button');
+				createdButton.id = 'created-button';
+				createdButton.textContent = 'created button';
+				listen(createdButton, 'click', 'created button');
+
+				const createdSvg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+				createdSvg.id = 'created-svg';
+				createdSvg.setAttribute('width', '20');
+				createdSvg.setAttribute('height', '20');
+				listen(createdSvg, 'click', 'created svg');
+
+				const customElement = document.createElement('zone-element');
+				customElement.id = 'custom-element';
+				customElement.textContent = 'custom element';
+				listen(customElement, 'click', 'custom element');
+
+				document.getElementById('container').append(createdButton, createdSvg, customElement);
+
+				listen(document, 'click', 'document');
+				listen(window, 'click', 'window');
+				listen(document, 'keydown', 'document keydown');
+				listen(window, 'keydown', 'window keydown');
+			});
+		</script>
+	</body>
+</html>
