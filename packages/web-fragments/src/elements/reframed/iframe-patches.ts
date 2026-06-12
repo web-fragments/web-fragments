@@ -547,23 +547,71 @@ export function initializeIFrameContext(
 		},
 	});
 
+	// The fragment's zone.js (Angular uses it for change detection) patches the iframe realm's EventTarget.prototype, and it
+	// does so after reframed initializes. A zone can't span two realms, so a listener that reframed registers for the
+	// fragment through any other addEventListener runs outside the fragment's zone. With Angular, such (click) handlers
+	// update component state, but change detection never runs and the view stays stale (issue #272).
+	//
+	// So every listener that reframed registers for the fragment goes through the iframe realm's add/removeEventListener,
+	// read from the prototype at call time to pick up zone.js's patches. Without zone.js this is a plain passthrough:
+	// native DOM methods work on objects from any realm.
+	const iframeEventTargetPrototype = iframeWindow.EventTarget.prototype;
+	const iframeRealmAddEventListener = (target: EventTarget, ...args: Parameters<EventTarget['addEventListener']>) =>
+		iframeEventTargetPrototype.addEventListener.apply(target, args);
+	const iframeRealmRemoveEventListener = (
+		target: EventTarget,
+		...args: Parameters<EventTarget['removeEventListener']>
+	) => iframeEventTargetPrototype.removeEventListener.apply(target, args);
+
+	// Elements without a dash in their tag name are created in the main realm (see createElement below), so their
+	// add/removeEventListener come from the main realm's EventTarget.prototype. Give them own methods that use the
+	// iframe realm's instead. This covers elements the fragment creates with createElement() and createElementNS(),
+	// which is how Angular's renderer builds the DOM it binds listeners to. Elements created by the HTML parser
+	// (the fragment's server-rendered HTML, innerHTML) or by cloneNode() are not covered.
+	// The methods are created once and shared by all elements.
+	const elementEventListenerMethods: PropertyDescriptorMap = {
+		addEventListener: {
+			configurable: true,
+			writable: true,
+			value: function addEventListener(this: EventTarget, ...args: Parameters<EventTarget['addEventListener']>) {
+				return iframeRealmAddEventListener(this, ...args);
+			},
+		},
+		removeEventListener: {
+			configurable: true,
+			writable: true,
+			value: function removeEventListener(this: EventTarget, ...args: Parameters<EventTarget['removeEventListener']>) {
+				return iframeRealmRemoveEventListener(this, ...args);
+			},
+		},
+	};
+	const patchElementEventListeners = (element: Element) => {
+		Object.defineProperties(element, elementEventListenerMethods);
+	};
+
 	Object.defineProperties(iframeDocument, {
 		createElement: {
 			value: function createElement(...[tagName]: Parameters<Document['createElement']>) {
-				return Document.prototype.createElement.apply(
-					// create the element within iframeDocument if it contains a dash as it could be a custom element defined only in the iframe context
-					tagName.includes('-') ? iframeDocument : mainDocument,
+				// create the element within iframeDocument if it contains a dash as it could be a custom element defined only in the iframe context
+				const isIframeRealmElement = tagName.includes('-');
+				const element = Document.prototype.createElement.apply(
+					isIframeRealmElement ? iframeDocument : mainDocument,
 					arguments as any,
 				);
+				if (!isIframeRealmElement) patchElementEventListeners(element);
+				return element;
 			},
 		},
 		createElementNS: {
 			value: function createElementNS(...[namespaceURI, tagName]: Parameters<Document['createElementNS']>) {
-				return Document.prototype.createElementNS.apply(
-					// create the element within iframeDocument if it contains a dash as it could be a custom element defined only in the iframe context
-					namespaceURI === 'http://www.w3.org/1999/xhtml' && tagName.includes('-') ? iframeDocument : mainDocument,
+				// create the element within iframeDocument if it contains a dash as it could be a custom element defined only in the iframe context
+				const isIframeRealmElement = namespaceURI === 'http://www.w3.org/1999/xhtml' && tagName.includes('-');
+				const element = Document.prototype.createElementNS.apply(
+					isIframeRealmElement ? iframeDocument : mainDocument,
 					arguments as any,
 				);
+				if (!isIframeRealmElement) patchElementEventListeners(element);
+				return element;
 			},
 		},
 	});
@@ -634,7 +682,7 @@ export function initializeIFrameContext(
 	// from the iframe window or document to the shadow root.
 	const reframedAddEventListener = new Proxy(iframeWindow.EventTarget.prototype.addEventListener, {
 		apply(
-			originalAddEventListener,
+			_originalAddEventListener,
 			originalListenerTarget,
 			argumentsList: Parameters<typeof iframeWindow.EventTarget.prototype.addEventListener>,
 		) {
@@ -650,7 +698,7 @@ export function initializeIFrameContext(
 
 			// if the event is an iframe event, then skip everything and register the listener directly on the iframe window
 			if (iframeEvents.includes(eventName) && originalListenerTarget === iframeWindow) {
-				originalAddEventListener.call(iframeWindow, eventName, appListenerOrObject, optionsOrCapture);
+				iframeRealmAddEventListener(iframeWindow, eventName, appListenerOrObject, optionsOrCapture);
 				return;
 			}
 
@@ -685,7 +733,7 @@ export function initializeIFrameContext(
 			if (!appListener) {
 				// this is some kind of unknown listener, possibly feature detection for passive event support like the one performed by react
 				// https://github.com/facebook/react/blob/4a1f29079ccc61659e026bbcf205bc8d53780927/packages/react-dom-bindings/src/events/checkPassiveEvents.js#L26-L27
-				Reflect.apply(originalAddEventListener, originalListenerTarget, argumentsList);
+				iframeRealmAddEventListener(originalListenerTarget, ...argumentsList);
 				return;
 			}
 
@@ -841,8 +889,7 @@ export function initializeIFrameContext(
 
 			// determine the actual registration target within the reframed DOM tree
 			const reframedListenerTarget = iframeTargetToReframedTarget(originalListenerTarget);
-			const modifiedArgumentsList = [eventName, reframedListener, options];
-			Reflect.apply(originalAddEventListener, reframedListenerTarget, modifiedArgumentsList);
+			iframeRealmAddEventListener(reframedListenerTarget, eventName, reframedListener, options);
 
 			if (eventName === 'DOMContentLoaded' || eventName === 'readystatechange') {
 				// DOMContentLoaded and readystatechange events is special in that it doesn't require shadow listeners
@@ -884,14 +931,14 @@ export function initializeIFrameContext(
 			} as AddEventListenerOptions;
 
 			// register the listener on the main window, document, <html>, or <body> target
-			mainProxyListenerTarget.addEventListener(eventName, mainProxyListener, mainProxyListenerOptions);
+			iframeRealmAddEventListener(mainProxyListenerTarget, eventName, mainProxyListener, mainProxyListenerOptions);
 		},
 	});
 
 	const reframedRemoveEventListener = new Proxy(iframeWindow.EventTarget.prototype.removeEventListener, {
-		apply(originalRemoveEventListener, originalListenerTarget, argumentsList) {
+		apply(_originalRemoveEventListener, originalListenerTarget, argumentsList) {
 			const [eventName, appListenerOrObject, optionsOrCapture] = argumentsList as Parameters<
-				typeof originalRemoveEventListener
+				EventTarget['removeEventListener']
 			>;
 
 			if (!appListenerOrObject) return;
@@ -903,7 +950,7 @@ export function initializeIFrameContext(
 
 			// if the event is an iframe event, then skip everything and register the listener directly on the iframe window
 			if (iframeEvents.includes(eventName) && originalListenerTarget === iframeWindow) {
-				originalRemoveEventListener.call(iframeWindow, eventName, appListenerOrObject, optionsOrCapture);
+				iframeRealmRemoveEventListener(iframeWindow, eventName, appListenerOrObject, optionsOrCapture);
 				return;
 			}
 
@@ -913,7 +960,10 @@ export function initializeIFrameContext(
 			if (!appListener) {
 				// this is some kind of unknown listener, possibly feature detection for passive event support like the one performed by react
 				// https://github.com/facebook/react/blob/4a1f29079ccc61659e026bbcf205bc8d53780927/packages/react-dom-bindings/src/events/checkPassiveEvents.js#L26-L27
-				Reflect.apply(originalRemoveEventListener, originalListenerTarget, argumentsList);
+				iframeRealmRemoveEventListener(
+					originalListenerTarget,
+					...(argumentsList as Parameters<EventTarget['removeEventListener']>),
+				);
 				return;
 			}
 
@@ -922,16 +972,17 @@ export function initializeIFrameContext(
 
 			if (!reframedListeners) {
 				// we never added this listener, so it likely isn't registered, pass it through just in case
-				Reflect.apply(originalRemoveEventListener, originalListenerTarget, argumentsList);
+				iframeRealmRemoveEventListener(
+					originalListenerTarget,
+					...(argumentsList as Parameters<EventTarget['removeEventListener']>),
+				);
 				return;
 			}
 			const { reframedListener, mainProxyListener } = reframedListeners;
-			const modifiedArgumentsList = [eventName, reframedListener, optionsOrCapture];
-
-			Reflect.apply(originalRemoveEventListener, reframedListenerTarget, modifiedArgumentsList);
+			iframeRealmRemoveEventListener(reframedListenerTarget, eventName, reframedListener, optionsOrCapture);
 			// remove the main proxy listener from the main target it was registered on
 			const mainProxyListenerTarget = reframedTargetToMainTarget(reframedListenerTarget);
-			mainProxyListenerTarget.removeEventListener(eventName, mainProxyListener, optionsOrCapture);
+			iframeRealmRemoveEventListener(mainProxyListenerTarget, eventName, mainProxyListener, optionsOrCapture);
 		},
 	});
 
