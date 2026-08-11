@@ -61,3 +61,10 @@ msgpackr
 jscript
 livescript
 scriptless
+deleters
+expando
+expandos
+retargeted
+stringifiers
+Unforgeable
+webref

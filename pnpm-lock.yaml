@@ -515,6 +515,9 @@ importers:
       '@types/node':
         specifier: ^22.20.7
         version: 22.20.7
+      '@webref/idl':
+        specifier: ^3.82.1
+        version: 3.88.3(webidl2@24.5.0)
       path-to-regexp:
         specifier: ^6.3.0
         version: 6.3.0
@@ -6499,6 +6502,11 @@ packages:
 
   '@web-fragments/html-rewriter@0.2.1':
     resolution: {integrity: sha512-POwZUUyGFufo1uNJs3jP/HDSPIKtqEW/1vxz2XUbk2/WZ4FYpFZxSfaaaDVYMAc/Aj4rM4XSmG2WpqnO4YgAKw==}
+
+  '@webref/idl@3.88.3':
+    resolution: {integrity: sha512-XoOB9wy0Wfhb8Np7NNn/zyrv0a7z/SJTIJM5VX+SauC5R+koj7FLvlxULlRwCp9z0q9hVbWd1FknjovG8Xag0g==}
+    peerDependencies:
+      webidl2: ^24.5.0
 
   '@whatwg-node/disposablestack@0.0.6':
     resolution: {integrity: sha512-LOtTn+JgJvX8WfBVJtF08TGrdjuFzGJc4mkP8EdDI8ADbvO7kiexYep1o8dwnt0okb0jYclCDXF13xU7Ge4zSw==}
@@ -12782,6 +12790,10 @@ packages:
   webidl-conversions@3.0.1:
     resolution: {integrity: sha512-2JAn3z8AR6rjK8Sm8orRC0h/bcl/DqL7tRPdGZ4I1CjdF+EaMLmYxBHyXuKL849eucPFhvBoxMsflfOb8kxaeQ==}
 
+  webidl2@24.5.0:
+    resolution: {integrity: sha512-fxOigKkIem1iAgQ9t4cFOP+kWEA8y6Be/uh50FpJh0FijoeeT/VMrOyJzNLUgjy0rGMEcHeReKDCqj0g9dIe9A==}
+    engines: {node: '>= 18'}
+
   webpack-virtual-modules@0.6.2:
     resolution: {integrity: sha512-66/V2i5hQanC51vBQKPH4aI8NMAcBW59FVBs+rC7eGHupMyfn34q7rZIE+ETlJ+XTevqfUhVVBgSUNSW2flEUQ==}
 
@@ -18815,6 +18827,10 @@ snapshots:
   '@vue/shared@3.5.47': {}
 
   '@web-fragments/html-rewriter@0.2.1': {}
+
+  '@webref/idl@3.88.3(webidl2@24.5.0)':
+    dependencies:
+      webidl2: 24.5.0
 
   '@whatwg-node/disposablestack@0.0.6':
     dependencies:
@@ -26607,6 +26623,8 @@ snapshots:
   web-streams-polyfill@4.0.0-beta.3: {}
 
   webidl-conversions@3.0.1: {}
+
+  webidl2@24.5.0: {}
 
   webpack-virtual-modules@0.6.2: {}
 
