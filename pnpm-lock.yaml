@@ -591,6 +591,9 @@ importers:
       '@types/node':
         specifier: ^22.20.7
         version: 22.20.7
+      '@webref/idl':
+        specifier: ^3.82.1
+        version: 3.88.1(webidl2@24.5.0)
       path-to-regexp:
         specifier: ^6.2.2
         version: 6.2.2
@@ -4123,6 +4126,11 @@ packages:
 
   '@web3-storage/multipart-parser@1.0.0':
     resolution: {integrity: sha512-BEO6al7BYqcnfX15W2cnGR+Q566ACXAT9UQykORCWW80lmkpWsnEob6zJS1ZVBKsSJC8+7vJkHwlp+lXG1UCdw==}
+
+  '@webref/idl@3.88.1':
+    resolution: {integrity: sha512-v+iPyr9kY6l/3dk78axkS+Gf98pd9k2TOwDTU8j32Go7PXQGrkXcV4d2YbvnJOK+lyfnkIUnsYA5ierwUz1xXw==}
+    peerDependencies:
+      webidl2: ^24.5.0
 
   '@zxing/text-encoding@0.9.0':
     resolution: {integrity: sha512-U/4aVJ2mxI0aDNI8Uq0wEhMgY+u4CNtEb0om3+y3+niDAsoTCOB33UF0sxpzqzdqXLqmvc+vZyAt4O8pPdfkwA==}
@@ -9451,6 +9459,10 @@ packages:
     resolution: {integrity: sha512-d2JWLCivmZYTSIoge9MsgFCZrt571BikcWGYkjC1khllbTeDlGqZ2D8vD8E/lJa8WGWbb7Plm8/XJYV7IJHZZw==}
     engines: {node: '>= 8'}
 
+  webidl2@24.5.0:
+    resolution: {integrity: sha512-fxOigKkIem1iAgQ9t4cFOP+kWEA8y6Be/uh50FpJh0FijoeeT/VMrOyJzNLUgjy0rGMEcHeReKDCqj0g9dIe9A==}
+    engines: {node: '>= 18'}
+
   wf-htmlrewriter@0.0.13:
     resolution: {integrity: sha512-ymlCpT94FPRo1eHGOoFgoLQfdJwofayAumP9Bcxl6XBZaoR0Qk1kAIvhsfXY1PADZs1Y6crbujQC8LnaMUi0OQ==}
 
@@ -13107,6 +13119,10 @@ snapshots:
   '@vscode/l10n@0.0.18': {}
 
   '@web3-storage/multipart-parser@1.0.0': {}
+
+  '@webref/idl@3.88.1(webidl2@24.5.0)':
+    dependencies:
+      webidl2: 24.5.0
 
   '@zxing/text-encoding@0.9.0':
     optional: true
@@ -19955,6 +19971,8 @@ snapshots:
   web-namespaces@2.0.1: {}
 
   web-streams-polyfill@3.3.3: {}
+
+  webidl2@24.5.0: {}
 
   wf-htmlrewriter@0.0.13: {}
 
