@@ -50,3 +50,10 @@ workerd
 unlayered
 unstub
 internetdisconnected
+currententrychange
+deopt
+deopts
+greppable
+microtask
+sandboxing
+uncurried
