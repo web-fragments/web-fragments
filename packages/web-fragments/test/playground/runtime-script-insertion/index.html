@@ -1,0 +1,14 @@
+<!doctype html>
+<html>
+	<head></head>
+	<body>
+		<h1>WF Playground: runtime-script-insertion</h1>
+
+		<web-fragment fragment-id="runtime-script-insertion"></web-fragment>
+
+		<script type="module">
+			import { initializeWebFragments } from 'web-fragments';
+			initializeWebFragments({ hostIsolation: import.meta.env.VITE_WF_HOST_ISOLATION || undefined });
+		</script>
+	</body>
+</html>
