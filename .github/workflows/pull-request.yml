@@ -17,10 +17,9 @@ jobs:
       - name: Checkout Repo
         uses: actions/checkout@v4
 
+      # Installs the pnpm version set by the `packageManager` field in the root package.json.
       - name: Install pnpm
-        uses: pnpm/action-setup@v4
-        with:
-          version: 9.5.0
+        uses: pnpm/action-setup@v6
 
       - name: Install Node.js 22
         uses: actions/setup-node@v4

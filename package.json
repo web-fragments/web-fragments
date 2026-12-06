@@ -19,10 +19,11 @@
 		"@changesets/cli": "^2.27.7"
 	},
 	"engines": {
-		"pnpm": ">=9",
+		"pnpm": ">=12",
 		"node": ">=22"
 	},
 	"engineStrict": true,
+	"packageManager": "pnpm@12.26.0",
 	"license": "MIT",
 	"author": "Igor Minar <i@igor.dev> (https://igor.dev)",
 	"contributors": [
