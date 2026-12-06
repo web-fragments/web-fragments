@@ -12,6 +12,11 @@ const isNativeHtmlRewriter = HTMLRewriter.toString().endsWith('{ [native code] }
 // the headers get dropped on workerd too, which only costs compression.
 const runtimeReEncodesResponseBodies = () => globalThis.navigator?.userAgent === 'Cloudflare-Workers';
 
+// Content codings that every fetch() implementation we support decodes transparently (undici in Node.js 20+,
+// Deno, Bun). zstd is left out on purpose: undici only decodes it since v7 (Node.js 24), on Node.js 22 a zstd
+// body comes back still encoded. workerd itself narrows outgoing requests to "br, gzip" in the same way.
+const FETCH_DECODED_CODINGS = ['gzip', 'x-gzip', 'deflate', 'br'];
+
 /**
  * Creates middleware for handling web-based fragment rendering.
  * @param {FragmentGateway} gateway - The fragment gateway instance.
@@ -280,6 +285,13 @@ export function getWebMiddleware(
 			fragmentReq.headers.set('Accept-Encoding', 'gzip, br');
 		}
 
+		const fetchDecodesBody = typeof endpoint !== 'function' && !runtimeReEncodesResponseBodies();
+		if (fetchDecodesBody) {
+			// Only ask for codings that fetch() is known to decode, so that dropStaleEncodingHeaders() can rely on it.
+			// The gateway sends the decoded body to the client, so the client's own Accept-Encoding doesn't apply here.
+			fragmentReq.headers.set('Accept-Encoding', 'gzip, deflate, br');
+		}
+
 		// make the request and ensure we don't follow redirects
 		// redirects should be sent all the way to the client, which can then decide to follow them or not
 		// this ensures that window.location is updated in the reframed iframe if the fragment returns a redirect
@@ -287,10 +299,7 @@ export function getWebMiddleware(
 
 		// Only our own fetch() is known to decode the body. A fetcher endpoint may return a body that is
 		// still encoded (e.g. an app with compression middleware), so its headers must stay as they are.
-		if (typeof endpoint === 'function' || runtimeReEncodesResponseBodies()) {
-			return fragmentResponse;
-		}
-		return dropStaleEncodingHeaders(fragmentResponse);
+		return fetchDecodesBody ? dropStaleEncodingHeaders(fragmentResponse) : fragmentResponse;
 
 		// TODO: add timeout handling
 		// return fetch(fragmentReq, { signal: abortController.signal }).finally(
@@ -418,8 +427,13 @@ export function getWebMiddleware(
  * @see https://github.com/web-fragments/web-fragments/issues/293
  */
 function dropStaleEncodingHeaders(response: Response): Response {
-	const contentEncoding = response.headers.get('content-encoding');
-	if (!contentEncoding || contentEncoding === 'identity') {
+	const codings = (response.headers.get('content-encoding') ?? '')
+		.toLowerCase()
+		.split(',')
+		.map((coding) => coding.trim())
+		.filter((coding) => coding && coding !== 'identity');
+	// fetch() passes a body with a coding it doesn't know through still encoded, and then the headers are right
+	if (!codings.length || !codings.every((coding) => FETCH_DECODED_CODINGS.includes(coding))) {
 		return response;
 	}
 
