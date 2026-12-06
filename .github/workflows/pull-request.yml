@@ -1,6 +1,9 @@
 name: Pull request checks
 
-on: pull_request
+on:
+  pull_request:
+  # The merge queue requires the `checks` status on its temporary branch too.
+  merge_group:
 
 # This allows a subsequently queued workflow run to interrupt previous runs
 concurrency:
@@ -34,7 +37,9 @@ jobs:
         shell: bash
         run: pnpm build
 
+      # Preview packages are for pull requests; a merge group has no PR to comment on.
       - name: Publish preview package via pkg.pr.new
+        if: github.event_name == 'pull_request'
         shell: bash
         run: pnpm dlx pkg-pr-new publish ./packages/web-fragments
 

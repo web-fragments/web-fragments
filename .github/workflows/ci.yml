@@ -6,6 +6,9 @@ on:
       - main
       - changeset-release/main
   pull_request:
+  # Runs the same checks on the merge queue's temporary branch (gh-readonly-queue/main/...).
+  # Without this trigger the required checks never report for queued PRs and the queue stalls.
+  merge_group:
 
 # A new push to a pull request cancels its previous run; runs on main always finish.
 concurrency:
@@ -17,7 +20,7 @@ permissions:
   pull-requests: read
 
 jobs:
-  # Decides which test jobs a pull request needs, based on the files it changes.
+  # Decides which test jobs a pull request or merge group needs, based on the files it changes.
   # We don't use `paths:` filters on the workflow trigger: a workflow skipped that way
   # leaves its required checks pending forever, while a job skipped by `if:` counts as passing.
   changes:
@@ -27,6 +30,16 @@ jobs:
       gateway: ${{ steps.filter.outputs.gateway }}
       playground: ${{ steps.filter.outputs.playground }}
     steps:
+      # A merge group has no pull request files API, so its changed files come from a git diff
+      # between the queue's base commit and the merge group commit.
+      - name: Checkout merge group commit
+        if: github.event_name == 'merge_group'
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.merge_group.head_sha }}
+          fetch-depth: 1
+          persist-credentials: false
+
       - name: Detect changed paths
         id: filter
         shell: bash
@@ -35,19 +48,25 @@ jobs:
           EVENT_NAME: ${{ github.event_name }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           PR_CHANGED_FILES: ${{ github.event.pull_request.changed_files }}
+          MERGE_GROUP_BASE_SHA: ${{ github.event.merge_group.base_sha }}
+          MERGE_GROUP_HEAD_SHA: ${{ github.event.merge_group.head_sha }}
         run: |
           set -euo pipefail
 
+          if [[ "$EVENT_NAME" == "merge_group" ]]; then
+            # The diff covers this PR and every PR queued ahead of it in the same group.
+            git fetch --no-tags --depth=1 origin "$MERGE_GROUP_BASE_SHA"
+            git diff --name-only --no-renames "$MERGE_GROUP_BASE_SHA" "$MERGE_GROUP_HEAD_SHA" > changed-files.txt
           # Pushes to main and the release branch always run everything.
           # The pull request files API lists at most 3000 files, so larger PRs run everything too.
-          if [[ "$EVENT_NAME" != "pull_request" || "$PR_CHANGED_FILES" -ge 3000 ]]; then
+          elif [[ "$EVENT_NAME" != "pull_request" || "$PR_CHANGED_FILES" -ge 3000 ]]; then
             echo "Running all test jobs"
             { echo "unit=true"; echo "gateway=true"; echo "playground=true"; } >> "$GITHUB_OUTPUT"
             exit 0
+          else
+            gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER/files?per_page=100" \
+              --jq '.[] | .filename, (.previous_filename // empty)' > changed-files.txt
           fi
-
-          gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER/files?per_page=100" \
-            --jq '.[] | .filename, (.previous_filename // empty)' > changed-files.txt
           echo "Changed files:"
           cat changed-files.txt
 
