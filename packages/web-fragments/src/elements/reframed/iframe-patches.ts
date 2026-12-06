@@ -12,6 +12,7 @@ export function initializeIFrameContext(
 	reframedShadowRoot: ReframedShadowRoot,
 	wfDocumentElement: HTMLElement,
 	boundNavigation: boolean,
+	fragmentAbortController: AbortController,
 ) {
 	assert(
 		iframe.contentWindow !== null && iframe.contentDocument !== null,
@@ -30,14 +31,6 @@ export function initializeIFrameContext(
 
 	const mainDocument = reframedShadowRoot.host.ownerDocument;
 	const mainWindow = mainDocument.defaultView!;
-
-	// Create an abort controller we'll use to remove any event listeners when the fragment is destroyed
-	const fragmentAbortController = new AbortController();
-
-	// cleanup event listeners attached to the window when the iframe gets destroyed.
-	// TODO: using the "pagehide" event would be preferred over the discouraged "unload" event,
-	// but we'd need to figure out how to restore the previously attached event if the page is resumed from the bfcache
-	iframeWindow.addEventListener('unload', () => fragmentAbortController.abort());
 
 	/** ---------------------------------------------- Window Patches ------------------------------------------------ */
 
@@ -781,6 +774,13 @@ export function initializeIFrameContext(
 			const mainProxyListenerTarget = reframedTargetToMainTarget(reframedListenerTarget);
 
 			// Remove this listener when the fragment is destroyed, or when the app aborts the signal it passed in.
+			// The fragment is destroyed when fragmentAbortController is aborted, which happens:
+			// - when the <web-fragment-host> is removed from the DOM (except while portaling), before its iframe is removed;
+			// - when the fragment iframe reloads or hard-navigates. This is detected only when the new document loads,
+			//   so until then the old document's listeners can still fire here even though its JS context is gone.
+			// We don't listen for the iframe's "unload" event for this, because Chromium can block it.
+			// Code that calls reframed() without <web-fragment-host> must call the abort() that reframed() returns.
+			//
 			// We don't use AbortSignal.any() to combine the two signals: WebKit garbage-collects the combined signal
 			// while the listener is still registered, after which aborting either signal no longer removes the listener.
 			let mainProxyListenerAbortSignal = fragmentAbortController.signal;

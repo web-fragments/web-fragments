@@ -22,7 +22,8 @@ type ReframedOptions = {
  *
  * @param reframedSrc source url of the reframed context
  * @param options options to configure the reframed context
- * @returns
+ * @returns the iframe, a promise that resolves when the fragment is ready, and a function that removes
+ * all listeners the fragment registered on the host window and document
  */
 export function reframed(
 	reframedSrc: string,
@@ -30,12 +31,18 @@ export function reframed(
 ): {
 	iframe: HTMLIFrameElement;
 	ready: Promise<void>;
+	abort: () => void;
 } {
 	initializeMainContext(options.bound);
 
 	const wfDocumentElement = options.wfDocumentElement;
 
 	import.meta.env.DEV && console.debug('web-fragment init', { source: reframedSrc, pierced: options.pierced });
+
+	// Abort controller used to remove any event listeners that the fragment registered on the host context
+	// when the fragment is destroyed. It is created eagerly so that the host can abort it even before the
+	// iframe has loaded.
+	const fragmentAbortController = new AbortController();
 
 	/**
 	 * Create the iframe that we'll use to load scripts into, but hide it from the viewport.
@@ -74,6 +81,10 @@ export function reframed(
 		if (alreadyLoaded) {
 			// iframe reload detected!
 			// this means that the fragment app attempted to reload or hard navigate to a different url
+
+			// The fragment's JS context is gone, so remove the listeners it registered on the main window and document.
+			// We don't rely on the iframe's "unload" event for this, because Chromium blocks it.
+			fragmentAbortController.abort();
 
 			if (options.bound) {
 				// Workaround for a weird Safari (v26) bug
@@ -127,7 +138,7 @@ export function reframed(
 			);
 		}
 
-		initializeIFrameContext(iframe, reframedShadowRoot, wfDocumentElement, options.bound);
+		initializeIFrameContext(iframe, reframedShadowRoot, wfDocumentElement, options.bound, fragmentAbortController);
 		resolveIframeReady(iframe);
 	});
 
@@ -186,6 +197,7 @@ export function reframed(
 	return {
 		iframe,
 		ready,
+		abort: () => fragmentAbortController.abort(),
 	};
 }
 

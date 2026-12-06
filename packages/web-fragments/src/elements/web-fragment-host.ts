@@ -4,6 +4,7 @@ import { assert } from './reframed/utils/assert';
 export class WebFragmentHost extends HTMLElement {
 	#iframe: HTMLIFrameElement | undefined;
 	#ready: Promise<void> | undefined;
+	#abort: (() => void) | undefined;
 	isInitialized = false;
 	isPortaling = false;
 
@@ -47,7 +48,7 @@ export class WebFragmentHost extends HTMLElement {
 				}
 			}
 
-			const { iframe, ready } = reframed(fragmentSrc ?? locationSrc, {
+			const { iframe, ready, abort } = reframed(fragmentSrc ?? locationSrc, {
 				pierced,
 				shadowRoot: reframedShadowRoot,
 				wfDocumentElement: wfDocumentElement,
@@ -62,6 +63,7 @@ export class WebFragmentHost extends HTMLElement {
 
 			this.#iframe = iframe;
 			this.#ready = ready;
+			this.#abort = abort;
 		}
 	}
 
@@ -70,6 +72,10 @@ export class WebFragmentHost extends HTMLElement {
 			this.isPortaling = false;
 			return;
 		}
+
+		// Remove any listeners the fragment registered on the host context before tearing down the iframe.
+		this.#abort?.();
+		this.#abort = undefined;
 
 		if (this.#iframe) {
 			this.#iframe.remove();
