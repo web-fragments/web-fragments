@@ -17,16 +17,19 @@ jobs:
       - name: Checkout Repo
         uses: actions/checkout@v4
 
+      # Downloads the standalone pnpm binary for the version set by `packageManager` in the
+      # root package.json, and caches pnpm's lockfile verification. The install runs in a
+      # separate step, after Node.js is set up.
       - name: Install pnpm
-        uses: pnpm/action-setup@v4
+        uses: pnpm/setup@v3
         with:
-          version: 9.5.0
+          install: false
 
       - name: Install Node.js 22
         uses: actions/setup-node@v4
         with:
+          # No `cache: 'pnpm'`: restoring the ~360 MB pnpm store takes longer than a cold pnpm 12 install.
           node-version: 22
-          cache: 'pnpm'
           registry-url: 'https://registry.npmjs.org'
 
       - name: Install pnpm Dependencies

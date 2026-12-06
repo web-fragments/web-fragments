@@ -27,7 +27,7 @@ The package depends on `writable-dom` from npm, pinned to 1.0.3: newer versions 
 
 ## Setup and commands
 
-Requires Node >= 22 and pnpm 9 (CI uses pnpm 9.5.0; `engine-strict` is on).
+Requires Node >= 22 and pnpm 12. The root `package.json` pins the exact pnpm version in `packageManager`; CI installs that version, and pnpm 10 or newer switches to it automatically (pnpm 9 stops with an engine error: install pnpm 12 first). `engineStrict` is on. Dependencies that run install scripts must be listed under `allowBuilds` in `pnpm-workspace.yaml`.
 
 ```sh
 pnpm install
