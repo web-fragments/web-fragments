@@ -1,0 +1,197 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+      - changeset-release/main
+  pull_request:
+
+# A new push to a pull request cancels its previous run; runs on main always finish.
+concurrency:
+  group: '${{ github.workflow }} @ ${{ github.event.pull_request.head.label || github.head_ref || github.ref }}'
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  # Decides which test jobs a pull request needs, based on the files it changes.
+  # We don't use `paths:` filters on the workflow trigger: a workflow skipped that way
+  # leaves its required checks pending forever, while a job skipped by `if:` counts as passing.
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      unit: ${{ steps.filter.outputs.unit }}
+      gateway: ${{ steps.filter.outputs.gateway }}
+      playground: ${{ steps.filter.outputs.playground }}
+    steps:
+      - name: Detect changed paths
+        id: filter
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_NAME: ${{ github.event_name }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_CHANGED_FILES: ${{ github.event.pull_request.changed_files }}
+        run: |
+          set -euo pipefail
+
+          # Pushes to main and the release branch always run everything.
+          # The pull request files API lists at most 3000 files, so larger PRs run everything too.
+          if [[ "$EVENT_NAME" != "pull_request" || "$PR_CHANGED_FILES" -ge 3000 ]]; then
+            echo "Running all test jobs"
+            { echo "unit=true"; echo "gateway=true"; echo "playground=true"; } >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER/files?per_page=100" \
+            --jq '.[] | .filename, (.previous_filename // empty)' > changed-files.txt
+          echo "Changed files:"
+          cat changed-files.txt
+
+          matches() { grep -Eq "$1" changed-files.txt && echo true || echo false; }
+
+          shared='^(\.github/workflows/ci\.yml|pnpm-lock\.yaml)$'
+          unit=$(matches "^packages/|$shared")
+          gateway=$(matches "^packages/web-fragments/(src|test)/gateway/|$shared")
+          playground=$(matches "^packages/web-fragments/|$shared")
+
+          echo "unit=$unit gateway=$gateway playground=$playground"
+          { echo "unit=$unit"; echo "gateway=$gateway"; echo "playground=$playground"; } >> "$GITHUB_OUTPUT"
+
+  unit-tests:
+    needs: changes
+    if: needs.changes.outputs.unit == 'true'
+    timeout-minutes: 60
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: 'packages/web-fragments'
+    steps:
+      - name: Checkout Repo
+        uses: actions/checkout@v4
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 9.5.0
+
+      - name: Install Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: 'pnpm'
+          registry-url: 'https://registry.npmjs.org'
+
+      - name: Install pnpm Dependencies
+        shell: bash
+        run: pnpm install --frozen-lockfile
+
+      - name: Run Unit Tests
+        run: pnpm run test:unit
+
+  gateway-tests:
+    needs: changes
+    if: needs.changes.outputs.gateway == 'true'
+    timeout-minutes: 60
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: 'packages/web-fragments'
+    steps:
+      - name: Checkout Repo
+        uses: actions/checkout@v4
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 9.5.0
+
+      # We are intentionally using Node 20 here, which is one version behind the other jobs.
+      # This is to ensure that the gateway is compatible with older versions of Node.
+      - name: Install Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: 'pnpm'
+          registry-url: 'https://registry.npmjs.org'
+
+      - name: Install pnpm Dependencies
+        shell: bash
+        # Strict engine is disabled to allow the tests to run on older versions of Node.
+        # We ignore scripts so that we don't run the "prepare" script in web-fragments package, which needs node 22.
+        run: pnpm install --frozen-lockfile --engine-strict=false --ignore-scripts
+
+      - name: Run Gateway tests
+        run: pnpm run test:gateway
+
+  playground-tests:
+    name: playground-tests (${{ matrix.piercing && 'pierced' || 'nonpierced' }})
+    needs: changes
+    if: needs.changes.outputs.playground == 'true'
+    timeout-minutes: 60
+    # Pinned to ubuntu-24.04: Playwright 1.54.2 can't install browsers on newer Ubuntu.
+    runs-on: ubuntu-24.04
+    strategy:
+      # Let both modes finish so one failure doesn't hide the other.
+      fail-fast: false
+      matrix:
+        piercing: [true, false]
+    env:
+      PIERCING: ${{ matrix.piercing }}
+    defaults:
+      run:
+        working-directory: 'packages/web-fragments'
+    steps:
+      - name: Checkout Repo
+        uses: actions/checkout@v4
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 9.5.0
+
+      - name: Install Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: 'pnpm'
+          registry-url: 'https://registry.npmjs.org'
+
+      - name: Install pnpm Dependencies
+        shell: bash
+        run: pnpm install --frozen-lockfile
+
+      - name: Install Playwright Browsers
+        run: pnpm -C test/playground exec playwright install --with-deps
+
+      - name: Run Playwright tests
+        run: pnpm -C test/playground test
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: playwright-report-piercing-${{ matrix.piercing }}
+          path: packages/web-fragments/test/playground/node_modules/.wf-playground-tests/playwright-report-piercing-${{ matrix.piercing }}/
+          retention-days: 30
+
+  # The single required status check for the test jobs above.
+  # It fails if any job failed or was cancelled; jobs skipped because their paths
+  # didn't change count as passing.
+  ci-passed:
+    if: always()
+    needs: [changes, unit-tests, gateway-tests, playground-tests]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check job results
+        shell: bash
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "Job results: $RESULTS"
+          if [[ " $RESULTS " == *" failure "* || " $RESULTS " == *" cancelled "* ]]; then
+            echo "::error::At least one CI job failed or was cancelled."
+            exit 1
+          fi
