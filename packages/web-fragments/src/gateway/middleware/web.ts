@@ -110,6 +110,7 @@ export function getWebMiddleware(
 					throw response;
 				})
 				.catch(handleFetchErrors)
+				.then(decodeEncodedFragmentBody)
 				.then(stripDoctype)
 				.then(prefixHtmlHeadBody)
 				.then(neutralizeScriptAndLinkTags)
@@ -299,6 +300,12 @@ export function getWebMiddleware(
 			fragmentReq.headers.set('Accept-Encoding', 'gzip, deflate, br');
 		}
 
+		if (typeof endpoint === 'function' && fetchingToPierce && !runtimeReEncodesResponseBodies()) {
+			// A fetcher may return a body that is still encoded, which the gateway must decode before piercing it
+			// (see decodeEncodedFragmentBody). Only ask for codings that it can decode.
+			fragmentReq.headers.set('Accept-Encoding', 'gzip, deflate');
+		}
+
 		// make the request and ensure we don't follow redirects
 		// redirects should be sent all the way to the client, which can then decide to follow them or not
 		// this ensures that window.location is updated in the reframed iframe if the fragment returns a redirect
@@ -445,6 +452,68 @@ function dropStaleEncodingHeaders(response: Response): Response {
 	}
 
 	const decodedResponse = new Response(response.body, response);
+	decodedResponse.headers.delete('content-encoding');
+	decodedResponse.headers.delete('content-length');
+	const etag = decodedResponse.headers.get('etag');
+	if (etag && !etag.startsWith('W/')) {
+		decodedResponse.headers.set('etag', `W/${etag}`);
+	}
+	return decodedResponse;
+}
+
+/**
+ * A fetcher endpoint may return a body that is still encoded (e.g. an app with compression middleware).
+ * The HTML transforms used for piercing rewrite text, so they would rewrite the compressed bytes and
+ * produce garbage. Decode such a body first and drop the headers that described the encoded payload.
+ *
+ * A fetcher that wraps `fetch()` returns a decoded body that still carries the encoded payload's headers,
+ * and the headers alone can't tell the two apart. So the body is only decoded when it starts with the
+ * signature of its declared coding: the gzip magic number, or a valid zlib header for `deflate`. Text never
+ * starts with those bytes. `br` has no signature, so it is left as is; fetchFragment() doesn't ask a fetcher
+ * for it when piercing.
+ *
+ * @see https://github.com/web-fragments/web-fragments/issues/322
+ */
+async function decodeEncodedFragmentBody(response: Response): Promise<Response> {
+	const coding = (response.headers.get('content-encoding') ?? '').trim().toLowerCase();
+	const format = coding === 'gzip' || coding === 'x-gzip' ? 'gzip' : coding === 'deflate' ? 'deflate' : null;
+	if (!format || !response.body) return response;
+
+	// read the first two bytes to look for the signature, then hand back every byte that was read
+	const reader = response.body.getReader();
+	const head: Uint8Array[] = [];
+	let headLength = 0;
+	let done = false;
+	while (headLength < 2 && !done) {
+		const chunk = await reader.read();
+		done = chunk.done;
+		if (chunk.value) {
+			head.push(chunk.value);
+			headLength += chunk.value.length;
+		}
+	}
+	const [first = 0, second = 0] = head.length ? new Uint8Array(await new Blob(head).arrayBuffer()) : [];
+	const isEncoded =
+		format === 'gzip' ? first === 0x1f && second === 0x8b : first === 0x78 && ((first << 8) | second) % 31 === 0;
+
+	const body = new ReadableStream<Uint8Array>({
+		start(controller) {
+			head.forEach((chunk) => controller.enqueue(chunk));
+			if (done) controller.close();
+		},
+		async pull(controller) {
+			const chunk = await reader.read();
+			if (chunk.done) controller.close();
+			else controller.enqueue(chunk.value);
+		},
+		cancel(reason) {
+			return reader.cancel(reason);
+		},
+	});
+
+	if (!isEncoded) return new Response(body, response);
+
+	const decodedResponse = new Response(body.pipeThrough(new DecompressionStream(format)), response);
 	decodedResponse.headers.delete('content-encoding');
 	decodedResponse.headers.delete('content-length');
 	const etag = decodedResponse.headers.get('etag');

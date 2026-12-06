@@ -8,8 +8,10 @@ import connect from 'connect';
 import express from 'express';
 import http from 'node:http';
 import stream from 'node:stream';
+import zlib from 'node:zlib';
 import streamWeb from 'node:stream/web';
 
+const ENCODED_FETCHER_HTML = 'fragment '.repeat(300);
 const ENCODED_FETCHER_BODY = `globalThis.encoded = '${'z'.repeat(1000)}';`;
 
 // The other tests interpolate the constants, so pin their exact content here once.
@@ -124,6 +126,50 @@ for (const environment of environments) {
 				expect(response.status).toBe(200);
 				expect(response.headers.get('content-encoding')).toBeNull();
 				expect(await response.text()).toContain('<wf-document><p>decoded foo fragment</p></wf-document>');
+			});
+
+			it(`should decode a still-encoded fetcher fragment before piercing it`, async () => {
+				mockShellAppResponse(
+					new Response('<html><body>legacy host content</body></html>', { headers: { 'content-type': 'text/html' } }),
+				);
+
+				const response = await testRequest(
+					new Request('http://localhost/encoded-page/x', { headers: { 'sec-fetch-dest': 'document' } }),
+				);
+
+				expect(response.status).toBe(200);
+				expect(response.headers.get('content-encoding')).toBeNull();
+				const body = await response.text();
+				expect(body).toContain('<wf-document><p>' + ENCODED_FETCHER_HTML + '</p></wf-document>');
+				expect(body).toContain('legacy host content');
+			});
+
+			it(`should decode a still-deflated fetcher fragment before piercing it`, async () => {
+				mockShellAppResponse(
+					new Response('<html><body>legacy host content</body></html>', { headers: { 'content-type': 'text/html' } }),
+				);
+
+				const response = await testRequest(
+					new Request('http://localhost/deflated-page/x', { headers: { 'sec-fetch-dest': 'document' } }),
+				);
+
+				expect(response.status).toBe(200);
+				expect(await response.text()).toContain('<wf-document><p>' + ENCODED_FETCHER_HTML + '</p></wf-document>');
+			});
+
+			it(`should only ask a fetcher for codings it can decode before piercing it`, async () => {
+				mockShellAppResponse(
+					new Response('<html><body>legacy host content</body></html>', { headers: { 'content-type': 'text/html' } }),
+				);
+
+				const response = await testRequest(
+					new Request('http://localhost/negotiated-page/x', {
+						headers: { 'sec-fetch-dest': 'document', 'accept-encoding': 'gzip, deflate, br, zstd' },
+					}),
+				);
+
+				expect(response.status).toBe(200);
+				expect(await response.text()).toContain('<wf-document><p>' + ENCODED_FETCHER_HTML + '</p></wf-document>');
 			});
 
 			it(`should match a fragment and return html that combines the CSR-ed app shell and fragment payloads`, async () => {
@@ -1219,6 +1265,46 @@ for (const environment of environments) {
 					return new Response(new Blob([ENCODED_FETCHER_BODY]).stream().pipeThrough(new CompressionStream('gzip')), {
 						headers: { 'content-type': 'text/javascript', 'content-encoding': 'gzip' },
 					});
+				} as typeof fetch,
+			});
+
+			fragmentGateway.registerFragment({
+				fragmentId: 'fragmentEncodedHtmlFetcher',
+				routePatterns: ['/encoded-page/:_*'],
+				// like an app with compression middleware: the HTML is still gzip-encoded
+				endpoint: async function encodedHtmlFetcher() {
+					return new Response(
+						new Blob([`<p>${ENCODED_FETCHER_HTML}</p>`]).stream().pipeThrough(new CompressionStream('gzip')),
+						{ headers: { 'content-type': 'text/html', 'content-encoding': 'gzip' } },
+					);
+				} as typeof fetch,
+			});
+
+			fragmentGateway.registerFragment({
+				fragmentId: 'fragmentNegotiatedHtmlFetcher',
+				routePatterns: ['/negotiated-page/:_*'],
+				// like compression middleware: picks br when the request accepts it, which the gateway can't decode
+				endpoint: async function negotiatedHtmlFetcher(request: Request) {
+					const html = `<p>${ENCODED_FETCHER_HTML}</p>`;
+					if (request.headers.get('accept-encoding')?.includes('br')) {
+						return new Response(zlib.brotliCompressSync(html), {
+							headers: { 'content-type': 'text/html', 'content-encoding': 'br' },
+						});
+					}
+					return new Response(new Blob([html]).stream().pipeThrough(new CompressionStream('gzip')), {
+						headers: { 'content-type': 'text/html', 'content-encoding': 'gzip' },
+					});
+				} as typeof fetch,
+			});
+
+			fragmentGateway.registerFragment({
+				fragmentId: 'fragmentDeflatedHtmlFetcher',
+				routePatterns: ['/deflated-page/:_*'],
+				endpoint: async function deflatedHtmlFetcher() {
+					return new Response(
+						new Blob([`<p>${ENCODED_FETCHER_HTML}</p>`]).stream().pipeThrough(new CompressionStream('deflate')),
+						{ headers: { 'content-type': 'text/html', 'content-encoding': 'deflate', etag: '"abc"' } },
+					);
 				} as typeof fetch,
 			});
 
