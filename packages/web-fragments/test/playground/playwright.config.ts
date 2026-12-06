@@ -29,8 +29,9 @@ export default defineConfig({
 	// Don't retry when running via VSCode plugin
 	retries: VSCODE_MODE ? 0 : 3,
 
-	// Opt out of parallel tests on CI.
-	workers: process.env.CI ? 1 : undefined,
+	// GitHub's runners have 4 vCPUs. 2 workers cut the test time by about a third on CI;
+	// 4 workers saturate the CPU and are no faster. Locally, Playwright's default (half the CPU cores) is used.
+	workers: process.env.CI ? 2 : undefined,
 
 	// Reporter to use
 	reporter: [['html', { outputFolder: `node_modules/.wf-playground-tests/playwright-report-piercing-${PIERCING}` }]],
