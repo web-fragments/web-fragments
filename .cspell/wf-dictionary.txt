@@ -47,3 +47,4 @@ unregister
 SAMEORIGIN
 esbuild
 workerd
+unstub

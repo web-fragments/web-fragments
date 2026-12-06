@@ -10,7 +10,7 @@ const isNativeHtmlRewriter = HTMLRewriter.toString().endsWith('{ [native code] }
 // workerd re-encodes outgoing bodies to match their Content-Encoding header; Node.js sends the body as is.
 // navigator.userAgent needs the global_navigator compat flag (default since 2022-03-21); without it
 // the headers get dropped on workerd too, which only costs compression.
-const runtimeReencodesResponseBodies = () => globalThis.navigator?.userAgent === 'Cloudflare-Workers';
+const runtimeReEncodesResponseBodies = () => globalThis.navigator?.userAgent === 'Cloudflare-Workers';
 
 // Content codings that every fetch() implementation we support decodes transparently (undici in Node.js 20+,
 // Deno, Bun). zstd is left out on purpose: undici only decodes it since v7 (Node.js 24), on Node.js 22 a zstd
@@ -157,7 +157,7 @@ export function getWebMiddleware(
 
 		if (
 			mode === 'development' &&
-			runtimeReencodesResponseBodies() &&
+			runtimeReEncodesResponseBodies() &&
 			['gzip', 'br'].includes(fragmentAssetResponse.headers.get('content-encoding')!)
 		) {
 			// Miniflare only: elsewhere a still-encoded fetcher body must keep its Content-Encoding, and our
@@ -285,7 +285,7 @@ export function getWebMiddleware(
 			fragmentReq.headers.set('Accept-Encoding', 'gzip, br');
 		}
 
-		const fetchDecodesBody = typeof endpoint !== 'function' && !runtimeReencodesResponseBodies();
+		const fetchDecodesBody = typeof endpoint !== 'function' && !runtimeReEncodesResponseBodies();
 		if (fetchDecodesBody) {
 			// Only ask for codings that fetch() is known to decode, so that dropStaleEncodingHeaders() can rely on it.
 			// The gateway sends the decoded body to the client, so the client's own Accept-Encoding doesn't apply here.
