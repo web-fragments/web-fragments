@@ -1,5 +1,17 @@
 # web-fragments
 
+## 0.8.3
+
+### Patch Changes
+
+- [#295](https://github.com/web-fragments/web-fragments/pull/295) [`ae0a8f5`](https://github.com/web-fragments/web-fragments/commit/ae0a8f5391fd92a6072f11e8c38cb4d73256ed2e) Thanks [@anfibiacreativa](https://github.com/anfibiacreativa)! - fix(reframed): make patched history properties configurable and writable
+
+  The `history` property on bound fragment windows and the `pushState`, `back`, `forward` and `length` overrides on unbound fragment windows were defined without `configurable` and `writable`, which made them permanently locked. Frameworks, extensions or tooling that wrap or re-define these properties inside a fragment no longer throw.
+
+- [#256](https://github.com/web-fragments/web-fragments/pull/256) [`46155b2`](https://github.com/web-fragments/web-fragments/commit/46155b2bdeb525eafdad64094909f738326efda9) Thanks [@kanashimia](https://github.com/kanashimia)! - fix(elements): depend on `writable-dom` from npm instead of a GitHub fork
+
+  Installing `web-fragments` no longer fetches and builds a fork of `writable-dom` from GitHub. It now uses `writable-dom@1.0.3` from npm, so installs are faster and work in environments without GitHub access.
+
 ## 0.8.2
 
 ### Patch Changes
