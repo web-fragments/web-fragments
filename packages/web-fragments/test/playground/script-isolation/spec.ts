@@ -24,6 +24,11 @@ test('script isolation of fragments', async ({ page }) => {
 		expect(await contextA1.evaluate(() => window.SCRIPT_ISOLATION_MARKER)).toMatch(/🅰 0.\d+/);
 	});
 
+	await step('ensure that scripts inserted via a DocumentFragment run in the fragment JS context', async () => {
+		expect(await contextA1.evaluate(() => window.DOCUMENT_FRAGMENT_SCRIPT_MARKER)).toBe('fragment context');
+		expect(await page.evaluate(() => window.DOCUMENT_FRAGMENT_SCRIPT_MARKER)).toBe(undefined);
+	});
+
 	// TODO: disabled since we don't yet support standalone fragments
 	// const fragmentB = page.locator('web-fragment[src="/script-isolation/fragment-b"]');
 	// const contextB = await getFragmentContext(fragmentB);
