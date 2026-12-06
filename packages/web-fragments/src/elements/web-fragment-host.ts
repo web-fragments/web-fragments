@@ -1,5 +1,6 @@
 import { reframed } from './reframed/reframed';
 import { assert } from './reframed/utils/assert';
+import { WF_DOCUMENT_STYLES } from './default-styles';
 
 export class WebFragmentHost extends HTMLElement {
 	#iframe: HTMLIFrameElement | undefined;
@@ -36,7 +37,7 @@ export class WebFragmentHost extends HTMLElement {
 				wfDocumentElement = document.createElement('wf-document');
 				reframedShadowRoot = this.attachShadow({ mode: 'open' });
 				const wfStyleSheet = document.createElement('style');
-				wfStyleSheet.textContent = 'wf-document, wf-html, wf-body { display: block; }wf-head { display: none;}';
+				wfStyleSheet.textContent = WF_DOCUMENT_STYLES;
 				reframedShadowRoot.appendChild(wfStyleSheet);
 				reframedShadowRoot.appendChild(wfDocumentElement);
 			} else {
