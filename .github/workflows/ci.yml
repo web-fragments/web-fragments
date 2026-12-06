@@ -128,7 +128,6 @@ jobs:
         run: pnpm run test:gateway
 
   playground-tests:
-    name: playground-tests (${{ matrix.piercing && 'pierced' || 'nonpierced' }})
     needs: changes
     if: needs.changes.outputs.playground == 'true'
     timeout-minutes: 60
@@ -138,9 +137,12 @@ jobs:
       # Let both modes finish so one failure doesn't hide the other.
       fail-fast: false
       matrix:
-        piercing: [true, false]
+        # The matrix value becomes the job name suffix, e.g. "playground-tests (piercing: on)".
+        # Don't set a job `name:` from matrix values: when the job is skipped by `if:`, the
+        # matrix isn't expanded and GitHub shows the raw expression as the check name.
+        piercing: ['piercing: on', 'piercing: off']
     env:
-      PIERCING: ${{ matrix.piercing }}
+      PIERCING: "${{ matrix.piercing == 'piercing: on' }}"
     defaults:
       run:
         working-directory: 'packages/web-fragments'
@@ -173,8 +175,9 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: playwright-report-piercing-${{ matrix.piercing }}
-          path: packages/web-fragments/test/playground/node_modules/.wf-playground-tests/playwright-report-piercing-${{ matrix.piercing }}/
+          # Artifact names can't contain ':', so use "piercing-on" / "piercing-off".
+          name: playwright-report-piercing-${{ env.PIERCING == 'true' && 'on' || 'off' }}
+          path: packages/web-fragments/test/playground/node_modules/.wf-playground-tests/playwright-report-piercing-${{ env.PIERCING }}/
           retention-days: 30
 
   # The single required status check for the test jobs above.
