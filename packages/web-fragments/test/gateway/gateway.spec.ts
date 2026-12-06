@@ -895,6 +895,109 @@ for (const environment of environments) {
 
 				expect(imgResponse.status).toBe(200);
 			});
+
+			// fetch() decodes compressed bodies but keeps the encoded payload's headers
+			// https://github.com/web-fragments/web-fragments/issues/293
+			it(`should drop stale content-encoding and content-length headers from a decoded asset response`, async () => {
+				const decodedBody = `globalThis.decoded = '${'x'.repeat(1000)}';`;
+				mockFragmentFooResponse(
+					'/_fragment/foo/decoded.js',
+					new Response(decodedBody, {
+						headers: { 'content-type': 'text/javascript', 'content-encoding': 'gzip', 'content-length': '42' },
+					}),
+				);
+
+				const jsResponse = await testRequest(
+					new Request('http://localhost/_fragment/foo/decoded.js', { headers: { 'sec-fetch-dest': 'script' } }),
+				);
+
+				expect(jsResponse.status).toBe(200);
+				expect(jsResponse.headers.get('content-encoding')).toBeNull();
+				expect(jsResponse.headers.get('content-length')).not.toBe('42');
+				expect(await jsResponse.text()).toBe(decodedBody);
+			});
+
+			it(`should pass through asset responses without a content-encoding unchanged`, async () => {
+				mockFragmentFooResponse(
+					'/_fragment/foo/plain.js',
+					new Response('globalThis.plain = true;', {
+						headers: { 'content-type': 'text/javascript', 'content-length': '24' },
+					}),
+				);
+
+				const jsResponse = await testRequest(
+					new Request('http://localhost/_fragment/foo/plain.js', { headers: { 'sec-fetch-dest': 'script' } }),
+				);
+
+				expect(jsResponse.status).toBe(200);
+				expect(jsResponse.headers.get('content-length')).toBe('24');
+				expect(await jsResponse.text()).toBe('globalThis.plain = true;');
+			});
+
+			it(`should only ask a URL endpoint for content codings that fetch() decodes`, async () => {
+				let fragmentAcceptEncoding: string | null = null;
+				fetchMock.doMockIf('http://foo.test:1234/_fragment/foo/negotiated.js', (req) => {
+					fragmentAcceptEncoding = req.headers.get('accept-encoding');
+					return new Response('globalThis.negotiated = true;', { headers: { 'content-type': 'text/javascript' } });
+				});
+
+				const jsResponse = await testRequest(
+					new Request('http://localhost/_fragment/foo/negotiated.js', {
+						// what Chrome and Firefox send; undici in Node.js 22 doesn't decode zstd
+						headers: { 'sec-fetch-dest': 'script', 'accept-encoding': 'gzip, deflate, br, zstd' },
+					}),
+				);
+
+				expect(jsResponse.status).toBe(200);
+				expect(fragmentAcceptEncoding).toBe('gzip, deflate, br');
+			});
+
+			it(`should keep the headers of a response in a coding that fetch() passes through still encoded`, async () => {
+				mockFragmentFooResponse(
+					'/_fragment/foo/zstd.js',
+					new Response('still zstd-encoded bytes', {
+						headers: { 'content-type': 'text/javascript', 'content-encoding': 'zstd', 'content-length': '24' },
+					}),
+				);
+
+				const jsResponse = await testRequest(
+					new Request('http://localhost/_fragment/foo/zstd.js', { headers: { 'sec-fetch-dest': 'script' } }),
+				);
+
+				expect(jsResponse.status).toBe(200);
+				expect(jsResponse.headers.get('content-encoding')).toBe('zstd');
+				expect(jsResponse.headers.get('content-length')).toBe('24');
+			});
+
+			if (environment === 'web') {
+				it(`should keep content-encoding on workerd, which re-encodes the outgoing body`, async () => {
+					vi.stubGlobal('navigator', { userAgent: 'Cloudflare-Workers' });
+					try {
+						mockFragmentFooResponse(
+							'/_fragment/foo/workerd.js',
+							new Response('globalThis.workerd = true;', {
+								headers: { 'content-type': 'text/javascript', 'content-encoding': 'br' },
+							}),
+						);
+
+						const workerdGateway = new FragmentGateway();
+						workerdGateway.registerFragment({
+							fragmentId: 'fragmentFoo',
+							routePatterns: ['/_fragment/foo/:_*'],
+							endpoint: 'http://foo.test:1234',
+						});
+						const workerdMiddleware = getWebMiddleware(workerdGateway, { mode: 'production' });
+						const jsResponse = await workerdMiddleware(
+							new Request('http://localhost/_fragment/foo/workerd.js', { headers: { 'sec-fetch-dest': 'script' } }),
+							() => Promise.reject(new Error('the app shell should not be called')),
+						);
+
+						expect(jsResponse.headers.get('content-encoding')).toBe('br');
+					} finally {
+						vi.unstubAllGlobals();
+					}
+				});
+			}
 		});
 
 		let server: http.Server;
