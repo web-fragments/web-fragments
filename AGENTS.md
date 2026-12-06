@@ -23,7 +23,7 @@ pnpm workspace monorepo.
 - `e2e/` — sample apps: `pierced-react` (Cloudflare), `node-servers` (Express/Connect)
 - `.changeset/` — pending release notes (changesets)
 
-The package depends on a fork of `writable-dom` (`github:web-fragments/writable-dom#build-improvements`, built on install). Installs need access to GitHub.
+The package depends on `writable-dom` from npm, pinned to 1.0.3: newer versions need fixes in reframed (see #103).
 
 ## Setup and commands
 
