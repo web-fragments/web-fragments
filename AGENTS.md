@@ -23,7 +23,7 @@ pnpm workspace monorepo.
 - `e2e/` — sample apps: `pierced-react` (Cloudflare), `node-servers` (Express/Connect)
 - `.changeset/` — pending release notes (changesets)
 
-The package depends on `writable-dom` from npm, pinned to 1.0.3: newer versions need fixes in reframed (see #103).
+The package depends on `writable-dom` from npm. reframed patches `ownerDocument`, so `reframed.ts` creates the writable-dom stream with the main `document` as owner.
 
 ## Setup and commands
 
