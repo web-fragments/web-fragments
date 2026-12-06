@@ -7,7 +7,9 @@ import { HTMLRewriter } from 'htmlrewriter';
 
 const isNativeHtmlRewriter = HTMLRewriter.toString().endsWith('{ [native code] }');
 
-// workerd re-encodes outgoing bodies to match their Content-Encoding header; other runtimes (Node.js, Deno, Bun) send the body as is.
+// workerd re-encodes outgoing bodies to match their Content-Encoding header; Node.js sends the body as is.
+// navigator.userAgent needs the global_navigator compat flag (default since 2022-03-21); without it
+// the headers get dropped on workerd too, which only costs compression.
 const runtimeReencodesResponseBodies = () => globalThis.navigator?.userAgent === 'Cloudflare-Workers';
 
 /**
@@ -148,7 +150,13 @@ export function getWebMiddleware(
 		const fragmentAssetResponse = new Response(fragmentResponse.body, fragmentResponse);
 		fragmentAssetResponse.headers.append('x-web-fragment-id', matchedFragment.fragmentId);
 
-		if (mode === 'development' && ['gzip', 'br'].includes(fragmentAssetResponse.headers.get('content-encoding')!)) {
+		if (
+			mode === 'development' &&
+			runtimeReencodesResponseBodies() &&
+			['gzip', 'br'].includes(fragmentAssetResponse.headers.get('content-encoding')!)
+		) {
+			// Miniflare only: elsewhere a still-encoded fetcher body must keep its Content-Encoding, and our
+			// own fetch() responses already had the stale headers dropped (see dropStaleEncodingHeaders).
 			// Due to a bug in miniflare which doesn't pass through compressed responses correctly,
 			// we need to set the content-encoding to identity in development mode which somehow makes
 			// miniflare pass this responses via chunked encoding which prevents the content-length from being
@@ -277,7 +285,12 @@ export function getWebMiddleware(
 		// this ensures that window.location is updated in the reframed iframe if the fragment returns a redirect
 		const fragmentResponse = await fragmentFetch(fragmentReq, { redirect: 'manual' });
 
-		return runtimeReencodesResponseBodies() ? fragmentResponse : dropStaleEncodingHeaders(fragmentResponse);
+		// Only our own fetch() is known to decode the body. A fetcher endpoint may return a body that is
+		// still encoded (e.g. an app with compression middleware), so its headers must stay as they are.
+		if (typeof endpoint === 'function' || runtimeReencodesResponseBodies()) {
+			return fragmentResponse;
+		}
+		return dropStaleEncodingHeaders(fragmentResponse);
 
 		// TODO: add timeout handling
 		// return fetch(fragmentReq, { signal: abortController.signal }).finally(
@@ -399,7 +412,8 @@ export function getWebMiddleware(
 /**
  * fetch() always hands back a decoded body, but keeps the Content-Encoding and Content-Length
  * headers of the encoded payload. Forwarding those headers as is makes clients truncate the
- * body or try to decode it a second time, so drop them.
+ * body or try to decode it a second time, so drop them. A strong ETag described the encoded
+ * bytes, so weaken it, as proxies do when they decode a response.
  *
  * @see https://github.com/web-fragments/web-fragments/issues/293
  */
@@ -412,6 +426,10 @@ function dropStaleEncodingHeaders(response: Response): Response {
 	const decodedResponse = new Response(response.body, response);
 	decodedResponse.headers.delete('content-encoding');
 	decodedResponse.headers.delete('content-length');
+	const etag = decodedResponse.headers.get('etag');
+	if (etag && !etag.startsWith('W/')) {
+		decodedResponse.headers.set('etag', `W/${etag}`);
+	}
 	return decodedResponse;
 }
 
