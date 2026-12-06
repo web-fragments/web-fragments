@@ -8,6 +8,10 @@
 				border: 1px red dashed;
 			}
 		</style>
+		<script>
+			// counters for listeners that the fragment registers on its window, which reframed moves to the main window
+			window.__wfListenerCalls = { resize: 0, resizeWithSignal: 0, resizeAbortedByApp: 0, popstate: 0 };
+		</script>
 	</head>
 	<body>
 		<h1>WF Playground: fragment-destruction</h1>

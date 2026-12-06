@@ -19,6 +19,21 @@
 			sendMessage();
 			setInterval(sendMessage, 100);
 
+			// reframed moves these listeners to the main window; they must be removed together with the fragment
+			const hostWindow = window.parent;
+			window.addEventListener('resize', () => hostWindow.__wfListenerCalls.resize++);
+			window.addEventListener('popstate', () => hostWindow.__wfListenerCalls.popstate++);
+			// a listener with an app-provided signal must be removed both when the app aborts it and with the fragment
+			const appAbortController = new AbortController();
+			window.addEventListener('resize', () => hostWindow.__wfListenerCalls.resizeWithSignal++, {
+				signal: appAbortController.signal,
+			});
+			const abortedByApp = new AbortController();
+			window.addEventListener('resize', () => hostWindow.__wfListenerCalls.resizeAbortedByApp++, {
+				signal: abortedByApp.signal,
+			});
+			abortedByApp.abort();
+
 			const garbageArray = new Array(1_000_000).fill('g*rb*ge');
 			globalThis.garbage = {
 				gArray: new WeakRef(garbageArray),
