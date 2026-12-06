@@ -212,7 +212,7 @@ async function reframeWithFetch(
 	iframeReady.then(() => {
 		reframedHtmlStream
 			.pipeThrough(new TextDecoderStream())
-			.pipeTo(new WritableDOMStream(options.wfDocumentElement))
+			.pipeTo(createWritableDOMStream(options.wfDocumentElement))
 			.finally(() => {
 				resolve();
 			});
@@ -230,6 +230,23 @@ async function reframeFromTarget(source: ShadowRoot, iframeReady: Promise<HTMLIF
 	});
 
 	return promise;
+}
+
+/**
+ * Creates a writable-dom stream that streams html into `target`.
+ *
+ * writable-dom creates the streamed nodes via `target.ownerDocument`. Within the reframed DOM, `ownerDocument` is
+ * patched to return the iframe document, which would create the nodes in the iframe's JS realm. We want the nodes to
+ * be created by the main document (just like any other node in the reframed DOM), so we temporarily shadow the patched
+ * getter while writable-dom initializes.
+ */
+function createWritableDOMStream(target: HTMLElement): WritableStream<string> {
+	Object.defineProperty(target, 'ownerDocument', { value: document, configurable: true });
+	try {
+		return new WritableDOMStream(target);
+	} finally {
+		Reflect.deleteProperty(target, 'ownerDocument');
+	}
 }
 
 /**
