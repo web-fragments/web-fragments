@@ -48,6 +48,17 @@ The best way to learn more is going to [our official documentation](https://web-
 
 You can also check out the [demos present in this repository](./e2e/) where you can find examples [e2e/pierced-react/README.md](./e2e/pierced-react/README.md) for platforms supporting [Web Fetch API](https://developer.mozilla.org/docs/Web/API/Fetch_API) like Cloudflare or Netlify, or [e2e/node-servers/README.md](./e2e/node-servers/README.md) for platforms supporting Node.js runtimes.
 
+## Claude Code plugin
+
+If you use [Claude Code](https://claude.com/claude-code), the Web Fragments plugin adds skills for scaffolding fragments, reviewing gateway configuration, debugging, CSP, and performance. Install it with:
+
+```
+/plugin marketplace add web-fragments/web-fragments
+/plugin install web-fragments@web-fragments
+```
+
+See [ai-plugins/web-fragments-claude](https://github.com/web-fragments/web-fragments/tree/main/ai-plugins/web-fragments-claude) for the list of skills.
+
 ## More resources
 
 We blogged about the philosophy of our approach and published some early research on the Cloudflare blog. You can check out a post introducing the previous generation of Web Fragments: https://blog.cloudflare.com/better-micro-frontends.
