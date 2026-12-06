@@ -7,6 +7,16 @@ import { HTMLRewriter } from 'htmlrewriter';
 
 const isNativeHtmlRewriter = HTMLRewriter.toString().endsWith('{ [native code] }');
 
+// workerd re-encodes outgoing bodies to match their Content-Encoding header; Node.js sends the body as is.
+// navigator.userAgent needs the global_navigator compat flag (default since 2022-03-21); without it
+// the headers get dropped on workerd too, which only costs compression.
+const runtimeReEncodesResponseBodies = () => globalThis.navigator?.userAgent === 'Cloudflare-Workers';
+
+// Content codings that every fetch() implementation we support decodes transparently (undici in Node.js 20+,
+// Deno, Bun). zstd is left out on purpose: undici only decodes it since v7 (Node.js 24), on Node.js 22 a zstd
+// body comes back still encoded. workerd itself narrows outgoing requests to "br, gzip" in the same way.
+const FETCH_DECODED_CODINGS = ['gzip', 'x-gzip', 'deflate', 'br'];
+
 /**
  * Creates middleware for handling web-based fragment rendering.
  * @param {FragmentGateway} gateway - The fragment gateway instance.
@@ -145,7 +155,13 @@ export function getWebMiddleware(
 		const fragmentAssetResponse = new Response(fragmentResponse.body, fragmentResponse);
 		fragmentAssetResponse.headers.append('x-web-fragment-id', matchedFragment.fragmentId);
 
-		if (mode === 'development' && ['gzip', 'br'].includes(fragmentAssetResponse.headers.get('content-encoding')!)) {
+		if (
+			mode === 'development' &&
+			runtimeReEncodesResponseBodies() &&
+			['gzip', 'br'].includes(fragmentAssetResponse.headers.get('content-encoding')!)
+		) {
+			// Miniflare only: elsewhere a still-encoded fetcher body must keep its Content-Encoding, and our
+			// own fetch() responses already had the stale headers dropped (see dropStaleEncodingHeaders).
 			// Due to a bug in miniflare which doesn't pass through compressed responses correctly,
 			// we need to set the content-encoding to identity in development mode which somehow makes
 			// miniflare pass this responses via chunked encoding which prevents the content-length from being
@@ -269,10 +285,21 @@ export function getWebMiddleware(
 			fragmentReq.headers.set('Accept-Encoding', 'gzip, br');
 		}
 
+		const fetchDecodesBody = typeof endpoint !== 'function' && !runtimeReEncodesResponseBodies();
+		if (fetchDecodesBody) {
+			// Only ask for codings that fetch() is known to decode, so that dropStaleEncodingHeaders() can rely on it.
+			// The gateway sends the decoded body to the client, so the client's own Accept-Encoding doesn't apply here.
+			fragmentReq.headers.set('Accept-Encoding', 'gzip, deflate, br');
+		}
+
 		// make the request and ensure we don't follow redirects
 		// redirects should be sent all the way to the client, which can then decide to follow them or not
 		// this ensures that window.location is updated in the reframed iframe if the fragment returns a redirect
-		return fragmentFetch(fragmentReq, { redirect: 'manual' });
+		const fragmentResponse = await fragmentFetch(fragmentReq, { redirect: 'manual' });
+
+		// Only our own fetch() is known to decode the body. A fetcher endpoint may return a body that is
+		// still encoded (e.g. an app with compression middleware), so its headers must stay as they are.
+		return fetchDecodesBody ? dropStaleEncodingHeaders(fragmentResponse) : fragmentResponse;
 
 		// TODO: add timeout handling
 		// return fetch(fragmentReq, { signal: abortController.signal }).finally(
@@ -389,6 +416,35 @@ export function getWebMiddleware(
 				.transform(appShellResponse);
 		}
 	}
+}
+
+/**
+ * fetch() always hands back a decoded body, but keeps the Content-Encoding and Content-Length
+ * headers of the encoded payload. Forwarding those headers as is makes clients truncate the
+ * body or try to decode it a second time, so drop them. A strong ETag described the encoded
+ * bytes, so weaken it, as proxies do when they decode a response.
+ *
+ * @see https://github.com/web-fragments/web-fragments/issues/293
+ */
+function dropStaleEncodingHeaders(response: Response): Response {
+	const codings = (response.headers.get('content-encoding') ?? '')
+		.toLowerCase()
+		.split(',')
+		.map((coding) => coding.trim())
+		.filter((coding) => coding && coding !== 'identity');
+	// fetch() passes a body with a coding it doesn't know through still encoded, and then the headers are right
+	if (!codings.length || !codings.every((coding) => FETCH_DECODED_CODINGS.includes(coding))) {
+		return response;
+	}
+
+	const decodedResponse = new Response(response.body, response);
+	decodedResponse.headers.delete('content-encoding');
+	decodedResponse.headers.delete('content-length');
+	const etag = decodedResponse.headers.get('etag');
+	if (etag && !etag.startsWith('W/')) {
+		decodedResponse.headers.set('etag', `W/${etag}`);
+	}
+	return decodedResponse;
 }
 
 /**

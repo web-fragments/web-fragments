@@ -45,3 +45,5 @@ subrequest
 subresource
 unregister
 SAMEORIGIN
+workerd
+unstub
