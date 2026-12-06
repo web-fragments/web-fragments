@@ -12,6 +12,7 @@ export function initializeIFrameContext(
 	reframedShadowRoot: ReframedShadowRoot,
 	wfDocumentElement: HTMLElement,
 	boundNavigation: boolean,
+	fragmentAbortController: AbortController,
 ) {
 	assert(
 		iframe.contentWindow !== null && iframe.contentDocument !== null,
@@ -31,12 +32,9 @@ export function initializeIFrameContext(
 	const mainDocument = reframedShadowRoot.host.ownerDocument;
 	const mainWindow = mainDocument.defaultView!;
 
-	// Create an abort controller we'll use to remove any event listeners when the fragment is destroyed
-	const fragmentAbortController = new AbortController();
-
-	// cleanup event listeners attached to the window when the iframe gets destroyed.
-	// TODO: using the "pagehide" event would be preferred over the discouraged "unload" event,
-	// but we'd need to figure out how to restore the previously attached event if the page is resumed from the bfcache
+	// Cleanup event listeners attached to the window when the iframe gets destroyed.
+	// This is only a best-effort fallback: browsers can block the "unload" event (e.g. via Permissions Policy),
+	// so the fragment host also aborts the controller directly when it removes the iframe.
 	iframeWindow.addEventListener('unload', () => fragmentAbortController.abort());
 
 	/** ---------------------------------------------- Window Patches ------------------------------------------------ */
