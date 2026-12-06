@@ -7,6 +7,9 @@ import { HTMLRewriter } from 'htmlrewriter';
 
 const isNativeHtmlRewriter = HTMLRewriter.toString().endsWith('{ [native code] }');
 
+// workerd re-encodes outgoing bodies to match their Content-Encoding header; other runtimes (Node.js, Deno, Bun) send the body as is.
+const runtimeReencodesResponseBodies = () => globalThis.navigator?.userAgent === 'Cloudflare-Workers';
+
 /**
  * Creates middleware for handling web-based fragment rendering.
  * @param {FragmentGateway} gateway - The fragment gateway instance.
@@ -272,7 +275,9 @@ export function getWebMiddleware(
 		// make the request and ensure we don't follow redirects
 		// redirects should be sent all the way to the client, which can then decide to follow them or not
 		// this ensures that window.location is updated in the reframed iframe if the fragment returns a redirect
-		return fragmentFetch(fragmentReq, { redirect: 'manual' });
+		const fragmentResponse = await fragmentFetch(fragmentReq, { redirect: 'manual' });
+
+		return runtimeReencodesResponseBodies() ? fragmentResponse : dropStaleEncodingHeaders(fragmentResponse);
 
 		// TODO: add timeout handling
 		// return fetch(fragmentReq, { signal: abortController.signal }).finally(
@@ -389,6 +394,25 @@ export function getWebMiddleware(
 				.transform(appShellResponse);
 		}
 	}
+}
+
+/**
+ * fetch() always hands back a decoded body, but keeps the Content-Encoding and Content-Length
+ * headers of the encoded payload. Forwarding those headers as is makes clients truncate the
+ * body or try to decode it a second time, so drop them.
+ *
+ * @see https://github.com/web-fragments/web-fragments/issues/293
+ */
+function dropStaleEncodingHeaders(response: Response): Response {
+	const contentEncoding = response.headers.get('content-encoding');
+	if (!contentEncoding || contentEncoding === 'identity') {
+		return response;
+	}
+
+	const decodedResponse = new Response(response.body, response);
+	decodedResponse.headers.delete('content-encoding');
+	decodedResponse.headers.delete('content-length');
+	return decodedResponse;
 }
 
 /**
