@@ -10,7 +10,7 @@ const isNativeHtmlRewriter = HTMLRewriter.toString().endsWith('{ [native code] }
 // workerd re-encodes outgoing bodies to match their Content-Encoding header; Node.js sends the body as is.
 // navigator.userAgent needs the global_navigator compat flag (default since 2022-03-21); without it
 // the headers get dropped on workerd too, which only costs compression.
-const runtimeReencodesResponseBodies = () => globalThis.navigator?.userAgent === 'Cloudflare-Workers';
+const runtimeReEncodesResponseBodies = () => globalThis.navigator?.userAgent === 'Cloudflare-Workers';
 
 /**
  * Creates middleware for handling web-based fragment rendering.
@@ -152,7 +152,7 @@ export function getWebMiddleware(
 
 		if (
 			mode === 'development' &&
-			runtimeReencodesResponseBodies() &&
+			runtimeReEncodesResponseBodies() &&
 			['gzip', 'br'].includes(fragmentAssetResponse.headers.get('content-encoding')!)
 		) {
 			// Miniflare only: elsewhere a still-encoded fetcher body must keep its Content-Encoding, and our
@@ -287,7 +287,7 @@ export function getWebMiddleware(
 
 		// Only our own fetch() is known to decode the body. A fetcher endpoint may return a body that is
 		// still encoded (e.g. an app with compression middleware), so its headers must stay as they are.
-		if (typeof endpoint === 'function' || runtimeReencodesResponseBodies()) {
+		if (typeof endpoint === 'function' || runtimeReEncodesResponseBodies()) {
 			return fragmentResponse;
 		}
 		return dropStaleEncodingHeaders(fragmentResponse);
