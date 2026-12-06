@@ -41,7 +41,7 @@ Tests, from `packages/web-fragments`:
 
 ```sh
 pnpm test:unit             # vitest, src/**/*.spec.ts
-pnpm test:gateway          # gateway integration tests (CI runs these on Node 20 on purpose)
+pnpm test:gateway          # gateway integration tests (CI runs unit and gateway tests on Node 22, the oldest LTS, and on the newest stable Node)
 pnpm -C test/playground install-browsers   # once
 pnpm test:playground       # Playwright, all browsers, PIERCING=true then PIERCING=false
 ```
@@ -67,7 +67,7 @@ CI: `pull-request.yml` runs build, prettier and types on every PR (check `checks
 ## Commits, changesets and pull requests
 
 - Commit messages follow [CONTRIBUTING.md](./CONTRIBUTING.md#commit-message-guidelines): `<type>(<scope>): <summary>`, summary in present tense, lowercase, no period. Types: `build`, `ci`, `style`, `dev`, `docs`, `feat`, `fix`, `perf`, `refactor`, `test`. Common scopes: `reframed`, `gateway`, `elements`, `playground`, `docs`.
-- A user-visible change to `packages/web-fragments` needs a changeset: `pnpm changeset`, pick `web-fragments` and a semver bump (0.x: `patch` for fixes, `minor` for features or breaking changes). Write the changeset as a release note for users, in terms of the public entry points they import (`web-fragments` elements, `web-fragments/gateway`, `web-fragments/gateway/node`). reframed is internal, so describe a reframed change as a change to the elements entry point (for example `fix(elements): ...`), even though its commit uses the `reframed` scope. CI-, test- and docs-only changes don't need one.
+- A user-visible change to `packages/web-fragments` needs a changeset: `pnpm changeset`, pick `web-fragments` and a semver bump (0.x: `patch` for fixes, `minor` for features or breaking changes). Write the changeset as a release note for users, in terms of the public entry points they import (`web-fragments` elements, `web-fragments/gateway`, `web-fragments/gateway/node`). reframed is internal, so describe a reframed change as a change to the elements entry point (for example `fix(elements): ...`), even though its commit uses the `reframed` scope. CI-, test- and docs-only changes don't need one, with one exception: a change to the environments the package supports (Node.js or other runtime versions, browsers, frameworks, and so on) always needs a changeset, even when only CI, tests or docs change, so users learn about it from the release notes.
 - Release is automated: changesets opens a "Version Packages" PR on `main`; merging it publishes to npm.
 - Keep history clean. Before a PR merges, squash away intermediate attempts, fixups and reverts so the PR lands as the final change only. The final commit message and PR description describe the final state, plus a brief note of approaches that were tried and failed, and why.
 - Fill in the PR template (`.github/PULL_REQUEST_TEMPLATE.md`).
