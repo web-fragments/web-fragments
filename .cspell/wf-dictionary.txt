@@ -44,3 +44,4 @@ rnguyen
 subrequest
 subresource
 unregister
+SAMEORIGIN

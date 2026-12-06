@@ -1,0 +1,15 @@
+{
+	"name": "web-fragments",
+	"description": "Claude Code plugins for building apps with Web Fragments",
+	"owner": {
+		"name": "Web Fragments",
+		"url": "https://web-fragments.dev"
+	},
+	"plugins": [
+		{
+			"name": "web-fragments",
+			"source": "./ai-plugins/web-fragments-claude",
+			"description": "Skills for scaffolding, configuring, debugging, and tuning Web Fragments apps"
+		}
+	]
+}
