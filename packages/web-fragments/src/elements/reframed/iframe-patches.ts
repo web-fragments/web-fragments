@@ -780,10 +780,24 @@ export function initializeIFrameContext(
 			// and now let's register the shadow listener onto the main window
 			const mainProxyListenerTarget = reframedTargetToMainTarget(reframedListenerTarget);
 
-			// coalesce any provided signal with the one from our abort controller so that we can remove this listener when the fragment is destroyed
-			const mainProxyListenerAbortSignal = AbortSignal.any(
-				[fragmentAbortController.signal, options?.signal].filter((signal) => signal != null),
-			);
+			// Remove this listener when the fragment is destroyed, or when the app aborts the signal it passed in.
+			// We don't use AbortSignal.any() to combine the two signals: WebKit garbage-collects the combined signal
+			// while the listener is still registered, after which aborting either signal no longer removes the listener.
+			let mainProxyListenerAbortSignal = fragmentAbortController.signal;
+			const appSignal = (options as AddEventListenerOptions).signal;
+			if (appSignal) {
+				// Abort a per-listener controller from either signal. Its abort listeners are registered on the source
+				// signals, which keeps it alive for as long as the main proxy listener needs it.
+				const listenerAbortController = new AbortController();
+				const abortListener = () => listenerAbortController.abort();
+				const abortListenerOptions = { once: true, signal: listenerAbortController.signal };
+				fragmentAbortController.signal.addEventListener('abort', abortListener, abortListenerOptions);
+				appSignal.addEventListener('abort', abortListener, abortListenerOptions);
+				if (fragmentAbortController.signal.aborted || appSignal.aborted) {
+					listenerAbortController.abort();
+				}
+				mainProxyListenerAbortSignal = listenerAbortController.signal;
+			}
 			const mainProxyListenerOptions = {
 				...options,
 				signal: mainProxyListenerAbortSignal,
