@@ -161,6 +161,7 @@ export function initializeIFrameContext(
 			{ state: iframeWindow.history.state, title: iframeDocument.title, url: iframeWindow.location.href },
 		];
 		let standaloneHistoryCursor = 0;
+		const nativeReplaceState = iframeWindow.history.replaceState.bind(iframeWindow.history);
 
 		// for standalone fragments we should always use replaceState instead of pushState so that we don't create unexpected history entries
 		// in order for back() and forward() to work correctly, we need to implement our own history stack with the behavior similar to window.history
@@ -172,7 +173,17 @@ export function initializeIFrameContext(
 					}
 					standaloneHistoryStack.push({ state, title, url: url ?? null });
 					standaloneHistoryCursor++;
-					iframeWindow.history.replaceState(state, title, url);
+					nativeReplaceState(state, title, url);
+				},
+				writable: true,
+				configurable: true,
+			},
+
+			replaceState: {
+				value: function reframedStandaloneReplaceState(state: any, title: string, url?: string | null) {
+					nativeReplaceState(state, title, url);
+					// keep the current entry in sync so that back() and forward() restore the replaced location
+					standaloneHistoryStack[standaloneHistoryCursor] = { state, title, url: iframeWindow.location.href };
 				},
 				writable: true,
 				configurable: true,
@@ -185,7 +196,7 @@ export function initializeIFrameContext(
 					standaloneHistoryCursor--;
 
 					let { state, title, url } = standaloneHistoryStack[standaloneHistoryCursor];
-					iframeWindow.history.replaceState(state, title, url);
+					nativeReplaceState(state, title, url);
 				},
 				writable: true,
 				configurable: true,
@@ -198,7 +209,7 @@ export function initializeIFrameContext(
 					standaloneHistoryCursor++;
 
 					let { state, title, url } = standaloneHistoryStack[standaloneHistoryCursor];
-					iframeWindow.history.replaceState(state, title, url);
+					nativeReplaceState(state, title, url);
 				},
 				writable: true,
 				configurable: true,

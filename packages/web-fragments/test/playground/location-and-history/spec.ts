@@ -380,6 +380,8 @@ test('patched history methods on unbound fragment should be writable, configurab
 		backConfigurable: Object.getOwnPropertyDescriptor(history, 'back')?.configurable === true,
 		forwardWritable: Object.getOwnPropertyDescriptor(history, 'forward')?.writable === true,
 		forwardConfigurable: Object.getOwnPropertyDescriptor(history, 'forward')?.configurable === true,
+		replaceStateWritable: Object.getOwnPropertyDescriptor(history, 'replaceState')?.writable === true,
+		replaceStateConfigurable: Object.getOwnPropertyDescriptor(history, 'replaceState')?.configurable === true,
 		lengthConfigurable: Object.getOwnPropertyDescriptor(history, 'length')?.configurable === true,
 	}));
 
@@ -389,6 +391,8 @@ test('patched history methods on unbound fragment should be writable, configurab
 	expect(descriptors.backConfigurable).toBe(true);
 	expect(descriptors.forwardWritable).toBe(true);
 	expect(descriptors.forwardConfigurable).toBe(true);
+	expect(descriptors.replaceStateWritable).toBe(true);
+	expect(descriptors.replaceStateConfigurable).toBe(true);
 	expect(descriptors.lengthConfigurable).toBe(true);
 
 	const canMonkeyPatch = await unboundContext.evaluate(() => {

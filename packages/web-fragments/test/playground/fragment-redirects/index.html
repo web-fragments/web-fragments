@@ -1,0 +1,25 @@
+<!doctype html>
+<html>
+	<head>
+		<meta charset="UTF-8" />
+		<title>WF Playground: fragment-redirects</title>
+		<style>
+			web-fragment {
+				border: 1px red dashed;
+			}
+		</style>
+	</head>
+	<body>
+		<h1>WF Playground: fragment-redirects</h1>
+		<p>
+			The fragment endpoint redirects <code>/fragment-redirects/app/redirect-in</code> to
+			<code>/fragment-redirects/app/redirected</code>, which the fragment serves, and
+			<code>/fragment-redirects/app/redirect-out</code> to <code>/fragment-redirects/?out</code>, which only the app
+			shell serves. The tests insert the fragments.
+		</p>
+		<script type="module">
+			import { initializeWebFragments } from 'web-fragments';
+			initializeWebFragments();
+		</script>
+	</body>
+</html>

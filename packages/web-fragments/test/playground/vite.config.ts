@@ -130,6 +130,10 @@ async function getFragmentGatewayMiddleware(getServerUrl: () => string) {
 			case 'fragment-x-frame-options-deny':
 				fragmentConfig.iframeHeaders = { 'X-Frame-Options': 'deny' };
 				break;
+			case 'fragment-redirects':
+				// only the fragment's "app" is a fragment route, so that /fragment-redirects/ is served by the app shell
+				fragmentConfig.routePatterns = ['/fragment-redirects/app/:_*'];
+				break;
 			case 'fragment-csp':
 				fragmentConfig.iframeHeaders = {
 					'Content-Security-Policy': `
@@ -160,6 +164,20 @@ async function getFragmentGatewayMiddleware(getServerUrl: () => string) {
 		// There isn't conclusive way to identify requests from the gateway, but this combo should do for now.
 
 		if (req.headers['x-fragment-mode'] && req.headers['x-forwarded-host']) {
+			// the fragment-redirects fragment responds to these paths with a redirect
+			const redirects: Record<string, string> = {
+				'/fragment-redirects/app/redirect-in': '/fragment-redirects/app/redirected',
+				'/fragment-redirects/app/redirect-out': '/fragment-redirects/?out',
+			};
+			if (req.url && redirects[req.url]) {
+				res.writeHead(302, { Location: redirects[req.url] });
+				res.end();
+				return;
+			}
+			if (req.url === '/fragment-redirects/app/redirected') {
+				req.url = '/fragment-redirects/fragment.html';
+			}
+
 			if (req.url?.endsWith('/')) {
 				req.url = req.url + 'fragment.html';
 			}

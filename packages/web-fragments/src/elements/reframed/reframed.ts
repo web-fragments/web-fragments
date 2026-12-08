@@ -242,8 +242,32 @@ async function reframeWithFetch(
 		);
 	}
 
-	const reframedHtmlStream =
-		reframedHtmlResponse.status === 200
+	// fetch() follows redirects, so a redirect returned by the fragment endpoint is only visible via response.redirected
+	const redirect = reframedHtmlResponse.redirected ? classifyRedirect(reframedHtmlResponse, options.name) : null;
+
+	if (redirect?.leavesFragment && options.bound) {
+		// The redirect points to a page that this fragment doesn't serve (e.g. a login page served by the app shell).
+		// A bound fragment shares its location with the host, so the host needs to navigate to the redirect target,
+		// just like the browser does when a document request is redirected.
+		import.meta.env.DEV &&
+			console.debug('web-fragment redirected outside of the fragment, navigating the host', {
+				source: reframedSrc,
+				target: redirect.url,
+			});
+		// We won't render the response, but we read it to the end instead of cancelling it, because a cancelled request
+		// shows up as a failed request in devtools. The redirect target is usually a small page, such as a login page.
+		await reframedHtmlResponse.arrayBuffer();
+		location.replace(redirect.url);
+		// the host is navigating away, so this fragment will never be ready
+		return new Promise(() => {});
+	}
+
+	const reframedHtmlStream = redirect?.leavesFragment
+		? stringToStream(
+				`error fetching ${reframedSrc}: the fragment endpoint redirected to ${redirect.url}, ` +
+					`which is not served by fragment "${options.name}"`,
+			)
+		: reframedHtmlResponse.status === 200
 			? reframedHtmlResponse.body!
 			: stringToStream(
 					`error fetching ${reframedSrc} (HTTP Status = ${
@@ -253,7 +277,15 @@ async function reframeWithFetch(
 
 	const { promise, resolve } = Promise.withResolvers<void>();
 
-	iframeReady.then(() => {
+	iframeReady.then((iframe) => {
+		if (redirect && !redirect.leavesFragment) {
+			// Like a browser that follows a redirect, replace the fragment's location with the redirect target,
+			// without adding a history entry. We do it via the fragment's own (patched) history so that a bound fragment
+			// updates the host's location too, and an unbound fragment updates only its own location.
+			const fragmentHistory = iframe.contentWindow!.history;
+			fragmentHistory.replaceState(fragmentHistory.state, '', redirect.url);
+		}
+
 		reframedHtmlStream
 			.pipeThrough(new TextDecoderStream())
 			.pipeTo(createWritableDOMStream(options.wfDocumentElement))
@@ -291,6 +323,27 @@ function createWritableDOMStream(target: HTMLElement): WritableStream<string> {
 	} finally {
 		Reflect.deleteProperty(target, 'ownerDocument');
 	}
+}
+
+/**
+ * Determines where a redirected fragment response ended up.
+ *
+ * The gateway tags every response with the `x-web-fragment-id` header, which tells us whether the redirect target is
+ * still served by this fragment, or by the app shell or another fragment. A cross-origin target can't be the fragment's
+ * location either.
+ */
+function classifyRedirect(response: Response, fragmentId: string): { url: string; leavesFragment: boolean } {
+	const url = response.url;
+	const servedBy = response.headers.get('x-web-fragment-id');
+	const leavesFragment =
+		new URL(url).origin !== location.origin ||
+		(servedBy !== null &&
+			!servedBy
+				.split(',')
+				.map((id) => id.trim())
+				.includes(fragmentId));
+
+	return { url, leavesFragment };
 }
 
 /**
