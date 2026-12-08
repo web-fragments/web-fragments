@@ -186,8 +186,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.playground == 'true'
     timeout-minutes: 60
-    # Pinned to ubuntu-24.04: Playwright 1.54.2 can't install browsers on newer Ubuntu.
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     strategy:
       # Let both modes finish so one failure doesn't hide the other.
       fail-fast: false
