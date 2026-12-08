@@ -18,6 +18,11 @@ const runtimeReEncodesResponseBodies = () => globalThis.navigator?.userAgent ===
 // body comes back still encoded. workerd itself narrows outgoing requests to "br, gzip" in the same way.
 const FETCH_DECODED_CODINGS = ['gzip', 'x-gzip', 'deflate', 'br'];
 
+// Content codings the gateway decodes itself, mapped to their DecompressionStream format. Each has a signature, so
+// an encoded body can be told apart from a decoded one that still carries the headers of the encoded payload. br has
+// no signature, so fetchFragment() doesn't ask a fetcher for it when the gateway may have to rewrite the html.
+const SELF_DECODED_CODINGS: Record<string, CompressionFormat> = { gzip: 'gzip', 'x-gzip': 'gzip', deflate: 'deflate' };
+
 /**
  * Creates middleware for handling web-based fragment rendering.
  * @param {FragmentGateway} gateway - The fragment gateway instance.
@@ -109,8 +114,11 @@ export function getWebMiddleware(
 					if (response.ok) return response;
 					throw response;
 				})
-				.catch(handleFetchErrors)
-				.then(decodeEncodedFragmentBody)
+				.then(decodeFragmentHtmlToPierce)
+				.catch(async function handleFetchErrorsAndDecode(error: Response | Error) {
+					// an onSsrFetchError response is built by the app, so it may be encoded too
+					return decodeFragmentHtmlToPierce(await handleFetchErrors(error));
+				})
 				.then(stripDoctype)
 				.then(prefixHtmlHeadBody)
 				.then(neutralizeScriptAndLinkTags)
@@ -147,11 +155,29 @@ export function getWebMiddleware(
 		 * Simply pass through the fragment response but append the vary header to prevent BFCache issues.
 		 */
 		if (requestSecFetchDest === 'empty') {
-			const fragmentSoftNavResponse = new Response(fragmentResponse.body, fragmentResponse);
+			let softNavResponse = fragmentResponse;
+			let rewriteHtml = true;
+
+			if (
+				!runtimeReEncodesResponseBodies() &&
+				fragmentResponse.headers.get('content-type')?.toLowerCase().startsWith('text/html')
+			) {
+				// prefixHtmlHeadBody() can't rewrite encoded bytes, and rewriting them would corrupt them. Html that the
+				// gateway can't decode goes to the client untouched, so that the client can still decode it.
+				const result = await decodeFragmentBody(fragmentResponse);
+				if ('response' in result) {
+					softNavResponse = result.response;
+				} else {
+					softNavResponse = result.undecoded;
+					rewriteHtml = false;
+				}
+			}
+
+			const fragmentSoftNavResponse = new Response(softNavResponse.body, softNavResponse);
 			fragmentSoftNavResponse.headers.append('vary', 'sec-fetch-dest');
 			fragmentSoftNavResponse.headers.append('x-web-fragment-id', matchedFragment.fragmentId);
 
-			return prefixHtmlHeadBody(fragmentSoftNavResponse);
+			return rewriteHtml ? prefixHtmlHeadBody(fragmentSoftNavResponse) : fragmentSoftNavResponse;
 		}
 
 		/**
@@ -182,6 +208,19 @@ export function getWebMiddleware(
 		}
 
 		return fragmentAssetResponse;
+
+		/**
+		 * Decodes a fragment response (or an onSsrFetchError response) that is still encoded before piercing it.
+		 * The html transforms rewrite text, so they would rewrite the compressed bytes and produce garbage.
+		 * A response that can't be decoded throws, so that the fragment fetch error is served instead.
+		 */
+		async function decodeFragmentHtmlToPierce(response: Response): Promise<Response> {
+			// on workerd a response body is always the decoded representation
+			if (runtimeReEncodesResponseBodies()) return response;
+			const result = await decodeFragmentBody(response);
+			if ('response' in result) return result.response;
+			throw new Error(`Can't pierce the fragment response: ${result.error}`);
+		}
 
 		async function handleFetchErrors(fragmentResponseOrError: Response | Error) {
 			const { endpoint, onSsrFetchError = defaultOnSsrFetchError } = matchedFragment!;
@@ -300,9 +339,11 @@ export function getWebMiddleware(
 			fragmentReq.headers.set('Accept-Encoding', 'gzip, deflate, br');
 		}
 
-		if (typeof endpoint === 'function' && fetchingToPierce && !runtimeReEncodesResponseBodies()) {
-			// A fetcher may return a body that is still encoded, which the gateway must decode before piercing it
-			// (see decodeEncodedFragmentBody). Only ask for codings that it can decode.
+		// the gateway rewrites the html of pierced fragments and of soft navigations
+		const mayRewriteHtml = fetchingToPierce || originalRequest.headers.get('sec-fetch-dest') === 'empty';
+		if (typeof endpoint === 'function' && mayRewriteHtml && !runtimeReEncodesResponseBodies()) {
+			// A fetcher may return a body that is still encoded, which the gateway must decode before rewriting its
+			// html (see decodeFragmentBody). Only ask for codings that it can decode.
 			fragmentReq.headers.set('Accept-Encoding', 'gzip, deflate');
 		}
 
@@ -441,17 +482,21 @@ export function getWebMiddleware(
  * @see https://github.com/web-fragments/web-fragments/issues/293
  */
 function dropStaleEncodingHeaders(response: Response): Response {
-	const codings = (response.headers.get('content-encoding') ?? '')
-		.toLowerCase()
-		.split(',')
-		.map((coding) => coding.trim())
-		.filter((coding) => coding && coding !== 'identity');
+	const codings = getContentCodings(response);
 	// fetch() passes a body with a coding it doesn't know through still encoded, and then the headers are right
 	if (!codings.length || !codings.every((coding) => FETCH_DECODED_CODINGS.includes(coding))) {
 		return response;
 	}
 
-	const decodedResponse = new Response(response.body, response);
+	return withDecodedBody(response, response.body);
+}
+
+/**
+ * Builds a response for a decoded body: drops the headers that described the encoded payload, and weakens a
+ * strong ETag, as proxies do when they decode a response.
+ */
+function withDecodedBody(response: Response, body: BodyInit | null): Response {
+	const decodedResponse = new Response(body, response);
 	decodedResponse.headers.delete('content-encoding');
 	decodedResponse.headers.delete('content-length');
 	const etag = decodedResponse.headers.get('etag');
@@ -461,26 +506,25 @@ function dropStaleEncodingHeaders(response: Response): Response {
 	return decodedResponse;
 }
 
-/**
- * A fetcher endpoint may return a body that is still encoded (e.g. an app with compression middleware).
- * The HTML transforms used for piercing rewrite text, so they would rewrite the compressed bytes and
- * produce garbage. Decode such a body first and drop the headers that described the encoded payload.
- *
- * A fetcher that wraps `fetch()` returns a decoded body that still carries the encoded payload's headers,
- * and the headers alone can't tell the two apart. So the body is only decoded when it starts with the
- * signature of its declared coding: the gzip magic number, or a valid zlib header for `deflate`. Text never
- * starts with those bytes. `br` has no signature, so it is left as is; fetchFragment() doesn't ask a fetcher
- * for it when piercing.
- *
- * @see https://github.com/web-fragments/web-fragments/issues/322
- */
-async function decodeEncodedFragmentBody(response: Response): Promise<Response> {
-	const coding = (response.headers.get('content-encoding') ?? '').trim().toLowerCase();
-	const format = coding === 'gzip' || coding === 'x-gzip' ? 'gzip' : coding === 'deflate' ? 'deflate' : null;
-	if (!format || !response.body) return response;
+/** The content codings of a response, in the order they were applied. */
+function getContentCodings(response: Response): string[] {
+	return (response.headers.get('content-encoding') ?? '')
+		.toLowerCase()
+		.split(',')
+		.map((coding) => coding.trim())
+		.filter((coding) => coding && coding !== 'identity');
+}
 
-	// read the first two bytes to look for the signature, then hand back every byte that was read
-	const reader = response.body.getReader();
+/** True if the body starts with the signature of the format: the gzip magic number, or a zlib header. */
+function hasSignature(format: CompressionFormat, [first = 0, second = 0]: Uint8Array): boolean {
+	return format === 'gzip' ? first === 0x1f && second === 0x8b : first === 0x78 && ((first << 8) | second) % 31 === 0;
+}
+
+/**
+ * Reads the first two bytes of a stream, and returns them together with a stream of all of its bytes.
+ */
+async function peekSignature(stream: ReadableStream<Uint8Array>) {
+	const reader = stream.getReader();
 	const head: Uint8Array[] = [];
 	let headLength = 0;
 	let done = false;
@@ -492,9 +536,6 @@ async function decodeEncodedFragmentBody(response: Response): Promise<Response> 
 			headLength += chunk.value.length;
 		}
 	}
-	const [first = 0, second = 0] = head.length ? new Uint8Array(await new Blob(head).arrayBuffer()) : [];
-	const isEncoded =
-		format === 'gzip' ? first === 0x1f && second === 0x8b : first === 0x78 && ((first << 8) | second) % 31 === 0;
 
 	const body = new ReadableStream<Uint8Array>({
 		start(controller) {
@@ -511,16 +552,76 @@ async function decodeEncodedFragmentBody(response: Response): Promise<Response> 
 		},
 	});
 
-	if (!isEncoded) return new Response(body, response);
+	return { signature: new Uint8Array(await new Blob(head).arrayBuffer()), body };
+}
 
-	const decodedResponse = new Response(body.pipeThrough(new DecompressionStream(format)), response);
-	decodedResponse.headers.delete('content-encoding');
-	decodedResponse.headers.delete('content-length');
-	const etag = decodedResponse.headers.get('etag');
-	if (etag && !etag.startsWith('W/')) {
-		decodedResponse.headers.set('etag', `W/${etag}`);
+// Node.js reports zlib failures as a TypeError with an empty message and the reason in `cause`
+const describeError = (error: unknown): string => {
+	const { message, cause } = (error ?? {}) as { message?: string; cause?: { message?: string } };
+	return message || cause?.message || String(error);
+};
+
+type DecodeResult = { response: Response } | { error: string; undecoded: Response };
+
+/**
+ * A fetcher endpoint may return a body that is still encoded (e.g. an app with compression middleware), and an
+ * onSsrFetchError response, which the app builds, may be encoded too. The gateway's html transforms rewrite text,
+ * so the gateway decodes such a body first and drops the headers that described the encoded payload.
+ *
+ * A fetcher that wraps `fetch()` returns a decoded body that still carries the encoded payload's headers, and the
+ * headers alone can't tell the two apart. So the body is only decoded when it starts with the signature of its
+ * outermost coding (see hasSignature()); text never starts with those bytes. Otherwise the body is already decoded,
+ * and only the stale headers are dropped. Stacked codings (e.g. `gzip, deflate`) are undone in reverse order.
+ *
+ * An encoded body is decoded completely before this returns, so that a malformed body is a reason the caller can
+ * handle (the fragment fetch error when piercing), rather than a stream error halfway through a response that is
+ * already being sent. This buffers the html, which only affects encoded responses.
+ *
+ * Not called on workerd, where a response body is always the decoded representation.
+ *
+ * @returns the decoded response, or the reason it couldn't be decoded together with an untouched copy of the
+ * response (its body still encoded) that can be passed on instead
+ * @see https://github.com/web-fragments/web-fragments/issues/322
+ */
+async function decodeFragmentBody(response: Response): Promise<DecodeResult> {
+	const codings = getContentCodings(response);
+	if (!codings.length || !response.body) return { response };
+
+	const formats = codings.map((coding) => SELF_DECODED_CODINGS[coding]);
+	if (!formats.every(Boolean)) {
+		return { error: `the gateway can't decode content-encoding "${codings.join(', ')}"`, undecoded: response };
 	}
-	return decodedResponse;
+
+	let peeked;
+	try {
+		peeked = await peekSignature(response.body);
+	} catch (error) {
+		const failedBody = new ReadableStream({ start: (controller) => controller.error(error) });
+		return {
+			error: `couldn't read the response body: ${describeError(error)}`,
+			undecoded: new Response(failedBody, response),
+		};
+	}
+
+	if (!hasSignature(formats.at(-1)!, peeked.signature)) return { response: withDecodedBody(response, peeked.body) };
+
+	// keep an untouched copy of the encoded body to pass on if decoding fails
+	const [encodedBody, untouchedBody] = peeked.body.tee();
+	try {
+		const decodedBody = formats
+			.reverse()
+			.reduce<
+				ReadableStream<Uint8Array>
+			>((stream, format) => stream.pipeThrough(new DecompressionStream(format)), encodedBody);
+		const decodedBytes = await new Response(decodedBody).arrayBuffer();
+		await untouchedBody.cancel();
+		return { response: withDecodedBody(response, decodedBytes) };
+	} catch (error) {
+		return {
+			error: `couldn't decode content-encoding "${codings.join(', ')}": ${describeError(error)}`,
+			undecoded: new Response(untouchedBody, response),
+		};
+	}
 }
 
 /**
