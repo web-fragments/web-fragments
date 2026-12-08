@@ -1346,10 +1346,15 @@ for (const environment of environments) {
 			});
 
 			it(`should keep the headers of a response in a coding that fetch() passes through still encoded`, async () => {
+				const zstdBody = zlib.zstdCompressSync('globalThis.zstd = true;'.repeat(100));
 				mockFragmentFooResponse(
 					'/_fragment/foo/zstd.js',
-					new Response('still zstd-encoded bytes', {
-						headers: { 'content-type': 'text/javascript', 'content-encoding': 'zstd', 'content-length': '24' },
+					new Response(zstdBody, {
+						headers: {
+							'content-type': 'text/javascript',
+							'content-encoding': 'zstd',
+							'content-length': String(zstdBody.length),
+						},
 					}),
 				);
 
@@ -1359,7 +1364,61 @@ for (const environment of environments) {
 
 				expect(jsResponse.status).toBe(200);
 				expect(jsResponse.headers.get('content-encoding')).toBe('zstd');
-				expect(jsResponse.headers.get('content-length')).toBe('24');
+				expect(jsResponse.headers.get('content-length')).toBe(String(zstdBody.length));
+			});
+
+			it(`should keep the headers of a zstd response that starts with a skippable frame`, async () => {
+				// a skippable frame (magic number 0x184D2A5?, little-endian) with a 4-byte payload, then a regular frame
+				const skippableFrame = Buffer.from([0x5e, 0x2a, 0x4d, 0x18, 0x04, 0x00, 0x00, 0x00, 0x01, 0x02, 0x03, 0x04]);
+				const zstdBody = Buffer.concat([skippableFrame, zlib.zstdCompressSync('globalThis.zstd = true;'.repeat(100))]);
+				mockFragmentFooResponse(
+					'/_fragment/foo/skippable-zstd.js',
+					new Response(zstdBody, {
+						headers: {
+							'content-type': 'text/javascript',
+							'content-encoding': 'zstd',
+							'content-length': String(zstdBody.length),
+						},
+					}),
+				);
+
+				const jsResponse = await testRequest(
+					new Request('http://localhost/_fragment/foo/skippable-zstd.js', { headers: { 'sec-fetch-dest': 'script' } }),
+				);
+
+				expect(jsResponse.status).toBe(200);
+				expect(jsResponse.headers.get('content-encoding')).toBe('zstd');
+				expect(jsResponse.headers.get('content-length')).toBe(String(zstdBody.length));
+				// the web middleware hands back the raw Response; an HTTP client decodes zstd itself from undici 7 (Node.js 24) on
+				if (environment === 'web') {
+					expect(Buffer.from(await jsResponse.arrayBuffer()).equals(zstdBody)).toBe(true);
+				}
+			});
+
+			it(`should drop the headers of a zstd response that fetch() already decoded`, async () => {
+				// undici in Node.js 24 decodes zstd even when the endpoint sent it without being asked to
+				const script = 'globalThis.zstd = true;'.repeat(100);
+				mockFragmentFooResponse(
+					'/_fragment/foo/decoded-zstd.js',
+					new Response(script, {
+						headers: {
+							'content-type': 'text/javascript',
+							'content-encoding': 'zstd',
+							'content-length': '40',
+							etag: '"abc"',
+						},
+					}),
+				);
+
+				const jsResponse = await testRequest(
+					new Request('http://localhost/_fragment/foo/decoded-zstd.js', { headers: { 'sec-fetch-dest': 'script' } }),
+				);
+
+				expect(jsResponse.status).toBe(200);
+				expect(jsResponse.headers.get('content-encoding')).toBeNull();
+				expect(jsResponse.headers.get('content-length')).toBeNull();
+				expect(jsResponse.headers.get('etag')).toBe('W/"abc"');
+				expect(await jsResponse.text()).toBe(script);
 			});
 
 			if (environment === 'web') {
