@@ -97,19 +97,23 @@ export class WebFragmentHost extends HTMLElement {
 		// Preserve the existing stylesheets to avoid a FOUC when reinserting this element into the DOM
 		const cleanupStyleSheetsAfterPortaling = this.#preserveStylesheets();
 
+		// The fragment's scripts have already been executed in the iframe by reframed, but the original script elements
+		// in the shadow root got their original type back and were never run by the main window, so the browser would
+		// run them in the main window if they were inserted again.
+		// Make them inert while moving <web-fragment-host> into <web-fragment>: replaceChildren() re-inserts them,
+		// and Firefox (144+) runs such scripts even when they are moved with moveBefore().
+		this.#neutralizeScriptTags();
+
 		// @ts-expect-error moveBefore is not baselined yet
 		if (targetShadowRoot.moveBefore) {
 			this.isPortaling = true;
 			// @ts-expect-error moveBefore is not baselined yet
 			targetShadowRoot.moveBefore(this, null);
 			cleanupStyleSheetsAfterPortaling();
+			this.#restoreScriptTags();
 			this.removeAttribute('data-piercing');
 			return;
 		}
-
-		// Any script tags injected into the <web-fragment-host> via reframe have already been made inert through writeable-dom.
-		// We need to do the same when we move <web-fragment-host> into <web-fragment> to avoid re-executing scripts.
-		this.#neutralizeScriptTags();
 
 		const activeElement = this.shadowRoot?.activeElement;
 		const selectionRange = this.#getSelectionRange();
