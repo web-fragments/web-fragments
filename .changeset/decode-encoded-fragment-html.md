@@ -14,5 +14,3 @@ the pierced fragment was garbage. It now decodes such a body first, using `Decom
   valid zlib header for `deflate`). A fetcher that wraps `fetch()` returns a decoded body that still carries
   `Content-Encoding`, and that body is left as is.
 - A `br` body (and a raw `deflate` body without a zlib header) is not decoded.
-- Soft navigation responses are unchanged: the compressed bytes are still passed through together with their
-  `Content-Encoding`.

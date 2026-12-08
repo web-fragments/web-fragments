@@ -13,6 +13,30 @@ import streamWeb from 'node:stream/web';
 
 const ENCODED_FETCHER_HTML = 'fragment '.repeat(300);
 const ENCODED_FETCHER_BODY = `globalThis.encoded = '${'z'.repeat(1000)}';`;
+const ENCODED_HTML =
+	'<html><head><title>encoded</title><script src="/encoded-html/app.js"></script></head><body><p>encoded fragment</p></body></html>';
+const ENCODED_JSON = '{"encoded":true}';
+// binary bytes in a coding nobody decodes, containing tags the html rewriter would rewrite if it ran over them
+const UNDECODABLE_BYTES = new Uint8Array([0x00, 0xff, ...new TextEncoder().encode('<body>opaque</body>'), 0x01, 0xfe]);
+// starts like gzip (magic bytes) but isn't valid gzip
+const MALFORMED_GZIP_BYTES = new Uint8Array([0x1f, 0x8b, 0x08, 0x00, 0x01, 0x02, 0x03, 0x04]);
+const ENCODED_FALLBACK_HTML = '<p>encoded fallback</p>';
+// what a fetcher that wraps fetch() returns: a body that fetch() already decoded, with the encoded payload's headers
+const STALE_HEADERS_HTML =
+	'<html><head><script src="/encoded-html/app.js"></script></head><body><p>stale headers</p></body></html>';
+
+async function encode(content: string | Uint8Array, coding: string): Promise<Uint8Array> {
+	if (coding === 'br') return zlib.brotliCompressSync(content);
+	const stream = new Blob([content]).stream().pipeThrough(new CompressionStream(coding as CompressionFormat));
+	return new Uint8Array(await new Response(stream).arrayBuffer());
+}
+
+/** Applies stacked codings in the order they're listed, like a server would for `content-encoding: a, b`. */
+async function encodeStacked(text: string, codings: string[]): Promise<Uint8Array> {
+	let content: string | Uint8Array = text;
+	for (const coding of codings) content = await encode(content, coding);
+	return content as Uint8Array;
+}
 
 // The other tests interpolate the constants, so pin their exact content here once.
 describe('default styles', () => {
@@ -950,6 +974,167 @@ for (const environment of environments) {
 			});
 		});
 
+		// https://github.com/web-fragments/web-fragments/issues/322
+		describe(`fragment responses with an encoded html body`, () => {
+			const decodedCodings = ['gzip', 'deflate', 'gzip,deflate'];
+
+			const pierce = (path: string) => {
+				mockShellAppResponse(
+					new Response('<html><body>legacy host content</body></html>', { headers: { 'content-type': 'text/html' } }),
+				);
+				return testRequest(new Request(`http://localhost${path}`, { headers: { 'sec-fetch-dest': 'document' } }));
+			};
+			const softNavigate = (path: string) =>
+				testRequest(new Request(`http://localhost${path}`, { headers: { 'sec-fetch-dest': 'empty' } }));
+
+			for (const coding of decodedCodings) {
+				it(`should decode ${coding} html before prefixing it for a soft navigation`, async () => {
+					const response = await softNavigate(`/encoded-html/${coding}`);
+
+					expect(response.status).toBe(200);
+					expect(response.headers.get('content-encoding')).toBeNull();
+					expect(response.headers.get('etag')).toBe('W/"encoded-bytes"');
+					const html = await response.text();
+					expect(html).toContain('<wf-head><title>encoded</title>');
+					expect(html).toContain('<wf-body><p>encoded fragment</p></wf-body>');
+				});
+
+				it(`should decode ${coding} html before piercing it`, async () => {
+					const response = await pierce(`/encoded-html/${coding}`);
+
+					expect(response.status).toBe(200);
+					const html = await response.text();
+					expect(html).toContain('<wf-body><p>encoded fragment</p></wf-body>');
+					// neutralizeScriptAndLinkTags could see the script, so it's inert
+					expect(html).toContain('type="inert"');
+					expect(html).not.toContain('<script src="/encoded-html/app.js"></script>');
+				});
+			}
+
+			it(`should only ask a fetcher for codings it can decode for a soft navigation`, async () => {
+				const response = await testRequest(
+					new Request('http://localhost/negotiated-page/x', {
+						headers: { 'sec-fetch-dest': 'empty', 'accept-encoding': 'gzip, deflate, br, zstd' },
+					}),
+				);
+
+				expect(response.status).toBe(200);
+				expect(response.headers.get('content-encoding')).toBeNull();
+				expect(await response.text()).toBe('<p>' + ENCODED_FETCHER_HTML + '</p>');
+			});
+
+			it(`should pierce html that a fetcher already decoded but still labels encoded`, async () => {
+				const response = await pierce('/encoded-html/stale');
+
+				expect(response.status).toBe(200);
+				const html = await response.text();
+				expect(html).toContain('<wf-body><p>stale headers</p></wf-body>');
+				expect(html).toContain('type="inert"');
+			});
+
+			it(`should drop stale encoding headers from soft navigation html that a fetcher already decoded`, async () => {
+				const response = await softNavigate('/encoded-html/stale');
+
+				expect(response.status).toBe(200);
+				expect(response.headers.get('content-encoding')).toBeNull();
+				expect(response.headers.get('content-length')).toBeNull();
+				expect(response.headers.get('etag')).toBe('W/"encoded-bytes"');
+				expect(await response.text()).toContain('<wf-body><p>stale headers</p></wf-body>');
+			});
+
+			for (const coding of ['x-unknown', 'br']) {
+				it(`should serve the fragment fetch error when piercing ${coding} html, which it can't decode`, async () => {
+					const html = await (await pierce(`/encoded-html/${coding}`)).text();
+
+					expect(html).toContain('Failed to fetch fragment!');
+					expect(html).toContain(`the gateway can't decode content-encoding "${coding}"`);
+					expect(html).not.toContain('opaque');
+					expect(html).not.toContain('encoded fragment');
+				});
+			}
+
+			it(`should serve the fragment fetch error when piercing malformed encoded html`, async () => {
+				const response = await pierce('/encoded-html/malformed');
+
+				expect(response.status).toBe(200);
+				const html = await response.text();
+				expect(html).toContain('Failed to fetch fragment!');
+				expect(html).toContain(`couldn't decode content-encoding "gzip": `);
+			});
+
+			it(`should decode an encoded onSsrFetchError response before piercing it`, async () => {
+				const response = await pierce('/encoded-fallback/x');
+
+				expect(response.status).toBe(200);
+				const html = await response.text();
+				expect(html).toContain(`<wf-document>${ENCODED_FALLBACK_HTML}</wf-document>`);
+			});
+
+			it(`should pass br soft navigation html through untouched`, async () => {
+				const response = await softNavigate('/encoded-html/br');
+
+				expect(response.status).toBe(200);
+				expect(response.headers.get('content-encoding')).toBe('br');
+				// the web middleware hands back the raw Response; an HTTP client decodes the body itself
+				const body =
+					environment === 'web'
+						? zlib.brotliDecompressSync(await response.arrayBuffer()).toString()
+						: await response.text();
+				expect(body).toBe(ENCODED_HTML);
+			});
+
+			it(`should pass soft navigation html in a coding it can't decode through untouched`, async () => {
+				const response = await softNavigate('/encoded-html/x-unknown');
+
+				expect(response.status).toBe(200);
+				expect(response.headers.get('content-encoding')).toBe('x-unknown');
+				// the html rewriter didn't run over the encoded bytes
+				expect(new Uint8Array(await response.arrayBuffer())).toEqual(UNDECODABLE_BYTES);
+			});
+
+			it(`should pass malformed encoded soft navigation html through untouched`, async () => {
+				const response = await softNavigate('/encoded-html/malformed');
+
+				expect(response.status).toBe(200);
+				expect(response.headers.get('content-encoding')).toBe('gzip');
+				// an HTTP client tries (and fails) to decode the bytes itself, so only the web middleware exposes them
+				if (environment === 'web') {
+					expect(new Uint8Array(await response.arrayBuffer())).toEqual(MALFORMED_GZIP_BYTES);
+				} else {
+					await response.arrayBuffer().catch(() => {});
+				}
+
+				// the gateway survived the malformed body and keeps serving requests
+				const nextResponse = await softNavigate('/encoded-html/gzip');
+				expect(await nextResponse.text()).toContain('<wf-body><p>encoded fragment</p></wf-body>');
+			});
+
+			it(`should leave a non-html soft navigation response encoded`, async () => {
+				const response = await softNavigate('/encoded-html/gzip/json');
+
+				expect(response.status).toBe(200);
+				expect(response.headers.get('content-encoding')).toBe('gzip');
+				// the web middleware hands back the raw Response; an HTTP client decodes the body itself
+				const body =
+					environment === 'web'
+						? await new Response(response.body!.pipeThrough(new DecompressionStream('gzip'))).text()
+						: await response.text();
+				expect(body).toBe(ENCODED_JSON);
+			});
+
+			if (environment === 'web') {
+				it(`should not decode on workerd, where response bodies are already decoded`, async () => {
+					vi.stubGlobal('navigator', { userAgent: 'Cloudflare-Workers' });
+					try {
+						const response = await softNavigate('/encoded-html/gzip');
+						expect(response.headers.get('content-encoding')).toBe('gzip');
+					} finally {
+						vi.unstubAllGlobals();
+					}
+				});
+			}
+		});
+
 		describe(`fragment asset requests`, () => {
 			it(`should serve a fragment asset`, async () => {
 				// fetch an image from the fooFragment
@@ -1255,6 +1440,58 @@ for (const environment of environments) {
 					'custom-header-1': 'value-1',
 					'custom-header-2': 'value-2',
 				},
+			});
+
+			fragmentGateway.registerFragment({
+				fragmentId: 'fragmentEncodedDocumentFetcher',
+				piercingClassNames: ['encoded'],
+				routePatterns: ['/encoded-html/:_*'],
+				// like an app with compression middleware: /encoded-html/<codings>[/json] responds with a body in those
+				// codings (comma separated, applied in order)
+				endpoint: async function encodedHtmlFetcher(request: Request) {
+					const [, , codingList, kind] = new URL(request.url).pathname.split('/');
+					const codings = decodeURIComponent(codingList).split(',');
+					const isJson = kind === 'json';
+					if (codingList === 'stale') {
+						return new Response(STALE_HEADERS_HTML, {
+							headers: {
+								'content-type': 'text/html',
+								'content-encoding': 'gzip',
+								'content-length': '7',
+								etag: '"encoded-bytes"',
+							},
+						});
+					}
+					const body =
+						codingList === 'x-unknown'
+							? UNDECODABLE_BYTES
+							: codingList === 'malformed'
+								? MALFORMED_GZIP_BYTES
+								: await encodeStacked(isJson ? ENCODED_JSON : ENCODED_HTML, codings);
+					return new Response(body, {
+						headers: {
+							'content-type': isJson ? 'application/json' : 'text/html',
+							'content-encoding': codingList === 'malformed' ? 'gzip' : codings.join(', '),
+							etag: '"encoded-bytes"',
+						},
+					});
+				} as typeof fetch,
+			});
+
+			fragmentGateway.registerFragment({
+				fragmentId: 'fragmentEncodedFallback',
+				piercingClassNames: ['encoded-fallback'],
+				routePatterns: ['/encoded-fallback/:_*'],
+				endpoint: async function undecodableFetcher() {
+					return new Response(UNDECODABLE_BYTES, {
+						headers: { 'content-type': 'text/html', 'content-encoding': 'x-unknown' },
+					});
+				} as typeof fetch,
+				onSsrFetchError: async () => ({
+					response: new Response(await encode(ENCODED_FALLBACK_HTML, 'gzip'), {
+						headers: { 'content-type': 'text/html', 'content-encoding': 'gzip' },
+					}),
+				}),
 			});
 
 			fragmentGateway.registerFragment({
