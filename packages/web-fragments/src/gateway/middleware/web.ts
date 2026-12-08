@@ -354,7 +354,7 @@ export function getWebMiddleware(
 
 		// Only our own fetch() is known to decode the body. A fetcher endpoint may return a body that is
 		// still encoded (e.g. an app with compression middleware), so its headers must stay as they are.
-		return fetchDecodesBody ? dropStaleEncodingHeaders(fragmentResponse) : fragmentResponse;
+		return fetchDecodesBody ? await dropStaleEncodingHeaders(fragmentResponse) : fragmentResponse;
 
 		// TODO: add timeout handling
 		// return fetch(fragmentReq, { signal: abortController.signal }).finally(
@@ -479,16 +479,29 @@ export function getWebMiddleware(
  * body or try to decode it a second time, so drop them. A strong ETag described the encoded
  * bytes, so weaken it, as proxies do when they decode a response.
  *
+ * A zstd body is the exception: fetch() decodes it on Node.js 24 but not on Node.js 22, so the headers are only
+ * dropped when the body doesn't start with a zstd frame.
+ *
  * @see https://github.com/web-fragments/web-fragments/issues/293
+ * @see https://github.com/web-fragments/web-fragments/issues/320
  */
-function dropStaleEncodingHeaders(response: Response): Response {
+async function dropStaleEncodingHeaders(response: Response): Promise<Response> {
 	const codings = getContentCodings(response);
-	// fetch() passes a body with a coding it doesn't know through still encoded, and then the headers are right
-	if (!codings.length || !codings.every((coding) => FETCH_DECODED_CODINGS.includes(coding))) {
-		return response;
+	if (!codings.length) return response;
+
+	if (codings.every((coding) => FETCH_DECODED_CODINGS.includes(coding))) {
+		return withDecodedBody(response, response.body);
 	}
 
-	return withDecodedBody(response, response.body);
+	// The gateway never asks for zstd, but an endpoint may send it anyway, and undici decodes it from v7 (Node.js 24)
+	// on. Tell the two cases apart by the zstd frame signature, which decoded text never starts with.
+	if (codings.length === 1 && codings[0] === 'zstd' && response.body) {
+		const peeked = await peekSignature(response.body, 4);
+		return isZstdFrame(peeked.signature) ? new Response(peeked.body, response) : withDecodedBody(response, peeked.body);
+	}
+
+	// fetch() passes a body with a coding it doesn't know through still encoded, and then the headers are right
+	return response;
 }
 
 /**
@@ -521,14 +534,24 @@ function hasSignature(format: CompressionFormat, [first = 0, second = 0]: Uint8A
 }
 
 /**
- * Reads the first two bytes of a stream, and returns them together with a stream of all of its bytes.
+ * True if the body starts with a zstd frame: the zstd magic number, or the magic number of a skippable frame
+ * (0x184D2A50 to 0x184D2A5F), both little-endian.
  */
-async function peekSignature(stream: ReadableStream<Uint8Array>) {
+function isZstdFrame([first = 0, second = 0, third = 0, fourth = 0]: Uint8Array): boolean {
+	const isFrame = first === 0x28 && second === 0xb5 && third === 0x2f && fourth === 0xfd;
+	const isSkippableFrame = (first & 0xf0) === 0x50 && second === 0x2a && third === 0x4d && fourth === 0x18;
+	return isFrame || isSkippableFrame;
+}
+
+/**
+ * Reads the first `length` bytes of a stream, and returns them together with a stream of all of its bytes.
+ */
+async function peekSignature(stream: ReadableStream<Uint8Array>, length = 2) {
 	const reader = stream.getReader();
 	const head: Uint8Array[] = [];
 	let headLength = 0;
 	let done = false;
-	while (headLength < 2 && !done) {
+	while (headLength < length && !done) {
 		const chunk = await reader.read();
 		done = chunk.done;
 		if (chunk.value) {
