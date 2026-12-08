@@ -23,8 +23,3 @@ allowBuilds:
   esbuild: true
   sharp: true
   workerd: true
-
-# pnpm holds back versions published in the last 24h (minimumReleaseAge). writable-dom 1.0.7
-# was published 2026-12-07; remove this entry once that is more than a day ago.
-minimumReleaseAgeExclude:
-  - writable-dom@1.0.7
