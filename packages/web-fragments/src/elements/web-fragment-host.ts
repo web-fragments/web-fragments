@@ -2,12 +2,31 @@ import { reframed } from './reframed/reframed';
 import { assert } from './reframed/utils/assert';
 import { WF_DOCUMENT_STYLES } from './default-styles';
 
+/**
+ * Key of the promise that settles once the fragment in a `<web-fragment-host>` finished loading or failed to load.
+ *
+ * `<web-fragment>` uses it to dispatch its `load` and `error` events. It's not exported from the package.
+ */
+export const fragmentLoaded = Symbol('web-fragments:loaded');
+
 export class WebFragmentHost extends HTMLElement {
 	#iframe: HTMLIFrameElement | undefined;
 	#ready: Promise<void> | undefined;
+	#loaded = Promise.withResolvers<void>();
 	#abort: (() => void) | undefined;
 	isInitialized = false;
 	isPortaling = false;
+
+	constructor() {
+		super();
+		// Whoever reads [fragmentLoaded] reports the outcome; a host that is never adopted by a <web-fragment> has no one
+		// to report a failure to, so it must not surface as an unhandled rejection.
+		this.#loaded.promise.catch(() => {});
+	}
+
+	get [fragmentLoaded](): Promise<void> {
+		return this.#loaded.promise;
+	}
 
 	async connectedCallback() {
 		/**
@@ -49,7 +68,7 @@ export class WebFragmentHost extends HTMLElement {
 				}
 			}
 
-			const { iframe, ready, abort } = reframed(fragmentSrc ?? locationSrc, {
+			const { iframe, ready, loaded, abort } = reframed(fragmentSrc ?? locationSrc, {
 				pierced,
 				shadowRoot: reframedShadowRoot,
 				wfDocumentElement: wfDocumentElement,
@@ -65,6 +84,7 @@ export class WebFragmentHost extends HTMLElement {
 			this.#iframe = iframe;
 			this.#ready = ready;
 			this.#abort = abort;
+			loaded.then(this.#loaded.resolve, this.#loaded.reject);
 		}
 	}
 

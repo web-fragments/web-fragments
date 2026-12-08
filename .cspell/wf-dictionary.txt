@@ -49,3 +49,4 @@ esbuild
 workerd
 unlayered
 unstub
+internetdisconnected

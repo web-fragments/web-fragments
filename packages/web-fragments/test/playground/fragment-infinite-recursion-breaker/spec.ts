@@ -10,6 +10,20 @@ test('fragment infinite recursion breaker', async ({ page }) => {
 		lastError = error;
 	});
 
+	// record the error events dispatched by <web-fragment>; they don't bubble, so listen in the capture phase
+	await page.addInitScript(() => {
+		window.fragmentErrors = [];
+		document.addEventListener(
+			'error',
+			(event) => {
+				if ((event.target as Element).localName === 'web-fragment') {
+					window.fragmentErrors.push((event as ErrorEvent).error.message);
+				}
+			},
+			{ capture: true },
+		);
+	});
+
 	await page.goto('/fragment-infinite-recursion-breaker/');
 
 	await step('ensure the test harness app loaded', async () => {
@@ -28,4 +42,14 @@ test('fragment infinite recursion breaker', async ({ page }) => {
 				'Ensure that the Web Fragment gateway contains a fragment registration with "routePatterns" matching path: /fragment-infinite-recursion-breaker/',
 		);
 	});
+
+	await step('<web-fragment> should dispatch an error event with the same error', async () => {
+		await expect.poll(() => page.evaluate(() => window.fragmentErrors)).toEqual([lastError.message]);
+	});
 });
+
+declare global {
+	interface Window {
+		fragmentErrors: string[];
+	}
+}

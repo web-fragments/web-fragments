@@ -1,0 +1,109 @@
+<!doctype html>
+<html>
+	<head>
+		<meta charset="UTF-8" />
+		<title>WF Playground: fragment-load-events</title>
+		<style>
+			.fragment-slot {
+				border: 1px gray dashed;
+				margin: 1em 0;
+				padding: 0 1em;
+			}
+			.fragment-slot .loading,
+			.fragment-slot .error {
+				display: none;
+			}
+			.fragment-slot[aria-busy='true'] .loading {
+				display: block;
+			}
+			.fragment-slot[data-state='error'] .error {
+				display: block;
+			}
+			.fragment-slot[data-state='error'] web-fragment {
+				display: none;
+			}
+		</style>
+	</head>
+	<body>
+		<h1>WF Playground: fragment-load-events</h1>
+
+		<!-- A fragment rendered by the app shell. When piercing is on, the gateway server-renders it. -->
+		<section class="fragment-slot" id="product" aria-label="Product">
+			<p class="loading">Loading product…</p>
+			<div class="error" role="alert">
+				<p>Sorry, the product can't be shown right now. <span class="error-message"></span></p>
+				<button class="retry">Try again</button>
+			</div>
+			<web-fragment fragment-id="fragment-load-events"></web-fragment>
+		</section>
+
+		<!-- An unbound fragment that the app adds at runtime. -->
+		<section class="fragment-slot" id="recommendations" aria-label="Recommendations">
+			<p class="loading">Loading recommendations…</p>
+			<div class="error" role="alert">
+				<p>Sorry, recommendations can't be shown right now. <span class="error-message"></span></p>
+				<button class="retry">Try again</button>
+			</div>
+		</section>
+
+		<script type="module">
+			import { initializeWebFragments } from 'web-fragments';
+			initializeWebFragments();
+
+			// Stand-ins for the app's analytics and error monitoring (for example Sentry).
+			window.fragmentEvents = [];
+			window.reportedErrors = [];
+
+			/**
+			 * Shows a loading indicator until the fragment loads, and an error message with a retry button if it fails.
+			 *
+			 * <web-fragment> dispatches `load` or `error` once, after it's connected, so listen right after inserting it.
+			 */
+			function observeFragment(slot, fragment) {
+				const fragmentId = fragment.getAttribute('fragment-id');
+				slot.dataset.state = 'loading';
+				slot.setAttribute('aria-busy', 'true');
+
+				fragment.addEventListener('load', () => {
+					fragmentEvents.push({ fragmentId, type: 'load' });
+					slot.dataset.state = 'loaded';
+					slot.setAttribute('aria-busy', 'false');
+				});
+
+				fragment.addEventListener('error', (event) => {
+					// event is an ErrorEvent, event.error is the reason
+					fragmentEvents.push({ fragmentId, type: 'error', message: event.error.message });
+					reportedErrors.push(event.error);
+					slot.querySelector('.error-message').textContent = event.error.message;
+					slot.dataset.state = 'error';
+					slot.setAttribute('aria-busy', 'false');
+				});
+
+				slot.querySelector('.retry').onclick = () => {
+					// A failed fragment can't be reloaded in place: replace it with a fresh <web-fragment>.
+					const freshFragment = createFragment(fragmentId, fragment.getAttribute('src'));
+					fragment.replaceWith(freshFragment);
+					observeFragment(slot, freshFragment);
+				};
+			}
+
+			function createFragment(fragmentId, src) {
+				const fragment = document.createElement('web-fragment');
+				fragment.setAttribute('fragment-id', fragmentId);
+				if (src) fragment.setAttribute('src', src);
+				return fragment;
+			}
+
+			const productSlot = document.getElementById('product');
+			observeFragment(productSlot, productSlot.querySelector('web-fragment'));
+
+			const recommendationsSlot = document.getElementById('recommendations');
+			const recommendations = createFragment(
+				'recommendations',
+				'/fragment-load-events/fragment?widget=recommendations',
+			);
+			recommendationsSlot.append(recommendations);
+			observeFragment(recommendationsSlot, recommendations);
+		</script>
+	</body>
+</html>
