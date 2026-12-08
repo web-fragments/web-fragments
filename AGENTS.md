@@ -62,6 +62,7 @@ CI: `pull-request.yml` runs build, prettier and types on every PR (check `checks
 - TypeScript, ES modules. Tabs, single quotes, semicolons, trailing commas, 120 columns (`.editorconfig`, `.prettierrc`).
 - Every feature or bug fix needs a test: a unit spec, a gateway test, or a playground scenario.
 - Public API changes need docs (TSDoc in source, and the docs site where relevant).
+- Follow the precedent of native web and DOM APIs when designing public API. `<web-fragment>` should behave like the closest built-in element, usually `<iframe>`: reuse native names and semantics (for example `load` and `error` events that don't bubble, like on `<iframe>` and `<img>`), and only invent new names or behavior where the platform has no equivalent. A developer who knows the platform should be able to guess how Web Fragments behaves.
 - reframed patches browser globals; check a change in Chromium, Firefox and WebKit, and with piercing on and off.
 
 ## Commits, changesets and pull requests
