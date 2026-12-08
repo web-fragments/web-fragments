@@ -10,7 +10,7 @@ catalog:
   vite: 6.0.7
   vitest: ^3.0.5
   wrangler: 3.109.3
-  '@playwright/test': 1.54.2
+  '@playwright/test': 1.65.2
   '@cloudflare/workers-types': 4.20250224.0
 
 # Fail when a package's `engines` field doesn't match the Node.js or pnpm version in use.

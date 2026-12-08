@@ -55,7 +55,7 @@ To iterate on one playground scenario: `cd test/playground && PIERCING=true pnpm
 - `docs/**`: `pnpm -C docs build`
 - Always: `pnpm types:check`, `pnpm prettier:check`, `pnpm cspell:check`
 
-CI: `pull-request.yml` runs build, prettier and types on every PR (check `checks`). `ci.yml` runs the unit, gateway and playground jobs only when their paths change, and its `ci-passed` job gates them; `checks` and `ci-passed` are the required checks. The playground job is pinned to `ubuntu-24.04`, because Playwright 1.54 can't install browsers on Ubuntu 26.04, and newer Playwright versions expose two open browser bugs (see the commit that added the pin).
+CI: `pull-request.yml` runs build, prettier and types on every PR (check `checks`). `ci.yml` runs the unit, gateway and playground jobs only when their paths change, and its `ci-passed` job gates them; `checks` and `ci-passed` are the required checks. The playground job runs on `ubuntu-latest`; Playwright's browser versions come from the `@playwright/test` version in the `catalog` of `pnpm-workspace.yaml`.
 
 ## Code conventions
 
