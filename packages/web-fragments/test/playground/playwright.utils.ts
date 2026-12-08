@@ -32,6 +32,10 @@ export function failOnBrowserErrors({ page }: { page: Page }) {
 		switch (await getPageTitle()) {
 			case 'WF Playground: fragment-x-frame-options-deny':
 				return;
+			case 'WF Playground: fragment-load-events':
+				// the test aborts requests for this fragment on purpose to simulate network failures
+				if (request.url().endsWith('/fragment-load-events/fragment?widget=recommendations')) return;
+				break;
 		}
 
 		throw new Error(`Network request failed for: ${request.url()}` + `\n    error: ${request.failure()?.errorText})`);

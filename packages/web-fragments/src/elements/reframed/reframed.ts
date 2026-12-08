@@ -22,8 +22,9 @@ type ReframedOptions = {
  *
  * @param reframedSrc source url of the reframed context
  * @param options options to configure the reframed context
- * @returns the iframe, a promise that resolves when the fragment is ready, and a function that removes
- * all listeners the fragment registered on the host window and document
+ * @returns the iframe, a promise that resolves when the fragment is ready, a promise that settles once the fragment
+ * finished loading or failed to load, and a function that removes all listeners the fragment registered on the host
+ * window and document
  */
 export function reframed(
 	reframedSrc: string,
@@ -31,6 +32,7 @@ export function reframed(
 ): {
 	iframe: HTMLIFrameElement;
 	ready: Promise<void>;
+	loaded: Promise<void>;
 	abort: () => void;
 } {
 	initializeMainContext(options.bound);
@@ -73,6 +75,15 @@ export function reframed(
 	 * since this happens after the iframe loads.
 	 */
 	let { promise: iframeReady, resolve: resolveIframeReady } = Promise.withResolvers<HTMLIFrameElement>();
+
+	/**
+	 * Settles once the fragment finished loading (resolves right after the fragment's own window load event)
+	 * or failed to load (rejects with the reason). The host turns this into load and error events.
+	 * Only the first outcome counts: for example a fragment that failed to fetch still goes through its init.
+	 */
+	const { promise: loaded, resolve: resolveLoaded, reject: rejectLoaded } = Promise.withResolvers<void>();
+	// The caller decides whether and how to report the failure, so don't let it surface as an unhandled rejection.
+	loaded.catch(() => {});
 
 	let alreadyLoaded = false;
 	let pendingHardNavigationHref: string | null = null;
@@ -127,7 +138,7 @@ export function reframed(
 			)
 		) {
 			// TODO: make this a warning and only later an error
-			throw new WebFragmentError(
+			const initError = new WebFragmentError(
 				`Reframed IFrame init error!\n` +
 					`IFrame loaded unexpected content for ${iframe.src}!\n` +
 					`Expected document title to be "Web Fragments: reframed" but was "${iframe.contentDocument?.title}"\n` +
@@ -136,6 +147,8 @@ export function reframed(
 						? '\nAdditionally, ensure that the iframe response is not delivered with the "X-Frame-Options" response header set to "deny".'
 						: ''),
 			);
+			rejectLoaded(initError);
+			throw initError;
 		}
 
 		initializeIFrameContext(iframe, reframedShadowRoot, wfDocumentElement, options.bound, fragmentAbortController);
@@ -147,7 +160,7 @@ export function reframed(
 	if (options.pierced) {
 		reframingDone = reframeFromTarget(reframedShadowRoot, iframeReady);
 	} else {
-		reframingDone = reframeWithFetch(reframedSrc, options, iframeReady);
+		reframingDone = reframeWithFetch(reframedSrc, options, iframeReady, rejectLoaded);
 	}
 
 	const ready = reframingDone.then(async () => {
@@ -191,12 +204,16 @@ export function reframed(
 					source: reframedSrc,
 					shadowRoot: reframedShadowRoot,
 				});
+
+			resolveLoaded();
 		});
 	});
+	ready.catch(rejectLoaded);
 
 	return {
 		iframe,
 		ready,
+		loaded,
 		abort: () => fragmentAbortController.abort(),
 	};
 }
@@ -205,10 +222,25 @@ async function reframeWithFetch(
 	reframedSrc: string,
 	options: ReframedOptions,
 	iframeReady: Promise<HTMLIFrameElement>,
+	reportLoadError: (error: WebFragmentError) => void,
 ): Promise<void> {
-	const reframedHtmlResponse = await fetch(reframedSrc, {
-		headers: { accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8', ...options.headers },
-	});
+	let reframedHtmlResponse: Response;
+	try {
+		reframedHtmlResponse = await fetch(reframedSrc, {
+			headers: { accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8', ...options.headers },
+		});
+	} catch (error) {
+		// The fetch rejects on network errors, for example when the device is offline.
+		throw new WebFragmentError(`Failed to fetch fragment from ${reframedSrc}`, { cause: error });
+	}
+
+	if (reframedHtmlResponse.status !== 200) {
+		reportLoadError(
+			new WebFragmentError(
+				`Failed to fetch fragment from ${reframedSrc} (HTTP Status = ${reframedHtmlResponse.status})`,
+			),
+		);
+	}
 
 	const reframedHtmlStream =
 		reframedHtmlResponse.status === 200

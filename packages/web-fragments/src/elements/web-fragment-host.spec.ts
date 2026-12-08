@@ -11,6 +11,7 @@ vi.mock('./reframed/reframed', () => ({
 		return {
 			iframe: { remove: () => order.push('remove') },
 			ready: Promise.resolve(),
+			loaded: new Promise(() => {}),
 			abort: () => order.push('abort'),
 		};
 	},
