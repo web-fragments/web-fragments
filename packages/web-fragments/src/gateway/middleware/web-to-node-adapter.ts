@@ -263,7 +263,18 @@ function nodeToWebResponse(
 		outboundServerResponse.writeHead(response.status, response.statusText);
 
 		if (response.body) {
-			stream.Readable.fromWeb(response.body as streamWeb.ReadableStream<any>).pipe(outboundServerResponse);
+			// pipeline() (unlike .pipe()) handles errors from the body: it destroys the outbound response so the
+			// client sees an aborted response, instead of an unhandled 'error' event that terminates the process.
+			stream.pipeline(
+				stream.Readable.fromWeb(response.body as streamWeb.ReadableStream<any>),
+				outboundServerResponse,
+				(error) => {
+					// a client that disconnects early is routine, anything else is worth knowing about
+					if (error && (error as NodeJS.ErrnoException).code !== 'ERR_STREAM_PREMATURE_CLOSE') {
+						console.error('WF Gateway: response body failed, aborted the response', error);
+					}
+				},
+			);
 		} else {
 			outboundServerResponse.end();
 		}
