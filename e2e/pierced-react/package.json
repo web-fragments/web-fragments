@@ -27,6 +27,6 @@
 		"eslint-plugin-react-refresh": "^0.4.7",
 		"typescript": "catalog:samples",
 		"vite": "catalog:samples",
-		"wrangler": "catalog:"
+		"wrangler": "catalog:samples"
 	}
 }
