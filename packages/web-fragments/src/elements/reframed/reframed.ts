@@ -175,7 +175,14 @@ export function reframed(
 			throw initError;
 		}
 
-		initializeIFrameContext(iframe, reframedShadowRoot, wfDocumentElement, options.bound, fragmentAbortController);
+		initializeIFrameContext(
+			iframe,
+			reframedShadowRoot,
+			wfDocumentElement,
+			options.bound,
+			fragmentAbortController,
+			options.name,
+		);
 		startParsing(iframe.contentDocument!);
 		resolveIframeReady(iframe);
 	});
