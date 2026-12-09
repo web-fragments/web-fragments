@@ -1,0 +1,51 @@
+<!--
+	A stand-in for a third-party iframe, such as the ones Stripe.js inserts to render a payment form.
+	The playground serves this file from a second origin, http://127.0.0.1:<playground port + 1000>, see vite.config.ts.
+
+	Like Stripe's iframes, it first checks that its parent can look it up by name, and refuses to render otherwise.
+	Then it asks its parent to confirm the handshake, and only renders once the parent replied, with a message whose
+	event.source is window.parent.
+-->
+<!doctype html>
+<html>
+	<head>
+		<meta charset="UTF-8" />
+		<title>Third-party payment frame</title>
+	</head>
+	<body>
+		<p id="status">loading</p>
+		<script>
+			const hostOrigin = new URLSearchParams(location.search).get('hostOrigin');
+			const status = document.getElementById('status');
+
+			function send(message) {
+				window.parent.postMessage({ from: 'third-party-frame', name: window.name, ...message }, hostOrigin);
+			}
+
+			let mountedNormally = false;
+			try {
+				// the check from Stripe.js
+				mountedNormally = window.parent.frames[window.name] === window.self;
+			} catch (error) {
+				// browsers throw a SecurityError when the parent has no child frame with this name
+			}
+
+			if (!mountedNormally) {
+				status.textContent = "Element didn't mount normally.";
+				send({ type: 'error', message: status.textContent });
+			} else {
+				window.addEventListener('message', (event) => {
+					if (event.origin !== hostOrigin || event.data?.type !== 'ack') return;
+					// like Stripe's iframes, only accept messages from the parent window
+					if (event.source !== window.parent) {
+						send({ type: 'error', message: 'ignored a message that did not come from window.parent' });
+						return;
+					}
+					status.textContent = 'Card number';
+					send({ type: 'mounted', height: document.documentElement.scrollHeight });
+				});
+				send({ type: 'ready' });
+			}
+		</script>
+	</body>
+</html>
