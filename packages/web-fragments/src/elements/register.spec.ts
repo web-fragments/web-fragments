@@ -60,15 +60,15 @@ describe('initializeWebFragments', () => {
 		expect(warnSpy).not.toHaveBeenCalled();
 	});
 
-	test('warns instead of throwing when another copy of the library registered the elements', () => {
+	test('registers neither element, and warns, when something else defined one of the names', () => {
 		class OtherCopyWebFragment {}
 		registry.define('web-fragment', OtherCopyWebFragment);
 
 		expect(() => initializeWebFragments()).not.toThrow();
 
 		expect(registry.get('web-fragment')).toBe(OtherCopyWebFragment);
-		expect(registry.get('web-fragment-host')).toBe(WebFragmentHost);
+		expect(registry.get('web-fragment-host')).toBeUndefined();
 		expect(warnSpy).toHaveBeenCalledTimes(1);
-		expect(warnSpy.mock.calls[0][0]).toContain('<web-fragment>');
+		expect(warnSpy.mock.calls[0][0]).toContain('<web-fragment> is already defined');
 	});
 });

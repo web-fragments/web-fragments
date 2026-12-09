@@ -8,7 +8,7 @@ updateDate: 2026-12-09
 
 | Error domain       | Probable cause                                                                          | Link                                                                                           |
 | ------------------ | --------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| elements errors    | Custom elements are not registered, or are registered too late or more than once        | <a href="/documentation/elements">Elements registration</a>                                    |
+| elements errors    | Custom elements are not registered, are registered too late, or two copies are loaded   | <a href="/documentation/elements">Elements registration</a>                                    |
 | fragment errors    | Fragment not found. The fragment endpoint is down, or the fragment registration is off. | <a href="/documentation/gateway#requirements-and-conventions">Requirements and conventions</a> |
 | JavaScript context | Scripts from a fragment seem to interfere with the application or other fragments       | <a href="/documentation/reframing">Reframing</a>                                               |
 | browser history    | Navigation within a fragment does or doesn't update the address bar and history         | <a href="/documentation/location-and-history">Shared Location API and History API</a>          |

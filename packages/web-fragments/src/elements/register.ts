@@ -9,20 +9,29 @@ const elements = [
 /**
  * Register the web fragment elements
  *
- * Safe to call more than once: elements this copy of the library already registered are skipped.
+ * Safe to call more than once: elements this copy of the library already registered are skipped. If either element
+ * name is already defined by something else, most likely another copy of web-fragments, this copy registers neither
+ * element and logs a warning, so a `<web-fragment>` is never paired with a `<web-fragment-host>` from another copy.
  */
 export function initializeWebFragments() {
-	for (const [name, constructor] of elements) {
+	const definedElsewhere = elements.filter(([name, constructor]) => {
 		const registered = window.customElements.get(name);
+		return registered && registered !== constructor;
+	});
 
-		if (!registered) {
+	if (definedElsewhere.length) {
+		const names = definedElsewhere.map(([name]) => `<${name}>`).join(' and ');
+		console.warn(
+			`WebFragments: ${names} is already defined by something else, most likely another copy of web-fragments, so ` +
+				`this copy registers neither of its elements and fragments are handled by the existing definitions. ` +
+				`Make sure the application loads a single copy of web-fragments.`,
+		);
+		return;
+	}
+
+	for (const [name, constructor] of elements) {
+		if (!window.customElements.get(name)) {
 			window.customElements.define(name, constructor);
-		} else if (registered !== constructor) {
-			console.warn(
-				`WebFragments: <${name}> is already defined by another copy of web-fragments, so this copy can't register ` +
-					`its own. Fragments will be handled by the copy that registered first. Make sure the application loads a ` +
-					`single copy of web-fragments.`,
-			);
 		}
 	}
 }
