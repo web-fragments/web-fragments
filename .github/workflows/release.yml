@@ -13,7 +13,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout Repo
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       # Downloads the standalone pnpm binary for the version set by `packageManager` in the
       # root package.json, and caches pnpm's lockfile verification. The install runs in a
@@ -24,7 +24,7 @@ jobs:
           install: false
 
       - name: Install Node.js 22
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           # No `cache: 'pnpm'`: restoring the ~360 MB pnpm store takes longer than a cold pnpm 12 install.
           node-version: 22
