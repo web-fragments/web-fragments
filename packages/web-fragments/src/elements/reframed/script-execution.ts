@@ -27,16 +27,9 @@ export function reframedDomInsertion<T extends Node>(
 
 	// if the child is a script, then append and execute it in a reframed context
 	if (nodeToInsert instanceof HTMLScriptElement) {
-		// if the child is an unattached inline script that doesn't yet have text any content, then we need treat it in a special way
-		if (!nodeToInsert.src && !nodeToInsert.firstChild && !nodeToInsert.parentNode) {
-			prepareUnattachedInlineScript(nodeToInsert, iframeDocument!);
-			return doInsertTheNode();
-		}
-
-		setInertScriptType(nodeToInsert);
+		const execScript = prepareScriptForReframedExecution(nodeToInsert, iframeDocument);
 		const returnVal = doInsertTheNode();
-		restoreScriptType(nodeToInsert);
-		executeInertScript(nodeToInsert, iframeDocument);
+		if (execScript) attachScriptsToIframe({ inertScript: nodeToInsert, execScript, iframeDocument });
 		return returnVal;
 	}
 
@@ -61,10 +54,9 @@ export function reframedDomInsertion<T extends Node>(
 	}
 
 	// otherwise, append the child and execute all nested scripts in a reframed context
-	nestedScriptsAndLinks.forEach((element) => makeElementInert(element));
+	const execute = prepareScriptsAndLinks([...nestedScriptsAndLinks], iframeDocument);
 	const returnVal = doInsertTheNode();
-	nestedScriptsAndLinks.forEach((element) => restoreElement(element));
-	nestedScriptsAndLinks.forEach((element) => executeElement(element, iframeDocument));
+	execute();
 	return returnVal;
 }
 
@@ -107,11 +99,7 @@ export function reframedMultiNodeDomInsertion(
 		}
 
 		if (node instanceof HTMLScriptElement) {
-			if (!node.src && !node.firstChild && !node.parentNode) {
-				prepareUnattachedInlineScript(node, iframeDocument);
-			} else {
-				scriptsAndLinks.add(node);
-			}
+			scriptsAndLinks.add(node);
 		} else if (isScriptPreloadLink(node)) {
 			scriptsAndLinks.add(node);
 		} else if (node instanceof Element || node instanceof DocumentFragment) {
@@ -123,14 +111,9 @@ export function reframedMultiNodeDomInsertion(
 		}
 	}
 
-	scriptsAndLinks.forEach((element) => makeElementInert(element));
-	try {
-		doInsertTheNodes();
-	} finally {
-		// restore even when the insertion throws (for example a HierarchyRequestError), so the scripts aren't left inert
-		scriptsAndLinks.forEach((element) => restoreElement(element));
-	}
-	scriptsAndLinks.forEach((element) => executeElement(element, iframeDocument));
+	const execute = prepareScriptsAndLinks([...scriptsAndLinks], iframeDocument);
+	doInsertTheNodes();
+	execute();
 }
 
 function isScriptPreloadLink(node: Node): node is HTMLLinkElement {
@@ -140,28 +123,178 @@ function isScriptPreloadLink(node: Node): node is HTMLLinkElement {
 	);
 }
 
-function makeElementInert(element: HTMLScriptElement | HTMLLinkElement) {
-	if (element instanceof HTMLScriptElement) {
-		setInertScriptType(element);
-	} else {
-		setInertLinkRel(element);
+/**
+ * Prepares scripts and preload links that are about to be inserted into a reframed DOM, so that the insertion itself
+ * runs none of them in the main JS context.
+ *
+ * @returns a function to call right after the insertion, which runs the scripts and links in the reframed context
+ */
+function prepareScriptsAndLinks(scriptsAndLinks: (HTMLScriptElement | HTMLLinkElement)[], iframeDocument: Document) {
+	const execScripts = new Map<HTMLScriptElement, HTMLScriptElement>();
+
+	for (const element of scriptsAndLinks) {
+		if (element instanceof HTMLScriptElement) {
+			const execScript = prepareScriptForReframedExecution(element, iframeDocument);
+			if (execScript) execScripts.set(element, execScript);
+		} else {
+			// links stay inert in the reframed DOM, as we currently don't have another way of keeping them inert
+			setInertLinkRel(element);
+		}
 	}
+
+	return () => {
+		for (const element of scriptsAndLinks) {
+			if (element instanceof HTMLScriptElement) {
+				const execScript = execScripts.get(element);
+				if (execScript) attachScriptsToIframe({ inertScript: element, execScript, iframeDocument });
+			} else {
+				executeInertPreloadLink(element, iframeDocument);
+			}
+		}
+	};
 }
 
-function restoreElement(element: HTMLScriptElement | HTMLLinkElement) {
-	if (element instanceof HTMLScriptElement) {
-		restoreScriptType(element);
-	} else {
-		// don't restore links as we currently don't have another way of keeping them inert
+/**
+ * Prepares a script that is about to become part of a reframed DOM.
+ *
+ * The script itself stays in the reframed DOM, where it must never run in the main JS context: it is marked as
+ * already started, as the browser does with scripts it has run, so neither this insertion nor any later one (moving
+ * the fragment, or the host moving the `<web-fragment>`) runs it there. A copy of it runs in the reframed context.
+ *
+ * Marking moves the script out of its parent and back, which mutation observers can see. Every script handled here is
+ * being inserted, so it is moved anyway, except pierced scripts, which are marked before any fragment code runs.
+ *
+ * Data blocks are never marked, exactly as the browser never marks them: a data block whose type is changed to
+ * JavaScript runs when it's re-inserted or cloned, which consent managers and lazy loaders rely on. The cost is that a
+ * data block whose type is changed in place, and that the host page then moves without going through the patches
+ * (by moving the `<web-fragment>`), runs in the main JS context, as it would outside of a fragment.
+ *
+ * @returns the copy of the script to run in the reframed context once it's inserted, or null if nothing should run
+ */
+function prepareScriptForReframedExecution(
+	script: HTMLScriptElement,
+	iframeDocument: Document,
+): HTMLScriptElement | null {
+	if (alreadyExecutedScriptsAndLinks.has(script)) {
+		return null;
 	}
+
+	// a previous insertion of this script threw before its copy could run, and the script is marked already
+	const unexecutedCopy = unexecutedCopies.get(script);
+	if (unexecutedCopy) {
+		return unexecutedCopy;
+	}
+
+	if (getScriptKind(script) === null) {
+		return null;
+	}
+
+	// The browser starts an inline script without text only once it gets text.
+	if (!script.hasAttribute('src') && !script.text) {
+		prepareEmptyInlineScript(script, iframeDocument);
+		return null;
+	}
+
+	// The copy must be made before the script is marked as started, because cloning copies that flag. For the same
+	// reason, a script the browser has already marked as started produces a copy that doesn't run: scripts parsed by
+	// innerHTML, insertAdjacentHTML() or outerHTML never run, exactly as they wouldn't outside of a fragment.
+	const execScript = iframeDocument.importNode(script, true);
+	unexecutedCopies.set(script, execScript);
+	markScriptAsStarted(script);
+	return execScript;
 }
 
-function executeElement(element: HTMLScriptElement | HTMLLinkElement, iframeDocument: Document) {
-	if (element instanceof HTMLScriptElement) {
-		executeInertScript(element, iframeDocument);
-	} else {
-		executeInertPreloadLink(element, iframeDocument);
+/**
+ * Copies of scripts made for the reframed context that haven't been attached to the iframe yet.
+ */
+const unexecutedCopies = new WeakMap<HTMLScriptElement, HTMLScriptElement>();
+
+/**
+ * A document without a browsing context, so scripting is disabled in it.
+ *
+ * The browser marks a script as "already started" when the script is connected to a document, even when scripting is
+ * disabled there, and then never runs it again: https://html.spec.whatwg.org/#prepare-the-script-element
+ */
+const scriptlessDocument = document.implementation.createHTMLDocument('');
+// captured before the main window prototypes are patched, so moving a script doesn't go through the patches
+const nativeAppendChild = Node.prototype.appendChild;
+const nativeInsertBefore = Node.prototype.insertBefore;
+const nativeRemoveChild = Node.prototype.removeChild;
+const startedScripts = new WeakSet<HTMLScriptElement>();
+
+/**
+ * Marks a script as "already started", so the browser never runs it, wherever it is inserted later.
+ *
+ * The script is connected to a scriptless document for a moment and then put back where it was. An inline script
+ * without text gets a placeholder text for that moment, as the browser starts only scripts with text or a `src`.
+ */
+function markScriptAsStarted(script: HTMLScriptElement) {
+	if (startedScripts.has(script)) {
+		return;
 	}
+
+	const parent = script.parentNode;
+	const nextSibling = script.nextSibling;
+	const placeholder = !script.hasAttribute('src') && !script.text ? document.createTextNode('//') : null;
+
+	if (placeholder) nativeAppendChild.call(script, placeholder);
+	nativeAppendChild.call(scriptlessDocument.body, script);
+	if (placeholder) nativeRemoveChild.call(script, placeholder);
+
+	if (parent) {
+		nativeInsertBefore.call(parent, script, nextSibling);
+	} else {
+		nativeRemoveChild.call(scriptlessDocument.body, script);
+	}
+
+	startedScripts.add(script);
+}
+
+/**
+ * The essences of the JavaScript MIME types: https://mimesniff.spec.whatwg.org/#javascript-mime-type
+ */
+const JAVASCRIPT_MIME_TYPES = new Set([
+	'application/ecmascript',
+	'application/javascript',
+	'application/x-ecmascript',
+	'application/x-javascript',
+	'text/ecmascript',
+	'text/javascript',
+	'text/javascript1.0',
+	'text/javascript1.1',
+	'text/javascript1.2',
+	'text/javascript1.3',
+	'text/javascript1.4',
+	'text/javascript1.5',
+	'text/jscript',
+	'text/livescript',
+	'text/x-ecmascript',
+	'text/x-javascript',
+]);
+
+/**
+ * Classifies a script by its type the way the browser does: https://html.spec.whatwg.org/#prepare-the-script-element
+ *
+ * @returns the kind of script, or null for a data block, which the browser never runs
+ */
+export function getScriptKind(
+	script: HTMLScriptElement,
+): 'classic' | 'module' | 'importmap' | 'speculationrules' | null {
+	const type = script.getAttribute('type');
+	const language = script.getAttribute('language');
+
+	if (type === '' || (type === null && !language)) {
+		return 'classic';
+	}
+
+	// the type attribute is stripped of leading and trailing ASCII whitespace, the legacy language attribute isn't
+	const typeString = (
+		type !== null ? type.replace(/^[\t\n\f\r ]+|[\t\n\f\r ]+$/g, '') : `text/${language}`
+	).toLowerCase();
+
+	if (JAVASCRIPT_MIME_TYPES.has(typeString)) return 'classic';
+	if (typeString === 'module' || typeString === 'importmap' || typeString === 'speculationrules') return typeString;
+	return null;
 }
 
 export function executeScriptsInPiercedFragment(shadowRoot: ShadowRoot, iframe: HTMLIFrameElement) {
@@ -185,7 +318,8 @@ export function executeScriptsInPiercedFragment(shadowRoot: ShadowRoot, iframe: 
 			executeInertPreloadLink(inertElement, iframeDocument);
 		} else {
 			restoreScriptType(inertElement);
-			executeInertScript(inertElement, iframeDocument);
+			const execScript = prepareScriptForReframedExecution(inertElement, iframeDocument);
+			if (execScript) attachScriptsToIframe({ inertScript: inertElement, execScript, iframeDocument });
 		}
 	});
 }
@@ -195,33 +329,6 @@ export function executeScriptsInPiercedFragment(shadowRoot: ShadowRoot, iframe: 
  */
 export const execToInertScriptMap = new WeakMap<HTMLScriptElement, HTMLScriptElement>();
 export const alreadyExecutedScriptsAndLinks = new WeakSet<HTMLScriptElement | HTMLLinkElement>();
-
-/**
- * Executes a script in a reframed JS context.
- * @param inertScript inert script already appended to a document within reframed DOM
- * @param iframeDocument iframe document in which the script should execute.
- * @returns true if the script executed, false if it was ignored
- */
-export function executeInertScript(inertScript: HTMLScriptElement, iframeDocument: Document): boolean {
-	// If the inert script has already been evaluated but later re-added to the DOM via any DOM insertion method
-	// (i.e insertBefore() and appendChild()), do not evaluate the script again
-	if (alreadyExecutedScriptsAndLinks.has(inertScript)) {
-		return false;
-	}
-
-	// If the script does not have a valid type attribute, treat the script node as a data block.
-	// We can add the data block directly to the main document instead of the iframe context.
-	const validScriptTypes = ['module', 'text/javascript', 'importmap', 'speculationrules', '', null];
-	if (!validScriptTypes.includes(inertScript.getAttribute('type'))) {
-		return false;
-	}
-
-	assert(!!(inertScript.src || inertScript.textContent), `Can't execute script without src or textContent!`);
-
-	attachScriptsToIframe({ inertScript, iframeDocument });
-
-	return true;
-}
 
 export function executeInertPreloadLink(inertLink: HTMLLinkElement, iframeDocument: Document): boolean {
 	// If the inert link has already been evaluated but later re-added to the DOM via any DOM insertion method
@@ -278,6 +385,7 @@ export function attachScriptsToIframe({
 	// - inline scripts (script with textContent) will be executed synchronously when attached
 	// - external scripts (with src attribute) will execute once the current turn of the event loop unwinds
 	execToInertScriptMap.set(execScript, inertScript);
+	unexecutedCopies.delete(inertScript);
 
 	// redispatch the load event onto the inert script in the reframed dom
 	execScript.addEventListener('load', () => {
@@ -291,21 +399,6 @@ export function attachScriptsToIframe({
 
 	getInternalReference(iframeDocument, 'body').appendChild(execScript);
 	alreadyExecutedScriptsAndLinks.add(inertScript);
-}
-
-/**
- * Set the type attribute of a script element to "inert".
- *
- * This prevents the script from executing in the main JS context when the script is attached to the main document.
- *
- * @param script
- */
-function setInertScriptType(script: HTMLScriptElement) {
-	const scriptType = script.type;
-	if (scriptType) {
-		script.setAttribute('data-script-type', scriptType);
-	}
-	script.setAttribute('type', 'inert');
 }
 
 /**
@@ -351,34 +444,25 @@ function restoreLinkRel(link: HTMLLinkElement) {
 }
 
 /**
- * Inline scripts that do not have textContent set are not evaluated until the the first time textContent is set.
+ * Inline scripts without text are not evaluated until they get their text.
  *
  * We prepare these scripts for future execution by:
- * - appending a non-neutralized clone of the script to the iframe document
- * - neutralizing the original script so that it doesn't execute in the main JS context in the future
- * - patching the script's appendChild method to also append to the clone which will execute the script in the reframed context
+ * - appending a copy of the script to the iframe document
+ * - marking the original script as already started, so that it never executes in the main JS context
+ * - patching the script's appendChild method to also append to the copy, which executes the script in the reframed
+ *   context
  *
- * If a text content is added later, the script then executes in the reframed context.
+ * If text is appended later, the script then executes in the reframed context.
  *
  * @param script Script element to prepare
  * @param iframeDocument Reframed iframe document
  */
-function prepareUnattachedInlineScript(script: HTMLScriptElement, iframeDocument: Document) {
-	// We must clone the script before neutralizing it, otherwise the clone will also be neutralized
+function prepareEmptyInlineScript(script: HTMLScriptElement, iframeDocument: Document) {
+	// We must copy the script before marking it, otherwise the copy would be marked as well
 	const execScript = iframeDocument.importNode(script, true);
 	const inertScript = script;
 
-	// neutralize the script so that it doesn't execute in the main JS context
-	inertScript.textContent = '//inert';
-	// TODO: should we use a different document?
-	document.body.appendChild(inertScript);
-
-	// now restore the inert script so the code using it doesn't see what we did
-	inertScript.remove();
-	inertScript.firstChild!.remove();
-
-	// We have already cloned the inertScript so we don't need to clone it again.
-	// Cloning again will cause the execScript to be neutralized.
+	markScriptAsStarted(inertScript);
 	attachScriptsToIframe({ inertScript, execScript, iframeDocument });
 
 	const origScriptAppendChild = inertScript.appendChild;
