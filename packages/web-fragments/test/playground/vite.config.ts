@@ -165,6 +165,10 @@ async function getFragmentGatewayMiddleware(getServerUrl: () => string) {
 				// only the fragment's "app" is a fragment route, so that /fragment-redirects/ is served by the app shell
 				fragmentConfig.routePatterns = ['/fragment-redirects/app/:_*'];
 				break;
+			case 'nested-iframes':
+			case 'nested-iframes-portaled':
+				fragmentConfig.exportNamedIframes = true;
+				break;
 			case 'fragment-csp':
 				fragmentConfig.iframeHeaders = {
 					'Content-Security-Policy': `
@@ -212,8 +216,11 @@ async function getFragmentGatewayMiddleware(getServerUrl: () => string) {
 			if (req.url?.endsWith('/')) {
 				req.url = req.url + 'fragment.html';
 			}
-			// nested-iframes-portaled reuses the fragment of nested-iframes
-			if (req.url === '/nested-iframes-portaled/fragment.html') {
+			// nested-iframes-portaled and nested-iframes-not-exported reuse the fragment of nested-iframes
+			if (
+				req.url === '/nested-iframes-portaled/fragment.html' ||
+				req.url === '/nested-iframes-not-exported/fragment.html'
+			) {
 				req.url = '/nested-iframes/fragment.html';
 			}
 			return next();
