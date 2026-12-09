@@ -2,12 +2,8 @@
 'web-fragments': patch
 ---
 
-Virtualize the Document API surface via a WebIDL-classified proxy facade instead of ad-hoc per-property patches.
+Virtualize the Document API surface via a WebIDL-classified facade instead of ad-hoc per-property patches, and add a `debug` option to `initializeWebFragments()`.
 
-The reframed iframe document's prototype chain now contains a Proxy that classifies every property access:
+Every `Document` member defined by the browser specs (per their WebIDL, via @webref/idl) is now classified as either virtualized (redirected to the fragment's DOM in the main document, exactly as before) or native (audited to pass through untouched). Virtualized members stay own properties of the fragment's `document`, so they behave as before.
 
-- audited members that require virtualization are redirected to the fragment's DOM in the main document (same behavior as the previous per-property patches),
-- audited members whose native iframe behavior is correct pass through untouched,
-- spec-defined Document members that have not been audited yet (per a generated manifest derived from the browser specs' WebIDL via @webref/idl) pass through natively but log a one-time dev-mode diagnostic, turning silently-wrong-document bugs into actionable warnings.
-
-The facade only uses ES2015 features (Proxy, Reflect, Object.setPrototypeOf) supported by all evergreen browsers, and the diagnostics (including the generated WebIDL manifest) are fully tree-shaken from production builds.
+With `initializeWebFragments({ debug: true })`, a fragment that uses a spec-defined `Document` member that hasn't been audited yet logs a one-time console warning, turning silently-wrong-document bugs into actionable ones. The WebIDL manifest behind these warnings is loaded on demand only in debug mode, and without debug mode the facade adds no cost to `document` lookups.

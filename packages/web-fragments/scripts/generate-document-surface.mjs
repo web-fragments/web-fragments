@@ -13,6 +13,9 @@
  * from application-defined expando properties (which pass through silently).
  *
  * Regenerate with: pnpm generate:document-surface
+ *
+ * @webref/idl is pinned to an exact version in package.json. After bumping it, regenerate this manifest: a unit test
+ * fails while the two disagree.
  */
 import { parseAll } from '@webref/idl';
 import { writeFile } from 'node:fs/promises';
@@ -85,6 +88,12 @@ const output = `/**
  * ${documentMixins.join(', ')})
  * as well as the inherited Node and EventTarget interfaces.
  */
+
+/**
+ * The @webref/idl version this manifest was generated from. A unit test compares it with the installed version, so
+ * that the manifest can't drift from the dependency.
+ */
+export const webrefIdlVersion = '${webrefVersion}';
 
 export interface DocumentSurfaceMember {
 	/** Whether the member is declared as a WebIDL attribute or operation. */

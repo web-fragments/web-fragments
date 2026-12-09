@@ -26,6 +26,6 @@ The goal of the monkey-patches is to preserve all of DOM and JavaScript APIs as 
 In this way, all the iframe's DOM operations are "reframed" and safely executed in the main DOM document without causing collisions.
 This is why the internal library as well as the technique are called "reframed" and "reframing" respectively.
 
-The iframe's `document` APIs are virtualized by a proxy facade spliced into the document's prototype chain.
+The iframe's `document` APIs are virtualized by a facade.
 Every `Document` API defined by the browser specifications (per their WebIDL definitions) is classified as either virtualized (reimplemented to operate on the fragment's DOM in the main document), or native (audited to confirm that the iframe's native behavior is correct for fragments).
-If a fragment uses a `Document` API that hasn't been audited yet, the facade lets the call fall through to the iframe's native implementation and logs a one-time diagnostic to the console during development, so that any gaps in the virtualization layer surface as actionable warnings rather than silent misbehavior.
+With `initializeWebFragments({ debug: true })`, a fragment that uses a `Document` API that hasn't been audited yet still gets the iframe's native implementation, but a one-time diagnostic is logged to the console, so that any gaps in the virtualization layer surface as actionable warnings rather than silent misbehavior.

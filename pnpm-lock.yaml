@@ -592,7 +592,7 @@ importers:
         specifier: ^22.20.7
         version: 22.20.7
       '@webref/idl':
-        specifier: ^3.82.1
+        specifier: 3.88.1
         version: 3.88.1(webidl2@24.5.0)
       path-to-regexp:
         specifier: ^6.2.2
