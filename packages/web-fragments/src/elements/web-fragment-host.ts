@@ -1,4 +1,4 @@
-import { reframed } from './reframed/reframed';
+import { reframed, reattachNestedIframes } from './reframed/reframed';
 import { assert } from './reframed/utils/assert';
 import { WF_DOCUMENT_STYLES } from './default-styles';
 
@@ -79,6 +79,8 @@ export class WebFragmentHost extends HTMLElement {
 				},
 				bound: !fragmentSrc,
 				name: fragmentId,
+				// set by the gateway in a pierced fragment, see exportNamedIframes in the fragment's config
+				exportNamedIframes: parseBooleanAttribute(this.getAttribute('export-named-iframes')),
 			});
 
 			this.#iframe = iframe;
@@ -128,6 +130,7 @@ export class WebFragmentHost extends HTMLElement {
 		if (targetShadowRoot.moveBefore) {
 			this.isPortaling = true;
 			targetShadowRoot.moveBefore(this, null);
+			reattachNestedIframes(this.shadowRoot!);
 			cleanupStyleSheetsAfterPortaling();
 			this.#restoreScriptTags();
 			this.removeAttribute('data-piercing');
@@ -140,6 +143,7 @@ export class WebFragmentHost extends HTMLElement {
 		// Move <web-fragment-host> into <web-fragment> and set a flag to return early in the disconnectedCallback
 		this.isPortaling = true;
 		targetShadowRoot.replaceChildren(this);
+		reattachNestedIframes(this.shadowRoot!);
 		cleanupStyleSheetsAfterPortaling();
 
 		// Restore focus to any element that was previously focused inside the shadow root
@@ -310,4 +314,8 @@ function redirectSheetMutations(source: CSSStyleSheet, target: CSSStyleSheet) {
 			},
 		},
 	});
+}
+
+function parseBooleanAttribute(value: string | null): boolean | undefined {
+	return value === 'true' ? true : value === 'false' ? false : undefined;
 }

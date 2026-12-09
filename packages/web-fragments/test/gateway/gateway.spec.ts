@@ -226,7 +226,7 @@ for (const environment of environments) {
 
 				expect(response2.status).toBe(200);
 				expect(await response2.text()).toBe(
-					`<html><body>legacy host content<web-fragment-host class="bar" fragment-id="fragmentBar" data-piercing="true"><template shadowrootmode="open"><style>${WF_DOCUMENT_STYLES}</style><wf-document><p>bar fragment</p></wf-document></template></web-fragment-host></body></html>`,
+					`<html><body>legacy host content<web-fragment-host class="bar" fragment-id="fragmentBar" export-named-iframes="true" data-piercing="true"><template shadowrootmode="open"><style>${WF_DOCUMENT_STYLES}</style><wf-document><p>bar fragment</p></wf-document></template></web-fragment-host></body></html>`,
 				);
 				expect(response2.headers.get('x-web-fragment-id')).toBe('fragmentBar');
 
@@ -763,7 +763,7 @@ for (const environment of environments) {
 					// but the response should contain a custom error message from the fragment gateway
 					expect(stripMultipleSpaces(await response.text())).toBe(
 						stripMultipleSpaces(
-							`<html><body>app shell 🙂<web-fragment-host class="bar" fragment-id="fragmentBar" data-piercing="true"><template shadowrootmode="open"><style>${WF_DOCUMENT_STYLES}</style><wf-document><p>custom error: Fetching Bar fragment failed!<br>url: http://localhost${server ? ':' + server.address()!.port : ''}/bar<br>error: fragment failed to render 🙈</p></wf-document></template></web-fragment-host></body></html>`,
+							`<html><body>app shell 🙂<web-fragment-host class="bar" fragment-id="fragmentBar" export-named-iframes="true" data-piercing="true"><template shadowrootmode="open"><style>${WF_DOCUMENT_STYLES}</style><wf-document><p>custom error: Fetching Bar fragment failed!<br>url: http://localhost${server ? ':' + server.address()!.port : ''}/bar<br>error: fragment failed to render 🙈</p></wf-document></template></web-fragment-host></body></html>`,
 						),
 					);
 				});
@@ -1071,6 +1071,38 @@ for (const environment of environments) {
 				expect(await response.text()).toBe('patched');
 			});
 
+			it(`should tell the browser the fragment's exportNamedIframes config in a soft navigation response`, async () => {
+				mockFragmentBarResponse(
+					'/bar/some/path',
+					new Response('<p>bar</p>', { headers: { 'content-type': 'text/html' } }),
+				);
+
+				const softNavResponse = await testRequest(
+					new Request('http://localhost/bar/some/path', { headers: { 'sec-fetch-dest': 'empty' } }),
+				);
+
+				expect(softNavResponse.status).toBe(200);
+				expect(softNavResponse.headers.get('x-web-fragment-export-named-iframes')).toBe('true');
+			});
+
+			it(`should not let a fragment opt in to exportNamedIframes with its own response header`, async () => {
+				// fragmentFoo doesn't set exportNamedIframes
+				mockFragmentFooResponse(
+					'/foo/some/path',
+					new Response('<p>foo</p>', {
+						headers: { 'content-type': 'text/html', 'x-web-fragment-export-named-iframes': 'true' },
+					}),
+				);
+
+				const softNavResponse = await testRequest(
+					new Request('http://localhost/foo/some/path', { headers: { 'sec-fetch-dest': 'empty' } }),
+				);
+
+				expect(softNavResponse.status).toBe(200);
+				expect(await softNavResponse.text()).toBe('<p>foo</p>');
+				expect(softNavResponse.headers.has('x-web-fragment-export-named-iframes')).toBe(false);
+			});
+
 			it(`should serve a fragment soft navigation request`, async () => {
 				mockFragmentFooResponse(
 					'/foo/some/path',
@@ -1088,6 +1120,8 @@ for (const environment of environments) {
 				expect(softNavResponse.headers.get('content-type')).toBe('text/html');
 				expect(softNavResponse.headers.get('vary')).toBe('sec-fetch-dest');
 				expect(softNavResponse.headers.get('x-web-fragment-id')).toBe('fragmentFoo');
+				// fragmentFoo doesn't set exportNamedIframes
+				expect(softNavResponse.headers.has('x-web-fragment-export-named-iframes')).toBe(false);
 				// pass through all custom headers
 				expect(softNavResponse.headers.get('cache-control')).toBe('max-age=333');
 				expect(softNavResponse.headers.get('custom-header')).toBe('my value');
@@ -1871,6 +1905,7 @@ for (const environment of environments) {
 				endpoint: 'http://bar.test:4321',
 				upstream: 'http://bar.test:4321',
 				forwardFragmentHeaders: ['x-fragment-version'],
+				exportNamedIframes: true,
 				onSsrFetchError: async (...args) => {
 					if (!customFragmentBarOnSsrFetchError) {
 						return {

@@ -1,7 +1,8 @@
 import WritableDOMStream from 'writable-dom';
 import { initializeIFrameContext } from './iframe-patches';
-import { initializeMainContext } from './main-patches';
+import { initializeMainContext, unpatchedNodeProto } from './main-patches';
 import { executeScriptsInPiercedFragment } from './script-execution';
+import { warnAboutNamedIframes } from './named-iframes-warning';
 import { WebFragmentError } from './utils/web-fragment-error';
 
 type ReframedOptions = {
@@ -11,7 +12,17 @@ type ReframedOptions = {
 	bound: boolean;
 	headers?: HeadersInit;
 	name: string;
+	/**
+	 * Whether named iframes of the fragment become frames of the main window (`exportNamedIframes` in the gateway's
+	 * fragment config). For a fetched fragment, the gateway's response header decides instead.
+	 */
+	exportNamedIframes?: boolean;
 };
+
+/**
+ * Response header with which the gateway tells the browser the fragment's `exportNamedIframes` config.
+ */
+export const EXPORT_NAMED_IFRAMES_HEADER = 'x-web-fragment-export-named-iframes';
 
 /**
  * Creates a new reframed context for a fragment that virtualizes the DOM and browser APIs using a monkey-patched hidden iframe.
@@ -68,6 +79,16 @@ export function reframed(
 	const reframedShadowRoot = Object.assign(options.shadowRoot, {
 		[reframedMetadataSymbol]: reframeMetadata,
 	});
+
+	reframeMetadata.exportNamedIframes = options.exportNamedIframes;
+
+	// When the fragment is destroyed, remove the iframes it inserted into the light DOM of its host (see nested-iframes.ts)
+	fragmentAbortController.signal.addEventListener('abort', () => reframeMetadata.nestedIframes?.destroy(), {
+		once: true,
+	});
+
+	// Point out named cross-origin iframes that might need exportNamedIframes, see named-iframes-warning.ts
+	warnAboutNamedIframes(reframedShadowRoot, options.name, fragmentAbortController.signal);
 
 	/**
 	 * Initialize a promise and resolver for monkeyPatchIFrameDocument.
@@ -273,9 +294,20 @@ async function reframeWithFetch(
 					})<hr>${await reframedHtmlResponse.text()}`,
 				);
 
+	// The gateway tells us whether the fragment opted in to exportNamedIframes. Load the code for it in parallel with
+	// the iframe, so that named iframes are handled from the first element that's streamed in.
+	const root = options.shadowRoot as ReframedShadowRoot;
+	const exportNamedIframes = reframedHtmlResponse.headers.get(EXPORT_NAMED_IFRAMES_HEADER);
+	if (exportNamedIframes !== null) {
+		root[reframedMetadataSymbol].exportNamedIframes = exportNamedIframes === 'true';
+	}
+	const nestedIframesReady = root[reframedMetadataSymbol].exportNamedIframes ? enableNestedIframes(root) : undefined;
+
 	const { promise, resolve } = Promise.withResolvers<void>();
 
-	iframeReady.then((iframe) => {
+	iframeReady.then(async (iframe) => {
+		await nestedIframesReady;
+
 		if (redirect && !redirect.leavesFragment) {
 			// Like a browser that follows a redirect, replace the fragment's location with the redirect target,
 			// without adding a history entry. We do it via the fragment's own (patched) history so that a bound fragment
@@ -298,7 +330,14 @@ async function reframeWithFetch(
 async function reframeFromTarget(source: ShadowRoot, iframeReady: Promise<HTMLIFrameElement>): Promise<void> {
 	const { promise, resolve } = Promise.withResolvers<void>();
 
-	iframeReady.then((iframe) => {
+	iframeReady.then(async (iframe) => {
+		const root = source as ReframedShadowRoot;
+		if (root[reframedMetadataSymbol].exportNamedIframes) {
+			// Named iframes in the pierced html need to be in the document tree before the fragment's scripts run.
+			// (When the html is streamed in, they are handled as they are inserted.)
+			await enableNestedIframes(root);
+			root[reframedMetadataSymbol].nestedIframes!.projectExisting();
+		}
 		executeScriptsInPiercedFragment(source, iframe);
 		resolve();
 	});
@@ -365,7 +404,53 @@ type ReframedMetadata = {
 	 */
 	iframeDocumentReadyState: DocumentReadyState;
 	iframe: HTMLIFrameElement;
+	/**
+	 * The fragment's `exportNamedIframes` config, or undefined if it isn't set.
+	 */
+	exportNamedIframes?: boolean;
+	/**
+	 * The named-iframe handling of a fragment that opted in with `exportNamedIframes`, once it's loaded.
+	 */
+	nestedIframes?: NestedIframes;
 };
+
+/**
+ * The named-iframe handling of one fragment, see nested-iframes.ts.
+ */
+export type NestedIframes = {
+	/** Replaces the named iframes in a node that's about to be inserted with placeholders. */
+	prepare(node: Node): { replacement: Node | null } | null;
+	/** Attaches the iframes whose placeholders were just inserted. */
+	flush(): void;
+	/** Projects the named iframes already in the fragment's DOM, such as those in pierced html. */
+	projectExisting(): void;
+	/** Re-attaches the iframes after the fragment's host element moved. */
+	reattach(): void;
+	/** Removes the fragment's iframes when the fragment is destroyed. */
+	destroy(): void;
+};
+
+/**
+ * Loads the named-iframe handling for a fragment that opted in with `exportNamedIframes`.
+ * The code is loaded on demand, so that fragments that don't opt in don't download it.
+ */
+async function enableNestedIframes(root: ReframedShadowRoot): Promise<void> {
+	const metadata = root[reframedMetadataSymbol];
+	if (metadata.nestedIframes) return;
+	const { createNestedIframes } = await import('./nested-iframes');
+	metadata.nestedIframes ??= createNestedIframes(root, {
+		unpatchedNodeProto,
+		getFragmentWindow: (root) => (root as ReframedShadowRoot)[reframedMetadataSymbol]?.iframe.contentWindow,
+	});
+}
+
+/**
+ * Re-attaches the named iframes of a fragment after its host element moved, for example when a pierced fragment is
+ * portaled into its `<web-fragment>`.
+ */
+export function reattachNestedIframes(root: ShadowRoot) {
+	(root as ReframedShadowRoot)[reframedMetadataSymbol]?.nestedIframes?.reattach();
+}
 
 export const reframedMetadataSymbol = Symbol('reframed:metadata');
 

@@ -206,6 +206,16 @@ export function getWebMiddleware(
 			const fragmentSoftNavResponse = new Response(softNavResponse.body, softNavResponse);
 			fragmentSoftNavResponse.headers.append('vary', 'sec-fetch-dest');
 			fragmentSoftNavResponse.headers.append('x-web-fragment-id', matchedFragment.fragmentId);
+			// Tells the browser the fragment's exportNamedIframes config, see FragmentConfig. Only the gateway config decides,
+			// so drop a header that the fragment sent itself.
+			if (matchedFragment.exportNamedIframes === undefined) {
+				fragmentSoftNavResponse.headers.delete('x-web-fragment-export-named-iframes');
+			} else {
+				fragmentSoftNavResponse.headers.set(
+					'x-web-fragment-export-named-iframes',
+					String(matchedFragment.exportNamedIframes),
+				);
+			}
 
 			return rewriteHtml ? prefixHtmlHeadBody(fragmentSoftNavResponse) : fragmentSoftNavResponse;
 		}
@@ -428,7 +438,10 @@ export function getWebMiddleware(
 		fragmentConfig: FragmentConfig;
 		gateway: FragmentGatewayConfig;
 	}) {
-		const { fragmentId, piercingClassNames = [] } = fragmentConfig;
+		const { fragmentId, piercingClassNames = [], exportNamedIframes } = fragmentConfig;
+		// tells <web-fragment-host> the fragment's exportNamedIframes config, see FragmentConfig
+		const exportNamedIframesAttr =
+			exportNamedIframes === undefined ? '' : ` export-named-iframes="${exportNamedIframes}"`;
 
 		// Native HTMLRewriter now supports appending/merging of streams directly, so we don't need to block the rewriting
 		// until we have the full fragment content. This improves performance.
@@ -438,7 +451,7 @@ export function getWebMiddleware(
 		if (isNativeHtmlRewriter) {
 			let fragmentPierced = false;
 			const fragmentStream = asReadableStream`
-			<web-fragment-host class="${piercingClassNames.join(' ')}" fragment-id="${fragmentId}" data-piercing="true">
+			<web-fragment-host class="${piercingClassNames.join(' ')}" fragment-id="${fragmentId}"${exportNamedIframesAttr} data-piercing="true">
 				<template shadowrootmode="open"><style>${WF_DOCUMENT_STYLES}</style><wf-document>${fragmentResponse.body ?? ''}</wf-document></template>
 			</web-fragment-host>`;
 
@@ -499,7 +512,7 @@ export function getWebMiddleware(
 						if (element.getAttribute('fragment-id') !== fragmentId) return;
 
 						element.append(
-							`<template shadowrootmode="open"><web-fragment-host class="${piercingClassNames.join(' ')}" fragment-id="${fragmentId}" data-piercing="true"><template shadowrootmode="open"><style>${WF_DOCUMENT_STYLES}</style><wf-document>${fragmentContent}</wf-document></template></web-fragment-host></template>`,
+							`<template shadowrootmode="open"><web-fragment-host class="${piercingClassNames.join(' ')}" fragment-id="${fragmentId}"${exportNamedIframesAttr} data-piercing="true"><template shadowrootmode="open"><style>${WF_DOCUMENT_STYLES}</style><wf-document>${fragmentContent}</wf-document></template></web-fragment-host></template>`,
 							{ html: true },
 						);
 						fragmentPierced = true;
@@ -511,7 +524,7 @@ export function getWebMiddleware(
 							if (fragmentPierced) return;
 
 							endTag.before(
-								`<web-fragment-host class="${piercingClassNames.join(' ')}" fragment-id="${fragmentId}" data-piercing="true"><template shadowrootmode="open"><style>${WF_DOCUMENT_STYLES}</style><wf-document>${fragmentContent}</wf-document></template></web-fragment-host>`,
+								`<web-fragment-host class="${piercingClassNames.join(' ')}" fragment-id="${fragmentId}"${exportNamedIframesAttr} data-piercing="true"><template shadowrootmode="open"><style>${WF_DOCUMENT_STYLES}</style><wf-document>${fragmentContent}</wf-document></template></web-fragment-host>`,
 								{ html: true },
 							);
 						});
