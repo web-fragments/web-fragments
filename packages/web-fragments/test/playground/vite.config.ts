@@ -178,6 +178,13 @@ async function getFragmentGatewayMiddleware(getServerUrl: () => string) {
 				req.url = '/fragment-redirects/fragment.html';
 			}
 
+			// the fragment-request-tagging fragment's api echoes the request headers that reached the fragment endpoint
+			if (req.url === '/fragment-request-tagging/echo') {
+				res.writeHead(200, { 'Content-Type': 'application/json' });
+				res.end(JSON.stringify(req.headers));
+				return;
+			}
+
 			if (req.url?.endsWith('/')) {
 				req.url = req.url + 'fragment.html';
 			}
