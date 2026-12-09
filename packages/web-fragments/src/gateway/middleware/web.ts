@@ -633,9 +633,10 @@ async function decodeFragmentBody(response: Response): Promise<DecodeResult> {
 	try {
 		const decodedBody = formats
 			.reverse()
-			.reduce<
-				ReadableStream<Uint8Array>
-			>((stream, format) => stream.pipeThrough(new DecompressionStream(format)), encodedBody);
+			.reduce<ReadableStream<Uint8Array>>(
+				(stream, format) => stream.pipeThrough(new DecompressionStream(format)),
+				encodedBody,
+			);
 		const decodedBytes = await new Response(decodedBody).arrayBuffer();
 		await untouchedBody.cancel();
 		return { response: withDecodedBody(response, decodedBytes) };

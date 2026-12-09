@@ -590,7 +590,7 @@ export function initializeIFrameContext(
 				typeof optionsOrCapture === 'boolean'
 					? { capture: optionsOrCapture }
 					: typeof optionsOrCapture === 'object'
-						? optionsOrCapture ?? {}
+						? (optionsOrCapture ?? {})
 						: {};
 
 			// browsers default to passive events for the following events
