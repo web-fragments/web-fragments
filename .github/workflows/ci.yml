@@ -34,7 +34,7 @@ jobs:
       # between the queue's base commit and the merge group commit.
       - name: Checkout merge group commit
         if: github.event_name == 'merge_group'
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: ${{ github.event.merge_group.head_sha }}
           fetch-depth: 1
@@ -100,7 +100,7 @@ jobs:
         working-directory: 'packages/web-fragments'
     steps:
       - name: Checkout Repo
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       # Downloads the standalone pnpm binary for the version set by `packageManager` in the
       # root package.json, and caches pnpm's lockfile verification. The install runs in a
@@ -118,11 +118,10 @@ jobs:
         run: echo "version=${MATRIX_NODE##*-v}" >> "$GITHUB_OUTPUT"
 
       - name: Install Node.js ${{ steps.node.outputs.version }}
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           # No `cache: 'pnpm'`: restoring the ~360 MB pnpm store takes longer than a cold pnpm 12 install.
           node-version: ${{ steps.node.outputs.version }}
-          registry-url: 'https://registry.npmjs.org'
 
       - name: Install pnpm Dependencies
         shell: bash
@@ -151,7 +150,7 @@ jobs:
         working-directory: 'packages/web-fragments'
     steps:
       - name: Checkout Repo
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       # Downloads the standalone pnpm binary for the version set by `packageManager` in the
       # root package.json, and caches pnpm's lockfile verification. The install runs in a
@@ -169,11 +168,10 @@ jobs:
         run: echo "version=${MATRIX_NODE##*-v}" >> "$GITHUB_OUTPUT"
 
       - name: Install Node.js ${{ steps.node.outputs.version }}
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           # No `cache: 'pnpm'`: restoring the ~360 MB pnpm store takes longer than a cold pnpm 12 install.
           node-version: ${{ steps.node.outputs.version }}
-          registry-url: 'https://registry.npmjs.org'
 
       - name: Install pnpm Dependencies
         shell: bash
@@ -202,7 +200,7 @@ jobs:
         working-directory: 'packages/web-fragments'
     steps:
       - name: Checkout Repo
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       # Downloads the standalone pnpm binary for the version set by `packageManager` in the
       # root package.json, and caches pnpm's lockfile verification. The install runs in a
@@ -213,11 +211,10 @@ jobs:
           install: false
 
       - name: Install Node.js 22
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           # No `cache: 'pnpm'`: restoring the ~360 MB pnpm store takes longer than a cold pnpm 12 install.
           node-version: 22
-          registry-url: 'https://registry.npmjs.org'
 
       - name: Install pnpm Dependencies
         shell: bash
@@ -229,7 +226,7 @@ jobs:
       - name: Run Playwright tests
         run: pnpm -C test/playground test
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           # Artifact names can't contain ':', so use "piercing-on" / "piercing-off".
