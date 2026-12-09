@@ -68,8 +68,7 @@ for (const environment of environments) {
 		 */
 		let testRequest: (request: Request, hostResponse?: Response) => Promise<Response>;
 		let customFragmentBarOnSsrFetchError:
-			| ((req: Request, responseOrError: Response | Error) => Promise<{ response: Response }>)
-			| null = null;
+			((req: Request, responseOrError: Response | Error) => Promise<{ response: Response }>) | null = null;
 
 		describe(`app shell requests`, () => {
 			it(`should serve requests from the app shell when no fragments matched`, async () => {
