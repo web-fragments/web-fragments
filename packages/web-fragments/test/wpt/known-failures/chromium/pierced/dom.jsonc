@@ -245,30 +245,12 @@
 				]
 			}
 		},
-		"/dom/nodes/Document-contentType/contentType/contenttype_css.html": {
-			"of": 1,
-			"fails": {
-				"nested-iframe-stub": "all"
-			}
-		},
 		"/dom/nodes/Document-contentType/contentType/contenttype_datauri_02.html": {
 			"of": 1,
 			"fails": {
 				"window-event-handler-properties": "all"
 			},
 			"timesOut": true
-		},
-		"/dom/nodes/Document-contentType/contentType/contenttype_png.html": {
-			"of": 1,
-			"fails": {
-				"nested-iframe-stub": "all"
-			}
-		},
-		"/dom/nodes/Document-contentType/contentType/contenttype_txt.html": {
-			"of": 1,
-			"fails": {
-				"nested-iframe-stub": "all"
-			}
 		},
 		"/dom/nodes/Document-createCDATASection.html": {
 			"of": 1,
@@ -286,13 +268,26 @@
 		"/dom/nodes/Document-createElement.html": {
 			"of": 147,
 			"fails": {
-				"nested-iframe-stub": 110
+				"nested-iframe-stub": [
+					"createElement(undefined) in HTML document",
+					"createElement(null) in HTML document",
+					"createElement(\"\") in HTML document",
+					"createElement(\"1foo\") in HTML document",
+					"createElement(\"1:foo\") in HTML document",
+					"createElement(\"fo o\") in HTML document",
+					"createElement(\"}foo\") in HTML document",
+					"createElement(\"<foo\") in HTML document",
+					"createElement(\"foo>\") in HTML document",
+					"createElement(\"<foo>\") in HTML document",
+					"createElement(\"-foo\") in HTML document",
+					"createElement(\".foo\") in HTML document"
+				]
 			}
 		},
 		"/dom/nodes/Document-createElementNS.html": {
 			"of": 596,
 			"fails": {
-				"nested-iframe-stub": 585
+				"nested-iframe-stub": 195
 			}
 		},
 		"/dom/nodes/Document-createEvent-touchevent.window.html": {
@@ -475,18 +470,6 @@
 					"Inserting to an invalid location should cause a Syntax Error exception",
 					"Adding more than one child to document should cause a HierarchyRequestError exception"
 				]
-			}
-		},
-		"/dom/nodes/Element-matches.html": {
-			"of": 669,
-			"fails": {
-				"nested-iframe-stub": "all"
-			}
-		},
-		"/dom/nodes/Element-webkitMatchesSelector.html": {
-			"of": 669,
-			"fails": {
-				"nested-iframe-stub": "all"
 			}
 		},
 		"/dom/nodes/MutationObserver-cross-realm-callback-report-exception.html": {
@@ -749,12 +732,6 @@
 				]
 			}
 		},
-		"/dom/nodes/ParentNode-querySelector-All.html": {
-			"of": 1975,
-			"fails": {
-				"nested-iframe-stub": "all"
-			}
-		},
 		"/dom/nodes/ParentNode-querySelector-hyphen-prefix.html": {
 			"of": 4,
 			"fails": {
@@ -863,12 +840,6 @@
 				"shadow-root-limits": [
 					"document.getElementsByClassName(): case-insensitive (quirks mode)"
 				]
-			}
-		},
-		"/dom/nodes/getElementsByClassName-31.htm": {
-			"of": 1,
-			"fails": {
-				"nested-iframe-stub": "all"
 			}
 		},
 		"/dom/nodes/insert-adjacent.html": {
@@ -1265,13 +1236,6 @@
 				]
 			}
 		},
-		"/dom/nodes/query-target-in-load-event.html": {
-			"of": 1,
-			"fails": {
-				"window-parent-top": "all"
-			},
-			"timesOut": true
-		},
 		"/dom/nodes/querySelector-empty-id.html": {
 			"of": 1,
 			"fails": {
@@ -1317,13 +1281,6 @@
 			"fails": {
 				"owner-document": "all"
 			}
-		},
-		"/dom/ranges/Range-cloneContents.html": {
-			"of": 188,
-			"fails": {
-				"nested-iframe-stub": 187
-			},
-			"timesOut": true
 		},
 		"/dom/ranges/Range-cloneRange.html": {
 			"of": 62,
@@ -1407,30 +1364,10 @@
 				"host-realm-objects": 4092
 			}
 		},
-		"/dom/ranges/Range-deleteContents.html": {
-			"of": 126,
-			"fails": {
-				"nested-iframe-stub": 125
-			},
-			"timesOut": true
-		},
 		"/dom/ranges/Range-extractContents-dynamic-end.html": {
 			"of": 1,
 			"fails": {
 				"named-access": "all"
-			}
-		},
-		"/dom/ranges/Range-extractContents.html": {
-			"of": 188,
-			"fails": {
-				"nested-iframe-stub": 187
-			},
-			"timesOut": true
-		},
-		"/dom/ranges/Range-insertNode.html": {
-			"of": 1840,
-			"fails": {
-				"nested-iframe-stub": "all"
 			}
 		},
 		"/dom/ranges/Range-intersectsNode-binding.html": {
@@ -1463,12 +1400,6 @@
 				"host-realm-objects": 2321
 			}
 		},
-		"/dom/ranges/Range-surroundContents.html": {
-			"of": 1840,
-			"fails": {
-				"nested-iframe-stub": "all"
-			}
-		},
 		"/dom/traversal/NodeIterator.html": {
 			"of": 766,
 			"fails": {
@@ -1498,12 +1429,6 @@
 					"document.createNodeIterator(document, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_DOCUMENT, (function(node) { return false }))",
 					"document.createNodeIterator(document, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_DOCUMENT, (function(node) { return node.nodeName[0] == '#' }))"
 				]
-			}
-		},
-		"/dom/traversal/TreeWalker-acceptNode-filter-cross-realm-null-browsing-context.html": {
-			"of": 1,
-			"fails": {
-				"nested-iframe-stub": "all"
 			}
 		},
 		"/dom/traversal/TreeWalker-acceptNode-filter-cross-realm.html": {
@@ -1637,15 +1562,6 @@
 				"window-frames": "all"
 			}
 		},
-		"/webidl/ecmascript-binding/constructors.html": {
-			"of": 9,
-			"fails": {
-				"nested-iframe-stub": [
-					"Subclass constructor in child window",
-					"Subclass constructor in child window with parent class in parent window"
-				]
-			}
-		},
 		"/webidl/ecmascript-binding/es-exceptions/exceptions.html": {
 			"of": 12,
 			"fails": {
@@ -1669,12 +1585,6 @@
 					"instanceof must return false across different globals, for platform objects",
 					"platform objects do not have Symbol.hasInstance installed"
 				]
-			}
-		},
-		"/webidl/ecmascript-binding/invalid-this-value-cross-realm.html": {
-			"of": 3,
-			"fails": {
-				"nested-iframe-stub": "all"
 			}
 		},
 		"/webidl/ecmascript-binding/legacy-callback-interface-object.html": {

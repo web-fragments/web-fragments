@@ -768,42 +768,7 @@
 				"nested-iframe-stub": "all"
 			}
 		},
-		"/webstorage/event_local_key.html": {
-			"of": 1,
-			"fails": {
-				"nested-iframe-stub": "all"
-			},
-			"timesOut": true
-		},
-		"/webstorage/event_local_newvalue.html": {
-			"of": 1,
-			"fails": {
-				"nested-iframe-stub": "all"
-			},
-			"timesOut": true
-		},
-		"/webstorage/event_local_oldvalue.html": {
-			"of": 1,
-			"fails": {
-				"nested-iframe-stub": "all"
-			},
-			"timesOut": true
-		},
 		"/webstorage/event_local_removeitem.html": {
-			"of": 1,
-			"fails": {
-				"nested-iframe-stub": "all"
-			},
-			"timesOut": true
-		},
-		"/webstorage/event_local_storagearea.html": {
-			"of": 1,
-			"fails": {
-				"nested-iframe-stub": "all"
-			},
-			"timesOut": true
-		},
-		"/webstorage/event_local_url.html": {
 			"of": 1,
 			"fails": {
 				"nested-iframe-stub": "all"
@@ -824,42 +789,7 @@
 				]
 			}
 		},
-		"/webstorage/event_session_key.html": {
-			"of": 1,
-			"fails": {
-				"nested-iframe-stub": "all"
-			},
-			"timesOut": true
-		},
-		"/webstorage/event_session_newvalue.html": {
-			"of": 1,
-			"fails": {
-				"nested-iframe-stub": "all"
-			},
-			"timesOut": true
-		},
-		"/webstorage/event_session_oldvalue.html": {
-			"of": 1,
-			"fails": {
-				"nested-iframe-stub": "all"
-			},
-			"timesOut": true
-		},
 		"/webstorage/event_session_removeitem.html": {
-			"of": 1,
-			"fails": {
-				"nested-iframe-stub": "all"
-			},
-			"timesOut": true
-		},
-		"/webstorage/event_session_storagearea.html": {
-			"of": 1,
-			"fails": {
-				"nested-iframe-stub": "all"
-			},
-			"timesOut": true
-		},
-		"/webstorage/event_session_url.html": {
 			"of": 1,
 			"fails": {
 				"nested-iframe-stub": "all"

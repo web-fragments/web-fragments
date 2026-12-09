@@ -244,12 +244,6 @@
 				"named-access": "all"
 			}
 		},
-		"/selection/deleteFromDocument.html": {
-			"of": 60,
-			"fails": {
-				"nested-iframe-stub": 59
-			}
-		},
 		"/selection/document-selectionchange.html": {
 			"of": 5,
 			"fails": {

@@ -10,6 +10,11 @@ import {
 } from './script-execution';
 import { warnAboutNamedIframes } from './named-iframes-warning';
 import { WebFragmentError } from './utils/web-fragment-error';
+import {
+	addReframedIframeMarker,
+	hasReframedIframeMarker,
+	removeReframedIframeMarker,
+} from './utils/reframed-iframe-url';
 
 type ReframedOptions = {
 	pierced: boolean;
@@ -70,10 +75,14 @@ export function reframed(
 	 * Create the iframe that we'll use to load scripts into, but hide it from the viewport.
 	 * It's important that we set the src of the iframe before we insert the element into the body
 	 * in order to prevent loading the iframe twice when the src is changed later on.
+	 *
+	 * The src carries a marker that tells the gateway that this is reframed's own iframe, which gets the reframed stub
+	 * document, rather than an iframe of the fragment, which gets the fragment's page (see web.ts).
+	 * The marker is removed from the iframe's location before any fragment script runs.
 	 */
 	const iframe = document.createElement('iframe');
 	iframe.hidden = true;
-	iframe.src = reframedSrc;
+	iframe.src = addReframedIframeMarker(reframedSrc);
 	iframe.name = `wf:${options.name}`;
 	// We can append the iframe to the main document only once the iframe[src] is set.
 	// This is especially the case in Firefox where an extra history record is created for iframes
@@ -116,6 +125,7 @@ export function reframed(
 	loaded.catch(() => {});
 
 	let alreadyLoaded = false;
+	let markedReloadAttempted = false;
 	let pendingHardNavigationHref: string | null = null;
 
 	iframe.addEventListener('load', () => {
@@ -143,8 +153,8 @@ export function reframed(
 				if (pendingHardNavigationHref) {
 					location.href = pendingHardNavigationHref;
 				} else {
-					pendingHardNavigationHref = iframe!.contentWindow!.location.href;
-					iframe.contentWindow!.location.href = location.href;
+					pendingHardNavigationHref = removeReframedIframeMarker(iframe!.contentWindow!.location.href);
+					iframe.contentWindow!.location.href = addReframedIframeMarker(location.href);
 				}
 			} else {
 				// TODO: what to do here?
@@ -156,21 +166,31 @@ export function reframed(
 			}
 			return;
 		}
+
+		// When the user goes back to the host page, Safari can load a recreated iframe from the url in its session
+		// history instead of from iframe[src] (see the Safari workaround above). That url doesn't carry the marker, since
+		// reframed removes it, so the gateway serves the fragment's page instead of the stub. Load the stub once more.
+		const loadedStub =
+			iframe.contentDocument?.title === 'Web Fragments: reframed' ||
+			// TODO: remove in version 0.9 or later (but before 1.0)
+			iframe.contentDocument?.title === '';
+
+		if (!loadedStub && !markedReloadAttempted && isUnmarkedSameOriginDocument(iframe)) {
+			markedReloadAttempted = true;
+			iframe.contentWindow!.location.replace(addReframedIframeMarker(reframedSrc));
+			return;
+		}
 		alreadyLoaded = true;
 
 		// see web.ts, section "Handle IFrame request from reframed" for more details
 
-		if (!(
-			iframe.contentDocument?.title === 'Web Fragments: reframed' ||
-			// TODO: remove in version 0.9 or later (but before 1.0)
-			iframe.contentDocument?.title === ''
-		)) {
+		if (!loadedStub) {
 			// TODO: make this a warning and only later an error
 			const initError = new WebFragmentError(
 				`Reframed IFrame init error!\n` +
-					`IFrame loaded unexpected content for ${iframe.src}!\n` +
+					`IFrame loaded unexpected content for ${new URL(reframedSrc, location.href).href}!\n` +
 					`Expected document title to be "Web Fragments: reframed" but was "${iframe.contentDocument?.title}"\n` +
-					`Ensure that the Web Fragment gateway contains a fragment registration with "routePatterns" matching path: ${new URL(iframe.src).pathname}` +
+					`Ensure that the Web Fragment gateway contains a fragment registration with "routePatterns" matching path: ${new URL(reframedSrc, location.href).pathname}` +
 					(!iframe.contentDocument
 						? '\nAdditionally, ensure that the iframe response is not delivered with the "X-Frame-Options" response header set to "deny".'
 						: ''),
@@ -178,6 +198,16 @@ export function reframed(
 			rejectLoaded(initError);
 			throw initError;
 		}
+
+		// The fragment must see its own url, so remove the marker before any fragment script runs.
+		const iframeWindow = iframe.contentWindow!;
+		iframeWindow.history.replaceState(
+			iframeWindow.history.state,
+			'',
+			removeReframedIframeMarker(iframeWindow.location.href),
+		);
+		updateNavigationActivation(iframeWindow);
+		keepReframedIframeMarkerOnNavigations(iframeWindow);
 
 		initializeIFrameContext(iframe, reframedShadowRoot, wfDocumentElement, options.bound, fragmentAbortController);
 		startParsing(iframe.contentDocument!);
@@ -694,4 +724,170 @@ function allImagesLoaded(wfDocumentElement: HTMLElement): Promise<void> {
 	});
 
 	return Promise.all(imagePromises).then(() => {});
+}
+
+/**
+ * Makes `navigation.activation.entry` the current history entry, like in a document that just loaded.
+ *
+ * Removing the marker with `history.replaceState()` replaced the entry that the iframe was loaded with. Without this, the
+ * fragment would get that old entry, whose url still has the marker.
+ */
+function updateNavigationActivation(iframeWindow: Window) {
+	const navigation = (iframeWindow as Window & { navigation?: Navigation }).navigation;
+	if (!navigation?.activation) return;
+
+	const { activation, currentEntry } = navigation;
+	// Patch the prototype rather than the object: WebKit can garbage collect the object while nothing refers to it, and
+	// then creates a new one without our property. The getter also keeps the object alive.
+	const activationProto = Object.getPrototypeOf(activation);
+	const entry = Object.getOwnPropertyDescriptor(activationProto, 'entry')!;
+	Object.defineProperty(activationProto, 'entry', {
+		...entry,
+		get(this: NavigationActivation) {
+			return this === activation ? currentEntry : entry.get!.call(this);
+		},
+	});
+}
+
+/**
+ * Marks the navigations that the fragment starts in reframed's iframe, such as `location.reload()` or
+ * `location.href = '/other'`, so that the gateway keeps serving the reframed stub to the iframe, instead of loading the
+ * fragment's page and running its scripts in the hidden iframe. The load handler in reframed() then reloads the
+ * fragment or navigates the host.
+ *
+ * Navigations that the fragment handles or cancels in its own `navigate` listeners, as a client-side router does, are
+ * left alone, and those listeners never see the marker.
+ *
+ * This needs the Navigation API. In browsers without it, such a navigation loads the fragment's page into the hidden
+ * iframe before reframed handles it.
+ */
+function keepReframedIframeMarkerOnNavigations(iframeWindow: Window) {
+	const navigation = (iframeWindow as Window & { navigation?: Navigation }).navigation;
+	if (!navigation) return;
+
+	// Whether a navigation was intercepted can't be read from its event, so keep track of it.
+	const interceptedEvents = new WeakSet<NavigateEvent>();
+	const navigateEventProto = (iframeWindow as Window & typeof globalThis).NavigateEvent.prototype;
+	const nativeIntercept = navigateEventProto.intercept;
+	navigateEventProto.intercept = function intercept(...args) {
+		nativeIntercept.apply(this, args);
+		interceptedEvents.add(this);
+	};
+
+	let lastCancelledEvent: NavigateEvent | undefined;
+
+	const markNavigation = (event: NavigateEvent) => {
+		if (
+			event.defaultPrevented ||
+			interceptedEvents.has(event) ||
+			!event.cancelable ||
+			event.destination.sameDocument ||
+			event.navigationType === 'traverse' ||
+			event.downloadRequest !== null ||
+			event.formData !== null
+		) {
+			return;
+		}
+
+		const destination = new URL(event.destination.url);
+		// Only http(s) urls go to the gateway. The origin check below isn't enough, because a blob: url has the origin of
+		// the page that created it, and adding the marker would make it invalid.
+		if (destination.protocol !== 'http:' && destination.protocol !== 'https:') return;
+		if (destination.origin !== iframeWindow.location.origin || hasReframedIframeMarker(destination)) return;
+
+		event.preventDefault();
+		// The fragment didn't cancel this navigation, so its event must not look cancelled to the fragment.
+		Object.defineProperty(event, 'defaultPrevented', { get: () => false, configurable: true });
+		lastCancelledEvent = event;
+		const markedDestination = addReframedIframeMarker(destination);
+		if (event.navigationType === 'push') {
+			iframeWindow.location.assign(markedDestination);
+		} else {
+			iframeWindow.location.replace(markedDestination);
+		}
+	};
+
+	// markNavigation has to run after all of the fragment's listeners, to know whether they handled the navigation. So
+	// whenever the fragment registers one, add a new listener for markNavigation behind it. The previous one can't be
+	// removed right away: if a navigation is being dispatched, that one still has to handle it.
+	// The fragment can patch the methods of EventTarget, as zone.js does, so use the native ones for our own listeners.
+	const addListener = navigation.addEventListener.bind(navigation);
+	const removeListener = navigation.removeEventListener.bind(navigation);
+	type NavigateListener = (event: NavigateEvent) => void;
+	const lastListeners = new WeakMap<NavigateEvent, NavigateListener>();
+	const staleListeners = new Set<NavigateListener>();
+	let lastListener: NavigateListener | undefined;
+
+	const addLastListener = () => {
+		if (lastListener) staleListeners.add(lastListener);
+		const listener: NavigateListener = (event) => {
+			if (lastListeners.get(event) === listener) markNavigation(event);
+		};
+		lastListener = listener;
+		addListener('navigate', listener);
+	};
+
+	// This listener runs before all listeners of the fragment: capture listeners run first, and it's the first of them.
+	addListener(
+		'navigate',
+		(event) => {
+			if (hasReframedIframeMarker(event.destination.url)) {
+				// our own navigation from markNavigation, which the fragment's listeners already saw without the marker
+				event.stopImmediatePropagation();
+				return;
+			}
+			lastListeners.set(event, lastListener!);
+			staleListeners.forEach((listener) => removeListener('navigate', listener));
+			staleListeners.clear();
+		},
+		{ capture: true },
+	);
+	addLastListener();
+
+	// The browser reports the navigation that markNavigation cancels as failed, but for the fragment it goes on.
+	addListener(
+		'navigateerror',
+		(event) => {
+			if (lastCancelledEvent && event.error === lastCancelledEvent.signal.reason) event.stopImmediatePropagation();
+		},
+		{ capture: true },
+	);
+
+	const navigationProto = Object.getPrototypeOf(navigation) as Navigation;
+	const onnavigate = Object.getOwnPropertyDescriptor(navigationProto, 'onnavigate')!;
+	Object.defineProperties(navigation, {
+		addEventListener: {
+			value: function addEventListener(...args: Parameters<Navigation['addEventListener']>) {
+				// look the method up on every call, because the fragment can patch it
+				navigationProto.addEventListener.apply(navigation, args);
+				if (args[0] === 'navigate') addLastListener();
+			},
+			writable: true,
+			configurable: true,
+		},
+		onnavigate: {
+			get: () => onnavigate.get!.call(navigation),
+			set: (handler: Navigation['onnavigate']) => {
+				onnavigate.set!.call(navigation, handler);
+				addLastListener();
+			},
+			enumerable: true,
+			configurable: true,
+		},
+	});
+}
+
+/**
+ * Returns true if the iframe loaded a same-origin document whose url doesn't carry the reframed iframe marker.
+ */
+function isUnmarkedSameOriginDocument(iframe: HTMLIFrameElement): boolean {
+	try {
+		const href = iframe.contentWindow?.location.href;
+		return (
+			!!iframe.contentDocument && !!href && new URL(href).origin === location.origin && !hasReframedIframeMarker(href)
+		);
+	} catch {
+		// a cross-origin document, such as the error page of a response with X-Frame-Options: deny
+		return false;
+	}
 }

@@ -126,7 +126,12 @@
 		"/html/semantics/scripting-1/the-script-element/css-module/import-css-module-basic.html": {
 			"of": 5,
 			"fails": {
-				"stylesheets-in-shadow-root": "all"
+				"stylesheets-in-shadow-root": [
+					"A CSS Module should load",
+					"A large CSS Module should load",
+					"An @import CSS Module should not load, but should not throw an exception",
+					"A parse error should not prevent subsequent rules from being included in a CSS module"
+				]
 			}
 		},
 		"/html/semantics/scripting-1/the-script-element/css-module/import-css-module-dynamic.html": {
@@ -1115,6 +1120,13 @@
 				]
 			}
 		},
+		"/html/semantics/scripting-1/the-script-element/promise-reject-and-remove.html": {
+			"of": 1,
+			"fails": {
+				"nested-iframe-parent": "all"
+			},
+			"timesOut": true
+		},
 		"/html/semantics/scripting-1/the-script-element/script-onerror-insertion-point-1.html": {
 			"of": 1,
 			"fails": {
@@ -1635,14 +1647,6 @@
 			},
 			"timesOut": true
 		},
-		"/html/webappapis/dynamic-markup-insertion/document-write/contentType.window.html": {
-			"of": 2,
-			"fails": {
-				"nested-iframe-stub": [
-					"document.write(): text document"
-				]
-			}
-		},
 		"/html/webappapis/dynamic-markup-insertion/document-write/iframe_004.html": {
 			"of": 1,
 			"fails": {
@@ -1665,61 +1669,22 @@
 			"of": 1,
 			"fails": {
 				"nested-iframe-stub": "all"
-			}
-		},
-		"/html/webappapis/dynamic-markup-insertion/document-write/module-dynamic-import.html": {
-			"of": 1,
-			"fails": {
-				"nested-iframe-stub": "all"
-			}
+			},
+			"timesOut": true
 		},
 		"/html/webappapis/dynamic-markup-insertion/document-write/module-static-import-delayed.html": {
 			"of": 1,
 			"fails": {
 				"nested-iframe-stub": "all"
-			}
-		},
-		"/html/webappapis/dynamic-markup-insertion/document-write/module-static-import.html": {
-			"of": 1,
-			"fails": {
-				"nested-iframe-stub": "all"
-			}
+			},
+			"timesOut": true
 		},
 		"/html/webappapis/dynamic-markup-insertion/document-write/module-tla-delayed.html": {
 			"of": 1,
 			"fails": {
 				"nested-iframe-stub": "all"
-			}
-		},
-		"/html/webappapis/dynamic-markup-insertion/document-write/module-tla-immediate-promise.html": {
-			"of": 1,
-			"fails": {
-				"nested-iframe-stub": "all"
-			}
-		},
-		"/html/webappapis/dynamic-markup-insertion/document-write/module-tla-import.html": {
-			"of": 1,
-			"fails": {
-				"nested-iframe-stub": "all"
-			}
-		},
-		"/html/webappapis/dynamic-markup-insertion/document-write/module-tla-promise.html": {
-			"of": 1,
-			"fails": {
-				"nested-iframe-stub": "all"
-			}
-		},
-		"/html/webappapis/dynamic-markup-insertion/document-write/module.html": {
-			"of": 1,
-			"fails": {
-				"nested-iframe-stub": "all"
-			}
-		},
-		"/html/webappapis/dynamic-markup-insertion/document-write/mutation-observer.html": {
-			"of": 4,
-			"fails": {
-				"nested-iframe-stub": "all"
-			}
+			},
+			"timesOut": true
 		},
 		"/html/webappapis/dynamic-markup-insertion/document-write/script_001.html": {
 			"of": 2,
@@ -1956,18 +1921,12 @@
 			},
 			"timesOut": true
 		},
-		"/html/webappapis/dynamic-markup-insertion/opening-the-input-stream/active.window.html": {
-			"of": 7,
-			"fails": {
-				"nested-iframe-stub": [
-					"document.open() removes the document's children (active but not fully active document)"
-				]
-			}
-		},
 		"/html/webappapis/dynamic-markup-insertion/opening-the-input-stream/bailout-exception-vs-return-xml.window.html": {
 			"of": 3,
 			"fails": {
-				"nested-iframe-stub": "all"
+				"nested-iframe-stub": [
+					"document.open should throw an InvalidStateError with XML document even when there is an active parser executing script"
+				]
 			},
 			"timesOut": true
 		},
@@ -1977,12 +1936,6 @@
 				"nested-iframe-stub": "all"
 			},
 			"timesOut": true
-		},
-		"/html/webappapis/dynamic-markup-insertion/opening-the-input-stream/bailout-side-effects-xml.window.html": {
-			"of": 1,
-			"fails": {
-				"nested-iframe-stub": "all"
-			}
 		},
 		"/html/webappapis/dynamic-markup-insertion/opening-the-input-stream/custom-element.window.html": {
 			"of": 3,
@@ -2004,11 +1957,9 @@
 			"of": 18,
 			"fails": {
 				"nested-iframe-stub": [
-					"Standard event listeners are to be removed from Window for an active but not fully active document",
 					"Standard event listeners are NOT to be removed from Window for a Window-less document (createHTMLDocument)",
 					"Standard event listeners are NOT to be removed from Window for a Window-less document (DOMParser)",
-					"Standard event listeners are NOT to be removed from Window for a Window-less document (XMLHttpRequest)",
-					"Custom event listeners are to be removed from Window for an active but not fully active document"
+					"Standard event listeners are NOT to be removed from Window for a Window-less document (XMLHttpRequest)"
 				]
 			}
 		},
@@ -2019,32 +1970,12 @@
 			},
 			"timesOut": true
 		},
-		"/html/webappapis/dynamic-markup-insertion/opening-the-input-stream/no-new-global.window.html": {
-			"of": 17,
-			"fails": {
-				"nested-iframe-stub": [
-					"Obtaining a variable from a global whose document had open() invoked"
-				]
-			}
-		},
 		"/html/webappapis/dynamic-markup-insertion/opening-the-input-stream/quirks.window.html": {
 			"of": 4,
 			"fails": {
 				"implied-html-head-body": [
 					"document.open() sets document to no-quirks mode, not limited-quirks mode"
 				]
-			}
-		},
-		"/html/webappapis/dynamic-markup-insertion/opening-the-input-stream/type-argument-plaintext.window.html": {
-			"of": 8,
-			"fails": {
-				"nested-iframe-stub": "all"
-			}
-		},
-		"/html/webappapis/dynamic-markup-insertion/opening-the-input-stream/url-entry-document-sync-call.window.html": {
-			"of": 3,
-			"fails": {
-				"nested-iframe-stub": "all"
 			}
 		},
 		"/html/webappapis/dynamic-markup-insertion/opening-the-input-stream/url-entry-document.window.html": {
@@ -2063,14 +1994,6 @@
 				]
 			},
 			"timesOut": true
-		},
-		"/html/webappapis/dynamic-markup-insertion/opening-the-input-stream/url.window.html": {
-			"of": 5,
-			"fails": {
-				"nested-iframe-stub": [
-					"document.open() does not change document's URL (active but not fully active document)"
-				]
-			}
 		},
 		"/html/webappapis/microtask-queuing/queue-microtask-cross-realm-callback-report-exception.html": {
 			"of": 1,
@@ -2118,9 +2041,13 @@
 			}
 		},
 		"/html/webappapis/scripting/events/compile-event-handler-settings-objects.html": {
-			"of": 3,
+			"of": 4,
 			"fails": {
-				"nested-iframe-stub": "all"
+				"nested-iframe-stub": [
+					"The entry settings object while executing the compiled callback via Web IDL's invoke must be that of the node document",
+					"The incumbent settings object while executing the compiled callback via Web IDL's invoke must be that of the node document",
+					"The page finishes without a timeout or an error"
+				]
 			},
 			"timesOut": true
 		},
@@ -2891,7 +2818,8 @@
 			"flaky": [
 				"require-trusted-types-for directive should not be inherited in local blank.html frames",
 				"trusted-types directive should not be inherited in local blank.html frames"
-			]
+			],
+			"timesOut": true
 		},
 		"/trusted-types/modify-attributes-in-callback.html": {
 			"of": 9,

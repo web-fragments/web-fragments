@@ -2,6 +2,7 @@ import http from 'node:http';
 
 import { FragmentGateway, FragmentMiddlewareOptions } from 'web-fragments/gateway';
 import { getWebMiddleware } from './web';
+import { removeReframedIframeMarker } from '../request-type';
 import { urlPatternLoader } from '../url-pattern';
 import { webToNodeMiddleware, nodeRequestToUrl } from './web-to-node-adapter';
 
@@ -49,5 +50,5 @@ function matchNodeRequestToFragment(gateway: FragmentGateway, nodeRequest: http.
 	const fragmentIdHeader = nodeRequest.headers['x-web-fragment-id'];
 	const requestFragmentId = Array.isArray(fragmentIdHeader) ? fragmentIdHeader[0] : fragmentIdHeader;
 
-	return gateway.matchRequestToFragment(`${pathname}${search}`, requestFragmentId);
+	return gateway.matchRequestToFragment(`${pathname}${removeReframedIframeMarker(search)}`, requestFragmentId);
 }

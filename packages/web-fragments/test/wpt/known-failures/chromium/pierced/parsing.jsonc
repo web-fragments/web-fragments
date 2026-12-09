@@ -300,14 +300,6 @@
 				"document-node": "all"
 			}
 		},
-		"/domparsing/outerhtml-03.html": {
-			"of": 4,
-			"fails": {
-				"nested-iframe-stub": [
-					"Setting outerHTML on a <body> element should replace it but leave the element unchanged"
-				]
-			}
-		},
 		"/domparsing/positional-methods-with-parser-options.html": {
 			"of": 284,
 			"fails": {
@@ -800,17 +792,6 @@
 				"document-write": "all"
 			},
 			"timesOut": true
-		},
-		"/html/syntax/parsing/doctype-system-identifier-distinction.html": {
-			"of": 6,
-			"fails": {
-				"nested-iframe-stub": [
-					"DOCTYPE with \"-//W3C//DTD HTML 4.01 Frameset//\" and empty system ID triggers quirks mode",
-					"DOCTYPE with \"-//W3C//DTD HTML 4.01 Frameset//\" and missing system ID triggers quirks mode",
-					"DOCTYPE with \"-//W3C//DTD HTML 4.01 Transitional//\" and empty system ID triggers quirks mode",
-					"DOCTYPE with \"-//W3C//DTD HTML 4.01 Transitional//\" and missing system ID triggers quirks mode"
-				]
-			}
 		},
 		"/html/syntax/parsing/no-doctype-name.html": {
 			"of": 1,
