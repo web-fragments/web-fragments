@@ -124,7 +124,9 @@ app.use(getNodeMiddleware(myGateway));
 
 See also: [express example](https://github.com/web-fragments/web-fragments/blob/main/e2e/node-servers/app/server/src/express.ts) or [connect example](https://github.com/web-fragments/web-fragments/blob/main/e2e/node-servers/app/server/src/connect.ts)
 
-If your application is served from a static host with no server-side middleware, you can [run the gateway in a Service Worker](./gateway#running-the-gateway-in-a-service-worker) instead.
+#### Can't run middleware?
+
+If your host can't run middleware, for example a static host, you can put a proxy in front of it, or run the gateway in a Service Worker with the same `getWebMiddleware()` and move to middleware later. Edge or server middleware remains the preferred production setup: see [Deploying the gateway](/documentation/deployment) to choose an option.
 
 ### f. Build and deploy
 
