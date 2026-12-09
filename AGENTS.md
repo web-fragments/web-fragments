@@ -61,7 +61,7 @@ CI: `pull-request.yml` runs build, prettier and types on every PR (check `checks
 
 - TypeScript, ES modules. Tabs, single quotes, semicolons, trailing commas, 120 columns (`.editorconfig`, `.prettierrc`).
 - Every feature or bug fix needs a test: a unit spec, a gateway test, or a playground scenario.
-- Public API changes need docs (TSDoc in source, and the docs site where relevant).
+- Public API changes need docs (TSDoc in source, and the docs site where relevant). Introduce a new feature or option with a short, concrete code example of it in use.
 - Follow the precedent of native web and DOM APIs when designing public API. `<web-fragment>` should behave like the closest built-in element, usually `<iframe>`: reuse native names and semantics (for example `load` and `error` events that don't bubble, like on `<iframe>` and `<img>`), and only invent new names or behavior where the platform has no equivalent. A developer who knows the platform should be able to guess how Web Fragments behaves.
 - reframed patches browser globals; check a change in Chromium, Firefox and WebKit, and with piercing on and off.
 
@@ -69,6 +69,16 @@ CI: `pull-request.yml` runs build, prettier and types on every PR (check `checks
 
 - Commit messages follow [CONTRIBUTING.md](./CONTRIBUTING.md#commit-message-guidelines): `<type>(<scope>): <summary>`, summary in present tense, lowercase, no period. Types: `build`, `ci`, `style`, `dev`, `docs`, `feat`, `fix`, `perf`, `refactor`, `test`. Common scopes: `reframed`, `gateway`, `elements`, `playground`, `docs`, and `ai` for instructions and setup for AI coding agents (`AGENTS.md`, `CLAUDE.md`, `.claude/`, `.claude-plugin/`, `ai-plugins/`).
 - A user-visible change to `packages/web-fragments` needs a changeset: `pnpm changeset`, pick `web-fragments` and a semver bump (0.x: `patch` for fixes, `minor` for features or breaking changes). Write the changeset as a release note for users, in terms of the public entry points they import (`web-fragments` elements, `web-fragments/gateway`, `web-fragments/gateway/node`). reframed is internal, so describe a reframed change as a change to the elements entry point (for example `fix(elements): ...`), even though its commit uses the `reframed` scope. CI-, test- and docs-only changes don't need one, with one exception: a change to the environments the package supports (Node.js or other runtime versions, browsers, frameworks, and so on) always needs a changeset, even when only CI, tests or docs change, so users learn about it from the release notes.
+- Use small, concrete code examples often: in changesets and release notes, when introducing a new feature, and in migration steps. A few lines of real usage explain more than a paragraph of prose. For example, a changeset for a new fragment option could show:
+
+  ```ts
+  gateway.registerFragment({
+  	fragmentId: 'cart',
+  	// ...
+  	onSsrFetchError: () => ({ response: new Response('<p>The cart is unavailable.</p>') }),
+  });
+  ```
+
 - Release is automated: changesets opens a "Version Packages" PR on `main`; merging it publishes to npm.
 - Keep history clean. Before a PR merges, squash away intermediate attempts, fixups and reverts so the PR lands as the final change only. The merge queue keeps commits as they are, so the `checks` job fails while a PR has `fixup!`, `squash!` or `amend!` commits. The final commit message and PR description describe the final state, plus a brief note of approaches that were tried and failed, and why.
 - Fill in the PR template (`.github/PULL_REQUEST_TEMPLATE.md`).
