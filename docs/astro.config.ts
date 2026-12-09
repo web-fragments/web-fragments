@@ -3,8 +3,10 @@ import { fileURLToPath } from 'url';
 
 import { defineConfig } from 'astro/config';
 
+import { unified } from '@astrojs/markdown-remark';
+
 import sitemap from '@astrojs/sitemap';
-import tailwind from '@astrojs/tailwind';
+import tailwindcss from '@tailwindcss/vite';
 import mdx from '@astrojs/mdx';
 import partytown from '@astrojs/partytown';
 import icon from 'astro-icon';
@@ -23,10 +25,11 @@ const whenExternalScripts = (items: (() => AstroIntegration) | (() => AstroInteg
 
 export default defineConfig({
 	output: 'static',
+	// Astro 7 defaults to JSX whitespace rules ('jsx'), which drop the spaces between
+	// elements on separate source lines (e.g. "developed by<a>"). Keep the lossless
+	// pre-v7 behavior.
+	compressHTML: true,
 	integrations: [
-		tailwind({
-			applyBaseStyles: false,
-		}),
 		sitemap(),
 		mdx(),
 		icon({
@@ -55,7 +58,11 @@ export default defineConfig({
 		),
 
 		compress({
-			CSS: true,
+			// csso off on purpose: its parser doesn't understand the media range
+			// syntax Tailwind v4 emits for breakpoints (`@media (width>=48rem)`) and
+			// silently drops every one of those blocks — the site then renders as if
+			// all `md:`/`lg:` classes were missing. lightningcss parses it correctly.
+			CSS: { csso: false, lightningcss: { minify: true } },
 			HTML: {
 				'html-minifier-terser': {
 					removeAttributeQuotes: false,
@@ -73,14 +80,27 @@ export default defineConfig({
 	],
 
 	image: {
+		// Astro's default Sharp service handles local images.
+		//
+		// Most remote CDN images (Unsplash, Cloudinary, Imgix…) are routed by
+		// src/components/common/Image.astro through `unpic`, which rewrites the
+		// URL with CDN-side query parameters and serves it straight from the
+		// provider — Astro never downloads it, so they don't need to be listed.
+		//
+		// `domains` only matters for remote URLs that fall through to Astro's
+		// native <Image /> (i.e. providers Unpic can't detect, like Pixabay).
+		// Listed entries are authorized to be processed by Sharp.
 		domains: ['cdn.pixabay.com'],
 	},
 	markdown: {
-		remarkPlugins: [readingTimeRemarkPlugin, remarkMermaid],
-		rehypePlugins: [responsiveTablesRehypePlugin, lazyImagesRehypePlugin],
+		processor: unified({
+			remarkPlugins: [readingTimeRemarkPlugin, remarkMermaid],
+			rehypePlugins: [responsiveTablesRehypePlugin, lazyImagesRehypePlugin],
+		}),
 	},
 
 	vite: {
+		plugins: [tailwindcss()],
 		resolve: {
 			alias: {
 				'~': path.resolve(__dirname, './src'),

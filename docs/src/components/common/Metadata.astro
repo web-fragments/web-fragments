@@ -1,11 +1,11 @@
 ---
 import merge from "lodash.merge";
-import { AstroSeo } from "@astrolib/seo";
+import { SEO } from "astro-seo";
 
-import type { Props as AstroSeoProps } from "@astrolib/seo";
+import type { SEOProps } from "astro-seo";
 
 import { SITE, METADATA, I18N } from "astrowind:config";
-import type { MetaData } from "~/types";
+import type { MetaData, MetaDataOpenGraph } from "~/types";
 import { getCanonical } from "~/utils/permalinks";
 
 import { adaptOpenGraphImages } from "~/utils/images";
@@ -24,50 +24,90 @@ const {
 	twitter = {},
 } = Astro.props;
 
-const seoProps: AstroSeoProps = merge(
+const mergedOg: MetaDataOpenGraph = merge(
 	{
-		title: "",
-		titleTemplate: "%s",
-		canonical: canonical,
-		noindex: true,
-		nofollow: true,
-		description: undefined,
-		openGraph: {
-			url: canonical,
-			site_name: SITE?.name,
-			images: [],
-			locale: I18N?.language || "en",
-			type: "website",
-		},
-		twitter: {
-			cardType: openGraph?.images?.length ? "summary_large_image" : "summary",
-		},
+		url: canonical,
+		siteName: SITE?.name,
+		images: [],
+		locale: I18N?.language || "en",
+		type: "website",
 	},
-	{
-		title: METADATA?.title?.default,
-		titleTemplate: METADATA?.title?.template,
-		noindex: typeof METADATA?.robots?.index !== "undefined" ? !METADATA.robots.index : undefined,
-		nofollow: typeof METADATA?.robots?.follow !== "undefined" ? !METADATA.robots.follow : undefined,
-		description: METADATA?.description,
-		openGraph: METADATA?.openGraph,
-		twitter: METADATA?.twitter,
-	},
-	{
-		title: title,
-		titleTemplate: ignoreTitleTemplate ? "%s" : undefined,
-		canonical: canonical,
-		noindex: typeof robots?.index !== "undefined" ? !robots.index : undefined,
-		nofollow: typeof robots?.follow !== "undefined" ? !robots.follow : undefined,
-		description: description,
-		openGraph: { url: canonical, ...openGraph },
-		twitter: twitter,
-	},
+	METADATA?.openGraph,
+	{ url: canonical, ...openGraph },
 );
+
+const adaptedOg = await adaptOpenGraphImages(mergedOg, Astro.site);
+
+const firstImage = adaptedOg?.images?.[0];
+
+function buildOpenGraph(og: MetaDataOpenGraph): SEOProps["openGraph"] | undefined {
+	if (!og) return undefined;
+
+	const imageUrl = firstImage?.url || "";
+	if (!imageUrl) return undefined;
+
+	return {
+		basic: {
+			title: title || METADATA?.title?.default || "",
+			type: og.type || "website",
+			image: imageUrl,
+			url: og.url,
+		},
+		optional: {
+			description: description || METADATA?.description,
+			locale: og.locale,
+			siteName: og.siteName,
+		},
+		image: {
+			url: imageUrl,
+			width: firstImage?.width,
+			height: firstImage?.height,
+			alt: title || METADATA?.title?.default || "",
+		},
+	};
+}
+
+const mergedTwitter = merge(
+	{
+		card: (adaptedOg?.images?.length ? "summary_large_image" : "summary") as "summary_large_image" | "summary",
+	},
+	METADATA?.twitter
+		? {
+				card: METADATA.twitter.cardType as "summary_large_image" | "summary" | undefined,
+				site: METADATA.twitter.site,
+				creator: METADATA.twitter.handle,
+			}
+		: {},
+	twitter
+		? {
+				card: twitter.cardType as "summary_large_image" | "summary" | undefined,
+				site: twitter.site,
+				creator: twitter.handle,
+			}
+		: {},
+);
+
+const seoProps: SEOProps = {
+	title: title || METADATA?.title?.default || "",
+	titleTemplate: ignoreTitleTemplate ? "%s" : METADATA?.title?.template || "%s",
+	canonical: canonical,
+	noindex:
+		typeof robots?.index !== "undefined"
+			? !robots.index
+			: typeof METADATA?.robots?.index !== "undefined"
+				? !METADATA.robots.index
+				: true,
+	nofollow:
+		typeof robots?.follow !== "undefined"
+			? !robots.follow
+			: typeof METADATA?.robots?.follow !== "undefined"
+				? !METADATA.robots.follow
+				: true,
+	description: description || METADATA?.description,
+	openGraph: buildOpenGraph(adaptedOg),
+	twitter: mergedTwitter,
+	surpressWarnings: true,
+};
 ---
 
-<AstroSeo
-	{...{
-		...seoProps,
-		openGraph: await adaptOpenGraphImages(seoProps?.openGraph, Astro.site),
-	}}
-/>
+<SEO {...seoProps} />

@@ -1,61 +1,192 @@
 ---
+/**
+ * AstroWind <Image /> wrapper.
+ *
+ * Behaviour:
+ *   • Detectable CDN URL (Unsplash, Cloudinary, Imgix…) → rewritten with
+ *     CDN-side parameters via `transformUrl` from `unpic` and emitted as a
+ *     plain <img> served straight from the source. No download, no Sharp.
+ *   • Local image (ESM import or `~/assets/...` path) → delegated to Astro's
+ *     native <Image /> from `astro:assets`, which optimizes through Sharp.
+ *
+ * Layout modes (control how the image fills its container):
+ *   • `constrained` (default) — image scales down to fit, never above its own
+ *     pixel dimensions. Heroes, brand logos, blog thumbnails.
+ *   • `responsive` — image always 100% of container width, height auto from
+ *     aspect ratio. Side-by-side feature illustrations.
+ *   • `fullWidth` — image spans the container width, fixed pixel height.
+ *     Full-bleed banners.
+ *   • `fixed` — exact pixel dimensions, no scaling. Avatars and icons.
+ *   • `cover` — fills the parent (max 100%) and crops with object-fit.
+ *     Absolutely-positioned overlays (cards, step illustrations).
+ *
+ * Accessibility:
+ *   `alt` is required. Pass `alt=""` explicitly for purely decorative images.
+ */
+import { Image as AstroImage } from "astro:assets";
+import type { ImageMetadata } from "astro";
 import type { HTMLAttributes } from "astro/types";
+import { transformUrl, parseUrl } from "unpic";
 import { findImage } from "~/utils/images";
-import {
-	getImagesOptimized,
-	astroAsseetsOptimizer,
-	unpicOptimizer,
-	isUnpicCompatible,
-	type ImageProps,
-} from "~/utils/images-optimization";
 
-type Props = ImageProps;
-type ImageType = {
-	src: string;
-	attributes: HTMLAttributes<"img">;
+type Layout = "constrained" | "responsive" | "fullWidth" | "fixed" | "cover";
+type Format = "avif" | "jpeg" | "jpg" | "png" | "webp";
+
+interface Props extends Omit<HTMLAttributes<"img">, "src" | "width" | "height"> {
+	src?: string | ImageMetadata | null;
+	width?: number | string;
+	height?: number | string;
+	widths?: number[];
+	format?: Format;
+	layout?: Layout;
+}
+
+const { src, alt, width, height, widths, format, layout = "constrained", ...rest } = Astro.props;
+
+// --- Accessibility ---------------------------------------------------------
+if (alt === undefined || alt === null) {
+	throw new Error(
+		`Image: missing required \`alt\` prop (src=${String(src)}). ` + `Pass alt="" explicitly for decorative images.`,
+	);
+}
+
+// --- Prop coercion (tolerate stringified numbers) --------------------------
+const toNumber = (v: number | string | undefined): number | undefined =>
+	typeof v === "string" ? (Number.isFinite(Number(v)) ? Number(v) : undefined) : v;
+let w = toNumber(width);
+let h = toNumber(height);
+
+// --- Defaults --------------------------------------------------------------
+rest.loading ??= "lazy";
+rest.decoding ??= "async";
+
+// --- Resolve src (handles `~/assets/...` paths) ----------------------------
+const resolved = await findImage(src);
+
+const isCdnUrl =
+	typeof resolved === "string" &&
+	(resolved.startsWith("http://") || resolved.startsWith("https://")) &&
+	parseUrl(resolved) !== undefined;
+
+// Infer missing dimension(s) from ESM-imported ImageMetadata. If only one of
+// width/height is provided, derive the other from the source aspect ratio.
+if (resolved && typeof resolved === "object" && "width" in resolved && "height" in resolved) {
+	const { width: srcW, height: srcH } = resolved;
+	if (!w && !h) {
+		w = srcW;
+		h = srcH;
+	} else if (w && !h) {
+		h = Math.round((w * srcH) / srcW);
+	} else if (h && !w) {
+		w = Math.round((h * srcW) / srcH);
+	}
+}
+
+const aspectRatio = w && h ? w / h : undefined;
+
+// --- Layout → inline style mapping -----------------------------------------
+const px = (v?: number) => (v == null ? undefined : `${v}px`);
+const declarations: Array<[string, string | undefined]> = [
+	["object-fit", "cover"],
+	["object-position", "center"],
+];
+
+switch (layout) {
+	case "fixed":
+		declarations.push(["width", px(w)], ["height", px(h)], ["object-position", "top left"]);
+		break;
+	case "constrained":
+		declarations.push(
+			["max-width", px(w)],
+			["max-height", px(h)],
+			["aspect-ratio", aspectRatio ? `${aspectRatio}` : undefined],
+			["width", "100%"],
+		);
+		break;
+	case "fullWidth":
+		declarations.push(["width", "100%"], ["height", px(h)]);
+		break;
+	case "responsive":
+		declarations.push(
+			["width", "100%"],
+			["height", "auto"],
+			["aspect-ratio", aspectRatio ? `${aspectRatio}` : undefined],
+		);
+		break;
+	case "cover":
+		declarations.push(["max-width", "100%"], ["max-height", "100%"]);
+		break;
+}
+
+const layoutStyle = declarations
+	.filter(([, value]) => value)
+	.map(([key, value]) => `${key}:${value}`)
+	.join(";");
+const finalStyle = layoutStyle + (rest.style ? `;${rest.style}` : "");
+
+// --- CDN-side srcset -------------------------------------------------------
+const buildCdnUrl = (variantWidth?: number, variantHeight?: number): string | undefined =>
+	transformUrl({
+		url: resolved as string,
+		width: variantWidth,
+		height: variantHeight,
+		fallback: "astro",
+	})?.toString();
+
+/**
+ * Densify the user-provided srcset breakpoints so the browser can match the
+ * actual display size more closely. Free for CDN URLs (variants are computed
+ * provider-side, no local CPU cost).
+ */
+const CDN_BREAKPOINTS = [320, 400, 500, 640, 720, 828, 960, 1080, 1200, 1440, 1600, 1920, 2048];
+const expandWidths = (raw?: number[]): number[] | undefined => {
+	if (!Array.isArray(raw) || raw.length === 0) return raw;
+	const min = Math.min(...raw);
+	const max = Math.max(...raw);
+	const extras = CDN_BREAKPOINTS.filter((bp) => bp > min && bp < max);
+	return [...new Set([...raw, ...extras])].sort((a, b) => a - b);
 };
 
-const props = Astro.props;
+const heightFromWidth = (variantWidth: number): number | undefined =>
+	aspectRatio ? Math.round(variantWidth / aspectRatio) : undefined;
 
-if (props.alt === undefined || props.alt === null) {
-	throw new Error();
-}
-
-if (typeof props.width === "string") {
-	props.width = parseInt(props.width);
-}
-
-if (typeof props.height === "string") {
-	props.height = parseInt(props.height);
-}
-
-if (!props.loading) {
-	props.loading = "lazy";
-}
-
-if (!props.decoding) {
-	props.decoding = "async";
-}
-
-const _image = await findImage(props.src);
-
-let image: ImageType | undefined = undefined;
-
-if (
-	typeof _image === "string" &&
-	(_image.startsWith("http://") || _image.startsWith("https://")) &&
-	isUnpicCompatible(_image)
-) {
-	image = await getImagesOptimized(_image, props, unpicOptimizer);
-} else if (_image) {
-	image = await getImagesOptimized(_image, props, astroAsseetsOptimizer);
-}
+const cdnSrc = isCdnUrl ? buildCdnUrl(w, h) : undefined;
+const cdnWidths = isCdnUrl ? expandWidths(widths) : undefined;
+const cdnSrcSet =
+	isCdnUrl && cdnWidths?.length
+		? cdnWidths.map((bw) => `${buildCdnUrl(bw, heightFromWidth(bw))} ${bw}w`).join(", ")
+		: undefined;
 ---
 
 {
-	!image ? (
-		<Fragment />
+	isCdnUrl ? (
+		<img
+			src={cdnSrc}
+			srcset={cdnSrcSet}
+			width={w}
+			height={h}
+			alt={alt}
+			crossorigin="anonymous"
+			referrerpolicy="no-referrer"
+			{...rest}
+			style={finalStyle}
+		/>
 	) : (
-		<img src={image.src} crossorigin="anonymous" referrerpolicy="no-referrer" {...image.attributes} />
+		/* The native <Image /> typing is overly strict for our forwarding wrapper;
+       we cast through `unknown` once so each call site keeps clean types. */
+		resolved && (
+			<AstroImage
+				{...({
+					...rest,
+					src: resolved,
+					width: w,
+					height: h,
+					alt,
+					widths,
+					format,
+					style: finalStyle,
+				} as unknown as Parameters<typeof AstroImage>[0])}
+			/>
+		)
 	)
 }
