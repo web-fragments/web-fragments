@@ -6,8 +6,7 @@ import { documentMemberClassification } from './document-member-classification';
  * either an accessor (`get`, optionally with `set`) or a data member (`value`, typically a method).
  */
 export type FacadeOverride =
-	| { get: () => unknown; set?: (value: any) => void; value?: never }
-	| { value: unknown; get?: never; set?: never };
+	{ get: () => unknown; set?: (value: any) => void; value?: never } | { value: unknown; get?: never; set?: never };
 
 export type FacadeOverrides = Record<string, FacadeOverride>;
 
