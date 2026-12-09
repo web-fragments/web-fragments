@@ -546,9 +546,9 @@ function isZstdFrame([first = 0, second = 0, third = 0, fourth = 0]: Uint8Array)
 /**
  * Reads the first `length` bytes of a stream, and returns them together with a stream of all of its bytes.
  */
-async function peekSignature(stream: ReadableStream<Uint8Array>, length = 2) {
+async function peekSignature(stream: ReadableStream<Uint8Array<ArrayBuffer>>, length = 2) {
 	const reader = stream.getReader();
-	const head: Uint8Array[] = [];
+	const head: Uint8Array<ArrayBuffer>[] = [];
 	let headLength = 0;
 	let done = false;
 	while (headLength < length && !done) {
@@ -560,7 +560,7 @@ async function peekSignature(stream: ReadableStream<Uint8Array>, length = 2) {
 		}
 	}
 
-	const body = new ReadableStream<Uint8Array>({
+	const body = new ReadableStream<Uint8Array<ArrayBuffer>>({
 		start(controller) {
 			head.forEach((chunk) => controller.enqueue(chunk));
 			if (done) controller.close();
@@ -633,7 +633,7 @@ async function decodeFragmentBody(response: Response): Promise<DecodeResult> {
 	try {
 		const decodedBody = formats
 			.reverse()
-			.reduce<ReadableStream<Uint8Array>>(
+			.reduce<ReadableStream<Uint8Array<ArrayBuffer>>>(
 				(stream, format) => stream.pipeThrough(new DecompressionStream(format)),
 				encodedBody,
 			);

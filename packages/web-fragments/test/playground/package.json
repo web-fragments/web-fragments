@@ -3,12 +3,12 @@
 	"name": "wf-playground-tests",
 	"type": "module",
 	"devDependencies": {
-		"@eslint/js": "^9.33.0",
+		"@eslint/js": "^10.0.1",
 		"@playwright/test": "catalog:",
-		"eslint": "^9.33.0",
-		"eslint-plugin-playwright": "^2.2.2",
-		"glob": "^11.0.1",
-		"typescript-eslint": "^8.18.0",
+		"eslint": "^10.16.0",
+		"eslint-plugin-playwright": "^2.12.2",
+		"glob": "^15.0.2",
+		"typescript-eslint": "^8.75.0",
 		"vite": "catalog:"
 	},
 	"scripts": {

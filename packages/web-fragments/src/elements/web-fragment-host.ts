@@ -125,10 +125,8 @@ export class WebFragmentHost extends HTMLElement {
 		// and Firefox (144+) runs such scripts even when they are moved with moveBefore().
 		this.#neutralizeScriptTags();
 
-		// @ts-expect-error moveBefore is not baselined yet
 		if (targetShadowRoot.moveBefore) {
 			this.isPortaling = true;
-			// @ts-expect-error moveBefore is not baselined yet
 			targetShadowRoot.moveBefore(this, null);
 			cleanupStyleSheetsAfterPortaling();
 			this.#restoreScriptTags();
