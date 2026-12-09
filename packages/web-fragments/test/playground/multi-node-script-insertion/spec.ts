@@ -7,6 +7,7 @@ beforeEach(failOnBrowserErrors);
 declare global {
 	interface Window {
 		__ran?: string[];
+		__ranModule?: string[];
 	}
 }
 
@@ -50,7 +51,13 @@ test('multi-node script insertion in fragments', async ({ page }) => {
 				'nested-element',
 				'nested-fragment',
 				'moved',
+				'comment-after',
+				'text-before',
+				'text-replace-with',
+				'retried',
 			]);
+		// module scripts run asynchronously, so this one records itself separately
+		await expect.poll(() => fragmentContext.evaluate(() => window.__ranModule)).toEqual(['duplicate-module']);
 	});
 
 	await step('no script ran in the main window', async () => {
@@ -64,10 +71,26 @@ test('multi-node script insertion in fragments', async ({ page }) => {
 		await expect(fragment.locator('#replace-children script')).toHaveCount(2);
 		await expect(fragment.locator('#replace-with > script')).toHaveCount(2);
 		await expect(fragment.locator('#replace-with > span')).toHaveCount(0);
-		await expect(fragment.locator('#before-after > *')).toHaveCount(5);
+		expect(
+			await fragment
+				.locator('#before-after > *')
+				.evaluateAll((elements) =>
+					elements.map((element) => element.textContent?.match(/'(.+)'/)?.[1] ?? element.tagName),
+				),
+		).toEqual(['before-1', 'before-2', 'SPAN', 'after-1', 'after-2']);
+		await expect(fragment.locator('#character-data > script')).toHaveCount(3);
 		await expect(fragment.locator('#mixed')).toContainText('text-before');
 		await expect(fragment.locator('#mixed')).toContainText('text-after');
 		await expect(fragment.locator('#empty > *')).toHaveCount(0);
 		await expect(fragment.locator('#move-to script')).toHaveCount(1);
+	});
+
+	await step('inserted scripts are left with only their own attributes', async () => {
+		const attributes = await fragment
+			.locator('script')
+			.evaluateAll((scripts) => scripts.map((s) => [s.getAttribute('type'), s.getAttribute('data-script-type')]));
+		expect(attributes.filter(([type, dataType]) => (type !== null && type !== 'module') || dataType !== null)).toEqual(
+			[],
+		);
 	});
 });

@@ -90,7 +90,8 @@ export function reframedMultiNodeDomInsertion(
 		return doInsertTheNodes();
 	}
 
-	const scriptsAndLinks: (HTMLScriptElement | HTMLLinkElement)[] = [];
+	// a Set, because a script can be passed both on its own and inside another argument, and must be handled once
+	const scriptsAndLinks = new Set<HTMLScriptElement | HTMLLinkElement>();
 
 	for (const node of nodes) {
 		if (typeof node === 'string') {
@@ -109,22 +110,26 @@ export function reframedMultiNodeDomInsertion(
 			if (!node.src && !node.firstChild && !node.parentNode) {
 				prepareUnattachedInlineScript(node, iframeDocument);
 			} else {
-				scriptsAndLinks.push(node);
+				scriptsAndLinks.add(node);
 			}
 		} else if (isScriptPreloadLink(node)) {
-			scriptsAndLinks.push(node);
+			scriptsAndLinks.add(node);
 		} else if (node instanceof Element || node instanceof DocumentFragment) {
-			scriptsAndLinks.push(
-				...node.querySelectorAll<HTMLScriptElement | HTMLLinkElement>(
+			node
+				.querySelectorAll<HTMLScriptElement | HTMLLinkElement>(
 					'script,link[rel=preload],link[rel=prefetch],link[rel=modulepreload]',
-				),
-			);
+				)
+				.forEach((element) => scriptsAndLinks.add(element));
 		}
 	}
 
 	scriptsAndLinks.forEach((element) => makeElementInert(element));
-	doInsertTheNodes();
-	scriptsAndLinks.forEach((element) => restoreElement(element));
+	try {
+		doInsertTheNodes();
+	} finally {
+		// restore even when the insertion throws (for example a HierarchyRequestError), so the scripts aren't left inert
+		scriptsAndLinks.forEach((element) => restoreElement(element));
+	}
 	scriptsAndLinks.forEach((element) => executeElement(element, iframeDocument));
 }
 

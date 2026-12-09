@@ -55,6 +55,34 @@
 			const moved = script('moved');
 			target('move-from').append(moved);
 			target('move-to').append(moved, document.createElement('span'));
+
+			// text and comment nodes have before(), after() and replaceWith() too, and frameworks insert next to them
+			const anchors = target('character-data');
+			const comment = document.createComment('anchor');
+			const text = document.createTextNode('text');
+			anchors.append(comment, text);
+			comment.after(script('comment-after'));
+			text.before(script('text-before'));
+			text.replaceWith(script('text-replace-with'));
+
+			// when the native method throws, the scripts aren't left inert, so they still run when inserted again
+			const throwing = target('throwing');
+			const child = document.createElement('span');
+			throwing.appendChild(child);
+			const retried = script('retried');
+			try {
+				child.append(retried, throwing);
+			} catch {}
+			target('retry').append(retried, document.createElement('span'));
+
+			// a script passed both on its own and inside another argument is handled once, and keeps its type
+			window.__ranModule = [];
+			const duplicateWrapper = document.createElement('div');
+			const duplicateModule = document.createElement('script');
+			duplicateModule.type = 'module';
+			duplicateModule.textContent = `window.__ranModule.push(import.meta.url ? 'duplicate-module' : 'no-url');`;
+			duplicateWrapper.appendChild(duplicateModule);
+			target('duplicate').append(duplicateWrapper, duplicateModule);
 		</script>
 	</body>
 </html>
