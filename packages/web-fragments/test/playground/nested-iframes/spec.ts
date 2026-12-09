@@ -1,6 +1,6 @@
 import { test, expect, Page } from '@playwright/test';
 const { beforeEach, describe, step } = test;
-import { failOnBrowserErrors } from '../playwright.utils';
+import { failOnBrowserErrors, getFragmentContext } from '../playwright.utils';
 
 beforeEach(failOnBrowserErrors);
 
@@ -85,6 +85,26 @@ describe('nested iframes', () => {
 		await fragment.locator('#remove-frame').click();
 		await expect(page.locator(frameSelector)).toHaveCount(0);
 		await expect(fragment.locator('#note')).toHaveCount(1);
+	});
+
+	test('named iframes inserted together with other nodes can be found by name', async ({ page }) => {
+		const fragment = page.locator('web-fragment');
+		await expect(fragment.locator('#frame-mounted')).toBeChecked();
+
+		const fragmentContext = await getFragmentContext(fragment);
+		await fragmentContext.evaluate(() => {
+			const namedIframe = (name: string) => Object.assign(document.createElement('iframe'), { name });
+			const container = document.createElement('div');
+			const sibling = document.createElement('span');
+			document.body.appendChild(container);
+			container.append(namedIframe('appended-frame'), sibling);
+			sibling.before('text', namedIframe('before-frame'));
+			sibling.after(namedIframe('after-frame'));
+		});
+
+		for (const name of ['appended-frame', 'before-frame', 'after-frame']) {
+			expect(await page.evaluate((name) => name in window.frames, name)).toBe(true);
+		}
 	});
 
 	test('the iframe is removed when the fragment is destroyed', async ({ page }) => {
