@@ -1,5 +1,5 @@
 import { ReframedShadowRoot, reframedMetadataSymbol } from './reframed';
-import { reframedDomInsertion } from './script-execution';
+import { reframedDomInsertion, reframedMultiNodeDomInsertion } from './script-execution';
 
 export function initializeMainContext(patchHistory: boolean) {
 	if (!(reframedInitializedSymbol in window)) {
@@ -26,6 +26,7 @@ const unpatchedNodeProto = {
 
 const unpatchedElementProto = {
 	after: Element.prototype.after,
+	before: Element.prototype.before,
 	append: Element.prototype.append,
 	prepend: Element.prototype.prepend,
 	replaceChildren: Element.prototype.replaceChildren,
@@ -87,30 +88,16 @@ function monkeyPatchDOMInsertionMethods() {
 		return reframedDomInsertion(element, doInsertTheNode, iframeDocument);
 	} satisfies typeof Element.prototype.insertAdjacentElement;
 
-	(['append', 'prepend', 'replaceChildren', 'replaceWith'] as const).forEach((elementInsertionMethod) => {
-		Element.prototype[elementInsertionMethod] = function patchedElementInsertion(...nodes) {
-			let insertionCountdown = nodes.length;
-			// this method must be called `nodes.length` times before it actually executes
-			// this way we defer the insertion until all nodes are preprocessed
-			const doInsertTheNodes = () => {
-				if (--insertionCountdown === 0) {
-					unpatchedElementProto[elementInsertionMethod].apply(this, arguments as any);
-				}
+	// before(), after() and replaceWith() insert into this element's parent, which is part of the same reframed DOM
+	(['append', 'prepend', 'replaceChildren', 'replaceWith', 'before', 'after'] as const).forEach(
+		(elementInsertionMethod) => {
+			Element.prototype[elementInsertionMethod] = function patchedElementInsertion(this: Element, ...nodes) {
+				const doInsertTheNodes = () => unpatchedElementProto[elementInsertionMethod].apply(this, nodes);
+				const iframeDocument = getIframeDocumentIfWithinReframedDom(this);
+				reframedMultiNodeDomInsertion(nodes, doInsertTheNodes, iframeDocument);
 			};
-			const iframeDocument = getIframeDocumentIfWithinReframedDom(this);
-
-			nodes.forEach((node) => {
-				if (typeof node === 'string') {
-					console.warn(
-						'reframed: string arguments to append/prepend/replaceChildren/replaceWith are not supported and could result in incorrect script execution. Inserted string: ',
-						node,
-					);
-					node = document.createTextNode('');
-				}
-				reframedDomInsertion(node, doInsertTheNodes, iframeDocument);
-			});
-		};
-	});
+		},
+	);
 }
 
 function monkeyPatchMiscNodeMethods() {

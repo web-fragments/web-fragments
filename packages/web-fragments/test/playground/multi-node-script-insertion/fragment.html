@@ -1,0 +1,60 @@
+<!doctype html>
+<html>
+	<head>
+		<meta charset="UTF-8" />
+		<title>multi-node-script-insertion fragment</title>
+	</head>
+	<body>
+		<h2>multi-node-script-insertion fragment</h2>
+		<div id="targets"></div>
+
+		<script>
+			// Every scenario records the order its scripts ran in. A script that runs in the main window instead of
+			// the fragment's leaves its marker there, which the spec checks for.
+			window.__ran = [];
+			const script = (id) => {
+				const s = document.createElement('script');
+				s.textContent = `window.__ran.push('${id}');`;
+				return s;
+			};
+			const targets = document.getElementById('targets');
+			const target = (id) => {
+				const el = document.createElement('div');
+				el.id = id;
+				targets.appendChild(el);
+				return el;
+			};
+
+			// append(), prepend() and replaceChildren() with several scripts, and replaceWith() with several scripts
+			target('append').append(script('append-1'), script('append-2'));
+			target('prepend').prepend(script('prepend-1'), script('prepend-2'));
+			target('replace-children').replaceChildren(script('replace-children-1'), script('replace-children-2'));
+			const toReplace = document.createElement('span');
+			target('replace-with').appendChild(toReplace);
+			toReplace.replaceWith(script('replace-with-1'), script('replace-with-2'));
+
+			// before() and after() insert siblings, and must not run scripts in the main window either
+			const sibling = document.createElement('span');
+			target('before-after').appendChild(sibling);
+			sibling.before(script('before-1'), script('before-2'));
+			sibling.after(script('after-1'), script('after-2'));
+
+			// scripts nested in elements and in a DocumentFragment passed as arguments, mixed with strings
+			const wrapper = document.createElement('div');
+			wrapper.appendChild(script('nested-element'));
+			const fragment = document.createDocumentFragment();
+			fragment.appendChild(script('nested-fragment'));
+			target('mixed').append('text-before', wrapper, fragment, 'text-after');
+
+			// replaceChildren() without arguments empties the element, as it does natively
+			const toEmpty = target('empty');
+			toEmpty.appendChild(document.createElement('span'));
+			toEmpty.replaceChildren();
+
+			// a moved script that already ran doesn't run again
+			const moved = script('moved');
+			target('move-from').append(moved);
+			target('move-to').append(moved, document.createElement('span'));
+		</script>
+	</body>
+</html>
