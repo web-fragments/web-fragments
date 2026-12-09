@@ -1,9 +1,17 @@
 import { MatchFunction, match } from 'path-to-regexp';
 
+const MAX_ROUTING_WARNINGS = 100;
+
+/** Quotes and truncates a value that comes from a request, so that it can't forge or flood the log. */
+function quote(value: string): string {
+	return JSON.stringify(value.length > 100 ? `${value.slice(0, 100)}…` : value);
+}
+
 export class FragmentGateway {
 	private fragmentConfigs: Map<string, FragmentConfig> = new Map();
 	private routeMap: Map<(url: string) => boolean, FragmentConfig> = new Map();
 	#piercingStyles?: string;
+	#routingWarnings = new Set<string>();
 
 	constructor(config?: FragmentGatewayConfig) {
 		if (config?.prePiercingStyles) {
@@ -111,33 +119,67 @@ export class FragmentGateway {
 		});
 	}
 
-	matchRequestToFragment(urlPath: string, requestFragmentId?: string) {
+	/**
+	 * Finds the fragment that should serve a request.
+	 *
+	 * The fragment is matched by the request's path and search params. When several fragments match, the one named by
+	 * the request's `X-Web-Fragment-Id` header wins, otherwise the one registered first. If the header names none of
+	 * them, a warning is logged once.
+	 *
+	 * @param urlPath the request's pathname and search, for example `/foo?bar=baz`
+	 * @param requestFragmentId the value of the request's `X-Web-Fragment-Id` header, if any
+	 * @returns the config of the matched fragment, or null if the request should be served by the app shell
+	 */
+	matchRequestToFragment(urlPath: string, requestFragmentId?: string): FragmentConfig | null {
 		// TODO: path matching needs to take pattern specificity into account
 		// such that more specific patterns are matched before less specific ones
 		//   e.g. given route patterns `['/:accountId', '/:accountId/workers']` and a request path of `/abc123/workers/foo`,
 		//   the matched pattern should be `/:accountId/workers` since it is the more specific pattern.
 		const matches = [...this.routeMap.keys()].filter((matcher) => matcher(urlPath));
+		const matchedFragments = [...new Set(matches.map((matcher) => this.routeMap.get(matcher)!))];
 
-		for (const match of matches) {
-			const fragmentConfig = this.routeMap.get(match) ?? null;
+		if (!matchedFragments.length) return null;
 
-			if (!requestFragmentId) {
-				// if no fragmentId was not specified in the request, return the first matching fragment config
-				return fragmentConfig;
-			}
+		// if the request doesn't name a fragment, return the first matching fragment config
+		if (requestFragmentId === undefined) return matchedFragments[0];
 
-			if (requestFragmentId === fragmentConfig?.fragmentId) {
-				return fragmentConfig;
-			}
+		const namedFragment = matchedFragments.find((fragment) => fragment.fragmentId === requestFragmentId);
+		if (namedFragment) return namedFragment;
+
+		// The request names a fragment that doesn't match its path. That's expected when the id isn't registered with the
+		// gateway, for example a second <web-fragment> instance of a fragment, so with a single match there's no doubt.
+		// With several matches, fall back to the first one for backwards compatibility, but warn, since the request
+		// may well be served by the wrong fragment.
+		if (matchedFragments.length > 1) {
+			const candidates = matchedFragments.map((fragment) => `"${fragment.fragmentId}"`).join(', ');
+			this.#warnOnce(
+				`ambiguous:${requestFragmentId}:${candidates}`,
+				`a request for ${quote(urlPath)} names fragment ${quote(requestFragmentId)} in its X-Web-Fragment-Id` +
+					` header, but the route patterns of fragments ${candidates} match its path, and none of them has that id.` +
+					` It's served by "${matchedFragments[0].fragmentId}", the first one registered.`,
+			);
 		}
+		return matchedFragments[0];
+	}
 
-		// for backwards compatibility if we have a path match, but fragment id doesn't match any of the routes, return the first match
-		// TODO: remove this to increase security and resiliency once we have better request type identification
-		if (matches.length) {
-			return this.routeMap.get(matches[0]);
+	/**
+	 * Logs a warning about the routing of a request, once per `key`.
+	 *
+	 * Requests control the keys, so after MAX_ROUTING_WARNINGS distinct keys, further warnings are dropped rather than
+	 * remembered.
+	 */
+	#warnOnce(key: string, message: string) {
+		if (this.#routingWarnings.has(key) || this.#routingWarnings.size >= MAX_ROUTING_WARNINGS) return;
+		this.#routingWarnings.add(key);
+
+		console.warn(`\x1b[33m Web Fragments gateway warning: ${message} \x1b[0m`);
+
+		if (this.#routingWarnings.size === MAX_ROUTING_WARNINGS) {
+			console.warn(
+				`\x1b[33m Web Fragments gateway warning: logged ${MAX_ROUTING_WARNINGS} routing warnings,` +
+					' further ones are suppressed. \x1b[0m',
+			);
 		}
-
-		return null;
 	}
 }
 

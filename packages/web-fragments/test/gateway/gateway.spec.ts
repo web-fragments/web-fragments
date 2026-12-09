@@ -1134,6 +1134,97 @@ for (const environment of environments) {
 			}
 		});
 
+		describe(`request routing`, () => {
+			afterEach(() => {
+				vi.restoreAllMocks();
+			});
+
+			it(`should match a route pattern with search params`, async () => {
+				fetchMock.doMockIf(
+					'http://search.test:1234/search-page?fragment=search',
+					new Response('search fragment asset', { headers: { 'content-type': 'text/plain' } }),
+				);
+
+				const response = await testRequest(
+					new Request('http://localhost/search-page?fragment=search', { headers: { 'sec-fetch-dest': 'script' } }),
+				);
+
+				expect(await response.text()).toBe('search fragment asset');
+				expect(response.headers.get('x-web-fragment-id')).toBe('fragmentSearch');
+			});
+
+			it(`should serve a data request from the fragment named in its X-Web-Fragment-Id header`, async () => {
+				fetchMock.doMockIf(
+					() => true,
+					(request) => {
+						switch (request.url.toString()) {
+							case 'http://dupe-a.test:1234/dupe/':
+								return new Response('{"from":"A"}', { headers: { 'content-type': 'application/json' } });
+							case 'http://dupe-b.test:1234/dupe/':
+								return new Response('{"from":"B"}', { headers: { 'content-type': 'application/json' } });
+							default:
+								throw new Error(`Unexpected request to ${request.url}`);
+						}
+					},
+				);
+
+				const response = await testRequest(
+					new Request('http://localhost/dupe/', {
+						headers: { 'sec-fetch-dest': 'empty', 'x-web-fragment-id': 'dupeFragmentB' },
+					}),
+				);
+
+				expect(await response.json()).toEqual({ from: 'B' });
+				expect(response.headers.get('x-web-fragment-id')).toBe('dupeFragmentB');
+			});
+
+			it(`should warn once and serve the first match when several fragments match and none is the named one`, async () => {
+				const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+				fetchMock.doMockIf('http://dupe-a.test:1234/dupe/', () => new Response('{"from":"A"}'));
+
+				for (let i = 0; i < 2; i++) {
+					const response = await testRequest(
+						new Request('http://localhost/dupe/', {
+							headers: { 'sec-fetch-dest': 'empty', 'x-web-fragment-id': 'fragmentSearch' },
+						}),
+					);
+					expect(await response.json()).toEqual({ from: 'A' });
+					expect(response.headers.get('x-web-fragment-id')).toBe('dupeFragmentA');
+				}
+
+				expect(warn).toHaveBeenCalledTimes(1);
+				expect(warn.mock.calls[0][0]).toContain(
+					'a request for "/dupe/" names fragment "fragmentSearch" in its X-Web-Fragment-Id header, but the route' +
+						' patterns of fragments "dupeFragmentA", "dupeFragmentB" match its path, and none of them has that id.' +
+						' It\'s served by "dupeFragmentA", the first one registered.',
+				);
+			});
+
+			it(`should serve a request that names an unregistered fragment by its path, without a warning`, async () => {
+				// for example a second <web-fragment> instance of a registered fragment, under another fragment-id
+				const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+				fetchMock.doMockIf('http://search.test:1234/search-page?fragment=search', () => new Response('search data'));
+
+				const fragmentResponse = await testRequest(
+					new Request('http://localhost/search-page?fragment=search', {
+						headers: { 'sec-fetch-dest': 'empty', 'x-web-fragment-id': 'fragmentSearch2' },
+					}),
+				);
+				expect(await fragmentResponse.text()).toBe('search data');
+				expect(fragmentResponse.headers.get('x-web-fragment-id')).toBe('fragmentSearch');
+
+				mockShellAppResponse(new Response('<p>app shell</p>'));
+				const appShellResponse = await testRequest(
+					new Request('http://localhost/api/user', {
+						headers: { 'sec-fetch-dest': 'empty', 'x-web-fragment-id': 'fragmentSearch2' },
+					}),
+				);
+				expect(await appShellResponse.text()).toBe('<p>app shell</p>');
+
+				expect(warn).not.toHaveBeenCalled();
+			});
+		});
+
 		describe(`fragment asset requests`, () => {
 			it(`should serve a fragment asset`, async () => {
 				// fetch an image from the fooFragment
@@ -1613,6 +1704,12 @@ for (const environment of environments) {
 			});
 
 			fragmentGateway.registerFragment({
+				fragmentId: 'fragmentSearch',
+				routePatterns: ['/search-page?fragment=search'],
+				endpoint: 'http://search.test:1234',
+			});
+
+			fragmentGateway.registerFragment({
 				fragmentId: 'dupeFragmentA',
 				routePatterns: ['/dupe/'],
 				endpoint: 'http://dupe-a.test:1234',
@@ -1698,7 +1795,8 @@ for (const environment of environments) {
 					await serverStarted;
 
 					testRequest = async function nodeTestRequest(request: Request): Promise<Response> {
-						const newUrl = new URL(new URL(request.url).pathname, `http://localhost:${server.address()!.port}`);
+						const { pathname, search } = new URL(request.url);
+						const newUrl = new URL(`${pathname}${search}`, `http://localhost:${server.address()!.port}`);
 
 						const requestInit: RequestInit & { duplex?: 'half' } = {
 							method: request.method,
