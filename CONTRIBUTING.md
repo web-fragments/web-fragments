@@ -191,6 +191,7 @@ To ensure consistency throughout the source code, keep these rules in mind as yo
 
 - All features or bug fixes **must be tested** by one or more specs (unit-tests).
 - All public API methods **must be documented**.
+- New public API, changes to existing public API, and new or changed terms in the [glossary](https://web-fragments.dev/documentation/glossary) **must be signed off** by both Igor Minar (@IgorMinar) and Natalia Venditto (@anfibiacreativa). Public API is any observable behavior that users, apps, libraries and tools might reasonably depend on, not only exported functions and types. We keep the API surface as small and self-consistent as possible, and follow the design of native web APIs.
 
 ## Commit Message Guidelines
 

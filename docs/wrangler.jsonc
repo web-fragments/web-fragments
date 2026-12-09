@@ -7,6 +7,12 @@
 	"name": "web-fragments-dev",
 	"account_id": "70dde660886a968f28d1f701048a0898",
 	"compatibility_date": "2024-12-05",
+	/**
+	 * Pull requests get a preview of the site at pr-<number>-web-fragments-dev.<subdomain>.workers.dev,
+	 * uploaded by .github/workflows/docs-preview-deploy.yml.
+	 * https://developers.cloudflare.com/workers/configuration/previews/
+	 */
+	"preview_urls": true,
 	"observability": {
 		"enabled": true,
 	},

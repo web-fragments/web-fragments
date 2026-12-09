@@ -1,0 +1,174 @@
+name: Docs preview deploy
+
+# Publishes the docs site built by `docs-preview-build.yml` as a Cloudflare Workers preview
+# (a version of the `web-fragments-dev` Worker with the alias `pr-<number>`, not deployed to
+# production) and comments its URL on the pull request.
+#
+# `workflow_run` always runs this file from main, with the repository's secrets, even for pull
+# requests from forks. So this workflow must never run code from the pull request: it checks out
+# main, installs main's dependencies, and only uploads the built files from the artifact.
+#
+# Previews of pull requests whose author has write access to the repository deploy automatically.
+# Other pull requests deploy only the build started by a maintainer adding the `docs preview` label
+# after reviewing the changes. The label is removed after each deploy, so a new push needs a new
+# review and the label added again.
+
+on:
+  workflow_run:
+    workflows: ['Docs preview build']
+    types: [completed]
+
+concurrency:
+  group: '${{ github.workflow }} @ ${{ github.event.workflow_run.head_repository.full_name }}:${{ github.event.workflow_run.head_branch }}'
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  actions: read
+  pull-requests: write
+
+jobs:
+  deploy:
+    if: github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download docs build
+        uses: actions/download-artifact@v8
+        with:
+          name: docs-preview
+          path: ${{ runner.temp }}/docs-preview
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ github.token }}
+
+      # The artifact comes from the pull request, so its PR number is untrusted: it must be a
+      # number, and that PR's head must be the commit the build ran on.
+      - name: Check pull request
+        id: pr
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          TRIGGERING_ACTOR: ${{ github.event.workflow_run.triggering_actor.login }}
+          ARTIFACT_DIR: ${{ runner.temp }}/docs-preview
+        run: |
+          set -euo pipefail
+          number=$(head -c 16 "$ARTIFACT_DIR/dist-pr-number.txt" | tr -d '[:space:]')
+          if [[ ! "$number" =~ ^[1-9][0-9]{0,6}$ ]]; then
+            echo "::error::Invalid PR number in the build artifact."
+            exit 1
+          fi
+          pr=$(gh api "repos/$REPO/pulls/$number")
+          if [[ "$(jq -r .head.sha <<<"$pr")" != "$HEAD_SHA" ]]; then
+            echo "::notice::PR #$number has moved past $HEAD_SHA or doesn't match it; not deploying."
+            echo "deploy=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # Not author_association: it reads CONTRIBUTOR for org members whose membership is private.
+          author=$(jq -r .user.login <<<"$pr")
+          permission=$(gh api "repos/$REPO/collaborators/$author/permission" --jq .permission)
+          case "$permission" in
+            admin | write) trusted=true ;;
+            *) trusted=false ;;
+          esac
+          if [[ "$trusted" != true ]]; then
+            # Only people with triage access can add labels. Deploy only the build that the person
+            # who last added the label started (by adding it), not a build started by a later push.
+            labeler=""
+            for page in $(seq 1 10); do
+              events=$(gh api "repos/$REPO/issues/$number/events?per_page=100&page=$page")
+              [[ "$(jq length <<<"$events")" == 0 ]] && break
+              last=$(jq -r '[.[] | select(.event == "labeled" and .label.name == "docs preview")] | last | .actor.login // empty' <<<"$events")
+              [[ -n "$last" ]] && labeler=$last
+            done
+            labeled=$(jq -r '[.labels[].name] | index("docs preview") != null' <<<"$pr")
+            if [[ "$labeled" != true || -z "$labeler" || "$labeler" != "$TRIGGERING_ACTOR" ]]; then
+              echo "::notice::PR #$number needs a maintainer to add the 'docs preview' label to get a preview."
+              echo "deploy=false" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          fi
+          {
+            echo "deploy=true"
+            echo "number=$number"
+            echo "trusted=$trusted"
+          } >> "$GITHUB_OUTPUT"
+
+      # Removed so that the next push needs a new review before it gets a preview.
+      - name: Remove the docs preview label
+        if: steps.pr.outputs.deploy == 'true' && steps.pr.outputs.trusted != 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ steps.pr.outputs.number }}
+        run: gh api -X DELETE "repos/$REPO/issues/$PR_NUMBER/labels/docs%20preview" --silent || true
+
+      - name: Checkout main
+        if: steps.pr.outputs.deploy == 'true'
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+
+      - name: Install pnpm
+        if: steps.pr.outputs.deploy == 'true'
+        uses: pnpm/setup@v3
+        with:
+          install: false
+
+      - name: Install Node.js 22
+        if: steps.pr.outputs.deploy == 'true'
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      # Only the docs package and its dependencies, from main's lockfile, for wrangler.
+      - name: Install pnpm Dependencies
+        if: steps.pr.outputs.deploy == 'true'
+        shell: bash
+        run: pnpm install --frozen-lockfile --filter web-fragments-docs
+
+      - name: Upload preview to Cloudflare Workers
+        id: upload
+        if: steps.pr.outputs.deploy == 'true'
+        shell: bash
+        working-directory: docs/
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          PR_NUMBER: ${{ steps.pr.outputs.number }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          ARTIFACT_DIR: ${{ runner.temp }}/docs-preview
+          WRANGLER_OUTPUT_FILE_PATH: ${{ runner.temp }}/wrangler-output.json
+        run: |
+          set -euo pipefail
+          rm -rf dist
+          mv "$ARTIFACT_DIR/dist" dist
+          pnpm wrangler versions upload --preview-alias "pr-$PR_NUMBER" --tag "pr-$PR_NUMBER" --message "Preview of PR #$PR_NUMBER at $HEAD_SHA"
+          url=$(jq -r 'select(.type == "version-upload") | .preview_alias_url // empty' "$WRANGLER_OUTPUT_FILE_PATH" | tail -n 1)
+          if [[ -z "$url" ]]; then
+            echo "::error::Wrangler didn't report a preview URL. Are preview URLs enabled for the Worker?"
+            exit 1
+          fi
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+
+      - name: Comment the preview URL
+        if: steps.pr.outputs.deploy == 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ steps.pr.outputs.number }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          URL: ${{ steps.upload.outputs.url }}
+        run: |
+          set -euo pipefail
+          marker='<!-- docs-preview -->'
+          body=$(printf '%s\n📖 **Docs preview:** %s\n\nBuilt from %s. Updates with every push.' "$marker" "$URL" "$HEAD_SHA")
+          id=$(gh api "repos/$REPO/issues/$PR_NUMBER/comments?per_page=100" \
+            --jq "[.[] | select(.user.login == \"github-actions[bot]\" and (.body | startswith(\"$marker\")))][0].id // empty")
+          if [[ -n "$id" ]]; then
+            gh api -X PATCH "repos/$REPO/issues/comments/$id" -f body="$body" --silent
+          else
+            gh api -X POST "repos/$REPO/issues/$PR_NUMBER/comments" -f body="$body" --silent
+          fi

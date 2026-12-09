@@ -73,10 +73,10 @@ myGateway.registerFragment({
 	// a unique ID of the fragment
 	fragmentId: 'party-button',
 	piercingClassNames: [],
-	endpoint: 'https://party-button.demos.web-fragments.dev',
+	endpoint: 'https://party-button.fragments.demos.web-fragments.dev',
 	routePatterns: [
 		// url pattern for fetching all assets of this fragment, this pattern is determined by the fragment and should be unique:
-		'/__wf/dev.web-fragments.demos.party-button/:_*',
+		'/__wf/dev.web-fragments.demos.fragments.party-button/:_*',
 		// routable url in the final application where this fragment will be initialized (adjust as needed per step 2c):
 		'/',
 	],
