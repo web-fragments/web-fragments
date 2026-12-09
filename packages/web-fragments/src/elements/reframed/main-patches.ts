@@ -1,4 +1,4 @@
-import { ReframedShadowRoot, reframedMetadataSymbol } from './reframed';
+import { type NestedIframes, ReframedShadowRoot, reframedMetadataSymbol } from './reframed';
 import { reframedDomInsertion } from './script-execution';
 
 export function initializeMainContext(patchHistory: boolean) {
@@ -53,7 +53,7 @@ export function initializeMainContextPatchesInFrame(iframeWindow: Window & typeo
 const reframedInitializedSymbol = Symbol('reframed:initialized');
 const reframedInitializedHistoryPatchSymbol = Symbol('reframed:initializedHistoryPatch');
 
-const unpatchedNodeProto = {
+export const unpatchedNodeProto = {
 	appendChild: Node.prototype.appendChild,
 	insertBefore: Node.prototype.insertBefore,
 	replaceChild: Node.prototype.replaceChild,
@@ -93,23 +93,47 @@ function getIframeDocumentIfWithinReframedDom(node: Node, includeShadowRoot = tr
 	return root?.[reframedMetadataSymbol]?.iframe.contentDocument ?? undefined;
 }
 
+/**
+ * Returns the named-iframe handling of the fragment that `node` is part of, if the fragment opted in to it.
+ */
+function getNestedIframes(node: Node): NestedIframes | undefined {
+	return (unpatchedNodeProto.getRootNode.call(node) as ReframedShadowRoot)?.[reframedMetadataSymbol]?.nestedIframes;
+}
+
 function monkeyPatchDOMInsertionMethods() {
 	Node.prototype.appendChild = function appendChild<T extends Node>(this: Node, childNode: T): T {
-		const doInsertTheNode = () => unpatchedNodeProto.appendChild.apply(this, arguments as any) as T;
+		const args = [...arguments] as [T, ...any[]];
+		const doInsertTheNode = (replacement?: Node) =>
+			unpatchedNodeProto.appendChild.apply(this, (replacement ? [replacement, ...args.slice(1)] : args) as any) as T;
 		const iframeDocument = getIframeDocumentIfWithinReframedDom(this);
-		return reframedDomInsertion(childNode, doInsertTheNode, iframeDocument, this);
+		return reframedDomInsertion(
+			childNode,
+			doInsertTheNode,
+			iframeDocument,
+			this,
+			iframeDocument && getNestedIframes(this),
+		);
 	};
 
 	Node.prototype.insertBefore = function insertBefore<T extends Node>(this: Node, childNode: T): T {
-		const doInsertTheNode = () => unpatchedNodeProto.insertBefore.apply(this, arguments as any) as T;
+		const args = [...arguments] as [T, ...any[]];
+		const doInsertTheNode = (replacement?: Node) =>
+			unpatchedNodeProto.insertBefore.apply(this, (replacement ? [replacement, ...args.slice(1)] : args) as any) as T;
 		const iframeDocument = getIframeDocumentIfWithinReframedDom(this);
-		return reframedDomInsertion(childNode, doInsertTheNode, iframeDocument, this);
+		return reframedDomInsertion(
+			childNode,
+			doInsertTheNode,
+			iframeDocument,
+			this,
+			iframeDocument && getNestedIframes(this),
+		);
 	};
 
 	Node.prototype.replaceChild = function replaceChild<T extends Node>(this: Node, childNode: Node, oldChildNode: T): T {
-		const doInsertTheNode = () => unpatchedNodeProto.replaceChild.apply(this, arguments as any) as T;
+		const doInsertTheNode = (replacement?: Node) =>
+			unpatchedNodeProto.replaceChild.call(this, replacement ?? childNode, oldChildNode) as T;
 		const iframeDocument = getIframeDocumentIfWithinReframedDom(this);
-		reframedDomInsertion(childNode, doInsertTheNode, iframeDocument, this);
+		reframedDomInsertion(childNode, doInsertTheNode, iframeDocument, this, iframeDocument && getNestedIframes(this));
 		return oldChildNode;
 	};
 
@@ -118,24 +142,26 @@ function monkeyPatchDOMInsertionMethods() {
 		where: InsertPosition,
 		element: T,
 	): T | null {
-		const doInsertTheNode = () => unpatchedElementProto.insertAdjacentElement.apply(this, arguments as any) as T;
+		const doInsertTheNode = (replacement?: Node) =>
+			unpatchedElementProto.insertAdjacentElement.call(this, where, (replacement as T) ?? element) as T;
 		const iframeDocument = getIframeDocumentIfWithinReframedDom(this);
-		return reframedDomInsertion(element, doInsertTheNode, iframeDocument);
+		return reframedDomInsertion(
+			element,
+			doInsertTheNode,
+			iframeDocument,
+			undefined,
+			iframeDocument && getNestedIframes(this),
+		);
 	} satisfies typeof Element.prototype.insertAdjacentElement;
 
 	(['append', 'prepend', 'replaceChildren', 'replaceWith'] as const).forEach((elementInsertionMethod) => {
 		Element.prototype[elementInsertionMethod] = function patchedElementInsertion(...nodes) {
 			let insertionCountdown = nodes.length;
-			// this method must be called `nodes.length` times before it actually executes
-			// this way we defer the insertion until all nodes are preprocessed
-			const doInsertTheNodes = () => {
-				if (--insertionCountdown === 0) {
-					unpatchedElementProto[elementInsertionMethod].apply(this, arguments as any);
-				}
-			};
+			const nodesToInsert = [...nodes];
 			const iframeDocument = getIframeDocumentIfWithinReframedDom(this);
+			const nestedIframes = iframeDocument && getNestedIframes(this);
 
-			nodes.forEach((node) => {
+			nodes.forEach((node, index) => {
 				if (typeof node === 'string') {
 					console.warn(
 						'reframed: string arguments to append/prepend/replaceChildren/replaceWith are not supported and could result in incorrect script execution. Inserted string: ',
@@ -143,14 +169,25 @@ function monkeyPatchDOMInsertionMethods() {
 					);
 					node = document.createTextNode('');
 				}
+				// this method must be called `nodes.length` times before it actually executes
+				// this way we defer the insertion until all nodes are preprocessed
+				const doInsertTheNodes = (replacement?: Node) => {
+					if (replacement) nodesToInsert[index] = replacement;
+					if (--insertionCountdown === 0) {
+						unpatchedElementProto[elementInsertionMethod].apply(this, nodesToInsert);
+					}
+				};
 				// replaceWith() inserts into the parent of this element, the other methods into this element
 				reframedDomInsertion(
 					node,
 					doInsertTheNodes,
 					iframeDocument,
 					elementInsertionMethod === 'replaceWith' ? (this.parentNode ?? undefined) : this,
+					nestedIframes,
 				);
 			});
+			// the nodes are inserted only once all of them are preprocessed, so attach their nested iframes only now
+			nestedIframes?.flush();
 		};
 	});
 }

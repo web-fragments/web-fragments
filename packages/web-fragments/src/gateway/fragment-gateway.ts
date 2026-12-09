@@ -250,6 +250,30 @@ export interface FragmentConfig {
 	forwardFragmentHeaders?: string[];
 
 	/**
+	 * Makes the fragment's named iframes (iframes with a `name` attribute) frames of the page, so that third-party scripts
+	 * that look their iframes up by name, such as Stripe.js, work inside the fragment.
+	 *
+	 * Browsers leave iframes inside a shadow root, and so inside a fragment, out of `window.frames`. With this option, a
+	 * named iframe that the fragment inserts is moved into the light DOM of `<web-fragment>` and rendered in place through
+	 * a `<slot>`. This changes how the fragment sees the iframe (its parent, its styles, queries), so it's off by default.
+	 * See https://web-fragments.dev/documentation/reframing#iframes-inside-a-fragment
+	 *
+	 * - `true`: expose named iframes; the code for it is loaded only for this fragment.
+	 * - `false`: don't, and don't warn about named cross-origin iframes.
+	 * - unset (default): don't, but warn in the console once if the fragment loads a named cross-origin iframe.
+	 *
+	 * @example
+	 * ```ts
+	 * gateway.registerFragment({
+	 * 	fragmentId: 'checkout',
+	 * 	// ...
+	 * 	exportNamedIframes: true, // the checkout uses Stripe.js
+	 * });
+	 * ```
+	 */
+	exportNamedIframes?: boolean;
+
+	/**
 	 * An optional list of headers to append to the iframe response when initializing the reframed iframe.
 	 */
 	iframeHeaders?: Record<string, string>;
