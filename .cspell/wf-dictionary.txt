@@ -4,6 +4,7 @@ bfcache
 Cina
 combinators
 Culveyhouse
+Fastly
 FOUC
 htmlrewriter
 importmap
@@ -20,7 +21,9 @@ Qwik
 retarget
 retargeted
 Saffary
+SFRA
 shadowroot
+Sitecore
 Venditto
 vite
 vitest
@@ -61,3 +64,6 @@ msgpackr
 jscript
 livescript
 scriptless
+controllerchange
+statechange
+updatefound
