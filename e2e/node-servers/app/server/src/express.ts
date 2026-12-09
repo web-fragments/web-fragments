@@ -55,6 +55,13 @@ gateway.registerFragment({
     }),
 });
 
+// A tiny fragment deployed on its own origin, embedded on the home page via <web-fragment src>
+gateway.registerFragment({
+    fragmentId: 'party-button',
+    routePatterns: ['/__wf/dev.web-fragments.demos.fragments.party-button/:_*'],
+    endpoint: 'https://party-button.fragments.demos.web-fragments.dev',
+});
+
 app.use(getNodeMiddleware(gateway, { mode: 'development' }));
 
 app.use(express.static(distPath));
