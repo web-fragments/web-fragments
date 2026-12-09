@@ -234,7 +234,7 @@ export function createFragmentBoundary(options: {
 				const result = native.insertAdjacentHTML.call(this, position, text);
 				const lowercasePosition = String(position).toLowerCase();
 				stampTree(
-					lowercasePosition === 'afterbegin' || lowercasePosition === 'beforeend' ? this : this.parentNode ?? this,
+					lowercasePosition === 'afterbegin' || lowercasePosition === 'beforeend' ? this : (this.parentNode ?? this),
 				);
 				return result;
 			},
