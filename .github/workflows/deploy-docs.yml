@@ -40,6 +40,9 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Build project
+        env:
+          # Read-only token, so the Contributors page isn't rate limited by the GitHub API.
+          GITHUB_TOKEN: ${{ github.token }}
         run: pnpm build
 
       - name: Deploy to Cloudflare Workers
