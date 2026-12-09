@@ -66,6 +66,21 @@ The gateway serves a request from the first registered fragment whose `routePatt
 
 When the patterns of several fragments match, a request can pick one of them by naming it in the `X-Web-Fragment-Id` header. `<web-fragment>` sends its `fragment-id` in this header with the soft navigation requests it makes. If the header names none of the matching fragments, the gateway serves the request from the first one registered and logs a warning, since the request may be served by the wrong fragment. To fix it, make the route patterns of these fragments not overlap.
 
+### Iframes
+
+`<web-fragment>` runs the fragment's scripts in a hidden iframe (see [Reframing](/documentation/reframing/)). It loads that iframe from the fragment's url with the `__wf=reframed` query parameter added, for example `/shop/cart?__wf=reframed`. The gateway answers these requests with a tiny stub document, instead of the fragment's page, and `<web-fragment>` removes the parameter from the iframe's location before any of the fragment's scripts run, so the fragment never sees it.
+
+Any other iframe request that matches a fragment's `routePatterns` is passed on to the fragment's endpoint, like its assets, so a fragment can embed its own pages in iframes:
+
+```html
+<!-- in the cart fragment, served at /shop/cart -->
+<iframe src="/shop/cart/receipt-preview"></iframe>
+```
+
+The gateway serves the iframe the fragment's `/shop/cart/receipt-preview` page as is, without the app shell or piercing.
+
+An older `<web-fragment>` doesn't add the `__wf=reframed` parameter, so it fails to load behind a newer gateway. While host pages with an older `<web-fragment>` may still be running, pass the deprecated `stubAllIframes: true` option to `getWebMiddleware` or `getNodeMiddleware`: every iframe of a fragment then gets the stub, as before. The option will be removed in 1.0.
+
 ---
 
 #### Authors

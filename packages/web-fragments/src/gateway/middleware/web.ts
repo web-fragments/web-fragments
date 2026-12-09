@@ -5,7 +5,12 @@
 import { FragmentGateway, FragmentMiddlewareOptions, FragmentConfig, FragmentGatewayConfig } from '../fragment-gateway';
 import { HTMLRewriter } from 'htmlrewriter';
 import { WF_DOCUMENT_STYLES, WF_HOST_STYLES } from '../default-styles';
-import { FragmentRequestType, identifyRequestType } from '../request-type';
+import {
+	FragmentRequestType,
+	identifyRequestType,
+	isReframedIframeRequest,
+	removeReframedIframeMarker,
+} from '../request-type';
 
 const isNativeHtmlRewriter = HTMLRewriter.toString().endsWith('{ [native code] }');
 
@@ -34,12 +39,24 @@ export function getWebMiddleware(
 	gateway: FragmentGateway,
 	options: FragmentMiddlewareOptions = {},
 ): (request: Request, next: () => Promise<Response>) => Promise<Response> {
-	const { additionalHeaders = {}, mode = 'development' }: FragmentMiddlewareOptions = options;
+	const { additionalHeaders = {}, mode = 'development', stubAllIframes = false }: FragmentMiddlewareOptions = options;
+
+	if (stubAllIframes) {
+		console.warn(
+			'\x1b[33m Web Fragments gateway warning: the `stubAllIframes` middleware option is deprecated and will be removed' +
+				' in 1.0. It serves the reframed stub to every iframe of a fragment, so a fragment can not embed its own' +
+				' pages in iframes. Turn it off once every host page runs a `<web-fragment>` that marks its iframe request with `?__wf=reframed`. \x1b[0m',
+		);
+	}
 
 	return async (request: Request, next: () => Promise<Response>): Promise<Response> => {
 		const { pathname, search = '' } = new URL(request.url);
 		const requestFragmentId = request.headers.get('x-web-fragment-id') ?? undefined;
-		const matchedFragment = gateway.matchRequestToFragment(`${pathname}${search}`, requestFragmentId);
+		// reframed marks the url of its own iframe (see isReframedIframeRequest), but routes don't know about the marker
+		const matchedFragment = gateway.matchRequestToFragment(
+			`${pathname}${removeReframedIframeMarker(search)}`,
+			requestFragmentId,
+		);
 
 		/**
 		 * Handle app shell (legacy app) requests
@@ -61,13 +78,15 @@ export function getWebMiddleware(
 		 * Handle IFrame request from reframed
 		 * ----------------------------
 		 *
-		 * If this request was initiated by an iframe (via reframed), return a stub document.
+		 * If this request was initiated by reframed's own iframe, return a stub document.
+		 * reframed marks the url of its iframe, since an iframe can't send custom headers. Any other iframe, such as one that
+		 * the fragment embeds in its own page, gets the fragment's page, like any other asset of the fragment.
 		 *
 		 * Reframed has to set the iframe's `src` to the fragment URL to have its `document.location` reflect the correct value (and also avoid same-origin policy restrictions).
 		 *
 		 * However, we don't want the iframe's document to actually contain the fragment's content; we're only using it as an isolated execution context. Returning a stub document here is our workaround to that problem.
 		 */
-		if (requestType === 'iframe') {
+		if (isReframedIframeRequest(requestType, search) || (stubAllIframes && requestType === 'iframe')) {
 			// The title below is used be reframed to detect gateway misconfiguration. See reframed.ts
 			return new Response('<!doctype html><title>Web Fragments: reframed</title>', {
 				// !!! Important: the header name must be Camel-Cased for overriding via the iframesHeaders to work !!!
@@ -183,13 +202,17 @@ export function getWebMiddleware(
 		}
 
 		/**
-		 * Handle Asset or Data request
+		 * Handle Asset or Data request, or an iframe of the fragment
 		 * ----------------------------
 		 *
 		 * Simply pass through the fragment response.
 		 */
 		const fragmentAssetResponse = new Response(fragmentResponse.body, fragmentResponse);
 		fragmentAssetResponse.headers.append('x-web-fragment-id', matchedFragment.fragmentId);
+		if (requestType === 'iframe') {
+			// a hard navigation to the same url gets the app shell instead, so caches must tell them apart
+			fragmentAssetResponse.headers.append('vary', 'sec-fetch-dest');
+		}
 
 		if (
 			mode === 'development' &&
