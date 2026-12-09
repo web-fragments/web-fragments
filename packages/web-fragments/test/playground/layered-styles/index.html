@@ -1,0 +1,23 @@
+<!doctype html>
+<html>
+	<head>
+		<meta charset="UTF-8" />
+		<title>WF Playground: layered-styles</title>
+		<style>
+			@layer app {
+				web-fragment.is-grid {
+					display: grid;
+				}
+			}
+		</style>
+	</head>
+	<body>
+		<h1>WF Playground: layered-styles</h1>
+		<web-fragment fragment-id="layered-styles" class="is-grid"></web-fragment>
+
+		<script type="module">
+			import { initializeWebFragments } from 'web-fragments';
+			initializeWebFragments();
+		</script>
+	</body>
+</html>

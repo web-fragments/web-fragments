@@ -1,0 +1,254 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+      - changeset-release/main
+  pull_request:
+  # Runs the same checks on the merge queue's temporary branch (gh-readonly-queue/main/...).
+  # Without this trigger the required checks never report for queued PRs and the queue stalls.
+  merge_group:
+
+# A new push to a pull request cancels its previous run; runs on main always finish.
+concurrency:
+  group: '${{ github.workflow }} @ ${{ github.event.pull_request.head.label || github.head_ref || github.ref }}'
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  # Decides which test jobs a pull request or merge group needs, based on the files it changes.
+  # We don't use `paths:` filters on the workflow trigger: a workflow skipped that way
+  # leaves its required checks pending forever, while a job skipped by `if:` counts as passing.
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      unit: ${{ steps.filter.outputs.unit }}
+      gateway: ${{ steps.filter.outputs.gateway }}
+      playground: ${{ steps.filter.outputs.playground }}
+    steps:
+      # A merge group has no pull request files API, so its changed files come from a git diff
+      # between the queue's base commit and the merge group commit.
+      - name: Checkout merge group commit
+        if: github.event_name == 'merge_group'
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.merge_group.head_sha }}
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Detect changed paths
+        id: filter
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_NAME: ${{ github.event_name }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_CHANGED_FILES: ${{ github.event.pull_request.changed_files }}
+          MERGE_GROUP_BASE_SHA: ${{ github.event.merge_group.base_sha }}
+          MERGE_GROUP_HEAD_SHA: ${{ github.event.merge_group.head_sha }}
+        run: |
+          set -euo pipefail
+
+          if [[ "$EVENT_NAME" == "merge_group" ]]; then
+            # The diff covers this PR and every PR queued ahead of it in the same group.
+            git fetch --no-tags --depth=1 origin "$MERGE_GROUP_BASE_SHA"
+            git diff --name-only --no-renames "$MERGE_GROUP_BASE_SHA" "$MERGE_GROUP_HEAD_SHA" > changed-files.txt
+          # Pushes to main and the release branch always run everything.
+          # The pull request files API lists at most 3000 files, so larger PRs run everything too.
+          elif [[ "$EVENT_NAME" != "pull_request" || "$PR_CHANGED_FILES" -ge 3000 ]]; then
+            echo "Running all test jobs"
+            { echo "unit=true"; echo "gateway=true"; echo "playground=true"; } >> "$GITHUB_OUTPUT"
+            exit 0
+          else
+            gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER/files?per_page=100" \
+              --jq '.[] | .filename, (.previous_filename // empty)' > changed-files.txt
+          fi
+          echo "Changed files:"
+          cat changed-files.txt
+
+          matches() { grep -Eq "$1" changed-files.txt && echo true || echo false; }
+
+          shared='^(\.github/workflows/ci\.yml|pnpm-lock\.yaml|pnpm-workspace\.yaml|package\.json)$'
+          unit=$(matches "^packages/|$shared")
+          gateway=$(matches "^packages/web-fragments/(src|test)/gateway/|$shared")
+          playground=$(matches "^packages/web-fragments/|$shared")
+
+          echo "unit=$unit gateway=$gateway playground=$playground"
+          { echo "unit=$unit"; echo "gateway=$gateway"; echo "playground=$playground"; } >> "$GITHUB_OUTPUT"
+
+  unit-tests:
+    needs: changes
+    if: needs.changes.outputs.unit == 'true'
+    timeout-minutes: 60
+    runs-on: ubuntu-latest
+    strategy:
+      # Let both Node.js versions finish so one failure doesn't hide the other.
+      fail-fast: false
+      matrix:
+        # lts-v22: the oldest Node.js LTS line still supported upstream (end of life 2027-04-30) and
+        # the minimum in the root package.json `engines`; move both to the next LTS when 22 reaches
+        # end of life. stable-v26: the newest stable Node.js release, to catch breakage early; bump
+        # it when a newer major ships. The "Pick Node.js version" step reads the version after "-v".
+        # The matrix value becomes the job name suffix, e.g. "unit-tests (node: lts-v22)".
+        node: ['node: lts-v22', 'node: stable-v26']
+    defaults:
+      run:
+        working-directory: 'packages/web-fragments'
+    steps:
+      - name: Checkout Repo
+        uses: actions/checkout@v7
+
+      # Downloads the standalone pnpm binary for the version set by `packageManager` in the
+      # root package.json, and caches pnpm's lockfile verification. The install runs in a
+      # separate step, after Node.js is set up.
+      - name: Install pnpm
+        uses: pnpm/setup@v3
+        with:
+          install: false
+
+      - name: Pick Node.js version
+        id: node
+        shell: bash
+        env:
+          MATRIX_NODE: ${{ matrix.node }}
+        run: echo "version=${MATRIX_NODE##*-v}" >> "$GITHUB_OUTPUT"
+
+      - name: Install Node.js ${{ steps.node.outputs.version }}
+        uses: actions/setup-node@v7
+        with:
+          # No `cache: 'pnpm'`: restoring the ~360 MB pnpm store takes longer than a cold pnpm 12 install.
+          node-version: ${{ steps.node.outputs.version }}
+
+      - name: Install pnpm Dependencies
+        shell: bash
+        run: pnpm install --frozen-lockfile
+
+      - name: Run Unit Tests
+        run: pnpm run test:unit
+
+  gateway-tests:
+    needs: changes
+    if: needs.changes.outputs.gateway == 'true'
+    timeout-minutes: 60
+    runs-on: ubuntu-latest
+    strategy:
+      # Let both Node.js versions finish so one failure doesn't hide the other.
+      fail-fast: false
+      matrix:
+        # lts-v22: the oldest Node.js LTS line still supported upstream (end of life 2027-04-30) and
+        # the minimum in the root package.json `engines`; move both to the next LTS when 22 reaches
+        # end of life. stable-v26: the newest stable Node.js release, to catch breakage early; bump
+        # it when a newer major ships. The "Pick Node.js version" step reads the version after "-v".
+        # The matrix value becomes the job name suffix, e.g. "unit-tests (node: lts-v22)".
+        node: ['node: lts-v22', 'node: stable-v26']
+    defaults:
+      run:
+        working-directory: 'packages/web-fragments'
+    steps:
+      - name: Checkout Repo
+        uses: actions/checkout@v7
+
+      # Downloads the standalone pnpm binary for the version set by `packageManager` in the
+      # root package.json, and caches pnpm's lockfile verification. The install runs in a
+      # separate step, after Node.js is set up.
+      - name: Install pnpm
+        uses: pnpm/setup@v3
+        with:
+          install: false
+
+      - name: Pick Node.js version
+        id: node
+        shell: bash
+        env:
+          MATRIX_NODE: ${{ matrix.node }}
+        run: echo "version=${MATRIX_NODE##*-v}" >> "$GITHUB_OUTPUT"
+
+      - name: Install Node.js ${{ steps.node.outputs.version }}
+        uses: actions/setup-node@v7
+        with:
+          # No `cache: 'pnpm'`: restoring the ~360 MB pnpm store takes longer than a cold pnpm 12 install.
+          node-version: ${{ steps.node.outputs.version }}
+
+      - name: Install pnpm Dependencies
+        shell: bash
+        run: pnpm install --frozen-lockfile
+
+      - name: Run Gateway tests
+        run: pnpm run test:gateway
+
+  playground-tests:
+    needs: changes
+    if: needs.changes.outputs.playground == 'true'
+    timeout-minutes: 60
+    runs-on: ubuntu-latest
+    strategy:
+      # Let both modes finish so one failure doesn't hide the other.
+      fail-fast: false
+      matrix:
+        # The matrix value becomes the job name suffix, e.g. "playground-tests (piercing: on)".
+        # Don't set a job `name:` from matrix values: when the job is skipped by `if:`, the
+        # matrix isn't expanded and GitHub shows the raw expression as the check name.
+        piercing: ['piercing: on', 'piercing: off']
+    env:
+      PIERCING: "${{ matrix.piercing == 'piercing: on' }}"
+    defaults:
+      run:
+        working-directory: 'packages/web-fragments'
+    steps:
+      - name: Checkout Repo
+        uses: actions/checkout@v7
+
+      # Downloads the standalone pnpm binary for the version set by `packageManager` in the
+      # root package.json, and caches pnpm's lockfile verification. The install runs in a
+      # separate step, after Node.js is set up.
+      - name: Install pnpm
+        uses: pnpm/setup@v3
+        with:
+          install: false
+
+      - name: Install Node.js 22
+        uses: actions/setup-node@v7
+        with:
+          # No `cache: 'pnpm'`: restoring the ~360 MB pnpm store takes longer than a cold pnpm 12 install.
+          node-version: 22
+
+      - name: Install pnpm Dependencies
+        shell: bash
+        run: pnpm install --frozen-lockfile
+
+      - name: Install Playwright Browsers
+        run: pnpm -C test/playground exec playwright install --with-deps
+
+      - name: Run Playwright tests
+        run: pnpm -C test/playground test
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          # Artifact names can't contain ':', so use "piercing-on" / "piercing-off".
+          name: playwright-report-piercing-${{ env.PIERCING == 'true' && 'on' || 'off' }}
+          path: packages/web-fragments/test/playground/node_modules/.wf-playground-tests/playwright-report-piercing-${{ env.PIERCING }}/
+          retention-days: 30
+
+  # The single required status check for the test jobs above.
+  # It fails if any job failed or was cancelled; jobs skipped because their paths
+  # didn't change count as passing.
+  ci-passed:
+    if: always()
+    needs: [changes, unit-tests, gateway-tests, playground-tests]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check job results
+        shell: bash
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "Job results: $RESULTS"
+          if [[ " $RESULTS " == *" failure "* || " $RESULTS " == *" cancelled "* ]]; then
+            echo "::error::At least one CI job failed or was cancelled."
+            exit 1
+          fi

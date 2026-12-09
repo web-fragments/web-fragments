@@ -1,0 +1,19 @@
+<!doctype html>
+<html>
+	<head>
+		<meta charset="UTF-8" />
+		<title>fragment-load-events fragment</title>
+	</head>
+	<body>
+		<h2>Product details</h2>
+		<p id="fragment-status">loading</p>
+		<script>
+			if (new URL(location.href).searchParams.get('widget') === 'recommendations') {
+				document.querySelector('h2').textContent = 'Recommended for you';
+			}
+			window.addEventListener('load', () => {
+				document.getElementById('fragment-status').textContent = 'window loaded';
+			});
+		</script>
+	</body>
+</html>

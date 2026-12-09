@@ -6,9 +6,17 @@ export function reframedDomInsertion<T extends Node>(
 	doInsertTheNode: Function,
 	iframeDocument?: Document,
 ): T {
-	// if we are operating outside of a reframed DOM or the appended child is neither an element nor
-	// a document fragment (which can carry scripts, e.g. cloned template contents), then just append
-	if (!iframeDocument || !(nodeToInsert instanceof HTMLElement || nodeToInsert instanceof DocumentFragment)) {
+	// if we are operating outside of a reframed DOM or the appended child is not an element, then just append
+	if (!iframeDocument) {
+		return doInsertTheNode();
+	}
+
+	// a DocumentFragment inserts all of its children at once, so treat it like a container element
+	if (nodeToInsert instanceof DocumentFragment) {
+		nodeToInsert
+			.querySelectorAll('wf-html, wf-head, wf-body')
+			.forEach((element) => patchSpecialHtmlElement(element, iframeDocument));
+	} else if (!(nodeToInsert instanceof HTMLElement)) {
 		return doInsertTheNode();
 	}
 
@@ -43,9 +51,9 @@ export function reframedDomInsertion<T extends Node>(
 		return returnVal;
 	}
 
-	const nestedScriptsAndLinks: NodeListOf<HTMLScriptElement | HTMLLinkElement> = nodeToInsert.querySelectorAll?.(
-		'script,link[rel=preload],link[rel=prefetch],link[rel=modulepreload]',
-	);
+	const nestedScriptsAndLinks: NodeListOf<HTMLScriptElement | HTMLLinkElement> = (
+		nodeToInsert as unknown as ParentNode
+	).querySelectorAll?.('script,link[rel=preload],link[rel=prefetch],link[rel=modulepreload]');
 
 	// if the child doesn't contains nested scripts or links, then just append it
 	if (nestedScriptsAndLinks.length === 0) {

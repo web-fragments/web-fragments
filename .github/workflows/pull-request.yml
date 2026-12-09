@@ -1,6 +1,9 @@
 name: Pull request checks
 
-on: pull_request
+on:
+  pull_request:
+  # The merge queue requires the `checks` status on its temporary branch too.
+  merge_group:
 
 # This allows a subsequently queued workflow run to interrupt previous runs
 concurrency:
@@ -11,20 +14,40 @@ jobs:
   checks:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout Repo
-        uses: actions/checkout@v4
+      # The merge queue rebases commits as they are, so fixups must be squashed on the PR branch first.
+      - name: Reject unsquashed fixup commits
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
+          HEAD: ${{ github.event.pull_request.head.sha || github.event.merge_group.head_sha }}
+        run: |
+          subjects=$(gh api "repos/$REPO/compare/$BASE...$HEAD" --jq '.commits[].commit.message | split("\n")[0]')
+          unsquashed=$(grep -E '^(fixup|squash|amend)! ' <<<"$subjects" || true)
+          if [ -n "$unsquashed" ]; then
+            echo "::error::Squash fixup!, squash! and amend! commits before merging (git rebase -i --autosquash):"
+            echo "$unsquashed"
+            exit 1
+          fi
+          echo "No fixup!, squash! or amend! commits."
 
+      - name: Checkout Repo
+        uses: actions/checkout@v7
+
+      # Downloads the standalone pnpm binary for the version set by `packageManager` in the
+      # root package.json, and caches pnpm's lockfile verification. The install runs in a
+      # separate step, after Node.js is set up.
       - name: Install pnpm
-        uses: pnpm/action-setup@v4
+        uses: pnpm/setup@v3
         with:
-          version: 9.5.0
+          install: false
 
       - name: Install Node.js 22
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
+          # No `cache: 'pnpm'`: restoring the ~360 MB pnpm store takes longer than a cold pnpm 12 install.
           node-version: 22
-          cache: 'pnpm'
-          registry-url: 'https://registry.npmjs.org'
 
       - name: Install pnpm Dependencies
         shell: bash
@@ -34,7 +57,9 @@ jobs:
         shell: bash
         run: pnpm build
 
+      # Preview packages are for pull requests; a merge group has no PR to comment on.
       - name: Publish preview package via pkg.pr.new
+        if: github.event_name == 'pull_request'
         shell: bash
         run: pnpm dlx pkg-pr-new publish ./packages/web-fragments
 

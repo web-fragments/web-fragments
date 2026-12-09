@@ -1,0 +1,78 @@
+name: Docs preview build
+
+# Builds the docs site of a pull request so that `docs-preview-deploy.yml` can publish it as a
+# preview. This workflow runs the pull request's code, so it gets no secrets and a read-only token
+# (pull requests come from forks). The deploy workflow runs from main with the Cloudflare token and
+# only uploads the built files; it never runs code from the pull request.
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled]
+    paths:
+      - 'docs/**'
+      - 'pnpm-lock.yaml'
+      - 'pnpm-workspace.yaml'
+      - '.github/workflows/docs-preview-*.yml'
+
+concurrency:
+  group: '${{ github.workflow }} @ ${{ github.event.pull_request.number }}'
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    # Adding a label rebuilds only when it's the label that allows a preview of a third-party PR.
+    if: github.event.action != 'labeled' || github.event.label.name == 'docs preview'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: 'docs/'
+
+    steps:
+      - name: Checkout Repo
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      # Downloads the standalone pnpm binary for the version set by `packageManager` in the
+      # root package.json, and caches pnpm's lockfile verification. The install runs in a
+      # separate step, after Node.js is set up.
+      - name: Install pnpm
+        uses: pnpm/setup@v3
+        with:
+          install: false
+
+      - name: Install Node.js 22
+        uses: actions/setup-node@v7
+        with:
+          # No `cache: 'pnpm'`: restoring the ~360 MB pnpm store takes longer than a cold pnpm 12 install.
+          node-version: 22
+
+      - name: Install pnpm Dependencies
+        shell: bash
+        run: pnpm install --frozen-lockfile
+
+      - name: Build docs
+        env:
+          # Read-only token, so the Contributors page isn't rate limited by the GitHub API.
+          GITHUB_TOKEN: ${{ github.token }}
+        run: pnpm build
+
+      # The deploy workflow can't trust anything in this artifact, so it checks the PR number
+      # against the GitHub API before it uses it.
+      - name: Save PR number
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: echo "$PR_NUMBER" > dist-pr-number.txt
+
+      - name: Upload docs build
+        uses: actions/upload-artifact@v7
+        with:
+          name: docs-preview
+          path: |
+            docs/dist/
+            docs/dist-pr-number.txt
+          retention-days: 7
+          if-no-files-found: error

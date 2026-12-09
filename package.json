@@ -13,16 +13,17 @@
 		"release": "pnpm build && pnpm changeset publish"
 	},
 	"devDependencies": {
-		"prettier": "^3.2.5",
-		"cspell": "^9.2.1",
-		"@changesets/changelog-github": "^0.5.0",
-		"@changesets/cli": "^2.27.7"
+		"prettier": "^3.10.2",
+		"cspell": "^10.7.0",
+		"@changesets/changelog-github": "^2.0.1",
+		"@changesets/cli": "^3.1.0"
 	},
 	"engines": {
-		"pnpm": ">=9",
+		"pnpm": ">=12",
 		"node": ">=22"
 	},
 	"engineStrict": true,
+	"packageManager": "pnpm@12.28.0",
 	"license": "MIT",
 	"author": "Igor Minar <i@igor.dev> (https://igor.dev)",
 	"contributors": [

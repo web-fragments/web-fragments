@@ -25,8 +25,8 @@
 		"eslint": "^8.57.0",
 		"eslint-plugin-react-hooks": "^4.6.2",
 		"eslint-plugin-react-refresh": "^0.4.7",
-		"typescript": "catalog:",
-		"vite": "catalog:",
-		"wrangler": "catalog:"
+		"typescript": "catalog:samples",
+		"vite": "catalog:samples",
+		"wrangler": "catalog:samples"
 	}
 }

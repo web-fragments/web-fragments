@@ -67,6 +67,38 @@ This will cause a creation of an "unbound" fragments, which has its own `window.
 
 Both bound and unbound fragments run in a dedicated JavaScript context through [reframing](/documentation/reframing) — a virtualization technique unique to Web Fragments.
 
+## Load and error events
+
+Like `<img>` and `<iframe>`, `<web-fragment>` tells the application when its fragment has loaded or failed to load:
+
+- `load` fires once the fragment has loaded: after the fragment's own `window` `load` event, and once the fragment is displayed in the `<web-fragment>` element.
+- `error` fires if the fragment failed to load. It's an [`ErrorEvent`](https://developer.mozilla.org/en-US/docs/Web/API/ErrorEvent) whose `error` property holds the reason: the fragment's HTML couldn't be fetched (a network error, with the original error as `error.cause`, or a response other than HTTP 200), or the fragment couldn't be initialized (for example because the gateway has no fragment registration for its URL).
+
+Each `<web-fragment>` dispatches one of the two events, once, after it's connected to the document, so a listener added right after inserting the element won't miss it.
+The events don't bubble, so add the listeners to the `<web-fragment>` element itself.
+
+Use them, for example, to show a loading indicator, a fallback with a retry button, or to report errors to your error monitoring service:
+
+```javascript
+const fragment = document.createElement('web-fragment');
+fragment.setAttribute('fragment-id', 'recommendations');
+slot.append(fragment);
+
+slot.setAttribute('aria-busy', 'true');
+
+fragment.addEventListener('load', () => {
+	slot.setAttribute('aria-busy', 'false');
+});
+
+fragment.addEventListener('error', (event) => {
+	slot.setAttribute('aria-busy', 'false');
+	reportError(event.error);
+	showFallback(slot, { retry: () => fragment.replaceWith(createFragment()) });
+});
+```
+
+A fragment that failed to load can't be reloaded in place. To retry, replace the `<web-fragment>` with a new one.
+
 ## Server-side piercing
 
 Server-side piercing refers to he process through which the legacy app shell is combined with the server-side rendered HTML stream of a fragment.

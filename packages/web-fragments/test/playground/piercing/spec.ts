@@ -30,6 +30,28 @@ process.env.PIERCING !== 'false' &&
 			await expect(fragmentHost).toHaveCSS('display', 'block');
 		});
 
+		test('should fire load on <web-fragment> once the already loaded fragment is portaled into it', async ({
+			page,
+		}) => {
+			await expect.poll(() => fragmentContext.evaluate(() => document.readyState)).toBe('complete');
+
+			const loadEvent = await page.evaluate(
+				() =>
+					new Promise((resolve) => {
+						const webFragment = document.createElement('web-fragment');
+						webFragment.setAttribute('fragment-id', 'piercing');
+						document.body.appendChild(webFragment);
+
+						webFragment.addEventListener('load', () =>
+							resolve({ portaled: webFragment.shadowRoot!.querySelector('web-fragment-host') !== null }),
+						);
+						webFragment.addEventListener('error', (event) => resolve({ error: event.message }));
+					}),
+			);
+
+			expect(loadEvent).toEqual({ portaled: true });
+		});
+
 		test('should preserve styles throughout portaling', async ({ page }) => {
 			await step('should have initial app styles set', async () => {
 				expect(await getLiBeforeContent(1)).toBe('✅');

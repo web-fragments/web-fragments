@@ -1,15 +1,72 @@
 ---
 title: 'Web Fragments Troubleshooting'
 layout: '~/layouts/MarkdownLayout.astro'
-updateDate: 2025-03-19
+updateDate: 2026-12-09
 ---
 
 ## Common errors
 
-| Error domain    | Probable cause                                                                | Link                                                                                           |
-| --------------- | ----------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| elements errors | Custom elements are not registered or not registered on time                  | <a href="/documentation/elements">Elements registration</a>                                    |
-| fragment errors | Fragment not found. Server is down or fragment registration misconfiguration. | <a href="/documentation/gateway#requirements-and-conventions">Requirements and conventions</a> |
+| Error domain       | Probable cause                                                                          | Link                                                                                           |
+| ------------------ | --------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| elements errors    | Custom elements are not registered, or are registered too late or more than once        | <a href="/documentation/elements">Elements registration</a>                                    |
+| fragment errors    | Fragment not found. The fragment endpoint is down, or the fragment registration is off. | <a href="/documentation/gateway#requirements-and-conventions">Requirements and conventions</a> |
+| JavaScript context | Scripts from a fragment seem to interfere with the application or other fragments       | <a href="/documentation/reframing">Reframing</a>                                               |
+| browser history    | Navigation within a fragment does or doesn't update the address bar and history         | <a href="/documentation/location-and-history">Shared Location API and History API</a>          |
+
+## Troubleshooting tips
+
+### Custom elements don't work
+
+**Symptom**: `<web-fragment>` elements stay empty or don't behave as expected.
+
+**Probable cause**: `initializeWebFragments()` wasn't called, was called too late during the application bootstrap, or was called more than once.
+
+**Solution**:
+
+- Call `initializeWebFragments()` exactly once, as early as possible in the client-side code of the application.
+- See [Elements registration](/documentation/elements) for details.
+
+### Fragment requests aren't routed correctly
+
+**Symptom**: The fragment doesn't render, or its assets (scripts, styles, images) fail to load.
+
+**Probable cause**: The `routePatterns` in the fragment's gateway registration don't match the URLs the fragment uses, or the `endpoint` is wrong or unreachable.
+
+**Solution**:
+
+- Check that the `routePatterns` cover both the routable URLs of the fragment and the unique prefix of its assets.
+- Check that the `endpoint` points to the fragment's origin and responds.
+- See [Requirements and conventions](/documentation/gateway#requirements-and-conventions) for how to configure a fragment.
+- Listen for the `error` event on the `<web-fragment>` element: its `error` property tells you why the fragment failed to load. See [Load and error events](/documentation/elements#load-and-error-events).
+
+### Navigation doesn't update the address bar or history
+
+**Symptom**: Navigating within a fragment doesn't change the browser's address bar or history, or it does when you don't want it to.
+
+**Probable cause**: Whether a fragment shares the browser location and history depends on whether it's bound or unbound. A `<web-fragment>` with a `src` attribute creates an unbound fragment, which has its own location and history. Without `src`, the fragment is bound and shares them with the application.
+
+**Solution**:
+
+- Remove the `src` attribute to make the fragment bound, or add one to make it unbound.
+- See [Shared Location API and History API](/documentation/location-and-history) for details.
+
+### Scripts seem to interfere with the application or other fragments
+
+**Symptom**: A fragment's scripts seem to affect the application, or the other way around.
+
+**Probable cause**: Each fragment's scripts run in their own isolated JavaScript context through reframing, so the interference usually comes from something they share on purpose, such as the DOM, the location and history of a bound fragment, or browser storage.
+
+**Solution**:
+
+- Check whether the fragment is bound, and whether the code relies on state shared through the DOM, the URL or storage.
+- Learn more in [Reframing](/documentation/reframing).
+
+### Debugging tips
+
+- Use the browser developer tools to inspect the DOM (the fragment's content is in the `shadowRoot` of its `<web-fragment-host>` element) and the network requests.
+- Each fragment's JavaScript context appears as `wf:<fragment-id>` in the developer tools' JavaScript context picker, which lets you run code in the fragment's context.
+- Check the console for errors and warnings.
+- For issues related to history, see the [History API](https://developer.mozilla.org/en-US/docs/Web/API/History_API) docs on MDN.
 
 ---
 

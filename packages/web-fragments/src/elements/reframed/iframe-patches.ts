@@ -17,6 +17,7 @@ export function initializeIFrameContext(
 	reframedShadowRoot: ReframedShadowRoot,
 	wfDocumentElement: HTMLElement,
 	boundNavigation: boolean,
+	fragmentAbortController: AbortController,
 ) {
 	assert(
 		iframe.contentWindow !== null && iframe.contentDocument !== null,
@@ -35,14 +36,6 @@ export function initializeIFrameContext(
 
 	const mainDocument = reframedShadowRoot.host.ownerDocument;
 	const mainWindow = mainDocument.defaultView!;
-
-	// Create an abort controller we'll use to remove any event listeners when the fragment is destroyed
-	const fragmentAbortController = new AbortController();
-
-	// cleanup event listeners attached to the window when the iframe gets destroyed.
-	// TODO: using the "pagehide" event would be preferred over the discouraged "unload" event,
-	// but we'd need to figure out how to restore the previously attached event if the page is resumed from the bfcache
-	iframeWindow.addEventListener('unload', () => fragmentAbortController.abort());
 
 	/**
 	 * In strict host-isolation mode all main-realm interception is confined to the fragment boundary:
@@ -184,6 +177,7 @@ export function initializeIFrameContext(
 				get() {
 					return historyProxy;
 				},
+				configurable: true,
 			},
 		});
 	} else {
@@ -191,6 +185,7 @@ export function initializeIFrameContext(
 			{ state: iframeWindow.history.state, title: iframeDocument.title, url: iframeWindow.location.href },
 		];
 		let standaloneHistoryCursor = 0;
+		const nativeReplaceState = iframeWindow.history.replaceState.bind(iframeWindow.history);
 
 		// for standalone fragments we should always use replaceState instead of pushState so that we don't create unexpected history entries
 		// in order for back() and forward() to work correctly, we need to implement our own history stack with the behavior similar to window.history
@@ -202,8 +197,20 @@ export function initializeIFrameContext(
 					}
 					standaloneHistoryStack.push({ state, title, url: url ?? null });
 					standaloneHistoryCursor++;
-					iframeWindow.history.replaceState(state, title, url);
+					nativeReplaceState(state, title, url);
 				},
+				writable: true,
+				configurable: true,
+			},
+
+			replaceState: {
+				value: function reframedStandaloneReplaceState(state: any, title: string, url?: string | null) {
+					nativeReplaceState(state, title, url);
+					// keep the current entry in sync so that back() and forward() restore the replaced location
+					standaloneHistoryStack[standaloneHistoryCursor] = { state, title, url: iframeWindow.location.href };
+				},
+				writable: true,
+				configurable: true,
 			},
 
 			back: {
@@ -213,8 +220,10 @@ export function initializeIFrameContext(
 					standaloneHistoryCursor--;
 
 					let { state, title, url } = standaloneHistoryStack[standaloneHistoryCursor];
-					iframeWindow.history.replaceState(state, title, url);
+					nativeReplaceState(state, title, url);
 				},
+				writable: true,
+				configurable: true,
 			},
 
 			forward: {
@@ -224,14 +233,17 @@ export function initializeIFrameContext(
 					standaloneHistoryCursor++;
 
 					let { state, title, url } = standaloneHistoryStack[standaloneHistoryCursor];
-					iframeWindow.history.replaceState(state, title, url);
+					nativeReplaceState(state, title, url);
 				},
+				writable: true,
+				configurable: true,
 			},
 
 			length: {
 				get() {
 					return standaloneHistoryStack.length;
 				},
+				configurable: true,
 			},
 		});
 	}
@@ -402,7 +414,7 @@ export function initializeIFrameContext(
 				typeof optionsOrCapture === 'boolean'
 					? { capture: optionsOrCapture }
 					: typeof optionsOrCapture === 'object'
-						? optionsOrCapture ?? {}
+						? (optionsOrCapture ?? {})
 						: {};
 
 			// browsers default to passive events for the following events
@@ -596,10 +608,31 @@ export function initializeIFrameContext(
 			// and now let's register the shadow listener onto the main window
 			const mainProxyListenerTarget = reframedTargetToMainTarget(reframedListenerTarget);
 
-			// coalesce any provided signal with the one from our abort controller so that we can remove this listener when the fragment is destroyed
-			const mainProxyListenerAbortSignal = AbortSignal.any(
-				[fragmentAbortController.signal, options?.signal].filter((signal) => signal != null),
-			);
+			// Remove this listener when the fragment is destroyed, or when the app aborts the signal it passed in.
+			// The fragment is destroyed when fragmentAbortController is aborted, which happens:
+			// - when the <web-fragment-host> is removed from the DOM (except while portaling), before its iframe is removed;
+			// - when the fragment iframe reloads or hard-navigates. This is detected only when the new document loads,
+			//   so until then the old document's listeners can still fire here even though its JS context is gone.
+			// We don't listen for the iframe's "unload" event for this, because Chromium can block it.
+			// Code that calls reframed() without <web-fragment-host> must call the abort() that reframed() returns.
+			//
+			// We don't use AbortSignal.any() to combine the two signals: WebKit garbage-collects the combined signal
+			// while the listener is still registered, after which aborting either signal no longer removes the listener.
+			let mainProxyListenerAbortSignal = fragmentAbortController.signal;
+			const appSignal = (options as AddEventListenerOptions).signal;
+			if (appSignal) {
+				// Abort a per-listener controller from either signal. Its abort listeners are registered on the source
+				// signals, which keeps it alive for as long as the main proxy listener needs it.
+				const listenerAbortController = new AbortController();
+				const abortListener = () => listenerAbortController.abort();
+				const abortListenerOptions = { once: true, signal: listenerAbortController.signal };
+				fragmentAbortController.signal.addEventListener('abort', abortListener, abortListenerOptions);
+				appSignal.addEventListener('abort', abortListener, abortListenerOptions);
+				if (fragmentAbortController.signal.aborted || appSignal.aborted) {
+					listenerAbortController.abort();
+				}
+				mainProxyListenerAbortSignal = listenerAbortController.signal;
+			}
 			const mainProxyListenerOptions = {
 				...options,
 				signal: mainProxyListenerAbortSignal,

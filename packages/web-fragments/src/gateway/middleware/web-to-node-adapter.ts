@@ -40,6 +40,10 @@ export function webToNodeMiddleware(webMiddleware: (req: Request, next: () => Pr
 	};
 }
 
+interface RequestInitWithDuplex extends RequestInit {
+	duplex?: 'half';
+}
+
 function nodeRequestToWebRequest(nodeReq: http.IncomingMessage): Request {
 	const headers = new Headers();
 
@@ -56,11 +60,14 @@ function nodeRequestToWebRequest(nodeReq: http.IncomingMessage): Request {
 		body = stream.Readable.toWeb(nodeReq) as ReadableStream<Uint8Array>;
 	}
 
-	return new Request(nodeRequestToUrl(nodeReq), {
+	const requestInit: RequestInitWithDuplex = {
 		method: nodeReq.method,
 		headers,
 		body,
-	});
+		duplex: body ? 'half' : undefined,
+	};
+
+	return new Request(nodeRequestToUrl(nodeReq), requestInit);
 }
 
 export function nodeRequestToUrl(nodeReq: http.IncomingMessage): URL {
@@ -263,7 +270,18 @@ function nodeToWebResponse(
 		outboundServerResponse.writeHead(response.status, response.statusText);
 
 		if (response.body) {
-			stream.Readable.fromWeb(response.body as streamWeb.ReadableStream<any>).pipe(outboundServerResponse);
+			// pipeline() (unlike .pipe()) handles errors from the body: it destroys the outbound response so the
+			// client sees an aborted response, instead of an unhandled 'error' event that terminates the process.
+			stream.pipeline(
+				stream.Readable.fromWeb(response.body as streamWeb.ReadableStream<any>),
+				outboundServerResponse,
+				(error) => {
+					// a client that disconnects early is routine, anything else is worth knowing about
+					if (error && (error as NodeJS.ErrnoException).code !== 'ERR_STREAM_PREMATURE_CLOSE') {
+						console.error('WF Gateway: response body failed, aborted the response', error);
+					}
+				},
+			);
 		} else {
 			outboundServerResponse.end();
 		}

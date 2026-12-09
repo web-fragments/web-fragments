@@ -24,6 +24,14 @@ The `<web-fragment>` element pin-points the location within an application shell
 
 A `<web-fragment>` element either adopts an existing fragment if the shell application is just starting and the fragment was pierced into it, or fetches a new one from the gateway.
 
+## Bound fragment
+
+A fragment that shares (binds) `window.location` and the browser history with the application shell. Navigation inside the fragment updates the browser's address bar and history, and navigating the application (including the back and forward buttons) updates the fragment's route. A `<web-fragment>` without a `src` attribute creates a bound fragment. See [Shared Location API and History API](/documentation/location-and-history#bound-web-fragment).
+
+## Unbound fragment
+
+A fragment with its own `window.location` and history, independent of the application shell and of other fragments. Navigation inside it doesn't change the browser's address bar or history. A `<web-fragment>` with a `src` attribute creates an unbound fragment, initialized from that URL. See [Shared Location API and History API](/documentation/location-and-history#unbound-web-fragment).
+
 ## &lt;web-fragment-host&gt; element
 
 The `<web-fragment-host>` element is an internal element produced by the gateway during piercing, and serves as the container element for a web fragment.
@@ -47,6 +55,14 @@ It is a process through which the pierced (eagerly-rendered) fragment is moved i
 ## Reframing
 
 The process through which we isolate the execution of fragment's scripts. Each fragment's code executes in its dedicated JavaScript context, whose lifecycle is attached to the lifecycle of the `<web-fragment>` element.
+
+## Shadow DOM
+
+A web standard that encapsulates a subtree of the DOM and its styles. Web Fragments puts each fragment's DOM in a shadow root, so the fragment's styles and the application's styles don't collide. Learn more about the [Shadow DOM](https://developer.mozilla.org/en-US/docs/Web/API/Web_components/Using_shadow_DOM) on MDN.
+
+## Broadcast Channel API
+
+A web API that lets fragments, and the application, post messages to each other over a named channel. See [Broadcasting events](/documentation/broadcasting-state) and the [Broadcast Channel API](https://developer.mozilla.org/en-US/docs/Web/API/Broadcast_Channel_API) docs on MDN.
 
 ## Fate-sharing
 

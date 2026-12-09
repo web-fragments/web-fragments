@@ -46,6 +46,40 @@ describe('fragment destruction', () => {
 		});
 	});
 
+	test('host listener cleanup', async ({ page }) => {
+		const fragments = page.locator('web-fragment');
+		await expect(fragments.getByRole('heading')).toHaveText('hello world!');
+		const calls = () =>
+			page.evaluate(() => ({
+				...(window as unknown as { __wfListenerCalls: Record<string, number> }).__wfListenerCalls,
+			}));
+		const trigger = async (width: number) => {
+			await page.setViewportSize({ width, height: 700 });
+			await page.evaluate(async () => {
+				history.pushState(null, '', '#a');
+				const popped = new Promise((r) => window.addEventListener('popstate', r, { once: true }));
+				history.back();
+				await popped;
+			});
+			// eslint-disable-next-line playwright/no-wait-for-timeout
+			await page.waitForTimeout(200);
+		};
+
+		await trigger(900);
+		// the listeners work before removal (polling, because a browser under load can deliver events late)
+		await expect.poll(async () => (await calls()).resize).toBeGreaterThan(0);
+		await expect.poll(async () => (await calls()).popstate).toBeGreaterThan(0);
+		await expect.poll(async () => (await calls()).resizeWithSignal).toBeGreaterThan(0);
+		expect((await calls()).resizeAbortedByApp).toBe(0);
+
+		await page.locator('button#remove').click();
+		expect(await fragments.count()).toBe(0);
+		const afterRemoval = await calls();
+
+		await trigger(1000);
+		expect(await calls()).toEqual(afterRemoval);
+	});
+
 	test('memory cleanup', async ({ page, browserName }) => {
 		// eslint-disable-next-line playwright/no-skipped-test
 		test.skip(

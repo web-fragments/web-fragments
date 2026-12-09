@@ -1,0 +1,22 @@
+<!doctype html>
+<html>
+	<head>
+		<meta charset="UTF-8" />
+		<title>layered styles fragment</title>
+		<style>
+			@layer app {
+				.is-flex {
+					display: flex;
+				}
+
+				wf-head {
+					display: block;
+				}
+			}
+		</style>
+	</head>
+	<body class="is-flex">
+		<h2>Layered styles</h2>
+		<span>layered app styles apply to the body</span>
+	</body>
+</html>

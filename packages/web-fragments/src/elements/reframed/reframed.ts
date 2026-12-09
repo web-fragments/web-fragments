@@ -23,7 +23,9 @@ type ReframedOptions = {
  *
  * @param reframedSrc source url of the reframed context
  * @param options options to configure the reframed context
- * @returns
+ * @returns the iframe, a promise that resolves when the fragment is ready, a promise that settles once the fragment
+ * finished loading or failed to load, and a function that removes all listeners the fragment registered on the host
+ * window and document
  */
 export function reframed(
 	reframedSrc: string,
@@ -31,6 +33,8 @@ export function reframed(
 ): {
 	iframe: HTMLIFrameElement;
 	ready: Promise<void>;
+	loaded: Promise<void>;
+	abort: () => void;
 } {
 	if (getWebFragmentsConfig().hostIsolation === 'legacy') {
 		// legacy mode: patch the main context's prototypes and History API
@@ -41,6 +45,11 @@ export function reframed(
 	const wfDocumentElement = options.wfDocumentElement;
 
 	import.meta.env.DEV && console.debug('web-fragment init', { source: reframedSrc, pierced: options.pierced });
+
+	// Abort controller used to remove any event listeners that the fragment registered on the host context
+	// when the fragment is destroyed. It is created eagerly so that the host can abort it even before the
+	// iframe has loaded.
+	const fragmentAbortController = new AbortController();
 
 	/**
 	 * Create the iframe that we'll use to load scripts into, but hide it from the viewport.
@@ -72,6 +81,15 @@ export function reframed(
 	 */
 	let { promise: iframeReady, resolve: resolveIframeReady } = Promise.withResolvers<HTMLIFrameElement>();
 
+	/**
+	 * Settles once the fragment finished loading (resolves right after the fragment's own window load event)
+	 * or failed to load (rejects with the reason). The host turns this into load and error events.
+	 * Only the first outcome counts: for example a fragment that failed to fetch still goes through its init.
+	 */
+	const { promise: loaded, resolve: resolveLoaded, reject: rejectLoaded } = Promise.withResolvers<void>();
+	// The caller decides whether and how to report the failure, so don't let it surface as an unhandled rejection.
+	loaded.catch(() => {});
+
 	let alreadyLoaded = false;
 	let pendingHardNavigationHref: string | null = null;
 
@@ -79,6 +97,10 @@ export function reframed(
 		if (alreadyLoaded) {
 			// iframe reload detected!
 			// this means that the fragment app attempted to reload or hard navigate to a different url
+
+			// The fragment's JS context is gone, so remove the listeners it registered on the main window and document.
+			// We don't rely on the iframe's "unload" event for this, because Chromium blocks it.
+			fragmentAbortController.abort();
 
 			if (options.bound) {
 				// Workaround for a weird Safari (v26) bug
@@ -113,15 +135,13 @@ export function reframed(
 
 		// see web.ts, section "Handle IFrame request from reframed" for more details
 
-		if (
-			!(
-				iframe.contentDocument?.title === 'Web Fragments: reframed' ||
-				// TODO: remove in version 0.9 or later (but before 1.0)
-				iframe.contentDocument?.title === ''
-			)
-		) {
+		if (!(
+			iframe.contentDocument?.title === 'Web Fragments: reframed' ||
+			// TODO: remove in version 0.9 or later (but before 1.0)
+			iframe.contentDocument?.title === ''
+		)) {
 			// TODO: make this a warning and only later an error
-			throw new WebFragmentError(
+			const initError = new WebFragmentError(
 				`Reframed IFrame init error!\n` +
 					`IFrame loaded unexpected content for ${iframe.src}!\n` +
 					`Expected document title to be "Web Fragments: reframed" but was "${iframe.contentDocument?.title}"\n` +
@@ -130,9 +150,11 @@ export function reframed(
 						? '\nAdditionally, ensure that the iframe response is not delivered with the "X-Frame-Options" response header set to "deny".'
 						: ''),
 			);
+			rejectLoaded(initError);
+			throw initError;
 		}
 
-		initializeIFrameContext(iframe, reframedShadowRoot, wfDocumentElement, options.bound);
+		initializeIFrameContext(iframe, reframedShadowRoot, wfDocumentElement, options.bound, fragmentAbortController);
 		resolveIframeReady(iframe);
 	});
 
@@ -141,7 +163,7 @@ export function reframed(
 	if (options.pierced) {
 		reframingDone = reframeFromTarget(reframedShadowRoot, iframeReady);
 	} else {
-		reframingDone = reframeWithFetch(reframedSrc, options, iframeReady);
+		reframingDone = reframeWithFetch(reframedSrc, options, iframeReady, rejectLoaded);
 	}
 
 	const ready = reframingDone.then(async () => {
@@ -185,12 +207,17 @@ export function reframed(
 					source: reframedSrc,
 					shadowRoot: reframedShadowRoot,
 				});
+
+			resolveLoaded();
 		});
 	});
+	ready.catch(rejectLoaded);
 
 	return {
 		iframe,
 		ready,
+		loaded,
+		abort: () => fragmentAbortController.abort(),
 	};
 }
 
@@ -198,13 +225,52 @@ async function reframeWithFetch(
 	reframedSrc: string,
 	options: ReframedOptions,
 	iframeReady: Promise<HTMLIFrameElement>,
+	reportLoadError: (error: WebFragmentError) => void,
 ): Promise<void> {
-	const reframedHtmlResponse = await fetch(reframedSrc, {
-		headers: { accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8', ...options.headers },
-	});
+	let reframedHtmlResponse: Response;
+	try {
+		reframedHtmlResponse = await fetch(reframedSrc, {
+			headers: { accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8', ...options.headers },
+		});
+	} catch (error) {
+		// The fetch rejects on network errors, for example when the device is offline.
+		throw new WebFragmentError(`Failed to fetch fragment from ${reframedSrc}`, { cause: error });
+	}
 
-	const reframedHtmlStream =
-		reframedHtmlResponse.status === 200
+	if (reframedHtmlResponse.status !== 200) {
+		reportLoadError(
+			new WebFragmentError(
+				`Failed to fetch fragment from ${reframedSrc} (HTTP Status = ${reframedHtmlResponse.status})`,
+			),
+		);
+	}
+
+	// fetch() follows redirects, so a redirect returned by the fragment endpoint is only visible via response.redirected
+	const redirect = reframedHtmlResponse.redirected ? classifyRedirect(reframedHtmlResponse, options.name) : null;
+
+	if (redirect?.leavesFragment && options.bound) {
+		// The redirect points to a page that this fragment doesn't serve (e.g. a login page served by the app shell).
+		// A bound fragment shares its location with the host, so the host needs to navigate to the redirect target,
+		// just like the browser does when a document request is redirected.
+		import.meta.env.DEV &&
+			console.debug('web-fragment redirected outside of the fragment, navigating the host', {
+				source: reframedSrc,
+				target: redirect.url,
+			});
+		// We won't render the response, but we read it to the end instead of cancelling it, because a cancelled request
+		// shows up as a failed request in devtools. The redirect target is usually a small page, such as a login page.
+		await reframedHtmlResponse.arrayBuffer();
+		location.replace(redirect.url);
+		// the host is navigating away, so this fragment will never be ready
+		return new Promise(() => {});
+	}
+
+	const reframedHtmlStream = redirect?.leavesFragment
+		? stringToStream(
+				`error fetching ${reframedSrc}: the fragment endpoint redirected to ${redirect.url}, ` +
+					`which is not served by fragment "${options.name}"`,
+			)
+		: reframedHtmlResponse.status === 200
 			? reframedHtmlResponse.body!
 			: stringToStream(
 					`error fetching ${reframedSrc} (HTTP Status = ${
@@ -214,10 +280,18 @@ async function reframeWithFetch(
 
 	const { promise, resolve } = Promise.withResolvers<void>();
 
-	iframeReady.then(() => {
+	iframeReady.then((iframe) => {
+		if (redirect && !redirect.leavesFragment) {
+			// Like a browser that follows a redirect, replace the fragment's location with the redirect target,
+			// without adding a history entry. We do it via the fragment's own (patched) history so that a bound fragment
+			// updates the host's location too, and an unbound fragment updates only its own location.
+			const fragmentHistory = iframe.contentWindow!.history;
+			fragmentHistory.replaceState(fragmentHistory.state, '', redirect.url);
+		}
+
 		reframedHtmlStream
 			.pipeThrough(new TextDecoderStream())
-			.pipeTo(new WritableDOMStream(options.wfDocumentElement))
+			.pipeTo(createWritableDOMStream(options.wfDocumentElement))
 			.finally(() => {
 				resolve();
 			});
@@ -235,6 +309,44 @@ async function reframeFromTarget(source: ShadowRoot, iframeReady: Promise<HTMLIF
 	});
 
 	return promise;
+}
+
+/**
+ * Creates a writable-dom stream that streams html into `target`.
+ *
+ * writable-dom creates the streamed nodes via `target.ownerDocument`. Within the reframed DOM, `ownerDocument` is
+ * patched to return the iframe document, which would create the nodes in the iframe's JS realm. We want the nodes to
+ * be created by the main document (just like any other node in the reframed DOM), so we temporarily shadow the patched
+ * getter while writable-dom initializes.
+ */
+function createWritableDOMStream(target: HTMLElement): WritableStream<string> {
+	Object.defineProperty(target, 'ownerDocument', { value: document, configurable: true });
+	try {
+		return new WritableDOMStream(target);
+	} finally {
+		Reflect.deleteProperty(target, 'ownerDocument');
+	}
+}
+
+/**
+ * Determines where a redirected fragment response ended up.
+ *
+ * The gateway tags every response with the `x-web-fragment-id` header, which tells us whether the redirect target is
+ * still served by this fragment, or by the app shell or another fragment. A cross-origin target can't be the fragment's
+ * location either.
+ */
+function classifyRedirect(response: Response, fragmentId: string): { url: string; leavesFragment: boolean } {
+	const url = response.url;
+	const servedBy = response.headers.get('x-web-fragment-id');
+	const leavesFragment =
+		new URL(url).origin !== location.origin ||
+		(servedBy !== null &&
+			!servedBy
+				.split(',')
+				.map((id) => id.trim())
+				.includes(fragmentId));
+
+	return { url, leavesFragment };
 }
 
 /**

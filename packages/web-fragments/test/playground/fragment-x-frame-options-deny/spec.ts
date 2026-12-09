@@ -12,6 +12,20 @@ test('fragment with iframe delivered with the x-frame-options=deny response head
 		lastError = error;
 	});
 
+	// record the error events dispatched by <web-fragment>; they don't bubble, so listen in the capture phase
+	await page.addInitScript(() => {
+		window.fragmentErrors = [];
+		document.addEventListener(
+			'error',
+			(event) => {
+				if ((event.target as Element).localName === 'web-fragment') {
+					window.fragmentErrors.push((event as ErrorEvent).error.message);
+				}
+			},
+			{ capture: true },
+		);
+	});
+
 	await page.goto('/fragment-x-frame-options-deny/');
 
 	await step('ensure the test harness app loaded', async () => {
@@ -31,4 +45,14 @@ test('fragment with iframe delivered with the x-frame-options=deny response head
 				'Additionally, ensure that the iframe response is not delivered with the "X-Frame-Options" response header set to "deny".',
 		);
 	});
+
+	await step('<web-fragment> should dispatch an error event with the same error', async () => {
+		await expect.poll(() => page.evaluate(() => window.fragmentErrors)).toEqual([lastError.message]);
+	});
 });
+
+declare global {
+	interface Window {
+		fragmentErrors: string[];
+	}
+}

@@ -1,11 +1,32 @@
 import { reframed } from './reframed/reframed';
 import { assert } from './reframed/utils/assert';
+import { WF_DOCUMENT_STYLES } from './default-styles';
+
+/**
+ * Key of the promise that settles once the fragment in a `<web-fragment-host>` finished loading or failed to load.
+ *
+ * `<web-fragment>` uses it to dispatch its `load` and `error` events. It's not exported from the package.
+ */
+export const fragmentLoaded = Symbol('web-fragments:loaded');
 
 export class WebFragmentHost extends HTMLElement {
 	#iframe: HTMLIFrameElement | undefined;
 	#ready: Promise<void> | undefined;
+	#loaded = Promise.withResolvers<void>();
+	#abort: (() => void) | undefined;
 	isInitialized = false;
 	isPortaling = false;
+
+	constructor() {
+		super();
+		// Whoever reads [fragmentLoaded] reports the outcome; a host that is never adopted by a <web-fragment> has no one
+		// to report a failure to, so it must not surface as an unhandled rejection.
+		this.#loaded.promise.catch(() => {});
+	}
+
+	get [fragmentLoaded](): Promise<void> {
+		return this.#loaded.promise;
+	}
 
 	async connectedCallback() {
 		/**
@@ -35,7 +56,7 @@ export class WebFragmentHost extends HTMLElement {
 				wfDocumentElement = document.createElement('wf-document');
 				reframedShadowRoot = this.attachShadow({ mode: 'open' });
 				const wfStyleSheet = document.createElement('style');
-				wfStyleSheet.textContent = 'wf-document, wf-html, wf-body { display: block; }wf-head { display: none;}';
+				wfStyleSheet.textContent = WF_DOCUMENT_STYLES;
 				reframedShadowRoot.appendChild(wfStyleSheet);
 				reframedShadowRoot.appendChild(wfDocumentElement);
 			} else {
@@ -47,7 +68,7 @@ export class WebFragmentHost extends HTMLElement {
 				}
 			}
 
-			const { iframe, ready } = reframed(fragmentSrc ?? locationSrc, {
+			const { iframe, ready, loaded, abort } = reframed(fragmentSrc ?? locationSrc, {
 				pierced,
 				shadowRoot: reframedShadowRoot,
 				wfDocumentElement: wfDocumentElement,
@@ -62,6 +83,8 @@ export class WebFragmentHost extends HTMLElement {
 
 			this.#iframe = iframe;
 			this.#ready = ready;
+			this.#abort = abort;
+			loaded.then(this.#loaded.resolve, this.#loaded.reject);
 		}
 	}
 
@@ -70,6 +93,10 @@ export class WebFragmentHost extends HTMLElement {
 			this.isPortaling = false;
 			return;
 		}
+
+		// Remove any listeners the fragment registered on the host context before tearing down the iframe.
+		this.#abort?.();
+		this.#abort = undefined;
 
 		if (this.#iframe) {
 			this.#iframe.remove();
@@ -91,19 +118,21 @@ export class WebFragmentHost extends HTMLElement {
 		// Preserve the existing stylesheets to avoid a FOUC when reinserting this element into the DOM
 		const cleanupStyleSheetsAfterPortaling = this.#preserveStylesheets();
 
-		// @ts-expect-error moveBefore is not baselined yet
+		// The fragment's scripts have already been executed in the iframe by reframed, but the original script elements
+		// in the shadow root got their original type back and were never run by the main window, so the browser would
+		// run them in the main window if they were inserted again.
+		// Make them inert while moving <web-fragment-host> into <web-fragment>: replaceChildren() re-inserts them,
+		// and Firefox (144+) runs such scripts even when they are moved with moveBefore().
+		this.#neutralizeScriptTags();
+
 		if (targetShadowRoot.moveBefore) {
 			this.isPortaling = true;
-			// @ts-expect-error moveBefore is not baselined yet
 			targetShadowRoot.moveBefore(this, null);
 			cleanupStyleSheetsAfterPortaling();
+			this.#restoreScriptTags();
 			this.removeAttribute('data-piercing');
 			return;
 		}
-
-		// Any script tags injected into the <web-fragment-host> via reframe have already been made inert through writeable-dom.
-		// We need to do the same when we move <web-fragment-host> into <web-fragment> to avoid re-executing scripts.
-		this.#neutralizeScriptTags();
 
 		const activeElement = this.shadowRoot?.activeElement;
 		const selectionRange = this.#getSelectionRange();

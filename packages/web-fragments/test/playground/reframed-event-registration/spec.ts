@@ -702,4 +702,35 @@ describe('reframed: event registration', () => {
 			['myCustomEvent', 2, 'wf window', 'wf window', 'wf window', 'wf body', false, 'wf window'],
 		]);
 	});
+
+	test('a listener registered with an AbortSignal is removed when the signal is aborted', async ({ page }) => {
+		type AbortTest = { controller: AbortController; calls: number };
+		const getCalls = () =>
+			fragmentContext.evaluate(() => (window as unknown as { abortTest: AbortTest }).abortTest.calls);
+
+		// reframed moves the fragment's window resize listener to the main window
+		await fragmentContext.evaluate(() => {
+			const abortTest: AbortTest = { controller: new AbortController(), calls: 0 };
+			(window as unknown as { abortTest: AbortTest }).abortTest = abortTest;
+			window.addEventListener('resize', () => abortTest.calls++, { signal: abortTest.controller.signal });
+		});
+
+		await page.setViewportSize({ width: 900, height: 700 });
+		await expect.poll(getCalls).toBeGreaterThan(0);
+
+		await step('aborting the signal removes the listener, also after a garbage collection', async () => {
+			// WebKit used to garbage-collect the signal that reframed derived from the app's signal,
+			// after which aborting the app's signal no longer removed the listener from the main window
+			await page.requestGC();
+			await fragmentContext.evaluate(() =>
+				(window as unknown as { abortTest: AbortTest }).abortTest.controller.abort(),
+			);
+			const callsAfterAbort = await getCalls();
+
+			await page.setViewportSize({ width: 1000, height: 700 });
+			// eslint-disable-next-line playwright/no-wait-for-timeout
+			await page.waitForTimeout(200);
+			expect(await getCalls()).toBe(callsAfterAbort);
+		});
+	});
 });

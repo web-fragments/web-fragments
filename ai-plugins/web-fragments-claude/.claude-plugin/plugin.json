@@ -1,0 +1,13 @@
+{
+	"name": "web-fragments",
+	"displayName": "Web Fragments",
+	"description": "Skills for scaffolding, configuring, debugging, and tuning apps built with Web Fragments micro-frontends",
+	"author": {
+		"name": "Web Fragments",
+		"url": "https://web-fragments.dev"
+	},
+	"homepage": "https://web-fragments.dev",
+	"repository": "https://github.com/web-fragments/web-fragments",
+	"license": "MIT",
+	"keywords": ["micro-frontends", "web-fragments"]
+}

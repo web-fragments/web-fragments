@@ -9,7 +9,7 @@
 [![Our blog](https://img.shields.io/badge/Blog%20post-F28021?style=flat-square&logo=cloudflare&logoColor=white)](https://blog.cloudflare.com/better-micro-frontends)
 [![New to micro-frontends?](https://img.shields.io/badge/Microfrontend.dev-2F80ED?style=flat-square)](https://microfrontend.dev)
 [![Build Status](https://img.shields.io/github/actions/workflow/status/web-fragments/web-fragments/release.yml?style=flat-square&label=Release%20Status)](https://github.com/web-fragments/web-fragments/actions)
-![Node version](https://img.shields.io/badge/Node.js->=20-3c873a?style=flat-square)
+![Node version](https://img.shields.io/badge/Node.js->=22-3c873a?style=flat-square)
 [![TypeScript](https://img.shields.io/badge/TypeScript-blue?style=flat-square&logo=typescript&logoColor=white)](https://www.typescriptlang.org)
 [![License](https://img.shields.io/badge/License-MIT-white?style=flat-square)](LICENSE)
 
@@ -47,6 +47,17 @@ In this way Web Fragments enable scaling and incremental modernization of the fr
 The best way to learn more is going to [our official documentation](https://web-fragments.dev/documentation/getting-started/).
 
 You can also check out the [demos present in this repository](./e2e/) where you can find examples [e2e/pierced-react/README.md](./e2e/pierced-react/README.md) for platforms supporting [Web Fetch API](https://developer.mozilla.org/docs/Web/API/Fetch_API) like Cloudflare or Netlify, or [e2e/node-servers/README.md](./e2e/node-servers/README.md) for platforms supporting Node.js runtimes.
+
+## Claude Code plugin
+
+If you use [Claude Code](https://claude.com/claude-code), the Web Fragments plugin adds skills for scaffolding fragments, reviewing gateway configuration, debugging, CSP, and performance. Install it with:
+
+```
+/plugin marketplace add web-fragments/web-fragments
+/plugin install web-fragments@web-fragments
+```
+
+See [ai-plugins/web-fragments-claude](https://github.com/web-fragments/web-fragments/tree/main/ai-plugins/web-fragments-claude) for the list of skills.
 
 ## More resources
 

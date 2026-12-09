@@ -167,7 +167,11 @@
 		<link vite-ignore rel="prefetch" href="/script-loading/script-defer.js" as="script" id="link-prefetch" />
 		<link vite-ignore rel="modulepreload" href="/script-loading/script-module.js" as="script" id="link-modulepreload" />
 
-		<script type="module" vite-ignore>
+		<!--
+			This must be a classic script, not a module script, so that it runs as soon as the links above are inserted.
+			Module scripts are deferred, so the links' load events could fire before the listeners below are attached.
+		-->
+		<script vite-ignore>
 			const mainEvent = parent.Event;
 
 			let linkPreloadCount = 0;

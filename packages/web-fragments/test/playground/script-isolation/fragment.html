@@ -11,5 +11,13 @@
 			document.querySelector('p').textContent += ' ' + document.title;
 			window.SCRIPT_ISOLATION_MARKER = '🅰 ' + Math.random();
 		</script>
+		<script>
+			// scripts inserted as part of a DocumentFragment must run in the fragment's JS context too
+			const documentFragment = document.createDocumentFragment();
+			const script = document.createElement('script');
+			script.textContent = `window.DOCUMENT_FRAGMENT_SCRIPT_MARKER = 'fragment context';`;
+			documentFragment.appendChild(script);
+			document.body.appendChild(documentFragment);
+		</script>
 	</body>
 </html>
