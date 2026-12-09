@@ -1,5 +1,5 @@
 import { type NestedIframes, ReframedShadowRoot, reframedMetadataSymbol } from './reframed';
-import { reframedDomInsertion } from './script-execution';
+import { reframedDomInsertion, reframedMultiNodeDomInsertion } from './script-execution';
 
 export function initializeMainContext(patchHistory: boolean) {
 	if (!(reframedInitializedSymbol in window)) {
@@ -16,13 +16,22 @@ export function initializeMainContext(patchHistory: boolean) {
 }
 
 /**
- * Node and Element members that reframed patches on the main window's prototypes.
+ * Node, Element and CharacterData members that reframed patches on the main window's prototypes.
  */
 const patchedNodeMembers = ['appendChild', 'insertBefore', 'replaceChild', 'getRootNode', 'ownerDocument'] as const;
-const patchedElementMembers = ['insertAdjacentElement', 'append', 'prepend', 'replaceChildren', 'replaceWith'] as const;
+const patchedElementMembers = [
+	'insertAdjacentElement',
+	'append',
+	'prepend',
+	'replaceChildren',
+	'replaceWith',
+	'before',
+	'after',
+] as const;
+const patchedCharacterDataMembers = ['replaceWith', 'before', 'after'] as const;
 
 /**
- * Installs the main window's Node and Element patches on the prototypes of a fragment's iframe window too.
+ * Installs the main window's Node, Element and CharacterData patches on the prototypes of a fragment's iframe window too.
  *
  * Every node of a fragment lives in the main document, but its JS object isn't always created by the main window.
  * Chromium creates a node's JS object in the realm of the code that reaches the node first, for example in the iframe's
@@ -49,6 +58,13 @@ export function initializeMainContextPatchesInFrame(iframeWindow: Window & typeo
 			Object.getOwnPropertyDescriptor(Element.prototype, member)!,
 		);
 	}
+	for (const member of patchedCharacterDataMembers) {
+		Object.defineProperty(
+			iframeWindow.CharacterData.prototype,
+			member,
+			Object.getOwnPropertyDescriptor(CharacterData.prototype, member)!,
+		);
+	}
 }
 
 const reframedInitializedSymbol = Symbol('reframed:initialized');
@@ -62,11 +78,6 @@ export const unpatchedNodeProto = {
 };
 
 const unpatchedElementProto = {
-	after: Element.prototype.after,
-	append: Element.prototype.append,
-	prepend: Element.prototype.prepend,
-	replaceChildren: Element.prototype.replaceChildren,
-	replaceWith: Element.prototype.replaceWith,
 	insertAdjacentElement: Element.prototype.insertAdjacentElement,
 };
 
@@ -155,41 +166,32 @@ function monkeyPatchDOMInsertionMethods() {
 		);
 	} satisfies typeof Element.prototype.insertAdjacentElement;
 
-	(['append', 'prepend', 'replaceChildren', 'replaceWith'] as const).forEach((elementInsertionMethod) => {
-		Element.prototype[elementInsertionMethod] = function patchedElementInsertion(...nodes) {
-			let insertionCountdown = nodes.length;
-			const nodesToInsert = [...nodes];
-			const iframeDocument = getIframeDocumentIfWithinReframedDom(this);
-			const nestedIframes = iframeDocument && getNestedIframes(this);
-
-			nodes.forEach((node, index) => {
-				if (typeof node === 'string') {
-					console.warn(
-						'reframed: string arguments to append/prepend/replaceChildren/replaceWith are not supported and could result in incorrect script execution. Inserted string: ',
-						node,
+	// These methods insert any number of nodes in one call. before(), after() and replaceWith() insert into this node's
+	// parent, which is in the same tree: the fragment's shadow root or one of its descendants.
+	const insertsIntoParent: readonly string[] = ['replaceWith', 'before', 'after'];
+	// Text and comment nodes have those three too, and frameworks such as Lit, Svelte and Solid insert next to comment anchors.
+	(
+		[
+			[Element.prototype, ['append', 'prepend', 'replaceChildren', 'replaceWith', 'before', 'after']],
+			[CharacterData.prototype, ['replaceWith', 'before', 'after']],
+		] as const
+	).forEach(([proto, methods]) => {
+		methods.forEach((method) => {
+			const unpatchedMethod = proto[method as keyof typeof proto] as (...nodes: (Node | string)[]) => void;
+			Object.defineProperty(proto, method, {
+				...Object.getOwnPropertyDescriptor(proto, method),
+				value: function patchedMultiNodeInsertion(this: Node, ...nodes: (Node | string)[]) {
+					const iframeDocument = getIframeDocumentIfWithinReframedDom(this);
+					reframedMultiNodeDomInsertion(
+						nodes,
+						(nodesToInsert) => unpatchedMethod.apply(this, nodesToInsert),
+						iframeDocument,
+						insertsIntoParent.includes(method) ? this.parentNode : this,
+						iframeDocument && getNestedIframes(this),
 					);
-					node = document.createTextNode('');
-				}
-				// this method must be called `nodes.length` times before it actually executes
-				// this way we defer the insertion until all nodes are preprocessed
-				const doInsertTheNodes = (replacement?: Node) => {
-					if (replacement) nodesToInsert[index] = replacement;
-					if (--insertionCountdown === 0) {
-						unpatchedElementProto[elementInsertionMethod].apply(this, nodesToInsert);
-					}
-				};
-				// replaceWith() inserts into the parent of this element, the other methods into this element
-				reframedDomInsertion(
-					node,
-					doInsertTheNodes,
-					iframeDocument,
-					elementInsertionMethod === 'replaceWith' ? (this.parentNode ?? undefined) : this,
-					nestedIframes,
-				);
+				},
 			});
-			// the nodes are inserted only once all of them are preprocessed, so attach their nested iframes only now
-			nestedIframes?.flush();
-		};
+		});
 	});
 }
 
