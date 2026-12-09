@@ -1,15 +1,30 @@
 import { assert } from './utils/assert';
 import { getInternalReference } from './iframe-patches';
+import type { NestedIframes } from './reframed';
 
 export function reframedDomInsertion<T extends Node>(
 	nodeToInsert: T,
-	doInsertTheNode: Function,
+	doInsertTheNode: (replacement?: Node) => any,
 	iframeDocument?: Document,
 	parentNode?: Node,
+	nestedIframes?: NestedIframes,
 ): T {
 	// if we are operating outside of a reframed DOM or the appended child is not an element, then just append
 	if (!iframeDocument) {
 		return doInsertTheNode();
+	}
+
+	// in a fragment that opted in with exportNamedIframes, named iframes are inserted into the light DOM of the
+	// fragment's host and rendered through a placeholder slot, see nested-iframes.ts
+	const prepared = nestedIframes?.prepare(nodeToInsert);
+	if (prepared) {
+		const insertTheNode = doInsertTheNode;
+		doInsertTheNode = () => {
+			const returnVal = insertTheNode(prepared.replacement ?? undefined);
+			nestedIframes!.flush();
+			// like the native DOM methods, return the node the caller inserted, even if we inserted a placeholder instead
+			return prepared.replacement ? nodeToInsert : returnVal;
+		};
 	}
 
 	// if the parent is an inline script that was inserted without any content, then this insertion gives it its content
