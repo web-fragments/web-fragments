@@ -1,5 +1,5 @@
-import { documentSurface } from './document-surface.generated';
 import { documentMemberClassification } from './document-member-classification';
+import { isDebugEnabled } from '../../debug';
 
 /**
  * A facade override for a single Document member, mirroring the shape of a property descriptor:
@@ -17,56 +17,86 @@ export type FacadeOverrides = Record<string, FacadeOverride>;
  */
 const inheritedInterfaces = new Set(['Node', 'EventTarget']);
 
-let lazyUnauditedDocumentMembers: Set<string> | undefined;
+/** Spec-defined Document members that are neither classified nor inherited; set once the manifest has loaded. */
+let unauditedDocumentMembers: Set<string> | undefined;
+let unauditedDocumentMembersLoading: Promise<void> | undefined;
+/** Members accessed before the manifest finished loading; checked as soon as it arrives. */
+const accessedBeforeManifestLoaded = new Set<string>();
+/** Members already reported, so that each one is reported once per page rather than once per access. */
+const reportedMembers = new Set<string>();
 
-/**
- * Returns whether the given member is a spec-defined Document member that has not been audited for reframed
- * contexts yet. Access to such members falls through to the iframe document and triggers a dev-mode diagnostic.
- *
- * The set is computed lazily and this function must only be called from dev-mode-only code paths — this keeps the
- * sizable generated WebIDL manifest tree-shakeable from production builds.
- */
-function isUnauditedDocumentMember(name: string): boolean {
-	lazyUnauditedDocumentMembers ??= new Set(
-		Object.keys(documentSurface).filter(
-			(member) => !(member in documentMemberClassification) && !inheritedInterfaces.has(documentSurface[member].from),
-		),
+function reportIfUnaudited(member: string) {
+	if (reportedMembers.has(member) || !unauditedDocumentMembers!.has(member)) {
+		return;
+	}
+	reportedMembers.add(member);
+	console.warn(
+		`WebFragments: a fragment accessed 'document.${member}', which has not been audited for reframed fragment contexts yet and falls through to the fragment's hidden iframe document.\n` +
+			`If the fragment misbehaves in a way related to this API, please report it at https://github.com/web-fragments/web-fragments/issues`,
 	);
-	return lazyUnauditedDocumentMembers.has(name);
 }
 
 /**
- * Installs a virtualizing facade over the given document by splicing a Proxy into its prototype chain.
+ * Loads the generated WebIDL manifest of the Document surface.
  *
- * The proxy classifies every property access on the document:
+ * The manifest is only needed for debug diagnostics, so it's loaded on demand from a separate chunk and stays out of
+ * the code that every application downloads.
  *
- * - members with an override (classified `'virtualized'`) are redirected to the override, which operates on the
- *   fragment's DOM in the main document,
+ * @returns a promise that resolves once diagnostics for unaudited members are ready
+ */
+export function loadDocumentDiagnostics(): Promise<void> {
+	unauditedDocumentMembersLoading ??= import('./document-surface.generated').then(({ documentSurface }) => {
+		unauditedDocumentMembers = new Set(
+			Object.keys(documentSurface).filter(
+				(member) => !(member in documentMemberClassification) && !inheritedInterfaces.has(documentSurface[member].from),
+			),
+		);
+		accessedBeforeManifestLoaded.forEach(reportIfUnaudited);
+		accessedBeforeManifestLoaded.clear();
+	});
+	return unauditedDocumentMembersLoading;
+}
+
+function noteAccess(member: string) {
+	if (unauditedDocumentMembers) {
+		reportIfUnaudited(member);
+	} else if (!reportedMembers.has(member)) {
+		accessedBeforeManifestLoaded.add(member);
+	}
+}
+
+/**
+ * Installs the virtualized Document members on the given iframe document.
+ *
+ * Each override becomes an own, non-enumerable property of the document, exactly as reframed patched the document
+ * before the facade existed. Lookups of virtualized members therefore cost the same as before, and
+ * `Object.getOwnPropertyDescriptor(document, 'title')` and `document.hasOwnProperty('title')` behave as they did.
+ * Properties are configurable so that the facade can be uninstalled.
+ *
+ * When debug mode is enabled (see `initializeWebFragments({ debug })`), a diagnostics Proxy is also spliced into the
+ * document's prototype chain. It sees every lookup that isn't a virtualized member and classifies it:
+ *
  * - members classified `'native'` pass through to the iframe document's native behavior,
- * - spec-defined Document members that are not classified also pass through, but log a one-time dev-mode
- *   diagnostic so that unaudited API usage by fragments surfaces during development instead of silently
- *   misbehaving,
- * - anything else (application-defined expandos, symbols) passes through silently.
+ * - spec-defined Document members that are not classified also pass through, but log a one-time diagnostic so that
+ *   unaudited API usage by fragments surfaces during development instead of silently misbehaving,
+ * - anything else (members inherited from Node and EventTarget, application-defined expandos, symbols) passes through
+ *   silently.
  *
- * Unlike patching individual properties, the proxy guarantees that *every* property access is observed, which
- * turns "we forgot to patch X" from a silent wrong-document bug into an actionable diagnostic.
+ * Without debug mode no Proxy is installed, so the facade adds no cost to native lookups such as `createElement`.
  *
- * Only ES2015 features (Proxy, Reflect, Object.setPrototypeOf) are used, all of which are supported by all
- * evergreen browsers. Note that unlike `window` (whose prototype is immutable per the HTML spec), a Document
- * instance has an ordinary, mutable [[Prototype]] slot, so splicing is safe cross-browser. Own properties of the
- * document instance (e.g. the [LegacyUnforgeable] `location`) are unaffected by the facade.
+ * Note that unlike `window` (whose prototype is immutable per the HTML spec), a Document instance has an ordinary,
+ * mutable [[Prototype]] slot, so splicing is safe cross-browser.
  *
  * @param iframeDocument the fragment's iframe document to install the facade on
  * @param overrides the virtualized member implementations (see `createDocumentOverrides`)
- * @returns a function that uninstalls the facade and restores the original prototype chain
+ * @returns a function that uninstalls the facade, restoring the original properties and prototype chain
  */
 export function installDocumentFacade(iframeDocument: Document, overrides: FacadeOverrides): () => void {
 	const originalPrototype = Object.getPrototypeOf(iframeDocument);
-	const overrideMap = new Map<string, FacadeOverride>(Object.entries(overrides));
-	const warnedMembers = new Set<string>();
+	const debug = isDebugEnabled();
 
-	if (import.meta.env.DEV) {
-		for (const overriddenMember of overrideMap.keys()) {
+	if (debug) {
+		for (const overriddenMember of Object.keys(overrides)) {
 			if (documentMemberClassification[overriddenMember] !== 'virtualized') {
 				console.warn(
 					`WebFragments: document facade override '${overriddenMember}' is not classified as 'virtualized' in document-member-classification.ts! Please classify it to keep the audit trail consistent.`,
@@ -75,53 +105,36 @@ export function installDocumentFacade(iframeDocument: Document, overrides: Facad
 		}
 	}
 
-	function warnIfUnaudited(propertyName: string) {
-		if (isUnauditedDocumentMember(propertyName) && !warnedMembers.has(propertyName)) {
-			warnedMembers.add(propertyName);
-			console.warn(
-				`WebFragments: a fragment accessed 'document.${propertyName}', which has not been audited for reframed fragment contexts yet and falls through to the fragment's hidden iframe document.\n` +
-					`If the fragment misbehaves in a way related to this API, please report it at https://github.com/web-fragments/web-fragments/issues`,
-			);
-		}
+	for (const [member, override] of Object.entries(overrides)) {
+		Object.defineProperty(iframeDocument, member, { ...override, configurable: true, enumerable: false });
 	}
 
-	const facadeProxy = new Proxy(originalPrototype, {
-		get(target, property, receiver) {
-			if (typeof property === 'string') {
-				const override = overrideMap.get(property);
-				if (override) {
-					return override.get ? override.get() : override.value;
-				}
-				if (import.meta.env.DEV) {
-					warnIfUnaudited(property);
-				}
-			}
-			return Reflect.get(target, property, receiver);
-		},
+	if (debug) {
+		loadDocumentDiagnostics();
 
-		set(target, property, value, receiver) {
-			if (typeof property === 'string') {
-				const override = overrideMap.get(property);
-				if (override) {
-					if (override.set) {
-						override.set(value);
-						return true;
-					}
-					// read-only virtualized member: fail the assignment just like an assignment to a
-					// non-writable property would (throws in strict mode, silently ignored otherwise)
-					return false;
+		const diagnosticsProxy = new Proxy(originalPrototype, {
+			get(target, property, receiver) {
+				if (typeof property === 'string') {
+					noteAccess(property);
 				}
-				if (import.meta.env.DEV) {
-					warnIfUnaudited(property);
-				}
-			}
-			return Reflect.set(target, property, value, receiver);
-		},
-	});
+				return Reflect.get(target, property, receiver);
+			},
 
-	Object.setPrototypeOf(iframeDocument, facadeProxy);
+			set(target, property, value, receiver) {
+				if (typeof property === 'string') {
+					noteAccess(property);
+				}
+				return Reflect.set(target, property, value, receiver);
+			},
+		});
+
+		Object.setPrototypeOf(iframeDocument, diagnosticsProxy);
+	}
 
 	return function uninstallDocumentFacade() {
+		for (const member of Object.keys(overrides)) {
+			delete (iframeDocument as any)[member];
+		}
 		Object.setPrototypeOf(iframeDocument, originalPrototype);
 	};
 }

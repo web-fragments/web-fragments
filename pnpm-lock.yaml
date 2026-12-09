@@ -516,8 +516,8 @@ importers:
         specifier: ^22.20.7
         version: 22.20.7
       '@webref/idl':
-        specifier: ^3.82.1
-        version: 3.88.3(webidl2@24.5.0)
+        specifier: 3.88.1
+        version: 3.88.1(webidl2@24.5.0)
       path-to-regexp:
         specifier: ^6.3.0
         version: 6.3.0
@@ -6503,8 +6503,8 @@ packages:
   '@web-fragments/html-rewriter@0.2.1':
     resolution: {integrity: sha512-POwZUUyGFufo1uNJs3jP/HDSPIKtqEW/1vxz2XUbk2/WZ4FYpFZxSfaaaDVYMAc/Aj4rM4XSmG2WpqnO4YgAKw==}
 
-  '@webref/idl@3.88.3':
-    resolution: {integrity: sha512-XoOB9wy0Wfhb8Np7NNn/zyrv0a7z/SJTIJM5VX+SauC5R+koj7FLvlxULlRwCp9z0q9hVbWd1FknjovG8Xag0g==}
+  '@webref/idl@3.88.1':
+    resolution: {integrity: sha512-v+iPyr9kY6l/3dk78axkS+Gf98pd9k2TOwDTU8j32Go7PXQGrkXcV4d2YbvnJOK+lyfnkIUnsYA5ierwUz1xXw==}
     peerDependencies:
       webidl2: ^24.5.0
 
@@ -18828,7 +18828,7 @@ snapshots:
 
   '@web-fragments/html-rewriter@0.2.1': {}
 
-  '@webref/idl@3.88.3(webidl2@24.5.0)':
+  '@webref/idl@3.88.1(webidl2@24.5.0)':
     dependencies:
       webidl2: 24.5.0
 
