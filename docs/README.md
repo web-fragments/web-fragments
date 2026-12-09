@@ -18,6 +18,6 @@ pnpm build && pnpm run deploy
 
 ## Previewing pull requests
 
-Pull requests that change the docs get a preview of the site, and a comment with its URL (`https://pr-<number>-web-fragments-dev.<subdomain>.workers.dev`), which updates with every push. Previews of pull requests by maintainers and collaborators deploy automatically. For other pull requests, a maintainer reviews the changes and adds the `docs preview` label; the label is removed after each preview, so a new push needs the label again.
+Pull requests that change the docs get a preview of the site, and a comment with its URL (`https://pr-<number>-web-fragments-dev.<subdomain>.workers.dev`), which updates with every push. Previews of pull requests by maintainers (anyone with write access to the repository) deploy automatically. For other pull requests, a maintainer reviews the changes and adds the `docs preview` label; the label is removed after each preview, so a new push needs the label again.
 
 Have a great time! ❤️‍🔥

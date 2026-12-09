@@ -8,10 +8,10 @@ name: Docs preview deploy
 # requests from forks. So this workflow must never run code from the pull request: it checks out
 # main, installs main's dependencies, and only uploads the built files from the artifact.
 #
-# Previews of pull requests by maintainers and collaborators deploy automatically. Other pull
-# requests deploy only the build started by a maintainer adding the `docs preview` label after
-# reviewing the changes. The label is removed after each deploy, so a new push needs a new review
-# and the label added again.
+# Previews of pull requests whose author has write access to the repository deploy automatically.
+# Other pull requests deploy only the build started by a maintainer adding the `docs preview` label
+# after reviewing the changes. The label is removed after each deploy, so a new push needs a new
+# review and the label added again.
 
 on:
   workflow_run:
@@ -64,9 +64,11 @@ jobs:
             echo "deploy=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          association=$(jq -r .author_association <<<"$pr")
-          case "$association" in
-            OWNER | MEMBER | COLLABORATOR) trusted=true ;;
+          # Not author_association: it reads CONTRIBUTOR for org members whose membership is private.
+          author=$(jq -r .user.login <<<"$pr")
+          permission=$(gh api "repos/$REPO/collaborators/$author/permission" --jq .permission)
+          case "$permission" in
+            admin | write) trusted=true ;;
             *) trusted=false ;;
           esac
           if [[ "$trusted" != true ]]; then
