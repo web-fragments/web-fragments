@@ -52,10 +52,10 @@ To iterate on one playground scenario: `cd test/playground && PIERCING=true pnpm
 
 - `src/elements/**` (including reframed): `test:unit` and the relevant playground scenarios in both piercing modes; the full `test:playground` before opening a PR
 - `src/gateway/**`: `test:unit` and `test:gateway`; playground too if piercing or the iframe stub changes
-- `docs/**`: `pnpm -C docs build`
+- `docs/**`: `pnpm -C docs build`; the PR gets a docs preview link (see `docs/README.md`)
 - Always: `pnpm types:check`, `pnpm prettier:check`, `pnpm cspell:check`
 
-CI: `pull-request.yml` runs build, prettier and types on every PR (check `checks`). `ci.yml` runs the unit, gateway and playground jobs only when their paths change, and its `ci-passed` job gates them; `checks` and `ci-passed` are the required checks. The playground job runs on `ubuntu-latest`; Playwright's browser versions come from the `@playwright/test` version in the `catalog` of `pnpm-workspace.yaml`.
+CI: `pull-request.yml` runs build, prettier and types on every PR (check `checks`). `ci.yml` runs the unit, gateway and playground jobs only when their paths change, and its `ci-passed` job gates them; `checks` and `ci-passed` are the required checks. `docs-preview-build.yml` builds the docs of PRs that change them, without secrets, and `docs-preview-deploy.yml` (a `workflow_run` workflow, so it always runs from `main`) uploads that build as a Cloudflare Workers preview and comments its URL; it must never run code from the PR. The playground job runs on `ubuntu-latest`; Playwright's browser versions come from the `@playwright/test` version in the `catalog` of `pnpm-workspace.yaml`.
 
 ## Code conventions
 
