@@ -12,7 +12,7 @@
 		"web-fragments": "workspace:*"
 	},
 	"devDependencies": {
-		"vite": "catalog:",
+		"vite": "catalog:samples",
 		"typescript": "catalog:"
 	}
 }

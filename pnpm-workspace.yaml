@@ -6,12 +6,18 @@ packages:
   - e2e/node-servers/**/*
 
 catalog:
-  typescript: 5.5.4
-  vite: 6.0.7
-  vitest: ^3.0.5
+  typescript: 6.0.3
+  vite: 8.4.1
+  vitest: ^5.1.2
   wrangler: 3.109.3
   '@playwright/test': 1.65.2
   '@cloudflare/workers-types': 4.20250224.0
+
+# The samples in e2e/ stay on these versions until they are upgraded to the ones in the default catalog.
+catalogs:
+  samples:
+    typescript: 5.5.4
+    vite: 6.0.7
 
 # Fail when a package's `engines` field doesn't match the Node.js or pnpm version in use.
 # pnpm 11+ reads this setting only from this file, not from .npmrc.
