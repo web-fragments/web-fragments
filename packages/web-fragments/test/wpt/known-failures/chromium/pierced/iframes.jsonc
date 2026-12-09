@@ -21,13 +21,6 @@
 {
 	"tests": 105,
 	"failures": {
-		"/html/semantics/embedded-content/the-iframe-element/change_parentage.html": {
-			"of": 1,
-			"fails": {
-				"nested-iframe-stub": "all"
-			},
-			"timesOut": true
-		},
 		"/html/semantics/embedded-content/the-iframe-element/iframe-append-to-child-document.html": {
 			"of": 1,
 			"fails": {
@@ -100,12 +93,6 @@
 				"inline-event-handlers": "all"
 			}
 		},
-		"/html/semantics/embedded-content/the-iframe-element/iframe-loading-lazy-multiple-times.html": {
-			"of": 1,
-			"fails": {
-				"nested-iframe-stub": "all"
-			}
-		},
 		"/html/semantics/embedded-content/the-iframe-element/iframe-loading-lazy-nav-form-submit.html": {
 			"of": 1,
 			"fails": {
@@ -147,13 +134,6 @@
 			},
 			"timesOut": true
 		},
-		"/html/semantics/embedded-content/the-iframe-element/iframe_sandbox_allow_script.html": {
-			"of": 1,
-			"fails": {
-				"nested-iframe-stub": "all"
-			},
-			"timesOut": true
-		},
 		"/html/semantics/embedded-content/the-iframe-element/iframe_sandbox_allow_top_navigation-1.html": {
 			"of": 1,
 			"fails": {
@@ -169,34 +149,6 @@
 			"timesOut": true
 		},
 		"/html/semantics/embedded-content/the-iframe-element/iframe_sandbox_allow_top_navigation-3.html": {
-			"of": 1,
-			"fails": {
-				"window-parent-top": "all"
-			},
-			"timesOut": true
-		},
-		"/html/semantics/embedded-content/the-iframe-element/iframe_sandbox_block_modals-1.html": {
-			"of": 1,
-			"fails": {
-				"window-parent-top": "all"
-			},
-			"timesOut": true
-		},
-		"/html/semantics/embedded-content/the-iframe-element/iframe_sandbox_block_modals-2.html": {
-			"of": 1,
-			"fails": {
-				"window-parent-top": "all"
-			},
-			"timesOut": true
-		},
-		"/html/semantics/embedded-content/the-iframe-element/iframe_sandbox_block_modals-3.html": {
-			"of": 1,
-			"fails": {
-				"window-parent-top": "all"
-			},
-			"timesOut": true
-		},
-		"/html/semantics/embedded-content/the-iframe-element/iframe_sandbox_block_modals-4.html": {
 			"of": 1,
 			"fails": {
 				"window-parent-top": "all"
@@ -320,12 +272,6 @@
 				"window-parent-top": "all"
 			},
 			"timesOut": true
-		},
-		"/html/semantics/embedded-content/the-iframe-element/sandbox_004.htm": {
-			"of": 1,
-			"fails": {
-				"nested-iframe-stub": "all"
-			}
 		},
 		"/html/semantics/embedded-content/the-iframe-element/sandbox_012.htm": {
 			"of": 1,

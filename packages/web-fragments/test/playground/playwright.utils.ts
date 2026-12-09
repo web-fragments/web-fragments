@@ -44,6 +44,10 @@ export function failOnBrowserErrors({ page }: { page: Page }) {
 		switch (await getPageTitle()) {
 			case 'WF Playground: fragment-x-frame-options-deny':
 				return;
+			case 'WF Playground: fragment-iframes':
+				// Chromium aborts the navigation to a blob when it turns into a download
+				if (request.url().startsWith('blob:') && request.failure()?.errorText === 'net::ERR_ABORTED') return;
+				break;
 			case 'WF Playground: reframed-self-removing-scripts':
 				// this script doesn't exist on purpose
 				if (request.url().endsWith('/missing.js')) return;

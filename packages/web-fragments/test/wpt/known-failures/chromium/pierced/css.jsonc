@@ -625,8 +625,7 @@
 					"CSSMarginRule must be primary interface of sheet.cssRules[2].cssRules[0]",
 					"CSSNamespaceRule must be primary interface of sheet.cssRules[1]",
 					"Document interface: document must inherit property \"styleSheets\" with the proper type",
-					"Document interface: document must inherit property \"adoptedStyleSheets\" with the proper type",
-					"ProcessingInstruction interface: xmlss_pi must inherit property \"sheet\" with the proper type"
+					"Document interface: document must inherit property \"adoptedStyleSheets\" with the proper type"
 				]
 			}
 		},
@@ -1035,13 +1034,6 @@
 				]
 			}
 		},
-		"/intersection-observer/offset-iframe-same-origin.html": {
-			"of": 1,
-			"fails": {
-				"window-parent-top": "all"
-			},
-			"timesOut": true
-		},
 		"/intersection-observer/reinsert-element.html": {
 			"of": 1,
 			"fails": {
@@ -1375,9 +1367,10 @@
 		"/intersection-observer/timestamp.html": {
 			"of": 3,
 			"fails": {
-				"nested-iframe-stub": "all"
-			},
-			"timesOut": true
+				"nested-iframe-stub": [
+					"Generate notifications."
+				]
+			}
 		},
 		"/intersection-observer/transformed-iframe-001-same-origin.html": {
 			"of": 2,
@@ -1518,13 +1511,6 @@
 			"fails": {
 				"host-realm-objects": "all"
 			}
-		},
-		"/resize-observer/observe-007.html": {
-			"of": 1,
-			"fails": {
-				"nested-iframe-stub": "all"
-			},
-			"timesOut": true
 		},
 		"/resize-observer/svg.html": {
 			"of": 20,

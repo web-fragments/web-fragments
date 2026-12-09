@@ -151,13 +151,14 @@ test('error event reports code of Web Fragments that fails to load', async ({ pa
 		route.fulfill({ contentType: 'text/javascript', body: 'throw new Error("this module is broken")' }),
 	);
 	// Let the module fail before the fragment's iframe is ready, which must not cause an unhandled rejection either.
-	await page.route('**/nested-iframes/', async (route) => {
+	// (the * matches the marker in the url of the iframe's request)
+	await page.route('**/nested-iframes/*', async (route) => {
 		if (route.request().resourceType() === 'document') await new Promise((resolve) => setTimeout(resolve, 500));
 		await route.continue();
 	});
 	const iframeLoaded = page.waitForEvent(
 		'requestfinished',
-		(request) => request.url().endsWith('/nested-iframes/') && request.resourceType() === 'document',
+		(request) => request.url().endsWith('/nested-iframes/?__wf=reframed') && request.resourceType() === 'document',
 	);
 	await page.goto('/fragment-load-events/');
 
