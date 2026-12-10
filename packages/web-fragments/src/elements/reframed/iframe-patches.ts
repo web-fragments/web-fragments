@@ -1,3 +1,4 @@
+import { initializeMainContextPatchesInFrame } from './main-patches';
 import { ReframedShadowRoot, reframedMetadataSymbol } from './reframed';
 import { execToInertScriptMap } from './script-execution';
 import { assert } from './utils/assert';
@@ -31,6 +32,8 @@ export function initializeIFrameContext(
 
 	const mainDocument = reframedShadowRoot.host.ownerDocument;
 	const mainWindow = mainDocument.defaultView!;
+
+	initializeMainContextPatchesInFrame(iframeWindow);
 
 	/** ---------------------------------------------- Window Patches ------------------------------------------------ */
 

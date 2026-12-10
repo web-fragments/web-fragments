@@ -14,6 +14,42 @@ export function initializeMainContext(patchHistory: boolean) {
 	}
 }
 
+/**
+ * Node and Element members that reframed patches on the main window's prototypes.
+ */
+const patchedNodeMembers = ['appendChild', 'insertBefore', 'replaceChild', 'getRootNode', 'ownerDocument'] as const;
+const patchedElementMembers = ['insertAdjacentElement', 'append', 'prepend', 'replaceChildren', 'replaceWith'] as const;
+
+/**
+ * Installs the main window's Node and Element patches on the prototypes of a fragment's iframe window too.
+ *
+ * Every node of a fragment lives in the main document, but its JS object isn't always created by the main window.
+ * Chromium creates a node's JS object in the realm of the code that reaches the node first, for example in the iframe's
+ * realm when the fragment's MutationObserver or IntersectionObserver callback reads a node that no script touched
+ * before, or when an unused JS object was garbage collected and a new one is created later. Such an object inherits
+ * from the iframe's Node.prototype, so without these patches its ownerDocument would be the main document, its
+ * getRootNode() the shadow root, and inserting scripts through it would skip reframed's script execution.
+ *
+ * The patched members are generic: for nodes outside of a fragment (such as the iframe's own document) they behave
+ * like the unpatched ones.
+ */
+export function initializeMainContextPatchesInFrame(iframeWindow: Window & typeof globalThis) {
+	for (const member of patchedNodeMembers) {
+		Object.defineProperty(
+			iframeWindow.Node.prototype,
+			member,
+			Object.getOwnPropertyDescriptor(Node.prototype, member)!,
+		);
+	}
+	for (const member of patchedElementMembers) {
+		Object.defineProperty(
+			iframeWindow.Element.prototype,
+			member,
+			Object.getOwnPropertyDescriptor(Element.prototype, member)!,
+		);
+	}
+}
+
 const reframedInitializedSymbol = Symbol('reframed:initialized');
 const reframedInitializedHistoryPatchSymbol = Symbol('reframed:initializedHistoryPatch');
 

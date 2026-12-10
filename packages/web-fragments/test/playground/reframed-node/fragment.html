@@ -23,8 +23,28 @@
 				<code>document.ownerDocument === null</code>
 				<input id="fragment-document-ownerdocument" type="checkbox" />
 			</li>
+			<li>
+				<code>element.ownerDocument === document</code> for an element first reached through a MutationObserver
+				<input id="observed-node-ownerdocument" type="checkbox" />
+			</li>
+			<li>
+				<code>element.getRootNode() === document</code> for an element first reached through a MutationObserver
+				<input id="observed-node-getrootnode" type="checkbox" />
+			</li>
 		</ul>
+		<div id="observed-container"></div>
 		<script>
+			// innerHTML creates the <p> without a JS object for it. The first one is created when the MutationObserver
+			// callback, which is a function of the fragment's window, reads the record's addedNodes.
+			const observedContainer = document.querySelector('#observed-container');
+			new MutationObserver((records, observer) => {
+				observer.disconnect();
+				const addedNode = records[0].addedNodes[0];
+				document.querySelector('#observed-node-ownerdocument').checked = addedNode.ownerDocument === document;
+				document.querySelector('#observed-node-getrootnode').checked = addedNode.getRootNode() === document;
+			}).observe(observedContainer, { childList: true });
+			observedContainer.innerHTML = '<p>added with innerHTML</p>';
+
 			document.querySelector('#element-getrootnode').checked = document.querySelector('h2').getRootNode() === document;
 			document.querySelector('#element-ownerdocument').checked =
 				document.querySelector('h2').ownerDocument === document;
