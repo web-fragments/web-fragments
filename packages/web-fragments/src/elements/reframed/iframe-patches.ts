@@ -90,6 +90,39 @@ export function initializeIFrameContext(
 	iframeWindow.requestAnimationFrame = mainWindow.requestAnimationFrame.bind(mainWindow);
 	iframeWindow.cancelAnimationFrame = mainWindow.cancelAnimationFrame.bind(mainWindow);
 
+	// Firefox doesn't run view transition update callbacks in hidden iframes, which leaves the update (often a
+	// client-side navigation's DOM changes) pending forever. The fragment's DOM isn't rendered by the iframe, so a
+	// transition there can't animate anything in any browser. Skip it the way browsers skip transitions in hidden
+	// documents: the update callback still runs, `ready` rejects and `finished` settles once the update is done.
+	if (typeof iframeDocument.startViewTransition === 'function') {
+		Object.defineProperty(iframeDocument, 'startViewTransition', {
+			value: function startViewTransition(
+				callbackOptions?: ViewTransitionUpdateCallback | StartViewTransitionOptions,
+			): ViewTransition {
+				const update = typeof callbackOptions === 'function' ? callbackOptions : callbackOptions?.update;
+				const types = typeof callbackOptions === 'object' ? callbackOptions?.types : undefined;
+				const updateCallbackDone = Promise.resolve().then(() => update?.());
+				const ready = Promise.reject(
+					new DOMException(
+						'Skipping view transition because the fragment is not rendered by its own document.',
+						'InvalidStateError',
+					),
+				);
+				// like in browsers, the skipped transition's rejected ready promise is not an unhandled rejection
+				ready.catch(() => {});
+				return {
+					updateCallbackDone,
+					ready,
+					finished: updateCallbackDone.then(() => {}),
+					types: new Set(types ?? []),
+					skipTransition() {},
+				} as unknown as ViewTransition;
+			},
+			configurable: true,
+			writable: true,
+		});
+	}
+
 	// the navigator API is defined as enumerable and configurable property with a getter and an undefined setter
 	Object.defineProperty(iframeWindow, 'navigator', {
 		set: undefined,

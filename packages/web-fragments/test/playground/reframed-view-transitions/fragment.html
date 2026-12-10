@@ -1,0 +1,43 @@
+<!doctype html>
+<html>
+	<head>
+		<meta charset="UTF-8" />
+		<title>reframed-view-transitions fragment</title>
+	</head>
+	<body>
+		<h2>reframed-view-transitions fragment</h2>
+		<p>update callback ran: <output id="update-ran">no</output></p>
+		<p>update callback (options object) ran: <output id="options-update-ran">no</output></p>
+		<p>transition finished: <output id="finished">no</output></p>
+		<p>transition ready: <output id="ready">pending</output></p>
+
+		<script>
+			// The fragment's scripts run in a hidden iframe. Some browsers (Firefox) never run view transition update
+			// callbacks there, so frameworks that update the DOM inside a view transition (e.g. on navigation) get stuck.
+			if (document.startViewTransition) {
+				const transition = document.startViewTransition(() => {
+					document.getElementById('update-ran').textContent = 'yes';
+				});
+				transition.updateCallbackDone.then(() => {
+					transition.finished.then(() => {
+						document.getElementById('finished').textContent = 'yes';
+					});
+				});
+				transition.ready.then(
+					() => (document.getElementById('ready').textContent = 'resolved'),
+					(error) => (document.getElementById('ready').textContent = `rejected: ${error.name}`),
+				);
+
+				document.startViewTransition({
+					update: () => {
+						document.getElementById('options-update-ran').textContent = 'yes';
+					},
+				});
+			} else {
+				for (const id of ['update-ran', 'options-update-ran', 'finished']) {
+					document.getElementById(id).textContent = 'unsupported';
+				}
+			}
+		</script>
+	</body>
+</html>
