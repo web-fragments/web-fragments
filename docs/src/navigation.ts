@@ -40,6 +40,11 @@ export const headerData = {
 				},
 
 				{
+					text: 'Security model',
+					href: getPermalink('/documentation/security'),
+				},
+
+				{
 					text: 'Troubleshooting',
 					href: getPermalink('/documentation/troubleshooting'),
 				},
