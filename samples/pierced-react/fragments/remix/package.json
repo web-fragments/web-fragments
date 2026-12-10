@@ -21,8 +21,8 @@
 	},
 	"devDependencies": {
 		"@remix-run/dev": "^2.10.2",
-		"@types/react": "^18.2.20",
-		"@types/react-dom": "^18.2.7",
+		"@types/react": "catalog:",
+		"@types/react-dom": "catalog:",
 		"@typescript-eslint/eslint-plugin": "^6.7.4",
 		"@typescript-eslint/parser": "^6.7.4",
 		"autoprefixer": "^10.4.19",

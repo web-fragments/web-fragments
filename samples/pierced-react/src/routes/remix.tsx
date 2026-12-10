@@ -2,7 +2,7 @@ import { useState } from 'react';
 import reactLogo from '../assets/react.svg';
 import remixLogo from '../assets/remix.svg';
 import '../App.css';
-import { Link, Route, Routes } from 'react-router-dom';
+import { Link, Route, Routes } from 'react-router';
 
 function App() {
 	const [count, setCount] = useState(0);

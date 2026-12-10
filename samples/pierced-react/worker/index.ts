@@ -1,7 +1,8 @@
 import { FragmentGateway, getWebMiddleware } from 'web-fragments/gateway';
 
+// The Worker is type-checked with the DOM's fetch types, like the web-fragments gateway it imports.
 interface Env {
-	ASSETS: Fetcher;
+	ASSETS: { fetch(request: Request): Promise<Response> };
 	DEV_MODE?: string;
 }
 
@@ -54,7 +55,7 @@ const middlewareByMode = {
 };
 
 export default {
-	async fetch(request, env) {
+	async fetch(request: Request, env: Env): Promise<Response> {
 		const middleware = middlewareByMode[env.DEV_MODE === 'true' ? 'development' : 'production'];
 
 		// Requests the gateway doesn't handle go to the host app's static assets.
@@ -62,4 +63,4 @@ export default {
 		// and `not_found_handling` serves index.html for the app's client-side routes.
 		return middleware(request, () => env.ASSETS.fetch(request));
 	},
-} satisfies ExportedHandler<Env>;
+};

@@ -6,7 +6,7 @@ import Root from './routes/root';
 import QwikPage from './routes/qwik';
 import RemixPage from './routes/remix';
 import './index.css';
-import { createBrowserRouter, RouterProvider } from 'react-router-dom';
+import { createBrowserRouter, RouterProvider } from 'react-router';
 
 initializeWebFragments();
 
