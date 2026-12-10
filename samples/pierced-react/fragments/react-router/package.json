@@ -1,5 +1,5 @@
 {
-	"name": "pierced-react___remix-fragment",
+	"name": "pierced-react___react-router-fragment",
 	"private": true,
 	"sideEffects": false,
 	"type": "module",
@@ -20,13 +20,9 @@
 	"devDependencies": {
 		"@cloudflare/vite-plugin": "catalog:",
 		"@react-router/dev": "catalog:",
-		"@react-router/fs-routes": "catalog:",
 		"@types/react": "catalog:",
 		"@types/react-dom": "catalog:",
-		"autoprefixer": "^10.4.19",
 		"cf": "catalog:",
-		"postcss": "^8.4.38",
-		"tailwindcss": "^3.4.4",
 		"typescript": "catalog:",
 		"vite": "catalog:"
 	}

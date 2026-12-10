@@ -14,7 +14,9 @@ function counter(): { increment: () => number } {
 }
 
 document.addEventListener('DOMContentLoaded', () => {
-	const fwName = new URL(location.href).pathname.match(/\/(?<fwName>[^-]+)-page/)?.groups?.fwName;
+	const pageName = new URL(location.href).pathname.match(/\/(?<pageName>[^-]+)-page/)?.groups?.pageName;
+	// /rr-page shows the react-router fragment, the other pages show the fragment they're named after
+	const fwName = pageName === 'rr' ? 'react-router' : pageName;
 	const main = document.querySelector('main') as HTMLElement;
 	main.innerHTML = `<button title="This is an independent JavaScript component" class="button counter" id="counter">click to count: 0</button>
     <section>
