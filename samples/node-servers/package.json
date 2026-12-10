@@ -3,8 +3,9 @@
 	"private": true,
 	"type": "module",
 	"scripts": {
-		"dev:express": "tsx app/server/src/express.ts",
-		"dev:connect": "tsx app/server/src/connect.ts",
+		"dev": "pnpm dev:express",
+		"dev:express": "node scripts/dev-with-fragments.mjs express",
+		"dev:connect": "node scripts/dev-with-fragments.mjs connect",
 		"build": "tsc -p tsconfig.json && pnpm --dir app/client build",
 		"clean": "rm -rf dist && rm -rf node_modules",
 		"all:connect": "pnpm clean && pnpm i && pnpm build && pnpm dev:connect",
