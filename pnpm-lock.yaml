@@ -635,6 +635,18 @@ importers:
         specifier: 'catalog:'
         version: 8.4.1(@types/node@22.20.7)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1)
 
+  samples/tests:
+    devDependencies:
+      '@playwright/test':
+        specifier: 'catalog:'
+        version: 1.65.2
+      '@types/node':
+        specifier: ^22.20.7
+        version: 22.20.7
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+
 packages:
 
   '@antfu/install-pkg@0.4.1':

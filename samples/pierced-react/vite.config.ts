@@ -5,8 +5,9 @@ import { cloudflare } from '@cloudflare/vite-plugin';
 
 // https://vite.dev/config/
 export default defineConfig(({ command }) => {
-	if (command === 'serve') {
-		// `vite dev` and `vite preview` also start the fragments the gateway routes to
+	// `vite dev` and `vite preview` also start the fragments the gateway routes to,
+	// unless SKIP_FRAGMENTS is set because they already run (as in the samples' tests)
+	if (command === 'serve' && !process.env.SKIP_FRAGMENTS) {
 		buildAndServeFragment('qwik-v1');
 		buildAndServeFragment('qwik-v2');
 		buildAndServeFragment('react-router');

@@ -1,0 +1,16 @@
+{
+	"private": true,
+	"name": "samples-tests",
+	"type": "module",
+	"scripts": {
+		"build": "pnpm --filter \"pierced-react*\" --filter node-servers build",
+		"test": "pnpm build && playwright test",
+		"install-browsers": "playwright install",
+		"types:check": "tsc"
+	},
+	"devDependencies": {
+		"@playwright/test": "catalog:",
+		"@types/node": "^22.20.7",
+		"typescript": "catalog:"
+	}
+}
