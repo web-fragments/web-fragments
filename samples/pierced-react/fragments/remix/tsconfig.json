@@ -1,15 +1,10 @@
 {
-	"include": [
-		"**/*.ts",
-		"**/*.tsx",
-		"**/.server/**/*.ts",
-		"**/.server/**/*.tsx",
-		"**/.client/**/*.ts",
-		"**/.client/**/*.tsx"
-	],
+	"include": ["**/*.ts", "**/*.tsx", ".react-router/types/**/*"],
+	"exclude": ["build", ".cloudflare"],
 	"compilerOptions": {
 		"lib": ["DOM", "DOM.Iterable", "ES2022"],
-		"types": ["@remix-run/node", "vite/client"],
+		"types": ["vite/client", "@react-router/dev/vite"],
+		"rootDirs": [".", "./.react-router/types"],
 		"isolatedModules": true,
 		"esModuleInterop": true,
 		"jsx": "react-jsx",
@@ -21,9 +16,7 @@
 		"allowJs": true,
 		"skipLibCheck": true,
 		"forceConsistentCasingInFileNames": true,
-		"paths": {
-			"~/*": ["./app/*"]
-		},
+		"verbatimModuleSyntax": true,
 
 		// Vite takes care of building everything, not tsc.
 		"noEmit": true

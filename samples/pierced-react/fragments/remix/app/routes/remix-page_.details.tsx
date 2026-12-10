@@ -1,7 +1,6 @@
-import type { MetaFunction } from '@remix-run/node';
+import type { MetaFunction } from 'react-router';
 import { Suspense } from 'react';
-import { Link, useLoaderData, Await } from '@remix-run/react';
-import { defer } from '@remix-run/node';
+import { Link, useLoaderData, Await } from 'react-router';
 
 export const meta: MetaFunction = () => {
 	return [{ title: 'New Remix Counter' }, { name: 'description', content: 'Welcome to a Remix Counter!' }];
@@ -15,9 +14,10 @@ export const loader = async () => {
 			}, 500);
 		});
 
-	return defer({
+	// returning a promise without awaiting it streams its value to the page when it resolves
+	return {
 		status: pendingStatus(),
-	});
+	};
 };
 
 export default function Index() {
