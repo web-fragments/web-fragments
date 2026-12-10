@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import reactLogo from '../assets/react.svg';
-import remixLogo from '../assets/remix.svg';
+import reactRouterLogo from '../assets/react-router.svg';
 import '../App.css';
 import { Link, Route, Routes } from 'react-router';
 
@@ -17,17 +17,17 @@ function App() {
 				<a href="https://react.dev" target="_blank">
 					<img src={reactLogo} className="logo react" alt="React logo" />
 				</a>
-				<a href="https://vitejs.dev" target="_blank">
-					<img src={remixLogo} className="logo" alt="Remix logo" />
+				<a href="https://reactrouter.com" target="_blank">
+					<img src={reactRouterLogo} className="logo" alt="React Router logo" />
 				</a>
 			</div>
-			<h1>React + Remix</h1>
+			<h1>React + React Router</h1>
 			<Routes>
 				<Route
 					index
 					element={
 						<Link
-							to="/remix-page/details"
+							to="/rr-page/details"
 							style={{
 								display: 'inline-block',
 								padding: '0.5rem',
@@ -38,7 +38,7 @@ function App() {
 								color: '#fff',
 							}}
 						>
-							Go to /remix-page/details 👉
+							Go to /rr-page/details 👉
 						</Link>
 					}
 				/>
@@ -46,7 +46,7 @@ function App() {
 					path="/details"
 					element={
 						<Link
-							to="/remix-page"
+							to="/rr-page"
 							style={{
 								display: 'inline-block',
 								padding: '0.5rem',
@@ -57,7 +57,7 @@ function App() {
 								color: '#fff',
 							}}
 						>
-							👈 Go to /remix-page
+							👈 Go to /rr-page
 						</Link>
 					}
 				/>
@@ -72,7 +72,7 @@ function App() {
 				}}
 			>
 				Note: Clicking this button should update the fragment UI and the main window URL. However, the host application
-				is still rendering the same page (there is only one route defined at /remix-page/*)
+				is still rendering the same page (there is only one route defined at /rr-page/*)
 			</p>
 			<div className="card">
 				<button onClick={() => setCount((count) => count + 1)}>count is {count}</button>
@@ -81,7 +81,7 @@ function App() {
 			<section style={{ display: 'flex', justifyContent: 'center' }}>
 				<div className="fragment-container pierced">
 					<h2>Pierced fragment</h2>
-					<web-fragment fragment-id="remix" />
+					<web-fragment fragment-id="react-router" />
 				</div>
 				<div className="fragment-container">
 					<div style={{ width: '100%' }}>
@@ -97,7 +97,7 @@ function App() {
 							Toggle host
 						</button>
 					</div>
-					{showHost && <web-fragment fragment-id="remix2" />}
+					{showHost && <web-fragment fragment-id="react-router2" />}
 				</div>
 			</section>
 		</>

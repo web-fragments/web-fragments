@@ -1,5 +1,4 @@
-import { Links, Meta, Outlet, Scripts, ScrollRestoration } from 'react-router';
-import './tailwind.css';
+import { isRouteErrorResponse, Links, Meta, Outlet, Scripts, ScrollRestoration, useRouteError } from 'react-router';
 
 // The fragment always renders a whole document. When the gateway embeds it in the host page, it turns
 // <html>, <head> and <body> into <wf-html>, <wf-head> and <wf-body>, which web-fragments presents to the
@@ -25,4 +24,31 @@ export function Layout({ children }: { children: React.ReactNode }) {
 
 export default function App() {
 	return <Outlet />;
+}
+
+export function ErrorBoundary() {
+	const error = useRouteError();
+	let message = 'Oops!';
+	let details = 'An unexpected error occurred.';
+	let stack: string | undefined;
+
+	if (isRouteErrorResponse(error)) {
+		message = error.status === 404 ? '404' : 'Error';
+		details = error.status === 404 ? 'The requested page could not be found.' : error.statusText || details;
+	} else if (import.meta.env.DEV && error && error instanceof Error) {
+		details = error.message;
+		stack = error.stack;
+	}
+
+	return (
+		<main>
+			<h1>{message}</h1>
+			<p>{details}</p>
+			{stack && (
+				<pre>
+					<code>{stack}</code>
+				</pre>
+			)}
+		</main>
+	);
 }

@@ -17,12 +17,12 @@ const gateway = new FragmentGateway({
 
 // Register fragments
 gateway.registerFragment({
-	fragmentId: 'remix',
-	piercingClassNames: ['remix'],
-	routePatterns: ['/remix-page/:_*', '/_fragment/remix/:_*'],
+	fragmentId: 'react-router',
+	piercingClassNames: ['react-router'],
+	routePatterns: ['/rr-page/:_*', '/_fragment/react-router/:_*'],
 	endpoint: 'http://localhost:3000',
 	onSsrFetchError: () => ({
-		response: new Response('<p>Remix fragment not found</p>', {
+		response: new Response('<p>React Router fragment not found</p>', {
 			headers: { 'content-type': 'text/html' },
 		}),
 	}),

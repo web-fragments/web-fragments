@@ -8,7 +8,7 @@ export default defineConfig(({ command }) => {
 	if (command === 'serve') {
 		// `vite dev` and `vite preview` also start the fragments the gateway routes to
 		buildAndServeFragment('qwik');
-		buildAndServeFragment('remix');
+		buildAndServeFragment('react-router');
 	}
 
 	return {
@@ -21,7 +21,7 @@ export default defineConfig(({ command }) => {
 	};
 });
 
-function buildAndServeFragment(fragment: 'remix' | 'qwik') {
+function buildAndServeFragment(fragment: 'react-router' | 'qwik') {
 	spawn('pnpm', ['--filter', `pierced-react___${fragment}-fragment`, 'buildAndServe'], {
 		stdio: ['ignore', 'inherit', 'inherit'],
 		env: { ...process.env, NODE_ENV: 'production' },

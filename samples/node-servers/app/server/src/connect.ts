@@ -30,12 +30,12 @@ const gateway = new FragmentGateway({
 
 // Register fragments
 gateway.registerFragment({
-    fragmentId: 'remix',
-    piercingClassNames: ['remix'],
-    routePatterns: ['/remix-page/:_*', '/_fragment/remix/:_*'],
+    fragmentId: 'react-router',
+    piercingClassNames: ['react-router'],
+    routePatterns: ['/rr-page/:_*', '/_fragment/react-router/:_*'],
     endpoint: 'http://localhost:3000',
     onSsrFetchError: () => ({
-        response: new Response('<p>Remix fragment not found</p>', {
+        response: new Response('<p>React Router fragment not found</p>', {
             headers: { 'content-type': 'text/html' },
         }),
     }),
@@ -79,9 +79,9 @@ app.use((req, res, next) => {
 
 // Serve other pages manually
 app.use((req, res, next) => {
-  if (req.url!.startsWith('/remix-page')) {
+  if (req.url!.startsWith('/rr-page')) {
     res.writeHead(200, { 'Content-Type': 'text/html' });
-    res.end(fs.readFileSync(path.join(distPath, 'remix-page.html')));
+    res.end(fs.readFileSync(path.join(distPath, 'rr-page.html')));
   } else if (req.url!.startsWith('/qwik-page')) {
     res.writeHead(200, { 'Content-Type': 'text/html' });
     res.end(fs.readFileSync(path.join(distPath, 'qwik-page.html')));

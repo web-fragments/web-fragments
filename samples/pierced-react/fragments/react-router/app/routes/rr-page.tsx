@@ -1,24 +1,26 @@
-import type { MetaFunction } from 'react-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 
-export const meta: MetaFunction = () => {
-	return [{ title: 'New Remix Counter' }, { name: 'description', content: 'Welcome to a Remix Counter!' }];
+export const meta = () => {
+	return [{ title: 'React Router Counter' }, { name: 'description', content: 'Welcome to a React Router Counter!' }];
 };
 
-export default function Index() {
+export default function RRPage() {
 	const [counter, setCounter] = useState(0);
+	// lets tests wait until React has hydrated the page, so the buttons and links work
+	const [hydrated, setHydrated] = useState(false);
+	useEffect(() => setHydrated(true), []);
 
 	return (
 		<>
-			<div className="remix-counter-page">
+			<div className="rr-counter-page">
 				<style>{`
-        .remix-counter-page {
-          background: #00c4ff;
+        .rr-counter-page {
+          background: #e74c3c;
           padding: 0.5rem;
           margin: 1rem;
           width: fit-content;
-          color: black;
+          color: white;
 
           p {
             margin-bottom: 0.5rem;
@@ -32,13 +34,14 @@ export default function Index() {
             background: #e4e4e4;
             justify-content: space-between;
             padding: 0.5rem;
+            color: black;
           }
         }
   `}</style>
 				<div style={{ maxHeight: '10rem', overflow: 'auto' }}>
 					<div style={{ display: 'flex' }}>
 						<Link
-							to="/remix-page/details"
+							to="/rr-page/details"
 							style={{
 								display: 'block',
 								padding: '0.5rem',
@@ -49,11 +52,11 @@ export default function Index() {
 								color: '#fff',
 							}}
 						>
-							Go to /remix-page/details 👉
+							Go to /rr-page/details 👉
 						</Link>
 					</div>
-					<p>Current Route: /remix-page</p>
-					<div className="counter">
+					<p>Current Route: /rr-page</p>
+					<div className="counter" data-hydrated={hydrated || undefined}>
 						<button
 							onClick={() => {
 								setCounter((counter) => counter - 1);
