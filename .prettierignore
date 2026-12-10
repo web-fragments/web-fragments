@@ -11,3 +11,6 @@ build
 
 # Cloudflare Vite plugin build output and generated types
 .cloudflare
+
+# React Router generated types
+.react-router

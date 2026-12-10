@@ -1,6 +1,6 @@
-import type { MetaFunction } from '@remix-run/node';
+import type { MetaFunction } from 'react-router';
 import { useState } from 'react';
-import { Link } from '@remix-run/react';
+import { Link } from 'react-router';
 
 export const meta: MetaFunction = () => {
 	return [{ title: 'New Remix Counter' }, { name: 'description', content: 'Welcome to a Remix Counter!' }];

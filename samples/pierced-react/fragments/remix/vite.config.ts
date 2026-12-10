@@ -1,21 +1,13 @@
-import { vitePlugin as remix } from '@remix-run/dev';
+import { reactRouter } from '@react-router/dev/vite';
+import { cloudflare } from '@cloudflare/vite-plugin';
 import { defineConfig } from 'vite';
-import tsconfigPaths from 'vite-tsconfig-paths';
 
 export default defineConfig({
-	mode: 'development',
 	build: {
 		minify: false,
+		// the gateway routes /_fragment/remix/* to this fragment, so its assets must live there
 		assetsDir: '_fragment/remix/assets',
 	},
-	plugins: [
-		remix({
-			future: {
-				v3_fetcherPersist: true,
-				v3_relativeSplatPath: true,
-				v3_throwAbortReason: true,
-			},
-		}),
-		tsconfigPaths(),
-	],
+	// The Cloudflare plugin runs the React Router server build in workerd, as the Worker in cloudflare.config.ts
+	plugins: [cloudflare({ viteEnvironment: { name: 'ssr' } }), reactRouter()],
 });
