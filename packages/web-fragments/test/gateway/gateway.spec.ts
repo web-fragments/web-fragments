@@ -702,6 +702,44 @@ for (const environment of environments) {
 							process.off('unhandledRejection', onUnhandledRejection);
 						}
 					});
+				} else {
+					it('should not crash when the client disconnects before the response is ready', async () => {
+						const errors: unknown[] = [];
+						const onError = (error: unknown) => errors.push(error);
+						process.on('unhandledRejection', onError);
+						process.on('uncaughtException', onError);
+
+						try {
+							mockShellAppResponse(
+								new Response('<html><body>app shell</body></html>', { headers: { 'content-type': 'text/html' } }),
+							);
+							let fragmentRequested: () => void;
+							const fragmentRequestedPromise = new Promise<void>((resolve) => (fragmentRequested = resolve));
+							fetchMock.doMockIf('http://foo.test:1234/foo', async () => {
+								fragmentRequested();
+								await new Promise((resolve) => setTimeout(resolve, 100));
+								return '<p>slow fragment</p>';
+							});
+
+							const abortController = new AbortController();
+							const responsePromise = testRequest(
+								new Request('http://localhost/foo', {
+									headers: { 'sec-fetch-dest': 'document' },
+									signal: abortController.signal,
+								}),
+							);
+							await fragmentRequestedPromise;
+							abortController.abort();
+							await expect(responsePromise).rejects.toThrow();
+
+							// let the gateway finish the response after the client is gone
+							await new Promise((resolve) => setTimeout(resolve, 200));
+							expect(errors).toEqual([]);
+						} finally {
+							process.off('unhandledRejection', onError);
+							process.off('uncaughtException', onError);
+						}
+					});
 				}
 			});
 
@@ -1881,6 +1919,7 @@ for (const environment of environments) {
 							redirect: request.redirect,
 							referrer: request.referrer,
 							integrity: request.integrity,
+							signal: request.signal,
 						};
 
 						const newRequest = new Request(newUrl, requestInit);
