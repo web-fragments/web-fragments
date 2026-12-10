@@ -32,7 +32,7 @@ const gateway = new FragmentGateway({
 // Register fragments
 gateway.registerFragment({
     fragmentId: 'react-router',
-    prePiercingClassNames: ['react-router'],
+    piercingClassNames: ['react-router'],
     routePatterns: ['/rr-page/:_*', '/_fragment/react-router/:_*'],
     endpoint: 'http://localhost:3000',
     onSsrFetchError: () => ({
@@ -44,7 +44,7 @@ gateway.registerFragment({
 
 gateway.registerFragment({
     fragmentId: 'qwik-v1',
-    prePiercingClassNames: ['qwik-v1'],
+    piercingClassNames: ['qwik-v1'],
     routePatterns: ['/qwik-v1-page/:_*', '/_fragment/qwik-v1/:_*'],
     endpoint: 'http://localhost:8123',
     forwardFragmentHeaders: ['x-fragment-name'],
