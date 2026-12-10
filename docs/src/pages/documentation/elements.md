@@ -20,6 +20,14 @@ initializeWebFragments();
 
 This initialization should occur as early as possible during the bootstrap of a the existing application.
 
+`initializeWebFragments()` accepts an optional options object:
+
+- `debug` (default `false`): logs runtime diagnostics to the console, such as a one-time warning when a fragment uses a `Document` API that hasn't been audited for fragments yet (see [Reframing](/documentation/reframing)). Turn it on during development:
+
+```javascript
+initializeWebFragments({ debug: import.meta.env.DEV });
+```
+
 Please notice that different frameworks may require additional utilities to work with `custom elements`. For example `Angular` needs `CUSTOM_ELEMENTS_SCHEMA` to be provided.
 
 ## The `<web-fragment>` element

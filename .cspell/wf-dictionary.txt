@@ -50,3 +50,10 @@ workerd
 unlayered
 unstub
 internetdisconnected
+deleters
+expando
+expandos
+retargeted
+stringifiers
+Unforgeable
+webref
