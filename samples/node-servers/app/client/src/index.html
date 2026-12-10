@@ -3,30 +3,59 @@
 	<head>
 		<meta charset="UTF-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1.0" />
-		<title>Web Fragments - Node.js Server Demo</title>
+		<title>Web Fragments – Node.js Server Host</title>
 		<link rel="stylesheet" href="styles.css" />
 	</head>
 	<body>
-		<main>
-			<section>
-				<img src="/assets/favicon.svg" alt="Web Fragments Logo" width="100" />
-				<h1>Welcome to Web Fragments Node.js Servers Example</h1>
-				<p>
-					This is a simple example of an Node.js server that serves fragments of a page using our Node.js adapter, on
-					top of our Web Standard middleware.
-				</p>
-				<p>Click on the links below to load the fragments:</p>
-				<ul>
-					<li><a class="button" href="/rr-page">React Router fragment</a></li>
-					<li><a class="button" href="/qwik-v1-page">Qwik fragment</a></li>
-				</ul>
-				<p>And here is a fragment from another origin, embedded right on this page:</p>
-				<web-fragment
-					fragment-id="party-button"
-					src="/__wf/dev.web-fragments.demos.fragments.party-button/"
-				></web-fragment>
-			</section>
-			<script type="module" src="main.ts"></script>
-		</main>
+		<header class="app-header">
+			<div class="header-inner">
+				<a class="brand" href="/">
+					<img class="brand-logo" src="/webfragmentslogo.svg" alt="web fragments logo" />
+					<span>Node Server Host</span>
+				</a>
+				<nav class="nav-links" aria-label="Fragment navigation">
+					<a href="/" data-nav="home">Home</a>
+					<a href="/rr-page" data-nav="react-router">React Router</a>
+					<a href="/qwik-v1-page" data-nav="qwik-v1">Qwik</a>
+				</nav>
+			</div>
+		</header>
+		<div class="app-shell">
+			<main class="app-main">
+				<section class="hero-card">
+					<span class="hero-pill">__SERVER_LABEL__</span>
+					<h1>Node.js Server Web Fragments</h1>
+					<p>
+						This sample hosts independently deployed React Router and Qwik experiences inside an Express/Connect server
+						using the Web Fragments Node.js middleware.
+					</p>
+					<div class="cta-group">
+						<button id="preload-react-router">React Router Page (window.history.pushState)</button>
+						<p class="hint">Note: Clicking this button should update the URL but not the UI.</p>
+						<div class="link-group">
+							<a class="link-button" href="/rr-page">Open React Router Fragment</a>
+							<a class="link-button secondary" href="/qwik-v1-page">Open Qwik Fragment</a>
+						</div>
+					</div>
+					<p class="runtime-note">This host runs on Node.js.</p>
+					<web-fragment
+						fragment-id="party-button"
+						src="/__wf/dev.web-fragments.demos.fragments.party-button/"
+					></web-fragment>
+				</section>
+			</main>
+			<footer class="app-footer">
+				Sample built by the
+				<a
+					href="https://github.com/web-fragments/web-fragments/graphs/contributors"
+					target="_blank"
+					rel="noopener noreferrer"
+				>
+					web-fragments contributors
+				</a>
+				.
+			</footer>
+		</div>
+		<script type="module" src="main.ts"></script>
 	</body>
 </html>
