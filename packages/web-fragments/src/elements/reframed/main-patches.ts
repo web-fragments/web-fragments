@@ -1,5 +1,5 @@
 import { ReframedShadowRoot, reframedMetadataSymbol } from './reframed';
-import { reframedDomInsertion } from './script-execution';
+import { reframedDomInsertion, reframedMultiNodeDomInsertion } from './script-execution';
 
 export function initializeMainContext(patchHistory: boolean) {
 	if (!(reframedInitializedSymbol in window)) {
@@ -25,11 +25,6 @@ const unpatchedNodeProto = {
 };
 
 const unpatchedElementProto = {
-	after: Element.prototype.after,
-	append: Element.prototype.append,
-	prepend: Element.prototype.prepend,
-	replaceChildren: Element.prototype.replaceChildren,
-	replaceWith: Element.prototype.replaceWith,
 	insertAdjacentElement: Element.prototype.insertAdjacentElement,
 };
 
@@ -87,29 +82,25 @@ function monkeyPatchDOMInsertionMethods() {
 		return reframedDomInsertion(element, doInsertTheNode, iframeDocument);
 	} satisfies typeof Element.prototype.insertAdjacentElement;
 
-	(['append', 'prepend', 'replaceChildren', 'replaceWith'] as const).forEach((elementInsertionMethod) => {
-		Element.prototype[elementInsertionMethod] = function patchedElementInsertion(...nodes) {
-			let insertionCountdown = nodes.length;
-			// this method must be called `nodes.length` times before it actually executes
-			// this way we defer the insertion until all nodes are preprocessed
-			const doInsertTheNodes = () => {
-				if (--insertionCountdown === 0) {
-					unpatchedElementProto[elementInsertionMethod].apply(this, arguments as any);
-				}
-			};
-			const iframeDocument = getIframeDocumentIfWithinReframedDom(this);
-
-			nodes.forEach((node) => {
-				if (typeof node === 'string') {
-					console.warn(
-						'reframed: string arguments to append/prepend/replaceChildren/replaceWith are not supported and could result in incorrect script execution. Inserted string: ',
-						node,
-					);
-					node = document.createTextNode('');
-				}
-				reframedDomInsertion(node, doInsertTheNodes, iframeDocument);
+	// These methods insert any number of nodes in one call. before(), after() and replaceWith() insert into this node's
+	// parent, which is in the same tree: the fragment's shadow root or one of its descendants.
+	// Text and comment nodes have them too, and frameworks such as Lit, Svelte and Solid insert next to comment anchors.
+	(
+		[
+			[Element.prototype, ['append', 'prepend', 'replaceChildren', 'replaceWith', 'before', 'after']],
+			[CharacterData.prototype, ['replaceWith', 'before', 'after']],
+		] as const
+	).forEach(([proto, methods]) => {
+		methods.forEach((method) => {
+			const unpatchedMethod = proto[method as keyof typeof proto] as (...nodes: (Node | string)[]) => void;
+			Object.defineProperty(proto, method, {
+				...Object.getOwnPropertyDescriptor(proto, method),
+				value: function patchedMultiNodeInsertion(this: Node, ...nodes: (Node | string)[]) {
+					const doInsertTheNodes = () => unpatchedMethod.apply(this, nodes);
+					reframedMultiNodeDomInsertion(nodes, doInsertTheNodes, getIframeDocumentIfWithinReframedDom(this));
+				},
 			});
-		};
+		});
 	});
 }
 

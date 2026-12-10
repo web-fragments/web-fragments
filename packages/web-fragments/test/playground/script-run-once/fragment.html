@@ -1,0 +1,99 @@
+<!doctype html>
+<html>
+	<head>
+		<meta charset="UTF-8" />
+		<title>script-run-once fragment</title>
+	</head>
+	<body>
+		<h2>script-run-once fragment</h2>
+		<div id="targets"></div>
+
+		<!-- part of the fragment's own html: piercing or streaming delivers it, and it must run exactly once -->
+		<script id="static-script">
+			window.__runs = window.__runs || [];
+			window.__runs.push('static');
+		</script>
+		<script type="text/x-template" id="static-data-block">
+			window.__runs.push('static-data-block');
+		</script>
+
+		<script>
+			const targets = document.getElementById('targets');
+			const target = () => targets.appendChild(document.createElement('div'));
+			const script = (id, type) => {
+				const s = document.createElement('script');
+				if (type !== undefined) s.setAttribute('type', type);
+				s.textContent = `window.__runs.push('${id}');`;
+				return s;
+			};
+
+			// script types are classified as the HTML spec does: trimmed, case-insensitive, every JavaScript MIME type
+			target().appendChild(script('application-javascript', 'application/javascript'));
+			target().appendChild(script('mixed-case', 'Text/JavaScript'));
+			target().appendChild(script('padded-type', ' text/javascript '));
+			target().appendChild(script('empty-type', ''));
+			target().appendChild(script('data-block', 'text/plain'));
+			target().appendChild(script('json', 'application/json'));
+
+			// scripts parsed from html never run, even when their container is moved later
+			const parsed = document.createElement('div');
+			parsed.innerHTML = '<scr' + 'ipt>window.__runs.push("innerHTML");</scr' + 'ipt>';
+			target().appendChild(parsed);
+
+			const adjacent = target();
+			adjacent.insertAdjacentHTML('beforeend', '<scr' + 'ipt>window.__runs.push("insertAdjacentHTML");</scr' + 'ipt>');
+
+			const outer = document.createElement('span');
+			const outerParent = target();
+			outerParent.appendChild(outer);
+			outer.outerHTML = '<div><scr' + 'ipt>window.__runs.push("outerHTML");</scr' + 'ipt></div>';
+
+			const moveTarget = target();
+			moveTarget.append(parsed, adjacent, outerParent);
+
+			// a data block whose type later becomes JavaScript runs when it's re-inserted or cloned, as on the platform
+			const flipReinserted = script('flip-reinserted', 'text/plain');
+			target().appendChild(flipReinserted);
+			flipReinserted.setAttribute('type', 'text/javascript');
+			target().appendChild(flipReinserted);
+
+			const flipCloned = script('flip-cloned', 'text/plain');
+			target().appendChild(flipCloned);
+			flipCloned.setAttribute('type', 'text/javascript');
+			// consent managers replace the original with an activated copy
+			flipCloned.replaceWith(flipCloned.cloneNode(true));
+
+			// a copy of a script that already ran doesn't run again, as cloning copies the "already started" flag
+			target().appendChild(document.getElementById('static-script').cloneNode(true));
+
+			// re-inserting a script that already ran runs it nowhere
+			target().appendChild(document.getElementById('static-script'));
+
+			// an inline script inserted without text, nested in an element, runs in the fragment once it gets text
+			const lateAppended = document.createElement('script');
+			const lateAppendedBox = document.createElement('div');
+			lateAppendedBox.appendChild(lateAppended);
+			target().appendChild(lateAppendedBox);
+			lateAppended.appendChild(document.createTextNode("window.__runs.push('late-text-appended');"));
+
+			// setting textContent instead doesn't reach the fragment's copy yet, but must never run in the host page
+			const lateTextContent = document.createElement('script');
+			const lateTextContentBox = document.createElement('div');
+			lateTextContentBox.appendChild(lateTextContent);
+			target().appendChild(lateTextContentBox);
+			lateTextContent.textContent = "window.__runs.push('late-text-content');";
+
+			// module, external and external module scripts, which the host page later moves along with the fragment
+			target().appendChild(script('inline-module', 'module'));
+			const classicSrc = document.createElement('script');
+			classicSrc.src = '/script-run-once/classic.js';
+			target().appendChild(classicSrc);
+			const moduleSrc = document.createElement('script');
+			moduleSrc.type = 'module';
+			moduleSrc.src = '/script-run-once/module.js';
+			target().appendChild(moduleSrc);
+
+			window.__fragmentScriptDone = true;
+		</script>
+	</body>
+</html>
