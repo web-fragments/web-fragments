@@ -1,4 +1,15 @@
 #:schema node_modules/wrangler/config-schema.json
 name = "pierced-react"
-compatibility_date = "2024-06-14"
-pages_build_output_dir = "dist"
+main = "worker/index.ts"
+compatibility_date = "2026-12-01"
+
+[assets]
+directory = "dist"
+binding = "ASSETS"
+not_found_handling = "single-page-application"
+# The gateway must see every request, including navigations to the app's own routes,
+# so it can pierce fragments into the HTML it serves.
+run_worker_first = true
+
+[vars]
+DEV_MODE = "false"

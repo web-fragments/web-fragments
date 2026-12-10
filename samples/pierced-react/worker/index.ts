@@ -1,5 +1,9 @@
 import { FragmentGateway, getWebMiddleware } from 'web-fragments/gateway';
-import { PagesFunction } from '@cloudflare/workers-types';
+
+interface Env {
+	ASSETS: Fetcher;
+	DEV_MODE?: string;
+}
 
 // Initialize the FragmentGateway
 const gateway = new FragmentGateway({
@@ -44,13 +48,18 @@ gateway.registerFragment({
 	endpoint: 'https://party-button.fragments.demos.web-fragments.dev',
 });
 
-const middleware = getWebMiddleware(gateway, { mode: 'development' });
-
-// CF Pages specific handler
-export const onRequest: PagesFunction = async (context) => {
-	const { request, next } = context;
-	console.log('Incoming request', request.url);
-
-	// run the standard middleware function
-	return await middleware(request, next);
+const middlewareByMode = {
+	development: getWebMiddleware(gateway, { mode: 'development' }),
+	production: getWebMiddleware(gateway, { mode: 'production' }),
 };
+
+export default {
+	async fetch(request, env) {
+		const middleware = middlewareByMode[env.DEV_MODE === 'true' ? 'development' : 'production'];
+
+		// Requests the gateway doesn't handle go to the host app's static assets.
+		// `run_worker_first` in wrangler.toml sends every request through this Worker first,
+		// and `not_found_handling` serves index.html for the app's client-side routes.
+		return middleware(request, () => env.ASSETS.fetch(request));
+	},
+} satisfies ExportedHandler<Env>;

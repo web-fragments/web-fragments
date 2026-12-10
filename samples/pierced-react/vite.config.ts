@@ -20,31 +20,32 @@ export default defineConfig({
 			'web-fragments': new URL('../../packages/web-fragments/src/elements/', import.meta.url).pathname,
 		},
 	},
-	plugins: [react(), wranglerPagesDevWithReload()],
+	plugins: [react(), wranglerDevWithReload()],
 });
 
-function wranglerPagesDevWithReload(): Plugin[] {
+function wranglerDevWithReload(): Plugin[] {
 	if (process.env.NODE_ENV !== 'development') {
 		return [];
 	}
 
-	const runWranglerPagesDev: (() => void) & {
-		pagesDevProcess?: ChildProcess;
+	const runWranglerDev: (() => void) & {
+		workerDevProcess?: ChildProcess;
 	} = () => {
-		runWranglerPagesDev.pagesDevProcess?.kill();
-		runWranglerPagesDev.pagesDevProcess = spawn('pnpm', ['wrangler', 'pages', 'dev', '--binding', 'DEV_MODE=true'], {
+		runWranglerDev.workerDevProcess?.kill();
+		runWranglerDev.workerDevProcess = spawn('pnpm', ['wrangler', 'dev', '--var', 'DEV_MODE:true'], {
 			stdio: 'inherit',
 		});
 	};
 
 	return [
 		{
-			name: 'pages-functions-external-hot-reload',
+			name: 'worker-external-hot-reload',
 			buildStart() {
-				// we want to watch for changes in the web-fragments/gateway entrypoint
+				// we want to watch for changes in the gateway Worker and the web-fragments/gateway entrypoint
+				this.addWatchFile('worker/index.ts');
 				this.addWatchFile('../../packages/web-fragments/src/gateway');
-				// after each change lets re-run wrangler pages dev
-				runWranglerPagesDev();
+				// after each change lets re-run wrangler dev
+				runWranglerDev();
 			},
 		},
 	];
