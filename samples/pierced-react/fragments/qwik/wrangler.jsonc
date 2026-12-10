@@ -1,10 +1,9 @@
 {
 	"$schema": "node_modules/wrangler/config-schema.json",
 	"name": "pierced-react-qwik-fragment",
-	// `qwik build` uses Qwik City's Cloudflare Pages adapter, which bundles the server into dist/_worker.js
-	// and the static files into dist/. The Worker serves both: static assets first, everything else from
-	// the Qwik City server.
-	"main": "dist/_worker.js",
+	// `qwik build` writes the server into server/ and the static files into dist/. The Worker serves both:
+	// static assets first, everything else from the Qwik City server.
+	"main": "worker/index.js",
 	"compatibility_date": "2026-12-01",
 	"compatibility_flags": ["nodejs_compat"],
 	// Qwik inlines some server functions into the page as source text. Wrangler's default esbuild keepNames

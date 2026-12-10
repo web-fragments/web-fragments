@@ -5,7 +5,6 @@
 import { defineConfig, type UserConfig } from 'vite';
 import { qwikVite } from '@builder.io/qwik/optimizer';
 import { qwikCity } from '@builder.io/qwik-city/vite';
-import tsconfigPaths from 'vite-tsconfig-paths';
 import pkg from './package.json';
 
 type PkgDep = Record<string, string>;
@@ -24,14 +23,17 @@ export default defineConfig(({ command, mode }): UserConfig => {
 		// mode: "development",
 		build: {
 			minify: false,
-			assetsDir: '_fragment/qwik/assets',
 		},
 		plugins: [
 			qwikCity({
 				trailingSlash: false,
 			}),
-			qwikVite(),
-			tsconfigPaths(),
+			qwikVite({
+				// Emit the client build under /_fragment/qwik/assets/build/, which the gateway routes to this
+				// fragment and entry.ssr.tsx uses as the base. Vite's build.assetsDir would do the same, but
+				// Qwik 1 then writes wrong preload paths into its bundle graph.
+				client: { outDir: 'dist/_fragment/qwik/assets' },
+			}),
 		],
 		// This tells Vite which dependencies to pre-build in dev mode.
 		optimizeDeps: {
