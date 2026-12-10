@@ -62,11 +62,19 @@
 	},
 	"devDependencies": {
 		"@types/node": "^22.20.7",
-		"path-to-regexp": "^6.3.0",
-		"writable-dom": "^1.0.7",
 		"typescript": "catalog:",
+		"urlpattern-polyfill": "^10.1.0",
 		"vite": "catalog:",
-		"vitest": "catalog:"
+		"vitest": "catalog:",
+		"writable-dom": "^1.0.7"
+	},
+	"peerDependencies": {
+		"urlpattern-polyfill": "^10.1.0"
+	},
+	"peerDependenciesMeta": {
+		"urlpattern-polyfill": {
+			"optional": true
+		}
 	},
 	"author": "Igor Minar<i@igor.dev>",
 	"contributors": [

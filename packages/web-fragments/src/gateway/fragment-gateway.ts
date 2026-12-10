@@ -1,4 +1,23 @@
-import { MatchFunction, match } from 'path-to-regexp';
+import { urlPatternLoader } from './url-pattern';
+
+/**
+ * Compiles a route pattern (or a search param value pattern) into a function that tests a string against it.
+ *
+ * Matches the way route patterns have always matched: case-insensitively, and with an optional trailing slash
+ * (`/foo` matches `/foo/` too).
+ *
+ * On Node.js 22, URLPattern comes from a polyfill that the gateway middleware loads asynchronously, so the pattern is
+ * compiled right away only if URLPattern is already available, and otherwise when it's first tested.
+ */
+function compilePattern(pattern: string): (value: string) => boolean {
+	const compile = () =>
+		new (urlPatternLoader.get())(
+			{ pathname: pattern.endsWith('/') ? pattern : `${pattern}{/}?` },
+			{ ignoreCase: true },
+		);
+	let urlPattern = urlPatternLoader.isReady() ? compile() : undefined;
+	return (value) => (urlPattern ??= compile()).test({ pathname: value });
+}
 
 const MAX_ROUTING_WARNINGS = 100;
 
@@ -83,9 +102,7 @@ export class FragmentGateway {
 		fragmentConfig.routePatterns.forEach((routePattern) => {
 			const [pathnamePattern, searchPattern] = routePattern.split('?');
 
-			const pathMatcher = match(pathnamePattern, {
-				decode: globalThis.decodeURIComponent,
-			});
+			const pathMatcher = compilePattern(pathnamePattern);
 
 			const searchMatcher = (search: string) => {
 				// If there is no search param pattern rule in the route pattern, match the request
@@ -99,9 +116,7 @@ export class FragmentGateway {
 				// Check against the decoded search param from the request.
 				// Only match the request if all search params match the pattern.
 				for (const [searchKey, searchValue] of searchParamsPattern) {
-					const matcher = match(searchValue, {
-						decode: globalThis.decodeURIComponent,
-					});
+					const matcher = compilePattern(searchValue);
 
 					if (!matcher(searchParams.get(searchKey) || '')) return false;
 				}
@@ -216,8 +231,15 @@ export interface FragmentConfig {
 	prePiercingClassNames?: string[];
 
 	/**
-	 * An array of route patterns this fragment should handle serving.
-	 * Pattern format must adhere to https://github.com/pillarjs/path-to-regexp#parameters syntax
+	 * An array of route patterns this fragment should handle serving, for example `/products/:_*`.
+	 *
+	 * A pattern uses the [URL Pattern syntax](https://developer.mozilla.org/en-US/docs/Web/API/URL_Pattern_API#pattern_syntax)
+	 * for the path, optionally followed by `?` and search params whose values are patterns too, for example
+	 * `/search?q=:term`. Patterns match case-insensitively, and a path matches with or without a trailing slash.
+	 *
+	 * Patterns are matched with the built-in `URLPattern` API. Node.js 22 doesn't have it, so there the gateway middleware
+	 * loads the optional `urlpattern-polyfill` peer dependency, which must be installed (`npm install urlpattern-polyfill`).
+	 * Node.js 24+, Cloudflare Workers, Deno and Bun don't need it.
 	 */
 	routePatterns: string[];
 

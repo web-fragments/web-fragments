@@ -1,5 +1,9 @@
 import { FragmentGateway } from './fragment-gateway';
+import { urlPatternLoader } from './url-pattern';
 import { describe, test, expect, beforeAll, afterEach, vi } from 'vitest';
+
+// On Node.js 22, which has no URLPattern, load the polyfill the way the gateway middleware does.
+beforeAll(() => urlPatternLoader.load());
 
 describe('matchRequestToFragment()', () => {
 	const fragmentGateway = new FragmentGateway();
@@ -67,6 +71,48 @@ describe('matchRequestToFragment()', () => {
 		const fragment = fragmentGateway.matchRequestToFragment(url);
 		expect(fragment).not.toBeTruthy();
 	});
+});
+
+describe('matchRequestToFragment() route pattern syntax', () => {
+	// Pins down how route patterns match request paths: named parameters, zero-or-more (`*`) and one-or-more (`+`)
+	// modifiers, custom regular expressions, an optional trailing slash, case-insensitivity and
+	// search params. The first `?` starts the search part of a route pattern, so the `?` modifier can't be used.
+	const cases: [string, Record<string, boolean>][] = [
+		[
+			'/foo/:_*',
+			{
+				'/foo': true,
+				'/foo/': true,
+				'/FOO/x': true,
+				'/foo/a/b': true,
+				'/foo/a/b/': true,
+				'/foobar': false,
+				'/x/foo': false,
+			},
+		],
+		['/foo', { '/foo': true, '/foo/': true, '/FOO': true, '/foo/x': false, '/foobar': false }],
+		['/foo/', { '/foo': false, '/foo/': true }],
+		['/:id/foo', { '/x/foo': true, '/x/foo/': true, '/foo': false, '/x/y/foo': false }],
+		['/a/(.*)', { '/a/b': true, '/a/': true, '/a': false }],
+		['/u/:id(\\d+)', { '/u/12': true, '/u/ab': false }],
+		['/x/:rest+', { '/x': false, '/x/r': true, '/x/r/s': true }],
+		['/foo-:bar', { '/foo-baz': true, '/foo-': false }],
+		['/search?q=:term', { '/search?q=a': true, '/search?q=a&page=2': true, '/search': false, '/search?page=2': false }],
+	];
+
+	for (const [routePattern, paths] of cases) {
+		for (const [path, matches] of Object.entries(paths)) {
+			test(`${routePattern} ${matches ? 'matches' : "doesn't match"} ${path}`, () => {
+				const fragmentGateway = new FragmentGateway();
+				fragmentGateway.registerFragment({
+					fragmentId: 'f',
+					routePatterns: [routePattern],
+					endpoint: 'https://f.example',
+				});
+				expect(fragmentGateway.matchRequestToFragment(path)?.fragmentId).toBe(matches ? 'f' : undefined);
+			});
+		}
+	}
 });
 
 describe('matchRequestToFragment() with a fragment id', () => {
@@ -145,5 +191,24 @@ describe('matchRequestToFragment() with a fragment id', () => {
 		// 100 warnings, plus one saying that further ones are suppressed
 		expect(warn).toHaveBeenCalledTimes(101);
 		expect(warn.mock.calls[100][0]).toContain('logged 100 routing warnings, further ones are suppressed.');
+	});
+});
+
+describe('route patterns before URLPattern is available', () => {
+	afterEach(() => {
+		vi.restoreAllMocks();
+	});
+
+	test('are compiled when first matched, not when the fragment is registered', () => {
+		vi.spyOn(urlPatternLoader, 'isReady').mockReturnValue(false);
+		const get = vi.spyOn(urlPatternLoader, 'get');
+
+		const fragmentGateway = new FragmentGateway();
+		fragmentGateway.registerFragment({ fragmentId: 'f', routePatterns: ['/foo/:_*'], endpoint: 'https://f.example' });
+		expect(get).not.toHaveBeenCalled();
+
+		expect(fragmentGateway.matchRequestToFragment('/foo/bar')?.fragmentId).toBe('f');
+		expect(fragmentGateway.matchRequestToFragment('/bar')).toBeNull();
+		expect(get).toHaveBeenCalledTimes(1);
 	});
 });
