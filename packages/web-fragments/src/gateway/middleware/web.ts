@@ -96,14 +96,30 @@ export function getWebMiddleware(
 		 * For hard navigations we need to combine the appShell response with fragment response.
 		 */
 		if (requestType === 'navigation') {
+			// The fragment response isn't needed if the app shell fails or isn't pierced. Release it then, and don't let
+			// a failed fragment fetch become an unhandled rejection, which can terminate the process.
+			const discardFragmentResponse = () => {
+				fragmentResponsePromise?.then(
+					(response) => response.body?.cancel().catch(() => {}),
+					() => {},
+				);
+			};
+
 			// Fetch the app shell response from the origin and clone it so we can modify it
-			const originalNextResponse = await next();
+			let originalNextResponse: Response;
+			try {
+				originalNextResponse = await next();
+			} catch (error) {
+				discardFragmentResponse();
+				throw error;
+			}
 			const appShellResponse = new Response(originalNextResponse.body, originalNextResponse);
 
 			const isHTMLResponse = appShellResponse.headers.get('content-type')?.startsWith('text/html');
 
 			// If the app shell response is an error or not HTML or we are not piercing, pass it through to the client
 			if (!appShellResponse.ok || !isHTMLResponse || !matchedFragment.piercing) {
+				discardFragmentResponse();
 				appShellResponse.headers.append('vary', 'sec-fetch-dest');
 				appShellResponse.headers.append('x-web-fragment-id', '<app-shell>');
 				return appShellResponse;
