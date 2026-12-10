@@ -230,7 +230,7 @@ The `footer` is optional. The [Commit Message Footer](#commit-message-footer) fo
   │       │             │
   │       │             └─⫸ Summary in present tense. Not capitalized. No period at the end.
   │       │
-  │       └─⫸ Commit Scope: |webfragments|reframed|gateway|elements|e2e|docs|playground|ai
+  │       └─⫸ Commit Scope: |webfragments|reframed|gateway|elements|samples|docs|playground|ai
   │
   └─⫸ Commit Type: build|dev|style|ci|docs|feat|fix|perf|refactor|test
 ```

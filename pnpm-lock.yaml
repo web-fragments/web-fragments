@@ -375,211 +375,6 @@ importers:
         specifier: 'catalog:'
         version: 4.171.1(@types/node@22.13.0)(vitest@5.1.2(@types/node@22.13.0)(vite@8.4.1(@types/node@22.13.0)(esbuild@0.28.2)(jiti@1.21.6)(terser@5.51.4)(yaml@2.8.1)))
 
-  e2e/node-servers:
-    dependencies:
-      connect:
-        specifier: ^3.7.0
-        version: 3.7.0(supports-color@10.2.2)
-      express:
-        specifier: ^5.0.1
-        version: 5.0.1(supports-color@10.2.2)
-      serve-static:
-        specifier: ^1.16.2
-        version: 1.16.2(supports-color@10.2.2)
-      web-fragments:
-        specifier: workspace:*
-        version: link:../../packages/web-fragments
-    devDependencies:
-      '@types/connect':
-        specifier: ^3.4.38
-        version: 3.4.38
-      '@types/express':
-        specifier: ^5.0.0
-        version: 5.0.0
-      '@types/node':
-        specifier: 22.13.0
-        version: 22.13.0
-      '@types/serve-static':
-        specifier: ^1.15.7
-        version: 1.15.7
-      ts-node:
-        specifier: ^10.9.2
-        version: 10.9.2(@types/node@22.13.0)(typescript@5.5.4)
-      tsconfig-paths:
-        specifier: ^4.2.0
-        version: 4.2.0
-      tslib:
-        specifier: ^2.8.1
-        version: 2.8.1
-      typescript:
-        specifier: catalog:samples
-        version: 5.5.4
-
-  e2e/node-servers/app/client:
-    dependencies:
-      web-fragments:
-        specifier: workspace:*
-        version: link:../../../../packages/web-fragments
-    devDependencies:
-      typescript:
-        specifier: 'catalog:'
-        version: 7.0.2
-      vite:
-        specifier: catalog:samples
-        version: 6.0.7(@types/node@22.13.0)(jiti@1.21.6)(lightningcss@1.33.0)(terser@5.51.4)(yaml@2.8.1)
-
-  e2e/pierced-react:
-    dependencies:
-      react:
-        specifier: ^18.3.1
-        version: 18.3.1
-      react-dom:
-        specifier: ^18.3.1
-        version: 18.3.1(react@18.3.1)
-      react-router-dom:
-        specifier: ^6.25.0
-        version: 6.25.0(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
-      web-fragments:
-        specifier: workspace:*
-        version: link:../../packages/web-fragments
-    devDependencies:
-      '@cloudflare/workers-types':
-        specifier: 'catalog:'
-        version: 4.20250224.0
-      '@types/react':
-        specifier: ^18.3.3
-        version: 18.3.3
-      '@types/react-dom':
-        specifier: ^18.3.0
-        version: 18.3.0
-      '@typescript-eslint/eslint-plugin':
-        specifier: ^7.13.1
-        version: 7.15.0(@typescript-eslint/parser@7.15.0(eslint@8.57.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@5.5.4))(eslint@8.57.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@5.5.4)
-      '@typescript-eslint/parser':
-        specifier: ^7.13.1
-        version: 7.15.0(eslint@8.57.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@5.5.4)
-      '@vitejs/plugin-react':
-        specifier: ^4.3.4
-        version: 4.3.4(supports-color@10.2.2)(vite@6.0.7(@types/node@22.13.0)(jiti@1.21.6)(lightningcss@1.33.0)(terser@5.51.4)(yaml@2.8.1))
-      eslint:
-        specifier: ^8.57.0
-        version: 8.57.0(supports-color@10.2.2)
-      eslint-plugin-react-hooks:
-        specifier: ^4.6.2
-        version: 4.6.2(eslint@8.57.0(supports-color@10.2.2))
-      eslint-plugin-react-refresh:
-        specifier: ^0.4.7
-        version: 0.4.7(eslint@8.57.0(supports-color@10.2.2))
-      typescript:
-        specifier: catalog:samples
-        version: 5.5.4
-      vite:
-        specifier: catalog:samples
-        version: 6.0.7(@types/node@22.13.0)(jiti@1.21.6)(lightningcss@1.33.0)(terser@5.51.4)(yaml@2.8.1)
-      wrangler:
-        specifier: catalog:samples
-        version: 3.109.3(@cloudflare/workers-types@4.20250224.0)
-
-  e2e/pierced-react/fragments/qwik:
-    devDependencies:
-      '@builder.io/qwik':
-        specifier: 1.7.1
-        version: 1.7.1(@types/node@20.14.10)(lightningcss@1.33.0)(terser@5.51.4)(undici@6.19.2)
-      '@builder.io/qwik-city':
-        specifier: 1.7.1
-        version: 1.7.1(@types/node@20.14.10)(lightningcss@1.33.0)(rollup@4.34.6)(supports-color@10.2.2)(terser@5.51.4)
-      '@types/node':
-        specifier: ^20.12.7
-        version: 20.14.10
-      typescript:
-        specifier: ^5.5.4
-        version: 5.5.4
-      undici:
-        specifier: '*'
-        version: 6.19.2
-      vite:
-        specifier: ^5.2.10
-        version: 5.3.3(@types/node@20.14.10)(lightningcss@1.33.0)(terser@5.51.4)
-      vite-tsconfig-paths:
-        specifier: ^4.2.1
-        version: 4.3.2(supports-color@10.2.2)(typescript@5.5.4)(vite@5.3.3(@types/node@20.14.10)(lightningcss@1.33.0)(terser@5.51.4))
-      wrangler:
-        specifier: ^3.63.1
-        version: 3.63.1(@cloudflare/workers-types@4.20250224.0)(supports-color@10.2.2)
-
-  e2e/pierced-react/fragments/remix:
-    dependencies:
-      '@remix-run/node':
-        specifier: ^2.10.2
-        version: 2.10.2(typescript@5.5.4)
-      '@remix-run/react':
-        specifier: ^2.10.2
-        version: 2.10.2(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(typescript@5.5.4)
-      '@remix-run/serve':
-        specifier: ^2.10.2
-        version: 2.10.2(supports-color@10.2.2)(typescript@5.5.4)
-      isbot:
-        specifier: ^4.1.0
-        version: 4.4.0
-      react:
-        specifier: ^18.2.0
-        version: 18.3.1
-      react-dom:
-        specifier: ^18.2.0
-        version: 18.3.1(react@18.3.1)
-    devDependencies:
-      '@remix-run/dev':
-        specifier: ^2.10.2
-        version: 2.10.2(@remix-run/react@2.10.2(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(typescript@5.5.4))(@remix-run/serve@2.10.2(supports-color@10.2.2)(typescript@5.5.4))(@types/node@22.13.0)(lightningcss@1.33.0)(supports-color@10.2.2)(terser@5.51.4)(ts-node@10.9.2(@types/node@22.13.0)(typescript@5.5.4))(typescript@5.5.4)(vite@5.3.3(@types/node@22.13.0)(lightningcss@1.33.0)(terser@5.51.4))(wrangler@3.109.3(@cloudflare/workers-types@4.20250224.0))
-      '@types/react':
-        specifier: ^18.2.20
-        version: 18.3.3
-      '@types/react-dom':
-        specifier: ^18.2.7
-        version: 18.3.0
-      '@typescript-eslint/eslint-plugin':
-        specifier: ^6.7.4
-        version: 6.21.0(@typescript-eslint/parser@6.21.0(eslint@8.57.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@5.5.4))(eslint@8.57.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@5.5.4)
-      '@typescript-eslint/parser':
-        specifier: ^6.7.4
-        version: 6.21.0(eslint@8.57.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@5.5.4)
-      autoprefixer:
-        specifier: ^10.4.19
-        version: 10.4.19(postcss@8.4.39)
-      eslint:
-        specifier: ^8.38.0
-        version: 8.57.0(supports-color@10.2.2)
-      eslint-import-resolver-typescript:
-        specifier: ^3.6.1
-        version: 3.6.1(@typescript-eslint/parser@6.21.0(eslint@8.57.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@5.5.4))(eslint-import-resolver-node@0.3.9(supports-color@10.2.2))(eslint-plugin-import@2.29.1)(eslint@8.57.0(supports-color@10.2.2))(supports-color@10.2.2)
-      eslint-plugin-import:
-        specifier: ^2.28.1
-        version: 2.29.1(@typescript-eslint/parser@6.21.0(eslint@8.57.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@5.5.4))(eslint-import-resolver-typescript@3.6.1)(eslint@8.57.0(supports-color@10.2.2))(supports-color@10.2.2)
-      eslint-plugin-jsx-a11y:
-        specifier: ^6.7.1
-        version: 6.9.0(eslint@8.57.0(supports-color@10.2.2))
-      eslint-plugin-react:
-        specifier: ^7.33.2
-        version: 7.34.3(eslint@8.57.0(supports-color@10.2.2))
-      eslint-plugin-react-hooks:
-        specifier: ^4.6.0
-        version: 4.6.2(eslint@8.57.0(supports-color@10.2.2))
-      postcss:
-        specifier: ^8.4.38
-        version: 8.4.39
-      tailwindcss:
-        specifier: ^3.4.4
-        version: 3.4.4(ts-node@10.9.2(@types/node@22.13.0)(typescript@5.5.4))
-      typescript:
-        specifier: ^5.5.4
-        version: 5.5.4
-      vite:
-        specifier: ^5.1.0
-        version: 5.3.3(@types/node@22.13.0)(lightningcss@1.33.0)(terser@5.51.4)
-      vite-tsconfig-paths:
-        specifier: ^4.2.1
-        version: 4.3.2(supports-color@10.2.2)(typescript@5.5.4)(vite@5.3.3(@types/node@22.13.0)(lightningcss@1.33.0)(terser@5.51.4))
-
   packages/web-fragments:
     dependencies:
       htmlrewriter:
@@ -652,6 +447,211 @@ importers:
       vite:
         specifier: 'catalog:'
         version: 8.4.1(@types/node@22.20.7)(esbuild@0.28.2)(jiti@1.21.6)(terser@5.51.4)(yaml@2.9.1)
+
+  samples/node-servers:
+    dependencies:
+      connect:
+        specifier: ^3.7.0
+        version: 3.7.0(supports-color@10.2.2)
+      express:
+        specifier: ^5.0.1
+        version: 5.0.1(supports-color@10.2.2)
+      serve-static:
+        specifier: ^1.16.2
+        version: 1.16.2(supports-color@10.2.2)
+      web-fragments:
+        specifier: workspace:*
+        version: link:../../packages/web-fragments
+    devDependencies:
+      '@types/connect':
+        specifier: ^3.4.38
+        version: 3.4.38
+      '@types/express':
+        specifier: ^5.0.0
+        version: 5.0.0
+      '@types/node':
+        specifier: 22.13.0
+        version: 22.13.0
+      '@types/serve-static':
+        specifier: ^1.15.7
+        version: 1.15.7
+      ts-node:
+        specifier: ^10.9.2
+        version: 10.9.2(@types/node@22.13.0)(typescript@5.5.4)
+      tsconfig-paths:
+        specifier: ^4.2.0
+        version: 4.2.0
+      tslib:
+        specifier: ^2.8.1
+        version: 2.8.1
+      typescript:
+        specifier: catalog:samples
+        version: 5.5.4
+
+  samples/node-servers/app/client:
+    dependencies:
+      web-fragments:
+        specifier: workspace:*
+        version: link:../../../../packages/web-fragments
+    devDependencies:
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+      vite:
+        specifier: catalog:samples
+        version: 6.0.7(@types/node@22.13.0)(jiti@1.21.6)(lightningcss@1.33.0)(terser@5.51.4)(yaml@2.8.1)
+
+  samples/pierced-react:
+    dependencies:
+      react:
+        specifier: ^18.3.1
+        version: 18.3.1
+      react-dom:
+        specifier: ^18.3.1
+        version: 18.3.1(react@18.3.1)
+      react-router-dom:
+        specifier: ^6.25.0
+        version: 6.25.0(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
+      web-fragments:
+        specifier: workspace:*
+        version: link:../../packages/web-fragments
+    devDependencies:
+      '@cloudflare/workers-types':
+        specifier: 'catalog:'
+        version: 4.20250224.0
+      '@types/react':
+        specifier: ^18.3.3
+        version: 18.3.3
+      '@types/react-dom':
+        specifier: ^18.3.0
+        version: 18.3.0
+      '@typescript-eslint/eslint-plugin':
+        specifier: ^7.13.1
+        version: 7.15.0(@typescript-eslint/parser@7.15.0(eslint@8.57.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@5.5.4))(eslint@8.57.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@5.5.4)
+      '@typescript-eslint/parser':
+        specifier: ^7.13.1
+        version: 7.15.0(eslint@8.57.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@5.5.4)
+      '@vitejs/plugin-react':
+        specifier: ^4.3.4
+        version: 4.3.4(supports-color@10.2.2)(vite@6.0.7(@types/node@22.13.0)(jiti@1.21.6)(lightningcss@1.33.0)(terser@5.51.4)(yaml@2.8.1))
+      eslint:
+        specifier: ^8.57.0
+        version: 8.57.0(supports-color@10.2.2)
+      eslint-plugin-react-hooks:
+        specifier: ^4.6.2
+        version: 4.6.2(eslint@8.57.0(supports-color@10.2.2))
+      eslint-plugin-react-refresh:
+        specifier: ^0.4.7
+        version: 0.4.7(eslint@8.57.0(supports-color@10.2.2))
+      typescript:
+        specifier: catalog:samples
+        version: 5.5.4
+      vite:
+        specifier: catalog:samples
+        version: 6.0.7(@types/node@22.13.0)(jiti@1.21.6)(lightningcss@1.33.0)(terser@5.51.4)(yaml@2.8.1)
+      wrangler:
+        specifier: catalog:samples
+        version: 3.109.3(@cloudflare/workers-types@4.20250224.0)
+
+  samples/pierced-react/fragments/qwik:
+    devDependencies:
+      '@builder.io/qwik':
+        specifier: 1.7.1
+        version: 1.7.1(@types/node@20.14.10)(lightningcss@1.33.0)(terser@5.51.4)(undici@6.19.2)
+      '@builder.io/qwik-city':
+        specifier: 1.7.1
+        version: 1.7.1(@types/node@20.14.10)(lightningcss@1.33.0)(rollup@4.34.6)(supports-color@10.2.2)(terser@5.51.4)
+      '@types/node':
+        specifier: ^20.12.7
+        version: 20.14.10
+      typescript:
+        specifier: ^5.5.4
+        version: 5.5.4
+      undici:
+        specifier: '*'
+        version: 6.19.2
+      vite:
+        specifier: ^5.2.10
+        version: 5.3.3(@types/node@20.14.10)(lightningcss@1.33.0)(terser@5.51.4)
+      vite-tsconfig-paths:
+        specifier: ^4.2.1
+        version: 4.3.2(supports-color@10.2.2)(typescript@5.5.4)(vite@5.3.3(@types/node@20.14.10)(lightningcss@1.33.0)(terser@5.51.4))
+      wrangler:
+        specifier: ^3.63.1
+        version: 3.63.1(@cloudflare/workers-types@4.20250224.0)(supports-color@10.2.2)
+
+  samples/pierced-react/fragments/remix:
+    dependencies:
+      '@remix-run/node':
+        specifier: ^2.10.2
+        version: 2.10.2(typescript@5.5.4)
+      '@remix-run/react':
+        specifier: ^2.10.2
+        version: 2.10.2(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(typescript@5.5.4)
+      '@remix-run/serve':
+        specifier: ^2.10.2
+        version: 2.10.2(supports-color@10.2.2)(typescript@5.5.4)
+      isbot:
+        specifier: ^4.1.0
+        version: 4.4.0
+      react:
+        specifier: ^18.2.0
+        version: 18.3.1
+      react-dom:
+        specifier: ^18.2.0
+        version: 18.3.1(react@18.3.1)
+    devDependencies:
+      '@remix-run/dev':
+        specifier: ^2.10.2
+        version: 2.10.2(@remix-run/react@2.10.2(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(typescript@5.5.4))(@remix-run/serve@2.10.2(supports-color@10.2.2)(typescript@5.5.4))(@types/node@22.13.0)(lightningcss@1.33.0)(supports-color@10.2.2)(terser@5.51.4)(ts-node@10.9.2(@types/node@22.13.0)(typescript@5.5.4))(typescript@5.5.4)(vite@5.3.3(@types/node@22.13.0)(lightningcss@1.33.0)(terser@5.51.4))(wrangler@3.109.3(@cloudflare/workers-types@4.20250224.0))
+      '@types/react':
+        specifier: ^18.2.20
+        version: 18.3.3
+      '@types/react-dom':
+        specifier: ^18.2.7
+        version: 18.3.0
+      '@typescript-eslint/eslint-plugin':
+        specifier: ^6.7.4
+        version: 6.21.0(@typescript-eslint/parser@6.21.0(eslint@8.57.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@5.5.4))(eslint@8.57.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@5.5.4)
+      '@typescript-eslint/parser':
+        specifier: ^6.7.4
+        version: 6.21.0(eslint@8.57.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@5.5.4)
+      autoprefixer:
+        specifier: ^10.4.19
+        version: 10.4.19(postcss@8.4.39)
+      eslint:
+        specifier: ^8.38.0
+        version: 8.57.0(supports-color@10.2.2)
+      eslint-import-resolver-typescript:
+        specifier: ^3.6.1
+        version: 3.6.1(@typescript-eslint/parser@6.21.0(eslint@8.57.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@5.5.4))(eslint-import-resolver-node@0.3.9(supports-color@10.2.2))(eslint-plugin-import@2.29.1)(eslint@8.57.0(supports-color@10.2.2))(supports-color@10.2.2)
+      eslint-plugin-import:
+        specifier: ^2.28.1
+        version: 2.29.1(@typescript-eslint/parser@6.21.0(eslint@8.57.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@5.5.4))(eslint-import-resolver-typescript@3.6.1)(eslint@8.57.0(supports-color@10.2.2))(supports-color@10.2.2)
+      eslint-plugin-jsx-a11y:
+        specifier: ^6.7.1
+        version: 6.9.0(eslint@8.57.0(supports-color@10.2.2))
+      eslint-plugin-react:
+        specifier: ^7.33.2
+        version: 7.34.3(eslint@8.57.0(supports-color@10.2.2))
+      eslint-plugin-react-hooks:
+        specifier: ^4.6.0
+        version: 4.6.2(eslint@8.57.0(supports-color@10.2.2))
+      postcss:
+        specifier: ^8.4.38
+        version: 8.4.39
+      tailwindcss:
+        specifier: ^3.4.4
+        version: 3.4.4(ts-node@10.9.2(@types/node@22.13.0)(typescript@5.5.4))
+      typescript:
+        specifier: ^5.5.4
+        version: 5.5.4
+      vite:
+        specifier: ^5.1.0
+        version: 5.3.3(@types/node@22.13.0)(lightningcss@1.33.0)(terser@5.51.4)
+      vite-tsconfig-paths:
+        specifier: ^4.2.1
+        version: 4.3.2(supports-color@10.2.2)(typescript@5.5.4)(vite@5.3.3(@types/node@22.13.0)(lightningcss@1.33.0)(terser@5.51.4))
 
 packages:
 

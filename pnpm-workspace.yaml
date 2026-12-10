@@ -1,9 +1,9 @@
 packages:
   - docs
   - packages/**
-  - e2e/*
-  - e2e/*/fragments/*
-  - e2e/node-servers/**/*
+  - samples/*
+  - samples/*/fragments/*
+  - samples/node-servers/**/*
 
 catalog:
   typescript: 7.0.2
@@ -13,7 +13,7 @@ catalog:
   '@playwright/test': 1.65.2
   '@cloudflare/workers-types': 4.20250224.0
 
-# The samples in e2e/ stay on these versions until they are upgraded to the ones in the default catalog.
+# The apps in samples/ stay on these versions until they are upgraded to the ones in the default catalog.
 catalogs:
   samples:
     typescript: 5.5.4
