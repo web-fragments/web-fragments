@@ -20,7 +20,7 @@ pnpm workspace monorepo.
   - `test/gateway/` — gateway integration tests (vitest)
   - unit tests live next to the source as `*.spec.ts`
 - `docs/` — the web-fragments.dev site (Astro), deployed to Cloudflare Workers
-- `e2e/` — sample apps: `pierced-react` (Cloudflare), `node-servers` (Express/Connect)
+- `samples/` — sample apps: `pierced-react` (Cloudflare), `node-servers` (Express/Connect)
 - `.changeset/` — pending release notes (changesets)
 
 The package depends on `writable-dom` from npm. reframed patches `ownerDocument`, so `reframed.ts` creates the writable-dom stream with the main `document` as owner.

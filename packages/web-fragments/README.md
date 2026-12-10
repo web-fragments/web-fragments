@@ -46,7 +46,7 @@ In this way Web Fragments enable scaling and incremental modernization of the fr
 
 The best way to learn more is going to [our official documentation](https://web-fragments.dev/documentation/getting-started/).
 
-You can also check out the [demos present in this repository](./e2e/) where you can find examples [e2e/pierced-react/README.md](./e2e/pierced-react/README.md) for platforms supporting [Web Fetch API](https://developer.mozilla.org/docs/Web/API/Fetch_API) like Cloudflare or Netlify, or [e2e/node-servers/README.md](./e2e/node-servers/README.md) for platforms supporting Node.js runtimes.
+You can also check out the [demos present in this repository](https://github.com/web-fragments/web-fragments/tree/main/samples) where you can find examples [samples/pierced-react/README.md](https://github.com/web-fragments/web-fragments/blob/main/samples/pierced-react/README.md) for platforms supporting [Web Fetch API](https://developer.mozilla.org/docs/Web/API/Fetch_API) like Cloudflare or Netlify, or [samples/node-servers](https://github.com/web-fragments/web-fragments/tree/main/samples/node-servers) for platforms supporting Node.js runtimes.
 
 ## Claude Code plugin
 
