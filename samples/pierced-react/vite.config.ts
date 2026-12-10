@@ -1,55 +1,25 @@
-import { ChildProcess, spawn, spawnSync } from 'node:child_process';
-import { Plugin, defineConfig } from 'vite';
+import { spawn } from 'node:child_process';
+import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
+import { cloudflare } from '@cloudflare/vite-plugin';
 
-if (process.env.NODE_ENV === 'development') {
-	buildAndServeFragment('qwik');
-	buildAndServeFragment('remix');
-
-	// let's sleep for a bit in an effort to make the vite output the last one
-	spawnSync('sleep', ['5']);
-}
-
-// https://vitejs.dev/config/
-export default defineConfig({
-	build: {
-		minify: false,
-	},
-	resolve: {
-		alias: {
-			'web-fragments': new URL('../../packages/web-fragments/src/elements/', import.meta.url).pathname,
-		},
-	},
-	plugins: [react(), wranglerDevWithReload()],
-});
-
-function wranglerDevWithReload(): Plugin[] {
-	if (process.env.NODE_ENV !== 'development') {
-		return [];
+// https://vite.dev/config/
+export default defineConfig(({ command }) => {
+	if (command === 'serve') {
+		// `vite dev` and `vite preview` also start the fragments the gateway routes to
+		buildAndServeFragment('qwik');
+		buildAndServeFragment('remix');
 	}
 
-	const runWranglerDev: (() => void) & {
-		workerDevProcess?: ChildProcess;
-	} = () => {
-		runWranglerDev.workerDevProcess?.kill();
-		runWranglerDev.workerDevProcess = spawn('pnpm', ['wrangler', 'dev', '--var', 'DEV_MODE:true'], {
-			stdio: 'inherit',
-		});
-	};
-
-	return [
-		{
-			name: 'worker-external-hot-reload',
-			buildStart() {
-				// we want to watch for changes in the gateway Worker and the web-fragments/gateway entrypoint
-				this.addWatchFile('worker/index.ts');
-				this.addWatchFile('../../packages/web-fragments/src/gateway');
-				// after each change lets re-run wrangler dev
-				runWranglerDev();
-			},
+	return {
+		build: {
+			minify: false,
 		},
-	];
-}
+		// The Cloudflare plugin runs the gateway Worker (worker/index.ts, configured in cloudflare.config.ts)
+		// in workerd during `vite dev` and `vite preview`, and builds it with the app for `cf deploy`.
+		plugins: [react(), cloudflare()],
+	};
+});
 
 function buildAndServeFragment(fragment: 'remix' | 'qwik') {
 	spawn('pnpm', ['--filter', `pierced-react___${fragment}-fragment`, 'buildAndServe'], {

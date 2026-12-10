@@ -3,7 +3,6 @@ import { FragmentGateway, getWebMiddleware } from 'web-fragments/gateway';
 // The Worker is type-checked with the DOM's fetch types, like the web-fragments gateway it imports.
 interface Env {
 	ASSETS: { fetch(request: Request): Promise<Response> };
-	DEV_MODE?: string;
 }
 
 // Initialize the FragmentGateway
@@ -49,18 +48,14 @@ gateway.registerFragment({
 	endpoint: 'https://party-button.fragments.demos.web-fragments.dev',
 });
 
-const middlewareByMode = {
-	development: getWebMiddleware(gateway, { mode: 'development' }),
-	production: getWebMiddleware(gateway, { mode: 'production' }),
-};
+// `vite dev` runs the gateway in development mode, a `vite build` for deployment in production mode
+const middleware = getWebMiddleware(gateway, { mode: import.meta.env.DEV ? 'development' : 'production' });
 
 export default {
 	async fetch(request: Request, env: Env): Promise<Response> {
-		const middleware = middlewareByMode[env.DEV_MODE === 'true' ? 'development' : 'production'];
-
 		// Requests the gateway doesn't handle go to the host app's static assets.
-		// `run_worker_first` in wrangler.toml sends every request through this Worker first,
-		// and `not_found_handling` serves index.html for the app's client-side routes.
+		// `runWorkerFirst` in cloudflare.config.ts sends every request through this Worker first,
+		// and `notFoundHandling` serves index.html for the app's client-side routes.
 		return middleware(request, () => env.ASSETS.fetch(request));
 	},
 };

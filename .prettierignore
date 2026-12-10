@@ -8,3 +8,6 @@ server
 
 # output for remix apps
 build
+
+# Cloudflare Vite plugin build output and generated types
+.cloudflare

@@ -10,6 +10,8 @@ catalog:
   vite: 8.4.1
   vitest: ^5.1.2
   wrangler: 4.172.1
+  '@cloudflare/vite-plugin': 2.0.1
+  cf: 1.0.0
   '@playwright/test': 1.65.2
   '@cloudflare/workers-types': 4.20250224.0
   react: ^19.3.1
