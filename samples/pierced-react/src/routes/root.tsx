@@ -18,7 +18,8 @@ function App() {
 				Note: Clicking this button should update the URL but not the UI.
 			</p>
 			<Link to="/rr-page">React Router Page</Link>
-			<Link to="/qwik-page">Qwik Page</Link>
+			<Link to="/qwik-v1-page">Qwik Page</Link>
+			<Link to="/qwik-v2-page">Qwik 2 Page</Link>
 			<web-fragment fragment-id="party-button" src="/__wf/dev.web-fragments.demos.fragments.party-button/" />
 		</div>
 	);

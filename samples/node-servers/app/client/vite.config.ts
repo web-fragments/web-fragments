@@ -9,7 +9,7 @@ export default defineConfig({
 		rollupOptions: {
 			input: {
 				main: path.resolve(__dirname, 'src/index.html'),
-				qwikPage: path.resolve(__dirname, 'src/qwik-page.html'),
+				qwikV1Page: path.resolve(__dirname, 'src/qwik-v1-page.html'),
 				rrPage: path.resolve(__dirname, 'src/rr-page.html'),
 			},
 		},

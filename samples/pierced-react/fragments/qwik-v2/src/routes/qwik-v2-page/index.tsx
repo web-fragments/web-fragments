@@ -1,5 +1,5 @@
-import { component$, useSignal, useStyles$, useVisibleTask$ } from '@builder.io/qwik';
-import { Link, type DocumentHead } from '@builder.io/qwik-city';
+import { component$, useSignal, useStyles$, useVisibleTask$ } from '@qwik.dev/core';
+import { Link, type DocumentHead } from '@qwik.dev/router';
 
 export default component$(() => {
 	const counter = useSignal(0);
@@ -35,9 +35,9 @@ export default component$(() => {
 	return (
 		<>
 			<div class="qwik-counter-page">
-				<Link href="/qwik-page/details">Go to details</Link>
+				<Link href="/qwik-v2-page/details">Go to details</Link>
 				<div style={{ maxHeight: '10rem', overflow: 'auto' }}>
-					<p>Qwik Counter</p>
+					<p>Qwik 2 Counter</p>
 					<div class="counter">
 						<button
 							onClick$={() => {
@@ -66,7 +66,7 @@ export default component$(() => {
 });
 
 export const head: DocumentHead = {
-	title: 'Welcome to Qwik',
+	title: 'Welcome to Qwik 2',
 	meta: [
 		{
 			name: 'description',

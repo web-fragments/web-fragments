@@ -1,5 +1,5 @@
 {
-	"name": "pierced-react___qwik-fragment",
+	"name": "pierced-react___qwik-v2-fragment",
 	"engines": {
 		"node": ">=22.12.0"
 	},
@@ -19,18 +19,17 @@
 		"dev": "vite --mode ssr",
 		"dev.debug": "node --inspect-brk ./node_modules/vite/bin/vite.js --mode ssr --force",
 		"preview": "qwik build preview && vite preview --open",
-		"serve": "wrangler dev --port 8123 --inspector-port 9232",
+		"serve": "wrangler dev --port 8124 --inspector-port 9233",
 		"start": "vite --open --mode ssr",
 		"buildAndServe": "pnpm build && pnpm serve",
 		"types:check": "tsc --noEmit",
 		"qwik": "qwik"
 	},
 	"devDependencies": {
-		"@builder.io/qwik": "catalog:qwik1",
-		"@builder.io/qwik-city": "catalog:qwik1",
+		"@qwik.dev/core": "catalog:",
+		"@qwik.dev/router": "catalog:",
 		"typescript": "catalog:",
-		"undici": "*",
-		"vite": "catalog:qwik1",
+		"vite": "catalog:",
 		"wrangler": "catalog:"
 	}
 }

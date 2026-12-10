@@ -1,5 +1,5 @@
-import { component$, useStyles$ } from '@builder.io/qwik';
-import { Link, type DocumentHead } from '@builder.io/qwik-city';
+import { component$, useStyles$ } from '@qwik.dev/core';
+import { Link, type DocumentHead } from '@qwik.dev/router';
 
 export default component$(() => {
 	useStyles$(`
@@ -28,13 +28,13 @@ export default component$(() => {
 
 	return (
 		<>
-			<Link href="/qwik-page">Go To Counter</Link>
+			<Link href="/qwik-v2-page">Go To Counter</Link>
 		</>
 	);
 });
 
 export const head: DocumentHead = {
-	title: 'Welcome to Qwik',
+	title: 'Welcome to Qwik 2',
 	meta: [
 		{
 			name: 'description',

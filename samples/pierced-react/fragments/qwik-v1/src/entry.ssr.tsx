@@ -36,7 +36,7 @@ export default function (opts: RenderToStreamOptions) {
 
 	return renderToStream(<Root />, {
 		...opts,
-		base: '/_fragment/qwik/assets/build',
+		base: '/_fragment/qwik-v1/assets/build',
 		manifest,
 		// Use container attributes to set attributes on the html tag.
 		containerAttributes: {

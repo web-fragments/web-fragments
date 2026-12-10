@@ -20,6 +20,8 @@ catalog:
   '@react-router/dev': ^8.5.3
   '@types/react': ^19.3.3
   '@types/react-dom': ^19.3.0
+  '@qwik.dev/core': 2.0.0-rc.6
+  '@qwik.dev/router': 2.0.0-rc.6
 
 # The apps in samples/ stay on these versions until they are upgraded to the ones in the default catalog.
 catalogs:

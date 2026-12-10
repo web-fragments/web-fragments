@@ -18,10 +18,10 @@ function App() {
 					<img src={reactLogo} className="logo react" alt="React logo" />
 				</a>
 				<a href="https://vitejs.dev" target="_blank">
-					<img src={qwikLogo} className="logo" alt="Qwik logo" />
+					<img src={qwikLogo} className="logo" alt="Qwik 2 logo" />
 				</a>
 			</div>
-			<h1>React + Qwik</h1>
+			<h1>React + Qwik 2</h1>
 			<div className="card">
 				<button onClick={() => setCount((count) => count + 1)}>count is {count}</button>
 			</div>
@@ -29,7 +29,7 @@ function App() {
 			<section style={{ display: 'flex', justifyContent: 'center' }}>
 				<div className="fragment-container pierced">
 					<h2>Pierced fragment</h2>
-					<web-fragment fragment-id="qwik" />
+					<web-fragment fragment-id="qwik-v2" />
 				</div>
 				<div className="fragment-container">
 					<div style={{ width: '100%' }}>
@@ -45,7 +45,7 @@ function App() {
 							Toggle host
 						</button>
 					</div>
-					{showHost && <web-fragment fragment-id="qwik2" />}
+					{showHost && <web-fragment fragment-id="qwik-v2-2" />}
 				</div>
 			</section>
 		</>

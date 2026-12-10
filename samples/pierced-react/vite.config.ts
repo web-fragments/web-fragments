@@ -7,7 +7,8 @@ import { cloudflare } from '@cloudflare/vite-plugin';
 export default defineConfig(({ command }) => {
 	if (command === 'serve') {
 		// `vite dev` and `vite preview` also start the fragments the gateway routes to
-		buildAndServeFragment('qwik');
+		buildAndServeFragment('qwik-v1');
+		buildAndServeFragment('qwik-v2');
 		buildAndServeFragment('react-router');
 	}
 
@@ -21,7 +22,7 @@ export default defineConfig(({ command }) => {
 	};
 });
 
-function buildAndServeFragment(fragment: 'react-router' | 'qwik') {
+function buildAndServeFragment(fragment: 'react-router' | 'qwik-v1' | 'qwik-v2') {
 	spawn('pnpm', ['--filter', `pierced-react___${fragment}-fragment`, 'buildAndServe'], {
 		stdio: ['ignore', 'inherit', 'inherit'],
 		env: { ...process.env, NODE_ENV: 'production' },
