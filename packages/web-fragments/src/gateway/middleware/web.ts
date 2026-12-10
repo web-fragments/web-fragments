@@ -5,6 +5,7 @@
 import { FragmentGateway, FragmentMiddlewareOptions, FragmentConfig, FragmentGatewayConfig } from '../fragment-gateway';
 import { HTMLRewriter } from 'htmlrewriter';
 import { WF_DOCUMENT_STYLES, WF_HOST_STYLES } from '../default-styles';
+import { FragmentRequestType, identifyRequestType } from '../request-type';
 
 const isNativeHtmlRewriter = HTMLRewriter.toString().endsWith('{ [native code] }');
 
@@ -54,7 +55,7 @@ export function getWebMiddleware(
 			return appShellResponse;
 		}
 
-		const requestSecFetchDest = request.headers.get('sec-fetch-dest');
+		const requestType = identifyRequestType(request);
 
 		/**
 		 * Handle IFrame request from reframed
@@ -66,7 +67,7 @@ export function getWebMiddleware(
 		 *
 		 * However, we don't want the iframe's document to actually contain the fragment's content; we're only using it as an isolated execution context. Returning a stub document here is our workaround to that problem.
 		 */
-		if (requestSecFetchDest === 'iframe') {
+		if (requestType === 'iframe') {
 			// The title below is used be reframed to detect gateway misconfiguration. See reframed.ts
 			return new Response('<!doctype html><title>Web Fragments: reframed</title>', {
 				// !!! Important: the header name must be Camel-Cased for overriding via the iframesHeaders to work !!!
@@ -84,8 +85,8 @@ export function getWebMiddleware(
 		// Forward the request to the fragment endpoint
 		const fragmentResponsePromise =
 			// but only if we are about to pierce, or are proxying the request to the fragment endpoint
-			matchedFragment.piercing || requestSecFetchDest !== 'document'
-				? fetchFragment(request, matchedFragment, additionalHeaders, mode)
+			matchedFragment.piercing || requestType !== 'navigation'
+				? fetchFragment(request, requestType, matchedFragment, additionalHeaders, mode)
 				: undefined; //Promise.reject('Unexpected fragment request');
 
 		/**
@@ -94,7 +95,7 @@ export function getWebMiddleware(
 		 *
 		 * For hard navigations we need to combine the appShell response with fragment response.
 		 */
-		if (requestSecFetchDest === 'document') {
+		if (requestType === 'navigation') {
 			// Fetch the app shell response from the origin and clone it so we can modify it
 			const originalNextResponse = await next();
 			const appShellResponse = new Response(originalNextResponse.body, originalNextResponse);
@@ -154,7 +155,8 @@ export function getWebMiddleware(
 		 *
 		 * Simply pass through the fragment response but append the vary header to prevent BFCache issues.
 		 */
-		if (requestSecFetchDest === 'empty') {
+		// Data requests are handled like soft navigations, as they were before request types were told apart.
+		if (requestType === 'soft-navigation' || requestType === 'data') {
 			let softNavResponse = fragmentResponse;
 			let rewriteHtml = true;
 
@@ -277,6 +279,7 @@ export function getWebMiddleware(
 	 */
 	async function fetchFragment(
 		originalRequest: Request,
+		requestType: FragmentRequestType,
 		fragmentConfig: FragmentConfig,
 		additionalHeaders: HeadersInit = {},
 		mode: string = 'development',
@@ -291,7 +294,7 @@ export function getWebMiddleware(
 				? [requestUrl, endpoint]
 				: [new URL(`${requestUrl.pathname}${requestUrl.search}`, endpoint), globalThis.fetch];
 
-		const fetchingToPierce = originalRequest.headers.get('sec-fetch-dest') === 'document';
+		const fetchingToPierce = requestType === 'navigation';
 
 		const fragmentReq = new Request(fragmentReqUrl, originalRequest);
 
@@ -340,7 +343,7 @@ export function getWebMiddleware(
 		}
 
 		// the gateway rewrites the html of pierced fragments and of soft navigations
-		const mayRewriteHtml = fetchingToPierce || originalRequest.headers.get('sec-fetch-dest') === 'empty';
+		const mayRewriteHtml = fetchingToPierce || requestType === 'soft-navigation' || requestType === 'data';
 		if (typeof endpoint === 'function' && mayRewriteHtml && !runtimeReEncodesResponseBodies()) {
 			// A fetcher may return a body that is still encoded, which the gateway must decode before rewriting its
 			// html (see decodeFragmentBody). Only ask for codings that it can decode.

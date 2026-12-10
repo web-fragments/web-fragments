@@ -27,7 +27,7 @@ The package depends on `writable-dom` from npm. reframed patches `ownerDocument`
 
 ## Setup and commands
 
-Requires Node >= 22 and pnpm 12. The root `package.json` pins the exact pnpm version in `packageManager`; CI installs that version, and pnpm 10 or newer switches to it automatically (pnpm 9 stops with an engine error: install pnpm 12 first). `engineStrict` is on. Dependencies that run install scripts must be listed under `allowBuilds` in `pnpm-workspace.yaml`.
+Requires Node >= 22 and pnpm 12. The root `package.json` pins the exact pnpm version in `packageManager`; CI installs that version, and pnpm 10 or newer switches to it automatically (pnpm 9 stops with an engine error: install pnpm 12 first). `engineStrict` is on. Dependencies that run install scripts must be listed under `allowBuilds` in `pnpm-workspace.yaml`. `tsc` is TypeScript 7 (default `catalog`); tools that need the TypeScript JavaScript API, such as typescript-eslint and `astro check`, get TypeScript 6 through the `ts6` catalog.
 
 ```sh
 pnpm install
