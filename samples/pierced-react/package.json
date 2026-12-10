@@ -3,9 +3,10 @@
 	"private": true,
 	"type": "module",
 	"scripts": {
-		"dev": "NODE_ENV='development' vite build -w",
+		"dev": "vite",
 		"build": "tsc -b && vite build",
 		"preview": "vite preview",
+		"deploy": "cf deploy",
 		"types:check": "tsc -b"
 	},
 	"dependencies": {
@@ -15,11 +16,12 @@
 		"web-fragments": "workspace:*"
 	},
 	"devDependencies": {
+		"@cloudflare/vite-plugin": "catalog:",
 		"@types/react": "catalog:",
 		"@types/react-dom": "catalog:",
 		"@vitejs/plugin-react": "^6.3.1",
+		"cf": "catalog:",
 		"typescript": "catalog:",
-		"vite": "catalog:",
-		"wrangler": "catalog:"
+		"vite": "catalog:"
 	}
 }

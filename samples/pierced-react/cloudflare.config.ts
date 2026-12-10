@@ -1,0 +1,20 @@
+import { bindings, defineConfig } from 'cf/config';
+
+// Configures the gateway Worker for `vite dev`, `vite preview` and `cf deploy`.
+export default defineConfig({
+	worker: {
+		name: 'pierced-react',
+		compatibilityDate: '2026-12-01',
+		entrypoint: './worker/index.ts',
+		assets: {
+			// serve index.html for the React app's client-side routes
+			notFoundHandling: 'single-page-application',
+			// The gateway must see every request, including navigations to the app's own routes,
+			// so it can pierce fragments into the HTML it serves.
+			runWorkerFirst: true,
+		},
+		env: {
+			ASSETS: bindings.assets(),
+		},
+	},
+});
