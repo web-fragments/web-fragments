@@ -60,6 +60,12 @@ A typical fragment has two kinds of url patterns which you need to configure in 
 - The routable url pattern — navigating to a url matching this pattern with the browser should invoke a fragment
 - The asset url pattern — a pattern which uniquely identifies static assets of a fragment belonging to a particular fragment. We recommend using `/_fragment/<fragment-id>/` prefix to ensure uniqueness.
 
+### How requests are matched to fragments
+
+The gateway serves a request from the first registered fragment whose `routePatterns` match the request's path and search params. A request that matches no fragment is served by the app shell.
+
+When the patterns of several fragments match, a request can pick one of them by naming it in the `X-Web-Fragment-Id` header. `<web-fragment>` sends its `fragment-id` in this header with the soft navigation requests it makes. If the header names none of the matching fragments, the gateway serves the request from the first one registered and logs a warning, since the request may be served by the wrong fragment. To fix it, make the route patterns of these fragments not overlap.
+
 ---
 
 #### Authors

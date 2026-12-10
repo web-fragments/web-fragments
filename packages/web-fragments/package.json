@@ -64,7 +64,7 @@
 	"devDependencies": {
 		"@types/node": "^22.20.7",
 		"@webref/idl": "3.88.1",
-		"path-to-regexp": "^6.2.2",
+		"path-to-regexp": "^6.3.0",
 		"writable-dom": "^1.0.7",
 		"typescript": "catalog:",
 		"vite": "catalog:",
