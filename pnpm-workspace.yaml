@@ -23,11 +23,7 @@ catalog:
   '@qwik.dev/core': 2.0.0-rc.6
   '@qwik.dev/router': 2.0.0-rc.6
 
-# The apps in samples/ stay on these versions until they are upgraded to the ones in the default catalog.
 catalogs:
-  samples:
-    typescript: 5.5.4
-    vite: 6.0.7
   # Qwik 1 supports Vite 5 to 7. The Qwik 2 sample uses the default catalog.
   qwik1:
     '@builder.io/qwik': 1.20.5
