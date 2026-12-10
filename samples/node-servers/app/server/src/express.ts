@@ -1,6 +1,7 @@
 import express from 'express';
 import path from 'path';
 import fs from 'fs';
+import type { ServerResponse } from 'http';
 import { FragmentGateway } from 'web-fragments/gateway';
 import { getNodeMiddleware } from 'web-fragments/gateway/node';
 
@@ -8,6 +9,14 @@ const app = express();
 const PORT = process.env.PORT || 3005;
 
 const distPath = path.resolve('dist');
+
+// The pages show which server is running in their header
+const SERVER_LABEL = 'Node.js (Express) Middleware';
+
+function sendPage(res: ServerResponse, file: string) {
+	res.writeHead(200, { 'Content-Type': 'text/html' });
+	res.end(fs.readFileSync(path.join(distPath, file), 'utf-8').replace(/__SERVER_LABEL__/g, SERVER_LABEL));
+}
 
 
 // Initialize the FragmentGateway
@@ -64,13 +73,12 @@ gateway.registerFragment({
 
 app.use(getNodeMiddleware(gateway, { mode: 'development' }));
 
-app.use(express.static(distPath));
+app.use(express.static(distPath, { index: false }));
 console.log('Serving static files from:', distPath);
 
 app.use((req, res, next) => {
   if (req.url === '/' || req.url === '/index.html') {
-	res.writeHead(200, { 'Content-Type': 'text/html' });
-	res.end(fs.readFileSync(path.join(distPath, 'index.html')));
+	sendPage(res, 'index.html');
   } else {
 	next();
   }
@@ -79,11 +87,9 @@ app.use((req, res, next) => {
 // Serve other pages manually
 app.use((req, res, next) => {
   if (req.url.startsWith('/rr-page')) {
-	  res.writeHead(200, { 'Content-Type': 'text/html' });
-	  res.end(fs.readFileSync(path.join(distPath, 'rr-page.html')));
+	  sendPage(res, 'rr-page.html');
   } else if (req.url.startsWith('/qwik-v1-page')) {
-	  res.writeHead(200, { 'Content-Type': 'text/html' });
-	  res.end(fs.readFileSync(path.join(distPath, 'qwik-v1-page.html')));
+	  sendPage(res, 'qwik-v1-page.html');
   } else {
   	next();
   }
