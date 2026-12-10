@@ -63,6 +63,7 @@ CI: `pull-request.yml` runs build, prettier and types on every PR (check `checks
 ## Code conventions
 
 - TypeScript, ES modules. Tabs, single quotes, semicolons, trailing commas, 120 columns (`.editorconfig`, `.prettierrc`).
+- TypeScript `lib` is pinned to ES2024 in every tsconfig, and `target` is no newer: ES2024 is the newest ECMAScript edition that the oldest Node.js we support (22) and widely available browsers fully implement. Don't use `ESNext`, which lets code type-check against APIs those runtimes don't have. When the Node.js floor goes up, bump the pin in every tsconfig in the repo in the same change (`git grep -n -e '"lib"' -e '"target"' -- '*tsconfig*.json'`).
 - Every feature or bug fix needs a test: a unit spec, a gateway test, or a playground scenario.
 - Public API changes need docs (TSDoc in source, and the docs site where relevant). Introduce a new feature or option with a short, concrete code example of it in use.
 - Follow the precedent of native web and DOM APIs when designing public API. `<web-fragment>` should behave like the closest built-in element, usually `<iframe>`: reuse native names and semantics (for example `load` and `error` events that don't bubble, like on `<iframe>` and `<img>`), and only invent new names or behavior where the platform has no equivalent. A developer who knows the platform should be able to guess how Web Fragments behaves.

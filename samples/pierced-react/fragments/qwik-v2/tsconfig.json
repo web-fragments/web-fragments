@@ -3,7 +3,7 @@
 		"allowJs": true,
 		"target": "ES2017",
 		"module": "ES2022",
-		"lib": ["ESNext", "DOM", "WebWorker", "DOM.Iterable"],
+		"lib": ["ES2024", "DOM", "WebWorker", "DOM.Iterable"],
 		"jsx": "react-jsx",
 		"jsxImportSource": "@qwik.dev/core",
 		"strict": true,
