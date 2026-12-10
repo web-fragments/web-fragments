@@ -456,11 +456,9 @@ export function initializeIFrameContext(
 		| 'createEvent'
 		| 'createExpression'
 		| 'createNSResolver'
-		| 'createNodeIterator'
 		| 'createProcessingInstruction'
 		| 'createRange'
 		| 'createTextNode'
-		| 'createTreeWalker'
 	>)[] = [
 		'createAttributeNS',
 		'createCDATASection',
@@ -469,11 +467,9 @@ export function initializeIFrameContext(
 		'createEvent',
 		'createExpression',
 		'createNSResolver',
-		'createNodeIterator',
 		'createProcessingInstruction',
 		'createRange',
 		'createTextNode',
-		'createTreeWalker',
 	];
 	for (const createProperty of domCreateProperties) {
 		Object.defineProperty(iframeDocument, createProperty, {
@@ -483,6 +479,37 @@ export function initializeIFrameContext(
 			},
 		});
 	}
+
+	/**
+	 * A TreeWalker or NodeIterator rooted at the fragment's `document` must traverse the fragment's DOM, not the hidden
+	 * iframe's document. Frameworks such as Qwik 2 walk `document` to find their DOM on startup.
+	 *
+	 * Root these traversals at wf-document, which stands in for the Document node in the fragment's DOM, so that its
+	 * first child is `document.documentElement` (wf-html), just like for a real document.
+	 */
+	Object.defineProperties(iframeDocument, {
+		createTreeWalker: {
+			value: function createTreeWalker(...[root, ...rest]: Parameters<Document['createTreeWalker']>) {
+				// A TreeWalker never returns its root, so wf-document stays invisible like the Document node would.
+				return mainDocument.createTreeWalker(root === iframeDocument ? wfDocumentElement : root, ...rest);
+			},
+		},
+		createNodeIterator: {
+			value: function createNodeIterator(...[root, whatToShow, filter]: Parameters<Document['createNodeIterator']>) {
+				if (root !== iframeDocument) {
+					return mainDocument.createNodeIterator(root, whatToShow, filter);
+				}
+
+				// A NodeIterator returns its root first if it's accepted. A document root is never an element, so skip
+				// wf-document to keep it out of the results.
+				return mainDocument.createNodeIterator(wfDocumentElement, whatToShow, (node: Node) => {
+					if (node === wfDocumentElement) return NodeFilter.FILTER_SKIP;
+					if (!filter) return NodeFilter.FILTER_ACCEPT;
+					return typeof filter === 'function' ? filter(node) : filter.acceptNode(node);
+				});
+			},
+		},
+	});
 
 	Object.defineProperties(iframeDocument, {
 		createElement: {
