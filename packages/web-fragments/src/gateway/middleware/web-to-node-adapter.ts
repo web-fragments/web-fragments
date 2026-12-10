@@ -293,7 +293,14 @@ function nodeToWebResponse(
 		return new Response(body, head);
 	});
 
-	const sendResponse = async (response: Response) => {
+	const sendResponse = (response: Response) => {
+		// The client may have disconnected while the response was being prepared. There's nobody to send it to then, and
+		// pipeline() throws for a destination that is already closed (Node.js 24+), so release the body instead.
+		if (nodeResponse.destroyed || nodeResponse.closed) {
+			response.body?.cancel().catch(() => {});
+			return;
+		}
+
 		response.headers.forEach((value, name) => {
 			nodeResponse.appendHeader(name, value);
 		});
