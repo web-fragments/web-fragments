@@ -45,4 +45,12 @@ test('DOM querying in fragments', async ({ page }) => {
 		await expect(fragment.locator('#class-selector-checkbox')).toBeChecked();
 		await expect(fragment.locator('#id-selector-checkbox')).toBeChecked();
 	});
+
+	await step('ensure TreeWalkers and NodeIterators rooted at document traverse the fragment DOM', async () => {
+		await expect(fragment.locator('#tree-walker-first-child-checkbox')).toBeChecked();
+		await expect(fragment.locator('#tree-walker-elements-checkbox')).toBeChecked();
+		await expect(fragment.locator('#node-iterator-first-node-checkbox')).toBeChecked();
+		await expect(fragment.locator('#node-iterator-elements-checkbox')).toBeChecked();
+		await expect(fragment.locator('#node-iterator-filter-checkbox')).toBeChecked();
+	});
 });

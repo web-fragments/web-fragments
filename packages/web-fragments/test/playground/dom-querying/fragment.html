@@ -131,6 +131,28 @@
 				<p>ID selector: document.querySelector('#body') returns body section (*not document.body)</p>
 				<input id="id-selector-checkbox" type="checkbox" />
 			</div>
+
+			<h3>DOM traversal</h3>
+			<div class="assertion-container">
+				<p>document.createTreeWalker(document).firstChild() returns document.documentElement</p>
+				<input id="tree-walker-first-child-checkbox" type="checkbox" />
+			</div>
+			<div class="assertion-container">
+				<p>document.createTreeWalker(document) visits every element of the fragment and nothing else</p>
+				<input id="tree-walker-elements-checkbox" type="checkbox" />
+			</div>
+			<div class="assertion-container">
+				<p>document.createNodeIterator(document).nextNode() returns document.documentElement</p>
+				<input id="node-iterator-first-node-checkbox" type="checkbox" />
+			</div>
+			<div class="assertion-container">
+				<p>document.createNodeIterator(document) visits every element of the fragment and nothing else</p>
+				<input id="node-iterator-elements-checkbox" type="checkbox" />
+			</div>
+			<div class="assertion-container">
+				<p>document.createNodeIterator(document, NodeFilter.SHOW_ELEMENT, filter) applies the filter</p>
+				<input id="node-iterator-filter-checkbox" type="checkbox" />
+			</div>
 		</section>
 
 		<script type="module">
@@ -207,6 +229,40 @@
 
 			if (document.querySelector('#body') === bodySection) {
 				document.getElementById('id-selector-checkbox').checked = true;
+			}
+
+			// createTreeWalker() and createNodeIterator() rooted at document
+			const allElements = [document.documentElement, ...document.documentElement.querySelectorAll('*')];
+			const sameElements = (visited) =>
+				visited.length === allElements.length && visited.every((element, i) => element === allElements[i]);
+
+			if (document.createTreeWalker(document, NodeFilter.SHOW_ELEMENT).firstChild() === document.documentElement) {
+				document.getElementById('tree-walker-first-child-checkbox').checked = true;
+			}
+
+			const treeWalker = document.createTreeWalker(document, NodeFilter.SHOW_ELEMENT);
+			const walkedElements = [];
+			while (treeWalker.nextNode()) walkedElements.push(treeWalker.currentNode);
+			if (sameElements(walkedElements)) {
+				document.getElementById('tree-walker-elements-checkbox').checked = true;
+			}
+
+			if (document.createNodeIterator(document, NodeFilter.SHOW_ELEMENT).nextNode() === document.documentElement) {
+				document.getElementById('node-iterator-first-node-checkbox').checked = true;
+			}
+
+			const nodeIterator = document.createNodeIterator(document, NodeFilter.SHOW_ELEMENT);
+			const iteratedElements = [];
+			for (let node = nodeIterator.nextNode(); node; node = nodeIterator.nextNode()) iteratedElements.push(node);
+			if (sameElements(iteratedElements)) {
+				document.getElementById('node-iterator-elements-checkbox').checked = true;
+			}
+
+			const headingIterator = document.createNodeIterator(document, NodeFilter.SHOW_ELEMENT, (node) =>
+				node.nodeName === 'H2' ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP,
+			);
+			if (headingIterator.nextNode() === h2 && headingIterator.nextNode() === null) {
+				document.getElementById('node-iterator-filter-checkbox').checked = true;
 			}
 		</script>
 	</body>
