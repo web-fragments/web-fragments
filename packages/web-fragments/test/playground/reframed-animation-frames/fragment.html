@@ -1,0 +1,25 @@
+<!doctype html>
+<html>
+	<head>
+		<meta charset="UTF-8" />
+		<title>reframed-animation-frames fragment</title>
+	</head>
+	<body>
+		<h2>reframed-animation-frames fragment</h2>
+		<p>requestAnimationFrame callback ran: <output id="raf-ran">no</output></p>
+		<p>cancelled requestAnimationFrame callback ran: <output id="cancelled-raf-ran">no</output></p>
+
+		<script>
+			// The fragment's scripts run in a hidden iframe. Some browsers (Firefox) don't run animation frame callbacks
+			// in hidden iframes, so reframed has to schedule them on the main window.
+			requestAnimationFrame((timestamp) => {
+				document.getElementById('raf-ran').textContent = typeof timestamp === 'number' ? 'yes' : 'no timestamp';
+			});
+
+			const cancelled = requestAnimationFrame(() => {
+				document.getElementById('cancelled-raf-ran').textContent = 'yes';
+			});
+			cancelAnimationFrame(cancelled);
+		</script>
+	</body>
+</html>

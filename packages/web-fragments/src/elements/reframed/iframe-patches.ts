@@ -81,6 +81,12 @@ export function initializeIFrameContext(
 	iframeWindow.CSSStyleSheet = mainWindow.CSSStyleSheet;
 
 	iframeWindow.matchMedia = mainWindow.matchMedia.bind(mainWindow); // needs to be bound to mainWindow otherwise operates on the iframe window
+
+	// Firefox doesn't run animation frame callbacks in hidden iframes, so schedule them on the main window,
+	// which also aligns them with the frames the fragment's DOM is rendered in
+	iframeWindow.requestAnimationFrame = mainWindow.requestAnimationFrame.bind(mainWindow);
+	iframeWindow.cancelAnimationFrame = mainWindow.cancelAnimationFrame.bind(mainWindow);
+
 	// the navigator API is defined as enumerable and configurable property with a getter and an undefined setter
 	Object.defineProperty(iframeWindow, 'navigator', {
 		set: undefined,
