@@ -54,6 +54,47 @@ describe('default styles', () => {
 	});
 });
 
+describe('stubAllIframes middleware option (deprecated)', () => {
+	afterEach(() => {
+		vi.restoreAllMocks();
+	});
+
+	function middleware(options: { stubAllIframes?: boolean }) {
+		const gateway = new FragmentGateway();
+		gateway.registerFragment({ fragmentId: 'foo', routePatterns: ['/foo/:_*'], endpoint: 'http://foo.test:1234' });
+		const webMiddleware = getWebMiddleware(gateway, options);
+		return (request: Request) =>
+			webMiddleware(request, () => Promise.reject(new Error('unexpected app shell request')));
+	}
+
+	it('should serve the stub to an iframe request without the marker, and warn once that the option is deprecated', async () => {
+		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+		const request = middleware({ stubAllIframes: true });
+
+		expect(warn).toHaveBeenCalledTimes(1);
+		expect(warn.mock.calls[0][0]).toContain('`stubAllIframes` middleware option is deprecated');
+
+		const response = await request(
+			new Request('http://localhost/foo/page', { headers: { 'sec-fetch-dest': 'iframe' } }),
+		);
+		expect(await response.text()).toBe(`<!doctype html><title>Web Fragments: reframed</title>`);
+		expect(response.headers.get('x-web-fragment-id')).toBe('foo');
+
+		const markedResponse = await request(
+			new Request('http://localhost/foo/page?__wf=reframed', { headers: { 'sec-fetch-dest': 'iframe' } }),
+		);
+		expect(await markedResponse.text()).toBe(`<!doctype html><title>Web Fragments: reframed</title>`);
+		expect(warn).toHaveBeenCalledTimes(1);
+	});
+
+	it('should not warn when the option is off', () => {
+		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+		middleware({ stubAllIframes: false });
+		middleware({});
+		expect(warn).not.toHaveBeenCalled();
+	});
+});
+
 // comment out some environments if you want to focus on testing just one or a few
 const environments = [];
 environments.push('web');
@@ -658,11 +699,11 @@ for (const environment of environments) {
 		});
 
 		describe(`fragment iframe requests`, () => {
-			it(`should serve a blank html document if a request is made by the iframe[src] element`, async () => {
+			it(`should serve a blank html document to reframed's own iframe`, async () => {
 				mockFragmentFooResponse('/foo', new Response('<p>foo fragment</p>'));
 
 				const response = await testRequest(
-					new Request('http://localhost/foo', { headers: { 'sec-fetch-dest': 'iframe' } }),
+					new Request('http://localhost/foo?__wf=reframed', { headers: { 'sec-fetch-dest': 'iframe' } }),
 				);
 
 				expect(response.status).toBe(200);
@@ -681,7 +722,7 @@ for (const environment of environments) {
 				mockFragmentBarResponse('/bar', new Response('<p>bar fragment</p>'));
 
 				const response2 = await testRequest(
-					new Request('http://localhost/bar', { headers: { 'sec-fetch-dest': 'iframe' } }),
+					new Request('http://localhost/bar?__wf=reframed', { headers: { 'sec-fetch-dest': 'iframe' } }),
 				);
 
 				expect(response2.status).toBe(200);
@@ -694,11 +735,52 @@ for (const environment of environments) {
 				});
 			});
 
+			it(`should serve the stub to reframed's iframe when the route pattern includes a query`, async () => {
+				const response = await testRequest(
+					new Request('http://localhost/search-page?fragment=search&__wf=reframed', {
+						headers: { 'sec-fetch-dest': 'iframe' },
+					}),
+				);
+
+				expect(response.status).toBe(200);
+				expect(await response.text()).toBe(`<!doctype html><title>Web Fragments: reframed</title>`);
+				expect(response.headers.get('x-web-fragment-id')).toBe('fragmentSearch');
+			});
+
+			it(`should proxy an iframe of the fragment to the fragment endpoint`, async () => {
+				mockFragmentFooResponse(
+					'/foo/embedded-page?a=1',
+					new Response('<!doctype html><title>embedded page</title><p>embedded foo page</p>', {
+						headers: { 'content-type': 'text/html' },
+					}),
+				);
+
+				const response = await testRequest(
+					new Request('http://localhost/foo/embedded-page?a=1', { headers: { 'sec-fetch-dest': 'iframe' } }),
+				);
+
+				expect(response.status).toBe(200);
+				expect(await response.text()).toBe('<!doctype html><title>embedded page</title><p>embedded foo page</p>');
+				expect(response.headers.get('content-type')).toBe('text/html');
+				expect(response.headers.get('vary')).toBe('sec-fetch-dest');
+				expect(response.headers.get('x-web-fragment-id')).toBe('fragmentFoo');
+			});
+
+			it(`should not serve the stub to a request that only carries the marker without being an iframe request`, async () => {
+				mockFragmentFooResponse('/foo?__wf=reframed', new Response('foo data'));
+
+				const response = await testRequest(
+					new Request('http://localhost/foo?__wf=reframed', { headers: { 'sec-fetch-dest': 'empty' } }),
+				);
+
+				expect(await response.text()).toBe('foo data');
+			});
+
 			it('should support adding additional response headers to the iframe response', async () => {
 				mockFragmentFooResponse('/baz', new Response('<p>baz fragment</p>'));
 
 				const response = await testRequest(
-					new Request('http://localhost/baz', { headers: { 'sec-fetch-dest': 'iframe' } }),
+					new Request('http://localhost/baz?__wf=reframed', { headers: { 'sec-fetch-dest': 'iframe' } }),
 				);
 
 				expect(response.status).toBe(200);

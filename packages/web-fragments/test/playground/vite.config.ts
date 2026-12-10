@@ -59,7 +59,9 @@ async function configurePlaygroundRedirectsMiddleware(server: ViteDevServer | Pr
 		res: http.ServerResponse,
 		next: () => void,
 	) {
-		if (req.url === '/baz/' || req.url === '/baz') {
+		// ignore the query, such as the marker of reframed's iframe when a bound fragment hard navigates to /baz
+		const pathname = req.url?.split('?')[0];
+		if (pathname === '/baz/' || pathname === '/baz') {
 			req.url = '/baz/index.html';
 		}
 		next();

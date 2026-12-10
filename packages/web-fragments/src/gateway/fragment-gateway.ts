@@ -277,4 +277,16 @@ export interface FragmentGatewayConfig {
 export interface FragmentMiddlewareOptions {
 	additionalHeaders?: HeadersInit;
 	mode?: 'production' | 'development';
+	/**
+	 * Serve the reframed stub document to every iframe request that matches a fragment, as older gateways did,
+	 * instead of only to the hidden iframe of `<web-fragment>`, which marks its request with `?__wf=reframed`.
+	 *
+	 * An older `<web-fragment>` doesn't mark its iframe request, so it fails to load behind a newer gateway. Turn this
+	 * on while host pages with an older `<web-fragment>` may still be running, for example while a deployment rolls out
+	 * or while old pages stay cached. While it's on, an iframe that a fragment embeds to show one of its own pages stays
+	 * blank, as it did before.
+	 *
+	 * @deprecated A temporary compatibility option for version skew, which will be removed in 1.0.
+	 */
+	stubAllIframes?: boolean;
 }

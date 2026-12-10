@@ -2,7 +2,8 @@
  * The kinds of requests the fragment gateway tells apart.
  *
  * - `navigation`: a hard navigation or reload of the page (`Sec-Fetch-Dest: document`)
- * - `iframe`: a request made by an `<iframe>` (`Sec-Fetch-Dest: iframe`), such as reframed's own iframe
+ * - `iframe`: a request made by an `<iframe>` (`Sec-Fetch-Dest: iframe`), such as reframed's own iframe or an iframe
+ *   of a fragment (see {@link isReframedIframeRequest} to tell them apart)
  * - `soft-navigation`: reframed fetching a fragment's html for a client-side navigation
  *   (`Sec-Fetch-Dest: empty` and `X-Fragment-Mode: embedded`)
  * - `data`: any other `fetch()` or `XMLHttpRequest` call (`Sec-Fetch-Dest: empty`)
@@ -51,4 +52,46 @@ function destinationToSecFetchDest(destination: RequestDestination | undefined):
 function isServiceWorker(): boolean {
 	const ServiceWorkerScope = (globalThis as { ServiceWorkerGlobalScope?: new () => unknown }).ServiceWorkerGlobalScope;
 	return ServiceWorkerScope !== undefined && globalThis instanceof ServiceWorkerScope;
+}
+
+/**
+ * The query parameter (`__wf=reframed`) that reframed adds to the url of its own hidden iframe.
+ *
+ * An iframe can't send custom request headers, so reframed marks the url instead. Only these requests get the reframed
+ * stub document; any other iframe request is an iframe of the fragment and gets the fragment's page.
+ *
+ * Keep in sync with src/elements/reframed/utils/reframed-iframe-url.ts.
+ */
+export const REFRAMED_IFRAME_PARAM = '__wf';
+export const REFRAMED_IFRAME_PARAM_VALUE = 'reframed';
+
+const REFRAMED_IFRAME_MARKER = `${REFRAMED_IFRAME_PARAM}=${REFRAMED_IFRAME_PARAM_VALUE}`;
+
+/**
+ * Tells whether an iframe request comes from reframed's own hidden iframe, rather than from an iframe of the fragment.
+ *
+ * @param requestType the type of the request, see {@link identifyRequestType}
+ * @param search the query of the request url, such as `?a=1&__wf=reframed`
+ */
+export function isReframedIframeRequest(requestType: FragmentRequestType, search: string): boolean {
+	return requestType === 'iframe' && splitSearch(search).includes(REFRAMED_IFRAME_MARKER);
+}
+
+/**
+ * Removes the reframed iframe marker from the query of a request url, leaving the rest of the query as it was.
+ * Routes are matched against the query without the marker.
+ *
+ * @param search the query of the request url, such as `?a=1&__wf=reframed`
+ * @returns the query without the marker, such as `?a=1`, or an empty string if nothing is left
+ */
+export function removeReframedIframeMarker(search: string): string {
+	const params = splitSearch(search).filter((param) => param !== REFRAMED_IFRAME_MARKER);
+	return params.length ? `?${params.join('&')}` : '';
+}
+
+function splitSearch(search: string): string[] {
+	return search
+		.replace(/^\?/, '')
+		.split('&')
+		.filter((param) => param !== '');
 }
