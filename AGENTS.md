@@ -72,6 +72,7 @@ CI: `pull-request.yml` runs build, prettier and types on every PR (check `checks
 - Release is automated: changesets opens a "Version Packages" PR on `main`; merging it publishes to npm.
 - Keep history clean. Before a PR merges, squash away intermediate attempts, fixups and reverts so the PR lands as the final change only. The merge queue keeps commits as they are, so the `checks` job fails while a PR has `fixup!`, `squash!` or `amend!` commits. The final commit message and PR description describe the final state, plus a brief note of approaches that were tried and failed, and why.
 - Fill in the PR template (`.github/PULL_REQUEST_TEMPLATE.md`).
+- Don't merge a PR with unresolved review comments. Answer every review comment with a brief reply that says how it was incorporated, or why it was dismissed, and then resolve its thread.
 
 ## Guardrails for agents
 
