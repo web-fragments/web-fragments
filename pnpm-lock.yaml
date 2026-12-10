@@ -590,8 +590,8 @@ importers:
         specifier: ^22.20.7
         version: 22.20.7
       path-to-regexp:
-        specifier: ^6.2.2
-        version: 6.2.2
+        specifier: ^6.3.0
+        version: 6.3.0
       typescript:
         specifier: 'catalog:'
         version: 7.0.2
