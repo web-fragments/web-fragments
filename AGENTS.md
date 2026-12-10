@@ -20,7 +20,7 @@ pnpm workspace monorepo.
   - `test/gateway/` — gateway integration tests (vitest)
   - unit tests live next to the source as `*.spec.ts`
 - `docs/` — the web-fragments.dev site (Astro), deployed to Cloudflare Workers
-- `samples/` — sample apps: `pierced-react` (Cloudflare), `node-servers` (Express/Connect)
+- `samples/` — sample apps: `pierced-react` (Cloudflare), `node-servers` (Express/Connect); `samples/tests/` tests them end to end with Playwright
 - `.changeset/` — pending release notes (changesets)
 
 The package depends on `writable-dom` from npm. reframed patches `ownerDocument`, so `reframed.ts` creates the writable-dom stream with the main `document` as owner.
@@ -48,10 +48,13 @@ pnpm test:playground       # Playwright, all browsers, PIERCING=true then PIERCI
 
 To iterate on one playground scenario: `cd test/playground && PIERCING=true pnpm exec playwright test <scenario> --project=chromium`.
 
+The samples' tests build every sample and run each host app with the fragments: `pnpm -C samples/tests test`, or `pnpm -C samples/tests exec playwright test --project='express:chromium'` for one host and browser once the samples are built.
+
 ## What to run for a change
 
 - `src/elements/**` (including reframed): `test:unit` and the relevant playground scenarios in both piercing modes; the full `test:playground` before opening a PR
 - `src/gateway/**`: `test:unit` and `test:gateway`; playground too if piercing or the iframe stub changes
+- `samples/**`: `pnpm -C samples/tests test`
 - `docs/**`: `pnpm -C docs build`; the PR gets a docs preview link (see `docs/README.md`)
 - Always: `pnpm types:check`, `pnpm prettier:check`, `pnpm cspell:check`
 
