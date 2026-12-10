@@ -129,6 +129,8 @@ git commit --all --fixup HEAD
 git push
 ```
 
+4. Reply to every review comment with a brief note on how you addressed it, or why you didn't, and resolve the conversation once it's settled. We don't merge a pull request while any review comment is unresolved.
+
 That's it! Thank you for your contribution!
 
 ##### Updating the commit message
