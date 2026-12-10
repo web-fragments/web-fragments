@@ -113,7 +113,7 @@ const middleware = getWebMiddleware(myGateway);
 // - Hono: https://hono.dev/docs/guides/middleware
 ```
 
-See also: [Cloudflare Pages example](https://github.com/web-fragments/web-fragments/blob/main/samples/pierced-react/functions/_middleware.ts)
+See also: [Cloudflare Workers example](https://github.com/web-fragments/web-fragments/blob/main/samples/pierced-react/worker/index.ts)
 
 For Node.js-based middleware systems like `express` or `connect` obtain a Node-compatible middleware function and integrate it into
 

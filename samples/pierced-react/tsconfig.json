@@ -5,7 +5,7 @@
 			"path": "./tsconfig.app.json"
 		},
 		{
-			"path": "./tsconfig.pages-functions.json"
+			"path": "./tsconfig.worker.json"
 		},
 		{
 			"path": "./tsconfig.node.json"
