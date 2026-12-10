@@ -759,6 +759,78 @@ for (const environment of environments) {
 					expect(response.status).toBe(503);
 					expect(await response.text()).toBe('override unavailable');
 				});
+
+				for (const [description, appShellResponse] of [
+					[
+						'an error',
+						() => new Response('<p>app shell error</p>', { status: 500, headers: { 'content-type': 'text/html' } }),
+					],
+					['a redirect', () => new Response(null, { status: 303, headers: { location: '/somewhere' } })],
+					['not html', () => new Response('{}', { headers: { 'content-type': 'application/json' } })],
+				] as const) {
+					it(`should not leave a failed fragment fetch unhandled when the app shell response is ${description}`, async () => {
+						const unhandledRejections: unknown[] = [];
+						const onUnhandledRejection = (reason: unknown) => unhandledRejections.push(reason);
+						process.on('unhandledRejection', onUnhandledRejection);
+
+						try {
+							mockShellAppResponse(appShellResponse());
+							fetchMock.doMockIf('http://foo.test:1234/foo', () => {
+								throw new Error('fragment server unavailable');
+							});
+
+							const response = await testRequest(
+								new Request('http://localhost/foo', {
+									headers: { 'sec-fetch-dest': 'document' },
+									redirect: 'manual',
+								}),
+							);
+							const expected = appShellResponse();
+
+							expect(response.status).toBe(expected.status);
+							expect(await response.text()).toBe(await expected.text());
+
+							// give a rejection that nobody handles the time to be reported
+							await new Promise((resolve) => setTimeout(resolve, 50));
+							expect(unhandledRejections).toEqual([]);
+						} finally {
+							process.off('unhandledRejection', onUnhandledRejection);
+						}
+					});
+				}
+
+				if (environment === 'web') {
+					it('should not leave a failed fragment fetch unhandled when the app shell fails', async () => {
+						const unhandledRejections: unknown[] = [];
+						const onUnhandledRejection = (reason: unknown) => unhandledRejections.push(reason);
+						process.on('unhandledRejection', onUnhandledRejection);
+
+						try {
+							fetchMock.doMockIf('http://foo.test:1234/foo', () => {
+								throw new Error('fragment server unavailable');
+							});
+							const gateway = new FragmentGateway();
+							gateway.registerFragment({
+								fragmentId: 'fragmentFoo',
+								routePatterns: ['/foo/:_*'],
+								endpoint: 'http://foo.test:1234',
+							});
+							const webMiddleware = getWebMiddleware(gateway);
+
+							await expect(
+								webMiddleware(new Request('http://localhost/foo', { headers: { 'sec-fetch-dest': 'document' } }), () =>
+									Promise.reject(new Error('app shell unavailable')),
+								),
+							).rejects.toThrow('app shell unavailable');
+
+							// give a rejection that nobody handles the time to be reported
+							await new Promise((resolve) => setTimeout(resolve, 50));
+							expect(unhandledRejections).toEqual([]);
+						} finally {
+							process.off('unhandledRejection', onUnhandledRejection);
+						}
+					});
+				}
 			});
 
 			describe(`web fragment styles`, () => {
