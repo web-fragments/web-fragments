@@ -97,19 +97,19 @@ function monkeyPatchDOMInsertionMethods() {
 	Node.prototype.appendChild = function appendChild<T extends Node>(this: Node, childNode: T): T {
 		const doInsertTheNode = () => unpatchedNodeProto.appendChild.apply(this, arguments as any) as T;
 		const iframeDocument = getIframeDocumentIfWithinReframedDom(this);
-		return reframedDomInsertion(childNode, doInsertTheNode, iframeDocument);
+		return reframedDomInsertion(childNode, doInsertTheNode, iframeDocument, this);
 	};
 
 	Node.prototype.insertBefore = function insertBefore<T extends Node>(this: Node, childNode: T): T {
 		const doInsertTheNode = () => unpatchedNodeProto.insertBefore.apply(this, arguments as any) as T;
 		const iframeDocument = getIframeDocumentIfWithinReframedDom(this);
-		return reframedDomInsertion(childNode, doInsertTheNode, iframeDocument);
+		return reframedDomInsertion(childNode, doInsertTheNode, iframeDocument, this);
 	};
 
 	Node.prototype.replaceChild = function replaceChild<T extends Node>(this: Node, childNode: Node, oldChildNode: T): T {
 		const doInsertTheNode = () => unpatchedNodeProto.replaceChild.apply(this, arguments as any) as T;
 		const iframeDocument = getIframeDocumentIfWithinReframedDom(this);
-		reframedDomInsertion(childNode, doInsertTheNode, iframeDocument);
+		reframedDomInsertion(childNode, doInsertTheNode, iframeDocument, this);
 		return oldChildNode;
 	};
 
@@ -143,7 +143,13 @@ function monkeyPatchDOMInsertionMethods() {
 					);
 					node = document.createTextNode('');
 				}
-				reframedDomInsertion(node, doInsertTheNodes, iframeDocument);
+				// replaceWith() inserts into the parent of this element, the other methods into this element
+				reframedDomInsertion(
+					node,
+					doInsertTheNodes,
+					iframeDocument,
+					elementInsertionMethod === 'replaceWith' ? (this.parentNode ?? undefined) : this,
+				);
 			});
 		};
 	});

@@ -77,6 +77,13 @@ describe('script loading in fragments', () => {
 		await expect(fragment.locator('#external-child-script-sync-currentScript')).toBeChecked();
 	});
 
+	test('ensure that inline scripts that get their text after insertion executed correctly', async () => {
+		await expect(fragment.locator('#empty-script-append-running')).toBeChecked();
+		await expect(fragment.locator('#empty-script-append-reframed')).toBeChecked();
+		await expect(fragment.locator('#empty-script-streamed-running')).toBeChecked();
+		await expect(fragment.locator('#empty-script-streamed-reframed')).toBeChecked();
+	});
+
 	test(`ensure all script loaded in fragment's JS context and not in the main context`, async ({ page }) => {
 		const frame = page.frame({ name: 'wf:script-loading' });
 		expect(frame).not.toBe(null);
