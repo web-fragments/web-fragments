@@ -9,7 +9,7 @@ catalog:
   typescript: 7.0.2
   vite: 8.4.1
   vitest: ^5.1.2
-  wrangler: 4.171.1
+  wrangler: 4.172.1
   '@playwright/test': 1.65.2
   '@cloudflare/workers-types': 4.20250224.0
 
@@ -18,7 +18,6 @@ catalogs:
   samples:
     typescript: 5.5.4
     vite: 6.0.7
-    wrangler: 3.109.3
   # TypeScript 7 has no JavaScript API yet, so tools that need one (typescript-eslint, astro check)
   # get TypeScript 6 from Microsoft's compatibility package, installed under the name `typescript`.
   # Its CLI is `tsc6`, so `tsc` stays TypeScript 7 wherever both are installed.

@@ -34,6 +34,6 @@
 		"undici": "*",
 		"vite": "^5.2.10",
 		"vite-tsconfig-paths": "^4.2.1",
-		"wrangler": "^3.63.1"
+		"wrangler": "catalog:"
 	}
 }
