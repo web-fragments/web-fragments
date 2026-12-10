@@ -1,6 +1,8 @@
 {
 	"extends": "astro/tsconfigs/base",
 	"compilerOptions": {
+		"target": "ES2024",
+		"lib": ["ES2024", "DOM", "DOM.Iterable"],
 		"strict": false,
 		"strictNullChecks": true,
 		"allowJs": true,

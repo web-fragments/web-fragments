@@ -2,6 +2,6 @@
 	"extends": "../../tsconfig.base.json",
 	"compilerOptions": {
 		"types": ["vite/client"],
-		"lib": ["DOM", "DOM.Iterable", "ESNext"]
+		"lib": ["DOM", "DOM.Iterable", "ES2024"]
 	}
 }

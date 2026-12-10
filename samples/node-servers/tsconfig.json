@@ -1,7 +1,7 @@
 {
 	"compilerOptions": {
 		"types": ["node", "connect", "express"],
-		"target": "ESNext",
+		"target": "ES2024",
 		"module": "ES2022",
 		"moduleResolution": "bundler",
 		"noEmit": true,

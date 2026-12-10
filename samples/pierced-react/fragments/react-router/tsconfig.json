@@ -2,7 +2,7 @@
 	"include": ["**/*.ts", "**/*.tsx", ".react-router/types/**/*"],
 	"exclude": ["build", ".cloudflare"],
 	"compilerOptions": {
-		"lib": ["DOM", "DOM.Iterable", "ES2022"],
+		"lib": ["DOM", "DOM.Iterable", "ES2024"],
 		"types": ["vite/client", "@react-router/dev/vite"],
 		"rootDirs": [".", "./.react-router/types"],
 		"isolatedModules": true,
