@@ -44,6 +44,36 @@ interface RequestInitWithDuplex extends RequestInit {
 	duplex?: 'half';
 }
 
+/**
+ * Wraps the body of a node request in a web stream that starts reading it only when the web request's body is read.
+ *
+ * Readable.toWeb() starts draining the node stream right away, even if nobody reads the web stream. The gateway
+ * doesn't read the body of a hard navigation, which the app shell behind nodeNext() handles, so the app shell would
+ * get an empty body.
+ */
+function lazyWebBody(nodeReq: http.IncomingMessage): ReadableStream<Uint8Array> {
+	let reader: ReadableStreamDefaultReader<Uint8Array> | undefined;
+
+	return new ReadableStream<Uint8Array>(
+		{
+			async pull(controller) {
+				reader ??= (stream.Readable.toWeb(nodeReq) as ReadableStream<Uint8Array>).getReader();
+				const { done, value } = await reader.read();
+				if (done) {
+					controller.close();
+				} else {
+					controller.enqueue(value);
+				}
+			},
+			cancel(reason) {
+				return reader ? reader.cancel(reason) : undefined;
+			},
+		},
+		// don't pull before the body is read
+		{ highWaterMark: 0 },
+	);
+}
+
 function nodeRequestToWebRequest(nodeReq: http.IncomingMessage): Request {
 	const headers = new Headers();
 
@@ -57,7 +87,7 @@ function nodeRequestToWebRequest(nodeReq: http.IncomingMessage): Request {
 
 	let body;
 	if (nodeReq.method !== 'GET' && nodeReq.method !== 'HEAD') {
-		body = stream.Readable.toWeb(nodeReq) as ReadableStream<Uint8Array>;
+		body = lazyWebBody(nodeReq);
 	}
 
 	const requestInit: RequestInitWithDuplex = {

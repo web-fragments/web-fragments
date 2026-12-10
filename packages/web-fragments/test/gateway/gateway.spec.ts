@@ -10,6 +10,7 @@ import http from 'node:http';
 import stream from 'node:stream';
 import zlib from 'node:zlib';
 import streamWeb from 'node:stream/web';
+import streamConsumers from 'node:stream/consumers';
 
 const ENCODED_FETCHER_HTML = 'fragment '.repeat(300);
 const ENCODED_FETCHER_BODY = `globalThis.encoded = '${'z'.repeat(1000)}';`;
@@ -463,6 +464,133 @@ for (const environment of environments) {
 						'<script type="inert" src="_fragments/foo/test.js" data-script-type="module"></script>'
 					}</wf-document></template></web-fragment-host></body></html>`,
 				);
+			});
+
+			describe('navigations with a request body', () => {
+				const formPost = (path: string, method = 'POST', body = 'comment=hello&remember=on') =>
+					new Request(`http://localhost${path}`, {
+						method,
+						headers: { 'content-type': 'application/x-www-form-urlencoded', 'sec-fetch-dest': 'document' },
+						body,
+					});
+
+				for (const method of ['POST', 'PUT', 'DELETE']) {
+					it(`should send a ${method} navigation to a piercing fragment's route to the app shell and pierce the fragment with a GET`, async () => {
+						mockShellAppResponse(
+							new Response('<html><body>legacy host content</body></html>', {
+								headers: { 'content-type': 'text/html' },
+							}),
+						);
+						mockFragmentFooResponse('/foo/comments', new Response('<p>foo fragment</p>'));
+
+						const response = await testRequest(formPost('/foo/comments', method));
+
+						expect(response.status).toBe(200);
+						expect(await response.text()).toBe(
+							`<html><body>legacy host content<web-fragment-host class="foo" fragment-id="fragmentFoo" data-piercing="true"><template shadowrootmode="open"><style>${WF_DOCUMENT_STYLES}</style><wf-document><p>foo fragment</p></wf-document></template></web-fragment-host></body></html>`,
+						);
+						expect(response.headers.get('x-web-fragment-id')).toBe('fragmentFoo');
+
+						// the app shell got the request body
+						expect(mockShellAppResponse.requestBody).toBe('comment=hello&remember=on');
+
+						// and the fragment endpoint got a GET without a body
+						expect(fetchMock).toHaveBeenCalledTimes(1);
+						const fragmentRequest = fetchMock.mock.calls[0][0] as Request;
+						expect(fragmentRequest.url).toBe('http://foo.test:1234/foo/comments');
+						expect(fragmentRequest.method).toBe('GET');
+						expect(fragmentRequest.body).toBeNull();
+						expect(fragmentRequest.headers.get('content-type')).toBeNull();
+						expect(fragmentRequest.headers.get('content-length')).toBeNull();
+					});
+				}
+
+				it(`should not send the headers of the request body to the fragment it pierces with a GET`, async () => {
+					mockShellAppResponse(
+						new Response('<html><body>legacy host content</body></html>', { headers: { 'content-type': 'text/html' } }),
+					);
+					mockFragmentFooResponse('/foo/comments', new Response('<p>foo fragment</p>'));
+
+					const request = formPost('/foo/comments');
+					request.headers.set('content-language', 'fr');
+					request.headers.set('content-location', '/foo/comments/draft');
+					request.headers.set('accept-language', 'fr');
+
+					const response = await testRequest(request);
+
+					expect(response.status).toBe(200);
+					await response.text();
+					const fragmentRequest = fetchMock.mock.calls[0][0] as Request;
+					const contentHeaders = [...fragmentRequest.headers.keys()].filter((name) => name.startsWith('content-'));
+					expect(contentHeaders).toEqual([]);
+					// other headers still reach the fragment
+					expect(fragmentRequest.headers.get('accept-language')).toBe('sk-SK');
+					expect(mockShellAppResponse.requestBody).toBe('comment=hello&remember=on');
+				});
+
+				it(`should give the app shell a large body of a POST navigation to a piercing fragment's route`, async () => {
+					mockShellAppResponse(
+						new Response('<html><body>legacy host content</body></html>', { headers: { 'content-type': 'text/html' } }),
+					);
+					mockFragmentFooResponse('/foo/upload', new Response('<p>foo fragment</p>'));
+					const largeBody = 'x'.repeat(5 * 1024 * 1024);
+
+					const response = await testRequest(formPost('/foo/upload', 'POST', largeBody));
+
+					expect(response.status).toBe(200);
+					await response.text();
+					expect(mockShellAppResponse.requestBody?.length).toBe(largeBody.length);
+				});
+
+				it(`should pass the app shell's redirect after a POST navigation through to the client`, async () => {
+					mockShellAppResponse(new Response(null, { status: 303, headers: { location: '/foo/comments?posted' } }));
+					mockFragmentFooResponse('/foo/comments', new Response('<p>foo fragment</p>'));
+
+					const response = await testRequest(formPost('/foo/comments'));
+
+					expect(response.status).toBe(303);
+					expect(response.headers.get('location')).toBe('/foo/comments?posted');
+					expect(response.headers.get('x-web-fragment-id')).toBe('<app-shell>');
+					expect(mockShellAppResponse.requestBody).toBe('comment=hello&remember=on');
+				});
+
+				it(`should send a POST navigation to the route of a fragment that doesn't pierce to the app shell only`, async () => {
+					mockShellAppResponse(
+						new Response('<html><body>legacy host content</body></html>', { headers: { 'content-type': 'text/html' } }),
+					);
+
+					const response = await testRequest(formPost('/unpierced/comments'));
+
+					expect(response.status).toBe(200);
+					expect(await response.text()).toBe('<html><body>legacy host content</body></html>');
+					expect(mockShellAppResponse.requestBody).toBe('comment=hello&remember=on');
+					expect(fetchMock).not.toHaveBeenCalled();
+				});
+
+				it(`should send a POST that isn't a navigation to the fragment endpoint with its body`, async () => {
+					// read the body while handling the request, like a fragment server does
+					let fragmentRequestBody: string | null = null;
+					fetchMock.doMockIf('http://foo.test:1234/foo/comments', async (fragmentRequest) => {
+						fragmentRequestBody = await fragmentRequest.text();
+						return '{"ok":true}';
+					});
+
+					const response = await testRequest(
+						new Request('http://localhost/foo/comments', {
+							method: 'POST',
+							headers: { 'content-type': 'application/json', 'sec-fetch-dest': 'empty' },
+							body: '{"comment":"hello"}',
+						}),
+					);
+
+					expect(response.status).toBe(200);
+					expect(await response.text()).toBe('{"ok":true}');
+					expect(fetchMock).toHaveBeenCalledTimes(1);
+					const fragmentRequest = fetchMock.mock.calls[0][0] as Request;
+					expect(fragmentRequest.method).toBe('POST');
+					expect(fragmentRequestBody).toBe('{"comment":"hello"}');
+					expect(mockShellAppResponse.requestBody).toBeNull();
+				});
 			});
 
 			describe('error handling', () => {
@@ -1733,12 +1861,16 @@ for (const environment of environments) {
 					// The web case is simple and doesn't even require an HTTP server.
 					// We simply pass around Requests and Responses.
 					testRequest = function webTestRequest(request: Request): Promise<Response> {
-						return webMiddleware(request, function nextFn() {
+						return webMiddleware(request, async function nextFn() {
+							// read the body like an app's next() that fetches the original request does
+							if (request.method !== 'GET' && request.method !== 'HEAD') {
+								mockShellAppResponse.requestBody = await request.text();
+							}
 							const appShellResponse = mockShellAppResponse.getResponse();
 							if (!appShellResponse) {
 								throw new Error('No app shell response provided, use mockShellAppResponse to set it');
 							}
-							return Promise.resolve(appShellResponse);
+							return appShellResponse;
 						});
 					};
 
@@ -1761,6 +1893,11 @@ for (const environment of environments) {
 
 					// fallback middleware to serve the app shell
 					app.use(async (req, resp, next) => {
+						if (req.method !== 'GET' && req.method !== 'HEAD') {
+							// read the body a little later, like an app that looks up a session first
+							await new Promise((resolve) => setTimeout(resolve, 50));
+							mockShellAppResponse.requestBody = await streamConsumers.text(req);
+						}
 						let appShellResponse = mockShellAppResponse.getResponse();
 
 						if (!appShellResponse) {
@@ -1831,6 +1968,7 @@ for (const environment of environments) {
 			fetchMock.resetMocks();
 			vi.resetModules();
 			mockShellAppResponse.response = null;
+			mockShellAppResponse.requestBody = null;
 			customFragmentBarOnSsrFetchError = null;
 		});
 	});
@@ -1847,6 +1985,9 @@ function mockFragmentBarResponse(pathname: string, response: Response) {
 async function mockShellAppResponse(response: Response) {
 	mockShellAppResponse.response = response;
 }
+
+/** The body of the last request with a body that the app shell received. */
+mockShellAppResponse.requestBody = null as string | null;
 
 mockShellAppResponse.getResponse = function (): Response | null {
 	const r = mockShellAppResponse.response;

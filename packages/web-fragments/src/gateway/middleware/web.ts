@@ -24,6 +24,11 @@ const FETCH_DECODED_CODINGS = ['gzip', 'x-gzip', 'deflate', 'br'];
 // no signature, so fetchFragment() doesn't ask a fetcher for it when the gateway may have to rewrite the html.
 const SELF_DECODED_CODINGS: Record<string, CompressionFormat> = { gzip: 'gzip', 'x-gzip': 'gzip', deflate: 'deflate' };
 
+/** True for the request methods that carry no body. */
+function isBodilessMethod(method: string): boolean {
+	return method === 'GET' || method === 'HEAD';
+}
+
 /**
  * Creates middleware for handling web-based fragment rendering.
  * @param {FragmentGateway} gateway - The fragment gateway instance.
@@ -296,12 +301,30 @@ export function getWebMiddleware(
 
 		const fetchingToPierce = requestType === 'navigation';
 
-		const fragmentReq = new Request(fragmentReqUrl, originalRequest);
+		/**
+		 * A hard navigation with a request body, such as a form POST without JavaScript, belongs to the app shell,
+		 * which owns the document. A body can be read only once, so the app shell gets the request with its body
+		 * through next(), and the fragment to pierce renders the same URL with a GET, just like after a POST-redirect-GET.
+		 * See https://github.com/web-fragments/web-fragments/issues/368
+		 */
+		const fragmentReq =
+			fetchingToPierce && !isBodilessMethod(originalRequest.method)
+				? new Request(fragmentReqUrl, {
+						method: 'GET',
+						headers: originalRequest.headers,
+						signal: originalRequest.signal,
+					})
+				: new Request(fragmentReqUrl, originalRequest);
 
 		// if we are about to pierce a fragment, drop headers that apply only to the overall document request
 		if (fetchingToPierce) {
 			fragmentReq.headers.delete('if-none-match');
 			fragmentReq.headers.delete('if-modified-since');
+			// and those that describe a request body the fragment doesn't get
+			for (const name of [...fragmentReq.headers.keys()]) {
+				if (name.startsWith('content-')) fragmentReq.headers.delete(name);
+			}
+			fragmentReq.headers.delete('transfer-encoding');
 		}
 
 		// TODO: add timeout handling
