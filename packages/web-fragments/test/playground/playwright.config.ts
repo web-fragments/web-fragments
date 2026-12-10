@@ -1,4 +1,6 @@
 import { defineConfig, devices } from '@playwright/test';
+import { mkdirSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 
 /**
  * In order to reduce test rerun latency while ensuring we don't run tests against stale code, we run the tests as follows:
@@ -11,6 +13,21 @@ const WEBSERVER_COMMAND = VSCODE_MODE
 	? `PIERCING=${PIERCING} pnpm dev --port 4998`
 	: `PIERCING=${PIERCING} pnpm preview --port 4999`;
 const WEBSERVER_URL = VSCODE_MODE ? 'http://localhost:4998' : 'http://localhost:4999';
+
+/**
+ * On macOS 27, Playwright's Firefox exits with "Could not find profile folder." when the app that runs the tests
+ * (a terminal, an editor, or an agent) may not create ~/Library/Application Support/Firefox, which Firefox needs
+ * even though Playwright gives it a temporary profile. Pointing MOZ_APP_DATA at a folder of our own avoids that.
+ * See https://github.com/microsoft/playwright/issues/42768
+ */
+const FIREFOX_LAUNCH_OPTIONS =
+	process.platform === 'darwin' ? { env: { ...process.env, MOZ_APP_DATA: firefoxAppData() } } : {};
+
+function firefoxAppData() {
+	const dir = fileURLToPath(new URL('node_modules/.wf-playground-tests/firefox-app-data/', import.meta.url));
+	mkdirSync(dir, { recursive: true });
+	return dir;
+}
 
 export default defineConfig({
 	// Pick up all spec.ts files nested in the test apps
@@ -55,7 +72,7 @@ export default defineConfig({
 		},
 		{
 			name: 'firefox',
-			use: { ...devices['Desktop Firefox'] },
+			use: { ...devices['Desktop Firefox'], launchOptions: FIREFOX_LAUNCH_OPTIONS },
 		},
 
 		{
