@@ -1,0 +1,16 @@
+{
+	"$schema": "node_modules/wrangler/config-schema.json",
+	"name": "pierced-react-qwik-v2-fragment",
+	// `qwik build` writes the server into server/ and the static files into dist/. The Worker serves both:
+	// static assets first, everything else from the Qwik Router server.
+	"main": "worker/index.js",
+	"compatibility_date": "2026-12-01",
+	"compatibility_flags": ["nodejs_compat"],
+	// Qwik inlines some server functions into the page as source text. Wrangler's default esbuild keepNames
+	// wraps them in calls to a `__name` helper that doesn't exist in the browser.
+	"keep_names": false,
+	"assets": {
+		"directory": "dist",
+		"binding": "ASSETS",
+	},
+}

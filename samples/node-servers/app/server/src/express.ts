@@ -43,9 +43,9 @@ gateway.registerFragment({
 });
 
 gateway.registerFragment({
-    fragmentId: 'qwik',
-    prePiercingClassNames: ['qwik'],
-    routePatterns: ['/qwik-page/:_*', '/_fragment/qwik/:_*'],
+    fragmentId: 'qwik-v1',
+    prePiercingClassNames: ['qwik-v1'],
+    routePatterns: ['/qwik-v1-page/:_*', '/_fragment/qwik-v1/:_*'],
     endpoint: 'http://localhost:8123',
     forwardFragmentHeaders: ['x-fragment-name'],
     onSsrFetchError: () => ({
@@ -81,9 +81,9 @@ app.use((req, res, next) => {
   if (req.url.startsWith('/rr-page')) {
 	  res.writeHead(200, { 'Content-Type': 'text/html' });
 	  res.end(fs.readFileSync(path.join(distPath, 'rr-page.html')));
-  } else if (req.url.startsWith('/qwik-page')) {
+  } else if (req.url.startsWith('/qwik-v1-page')) {
 	  res.writeHead(200, { 'Content-Type': 'text/html' });
-	  res.end(fs.readFileSync(path.join(distPath, 'qwik-page.html')));
+	  res.end(fs.readFileSync(path.join(distPath, 'qwik-v1-page.html')));
   } else {
   	next();
   }

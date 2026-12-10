@@ -29,13 +29,26 @@ gateway.registerFragment({
 });
 
 gateway.registerFragment({
-	fragmentId: 'qwik',
-	piercingClassNames: ['qwik'],
-	routePatterns: ['/qwik-page/:_*', '/_fragment/qwik/:_*'],
+	fragmentId: 'qwik-v1',
+	piercingClassNames: ['qwik-v1'],
+	routePatterns: ['/qwik-v1-page/:_*', '/_fragment/qwik-v1/:_*'],
 	endpoint: 'http://localhost:8123',
 	forwardFragmentHeaders: ['x-fragment-name'],
 	onSsrFetchError: () => ({
 		response: new Response('<p>Qwik fragment not found</p>', {
+			headers: { 'content-type': 'text/html' },
+		}),
+	}),
+});
+
+gateway.registerFragment({
+	fragmentId: 'qwik-v2',
+	piercingClassNames: ['qwik-v2'],
+	routePatterns: ['/qwik-v2-page/:_*', '/_fragment/qwik-v2/:_*'],
+	endpoint: 'http://localhost:8124',
+	forwardFragmentHeaders: ['x-fragment-name'],
+	onSsrFetchError: () => ({
+		response: new Response('<p>Qwik 2 fragment not found</p>', {
 			headers: { 'content-type': 'text/html' },
 		}),
 	}),

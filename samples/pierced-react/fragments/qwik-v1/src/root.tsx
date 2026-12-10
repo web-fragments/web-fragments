@@ -18,10 +18,10 @@ export default component$(() => {
 			<RouterHead />
 			<RouterOutlet />
 			<PrefetchServiceWorker
-				path="/_fragment/qwik/assets/build/qwik-prefetch-service-worker.js"
-				scope="/_fragment/qwik/assets/build/"
+				path="/_fragment/qwik-v1/assets/build/qwik-prefetch-service-worker.js"
+				scope="/_fragment/qwik-v1/assets/build/"
 			/>
-			<PrefetchGraph base="/_fragment/qwik/assets/build/" />
+			<PrefetchGraph base="/_fragment/qwik-v1/assets/build/" />
 		</QwikCityProvider>
 	);
 });

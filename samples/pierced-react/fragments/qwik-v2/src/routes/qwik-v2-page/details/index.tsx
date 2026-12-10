@@ -1,5 +1,5 @@
-import { component$, useSignal, useStyles$ } from '@builder.io/qwik';
-import { Link } from '@builder.io/qwik-city';
+import { component$, useSignal, useStyles$ } from '@qwik.dev/core';
+import { Link } from '@qwik.dev/router';
 
 export default component$(() => {
 	const counter = useSignal(0);
@@ -21,7 +21,7 @@ export default component$(() => {
 	return (
 		<section>
 			<h1>Details Page</h1>
-			<Link href="/qwik-page">← Go back to home</Link>
+			<Link href="/qwik-v2-page">← Go back to home</Link>
 			<div
 				style={{
 					marginTop: '2rem',

@@ -1,6 +1,6 @@
 {
 	"$schema": "node_modules/wrangler/config-schema.json",
-	"name": "pierced-react-qwik-fragment",
+	"name": "pierced-react-qwik-v1-fragment",
 	// `qwik build` writes the server into server/ and the static files into dist/. The Worker serves both:
 	// static assets first, everything else from the Qwik City server.
 	"main": "worker/index.js",

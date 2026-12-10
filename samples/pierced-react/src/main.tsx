@@ -3,7 +3,8 @@ import React from 'react';
 import ReactDOM from 'react-dom/client';
 // import App from "./App.tsx";
 import Root from './routes/root';
-import QwikPage from './routes/qwik';
+import QwikV1Page from './routes/qwik-v1';
+import QwikV2Page from './routes/qwik-v2';
 import ReactRouterPage from './routes/react-router';
 import './index.css';
 import { createBrowserRouter, RouterProvider } from 'react-router';
@@ -16,8 +17,12 @@ const router = createBrowserRouter([
 		element: <Root />,
 	},
 	{
-		path: '/qwik-page/*',
-		element: <QwikPage />,
+		path: '/qwik-v1-page/*',
+		element: <QwikV1Page />,
+	},
+	{
+		path: '/qwik-v2-page/*',
+		element: <QwikV2Page />,
 	},
 	{
 		path: '/rr-page/*',
