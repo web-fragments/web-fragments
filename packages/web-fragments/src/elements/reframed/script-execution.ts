@@ -68,6 +68,78 @@ export function reframedDomInsertion<T extends Node>(
 	return returnVal;
 }
 
+/**
+ * Handles an insertion of several nodes at once (append, prepend, replaceChildren, replaceWith, before, after) into
+ * a reframed DOM.
+ *
+ * All scripts and preload links across all the nodes are neutralized first, then the insertion runs exactly once, and
+ * only then are the scripts restored and executed in the reframed context, in argument order. Neutralizing and
+ * restoring around each node separately would restore earlier scripts to their live form before the shared insertion
+ * happens, so they would execute in the main JS context.
+ *
+ * @param nodes the arguments passed to the insertion method; strings become text nodes and can't carry scripts
+ * @param doInsertTheNodes performs the native insertion
+ * @param iframeDocument the reframed iframe document, or undefined when the insertion is outside of a reframed DOM
+ */
+export function reframedMultiNodeDomInsertion(
+	nodes: (Node | string)[],
+	doInsertTheNodes: () => void,
+	iframeDocument?: Document,
+): void {
+	if (!iframeDocument) {
+		return doInsertTheNodes();
+	}
+
+	// a Set, because a script can be passed both on its own and inside another argument, and must be handled once
+	const scriptsAndLinks = new Set<HTMLScriptElement | HTMLLinkElement>();
+
+	for (const node of nodes) {
+		if (typeof node === 'string') {
+			continue;
+		}
+
+		if (node instanceof DocumentFragment) {
+			node
+				.querySelectorAll('wf-html, wf-head, wf-body')
+				.forEach((element) => patchSpecialHtmlElement(element, iframeDocument));
+		} else if (node instanceof HTMLElement && Object.getPrototypeOf(node) === HTMLElement.prototype) {
+			patchSpecialHtmlElement(node, iframeDocument);
+		}
+
+		if (node instanceof HTMLScriptElement) {
+			if (!node.src && !node.firstChild && !node.parentNode) {
+				prepareUnattachedInlineScript(node, iframeDocument);
+			} else {
+				scriptsAndLinks.add(node);
+			}
+		} else if (isScriptPreloadLink(node)) {
+			scriptsAndLinks.add(node);
+		} else if (node instanceof Element || node instanceof DocumentFragment) {
+			node
+				.querySelectorAll<HTMLScriptElement | HTMLLinkElement>(
+					'script,link[rel=preload],link[rel=prefetch],link[rel=modulepreload]',
+				)
+				.forEach((element) => scriptsAndLinks.add(element));
+		}
+	}
+
+	scriptsAndLinks.forEach((element) => makeElementInert(element));
+	try {
+		doInsertTheNodes();
+	} finally {
+		// restore even when the insertion throws (for example a HierarchyRequestError), so the scripts aren't left inert
+		scriptsAndLinks.forEach((element) => restoreElement(element));
+	}
+	scriptsAndLinks.forEach((element) => executeElement(element, iframeDocument));
+}
+
+function isScriptPreloadLink(node: Node): node is HTMLLinkElement {
+	return (
+		node instanceof HTMLLinkElement &&
+		(node.rel === 'preload' || node.rel === 'prefetch' || node.rel === 'modulepreload')
+	);
+}
+
 function makeElementInert(element: HTMLScriptElement | HTMLLinkElement) {
 	if (element instanceof HTMLScriptElement) {
 		setInertScriptType(element);
