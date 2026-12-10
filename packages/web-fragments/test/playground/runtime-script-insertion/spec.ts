@@ -23,7 +23,7 @@ declare global {
 /**
  * Verifies that scripts inserted into a fragment's DOM at runtime — through every supported vector —
  * execute in the fragment's JS context and never in the main JS context, in both legacy and strict
- * host-isolation modes (see rfcs/host-page-isolation.md).
+ * host-isolation modes (see https://github.com/web-fragments/web-fragments/discussions/370).
  */
 test('runtime script insertion in fragments', async ({ page }) => {
 	await page.goto('/runtime-script-insertion/');

@@ -74,7 +74,7 @@ async function loadAppAndCaptureHostState(page: import('@playwright/test').Page)
 }
 
 /**
- * The host-purity contract of strict host-isolation mode (see rfcs/host-page-isolation.md):
+ * The host-purity contract of strict host-isolation mode (see https://github.com/web-fragments/web-fragments/discussions/370):
  * after fragments are initialized and running, every main-context prototype and global that the
  * library could touch must be in its pristine, native state.
  */

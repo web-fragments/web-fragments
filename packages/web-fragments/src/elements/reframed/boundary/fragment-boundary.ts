@@ -10,7 +10,7 @@ import { removeBornInertShadowing, unwrapBornInertScriptToLive } from './born-in
 
 /**
  * The fragment boundary: strict host-isolation replacement for the global main-realm patches in
- * `main-patches.ts` (see rfcs/host-page-isolation.md).
+ * `main-patches.ts` (see https://github.com/web-fragments/web-fragments/discussions/370).
  *
  * Instead of patching the host page's `Node`/`Element` prototypes, every node inside a fragment's
  * DOM is "stamped" with a per-fragment prototype spliced above its native prototype

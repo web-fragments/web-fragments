@@ -41,7 +41,7 @@ export function initializeIFrameContext(
 	 * In strict host-isolation mode all main-realm interception is confined to the fragment boundary:
 	 * nodes inside the fragment's DOM are stamped with per-fragment prototypes and a shadow-root-scoped
 	 * MutationObserver acts as the activation safety net. See boundary/fragment-boundary.ts and
-	 * rfcs/host-page-isolation.md. In legacy mode this stays undefined and the global patches installed
+	 * https://github.com/web-fragments/web-fragments/discussions/370. In legacy mode this stays undefined and the global patches installed
 	 * by initializeMainContext (see reframed.ts) provide the equivalent behavior.
 	 */
 	const strictIsolation = getWebFragmentsConfig().hostIsolation === 'strict';

@@ -6,7 +6,7 @@
  * to `inert` before fragment code can attach content or insert it. This guarantees that no script
  * reachable by fragment code can ever execute in the main JS context, no matter how it is inserted —
  * even through code paths the boundary does not intercept synchronously (see
- * rfcs/host-page-isolation.md).
+ * https://github.com/web-fragments/web-fragments/discussions/370).
  *
  * So that fragment code doesn't observe the neutralization, the script's `type` property and its
  * `getAttribute`/`setAttribute` methods are shadowed to read and write the real type from/to the

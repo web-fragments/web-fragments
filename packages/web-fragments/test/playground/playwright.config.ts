@@ -8,7 +8,7 @@ import { defineConfig, devices } from '@playwright/test';
 const VSCODE_MODE = !!process.env.VSCODE_CWD;
 const PIERCING = process.env.PIERCING || true;
 // Host isolation mode: 'legacy' (global main-realm patches) or 'strict' (fragment-boundary interception only).
-// See rfcs/host-page-isolation.md
+// See https://github.com/web-fragments/web-fragments/discussions/370
 const HOST_ISOLATION = process.env.HOST_ISOLATION || 'legacy';
 const WEBSERVER_COMMAND = VSCODE_MODE
 	? `PIERCING=${PIERCING} VITE_WF_HOST_ISOLATION=${HOST_ISOLATION} pnpm dev --port 4998`
