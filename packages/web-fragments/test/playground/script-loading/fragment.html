@@ -119,6 +119,18 @@
 				and original link remained inert
 				<input id="link-dynamic-insertAdjacent-inert" type="checkbox" checked />
 			</li>
+			<li>
+				Inline script that gets its text after it's appended runs
+				<input id="empty-script-append-running" type="checkbox" />
+				in a reframed JS context
+				<input id="empty-script-append-reframed" type="checkbox" />
+			</li>
+			<li>
+				Inline script that's inserted in a DocumentFragment and gets its text later, like in a streamed response, runs
+				<input id="empty-script-streamed-running" type="checkbox" />
+				in a reframed JS context
+				<input id="empty-script-streamed-reframed" type="checkbox" />
+			</li>
 		</ul>
 
 		<!--
@@ -279,6 +291,29 @@
 			dynamicAppendPreloadLink.insertAdjacentElement('afterend', dynamicInsertAdjacentPreloadLink);
 		</script>
 
+		<script vite-ignore>
+			// Like in browsers, an inline script that's inserted without any content runs once its text is inserted
+			const emptyScriptText = (id) =>
+				document.createTextNode(`
+					document.getElementById('${id}-running').checked = true;
+					if (window.name === 'wf:script-loading') {
+						document.getElementById('${id}-reframed').checked = true;
+					}
+				`);
+
+			const appendedScript = document.createElement('script');
+			document.body.appendChild(appendedScript);
+			appendedScript.appendChild(emptyScriptText('empty-script-append'));
+
+			// This is what a streamed fragment response does when a chunk ends right after a <script> tag
+			const streamedScript = document.createElement('script');
+			const scriptChunk = document.createDocumentFragment();
+			scriptChunk.appendChild(streamedScript);
+			document.body.appendChild(scriptChunk);
+			const textChunk = document.createDocumentFragment();
+			textChunk.appendChild(emptyScriptText('empty-script-streamed'));
+			streamedScript.insertBefore(textChunk, null);
+		</script>
 		<script vite-ignore async src="/script-loading/script-async.js" id="external-script-async"></script>
 		<script vite-ignore defer src="/script-loading/script-defer.js" id="external-script-defer"></script>
 		<script vite-ignore type="module" src="/script-loading/script-module.js"></script>
