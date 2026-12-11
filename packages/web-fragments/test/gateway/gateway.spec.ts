@@ -460,6 +460,46 @@ for (const environment of environments) {
 					expect(await response.text()).toContain('<wf-document><p>foo fragment</p></wf-document>');
 				});
 
+				it(`should not forward reserved x-web-fragment headers, not even when they are listed`, async () => {
+					const spoofedHeaders = {
+						'content-type': 'text/html',
+						'x-fragment-version': 'bar-v2',
+						'x-web-fragment': 'bar',
+						'x-web-fragment-id': 'spoofed',
+						'x-web-fragment-foo': 'bar',
+					};
+					const shellResponse = () =>
+						new Response('<html><body>app shell</body></html>', { headers: { 'content-type': 'text/html' } });
+
+					mockShellAppResponse(shellResponse());
+					mockFragmentBarResponse('/bar', new Response('<p>bar fragment</p>', { headers: spoofedHeaders }));
+					const response = await testRequest(
+						new Request('http://localhost/bar', { headers: { 'sec-fetch-dest': 'document' } }),
+					);
+
+					expect(await response.text()).toContain('<wf-document><p>bar fragment</p></wf-document>');
+					expect(response.headers.get('x-fragment-version')).toBe('bar-v2');
+					expect(response.headers.get('x-web-fragment-id')).toBe('fragmentBar');
+					expect(response.headers.has('x-web-fragment')).toBe(false);
+					expect(response.headers.has('x-web-fragment-foo')).toBe(false);
+
+					// the same goes for an onSsrFetchError response
+					mockShellAppResponse(shellResponse());
+					mockFragmentBarResponse('/bar', new Response('error', { status: 500 }));
+					customFragmentBarOnSsrFetchError = async () => ({
+						response: new Response('<p>bar fallback</p>', { headers: spoofedHeaders }),
+					});
+					const fallbackResponse = await testRequest(
+						new Request('http://localhost/bar', { headers: { 'sec-fetch-dest': 'document' } }),
+					);
+
+					expect(await fallbackResponse.text()).toContain('<wf-document><p>bar fallback</p></wf-document>');
+					expect(fallbackResponse.headers.get('x-fragment-version')).toBe('bar-v2');
+					expect(fallbackResponse.headers.get('x-web-fragment-id')).toBe('fragmentBar');
+					expect(fallbackResponse.headers.has('x-web-fragment')).toBe(false);
+					expect(fallbackResponse.headers.has('x-web-fragment-foo')).toBe(false);
+				});
+
 				it(`should not add a listed header that the fragment's response doesn't have`, async () => {
 					mockShellAppResponse(
 						new Response('<html><body>app shell</body></html>', { headers: { 'content-type': 'text/html' } }),
@@ -1085,12 +1125,20 @@ for (const environment of environments) {
 				expect(softNavResponse.headers.get('x-web-fragment-export-named-iframes')).toBe('true');
 			});
 
-			it(`should not let a fragment opt in to exportNamedIframes with its own response header`, async () => {
-				// fragmentFoo doesn't set exportNamedIframes
+			it(`should drop the reserved x-web-fragment headers of a fragment's soft navigation response`, async () => {
 				mockFragmentFooResponse(
 					'/foo/some/path',
 					new Response('<p>foo</p>', {
-						headers: { 'content-type': 'text/html', 'x-web-fragment-export-named-iframes': 'true' },
+						headers: {
+							'content-type': 'text/html',
+							'custom-header': 'my value',
+							'x-web-fragmentation': 'unrelated',
+							'X-Web-Fragment': 'bar',
+							'X-Web-Fragment-Id': 'spoofed',
+							'x-web-fragment-foo': 'bar',
+							// fragmentFoo doesn't set exportNamedIframes, and can't opt in with its own header
+							'x-web-fragment-export-named-iframes': 'true',
+						},
 					}),
 				);
 
@@ -1100,6 +1148,11 @@ for (const environment of environments) {
 
 				expect(softNavResponse.status).toBe(200);
 				expect(await softNavResponse.text()).toBe('<p>foo</p>');
+				expect(softNavResponse.headers.get('custom-header')).toBe('my value');
+				expect(softNavResponse.headers.get('x-web-fragmentation')).toBe('unrelated');
+				expect(softNavResponse.headers.get('x-web-fragment-id')).toBe('fragmentFoo');
+				expect(softNavResponse.headers.has('x-web-fragment')).toBe(false);
+				expect(softNavResponse.headers.has('x-web-fragment-foo')).toBe(false);
 				expect(softNavResponse.headers.has('x-web-fragment-export-named-iframes')).toBe(false);
 			});
 
@@ -1607,7 +1660,9 @@ for (const environment of environments) {
 				// fetch a barFragment path
 				mockFragmentBarResponse(
 					'/_fragment/bar/image.jpg',
-					new Response('bar cat img', { headers: { 'content-type': 'image/jpeg' } }),
+					new Response('bar cat img', {
+						headers: { 'content-type': 'image/jpeg', 'x-web-fragment-id': 'spoofed', 'x-web-fragment-foo': 'bar' },
+					}),
 				);
 
 				const barImgResponse = await testRequest(
@@ -1620,7 +1675,9 @@ for (const environment of environments) {
 				expect(barImgResponse.status).toBe(200);
 				expect(await barImgResponse.text()).toBe(`bar cat img`);
 				expect(barImgResponse.headers.get('content-type')).toBe('image/jpeg');
+				// the gateway drops the fragment's own reserved x-web-fragment headers
 				expect(barImgResponse.headers.get('x-web-fragment-id')).toBe('fragmentBar');
+				expect(barImgResponse.headers.has('x-web-fragment-foo')).toBe(false);
 			});
 
 			it(`should serve unmodified redirect responses`, async () => {
@@ -1904,7 +1961,8 @@ for (const environment of environments) {
 				routePatterns: ['/bar/:_*', '/_fragment/bar/:_*'],
 				endpoint: 'http://bar.test:4321',
 				upstream: 'http://bar.test:4321',
-				forwardFragmentHeaders: ['x-fragment-version'],
+				// the x-web-fragment headers are reserved, so they aren't forwarded
+				forwardFragmentHeaders: ['x-fragment-version', 'x-web-fragment', 'x-web-fragment-id', 'x-web-fragment-foo'],
 				exportNamedIframes: true,
 				onSsrFetchError: async (...args) => {
 					if (!customFragmentBarOnSsrFetchError) {
