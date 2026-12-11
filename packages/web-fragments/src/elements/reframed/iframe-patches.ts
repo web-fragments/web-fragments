@@ -929,7 +929,9 @@ export function initializeIFrameContext(
 			const modifiedArgumentsList = [eventName, reframedListener, optionsOrCapture];
 
 			Reflect.apply(originalRemoveEventListener, reframedListenerTarget, modifiedArgumentsList);
-			mainWindow.removeEventListener(eventName, mainProxyListener, optionsOrCapture);
+			// remove the main proxy listener from the main target it was registered on
+			const mainProxyListenerTarget = reframedTargetToMainTarget(reframedListenerTarget);
+			mainProxyListenerTarget.removeEventListener(eventName, mainProxyListener, optionsOrCapture);
 		},
 	});
 
