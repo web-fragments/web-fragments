@@ -22,6 +22,18 @@ catalog:
   '@types/react-dom': ^19.3.0
   '@qwik.dev/core': 2.0.0-rc.6
   '@qwik.dev/router': 2.0.0-rc.6
+  # The Angular sample's host uses the latest Angular. Its fragments use older versions (catalogs below).
+  '@angular/build': 22.3.1
+  '@angular/cli': 22.3.1
+  '@angular/common': 22.3.3
+  '@angular/compiler': 22.3.3
+  '@angular/compiler-cli': 22.3.3
+  '@angular/core': 22.3.3
+  '@angular/platform-browser': 22.3.3
+  '@angular/platform-server': 22.3.3
+  '@angular/router': 22.3.3
+  '@angular/ssr': 22.3.1
+  rxjs: ~7.8.2
 
 catalogs:
   # Qwik 1 supports Vite 5 to 7. The Qwik 2 sample uses the default catalog.
@@ -29,6 +41,31 @@ catalogs:
     '@builder.io/qwik': 1.20.5
     '@builder.io/qwik-city': 1.20.5
     vite: 7.3.8
+  # Angular 21, in long-term support until 2027-06, needs TypeScript 5.9.
+  angular21:
+    '@angular/build': 21.2.32
+    '@angular/cli': 21.2.32
+    '@angular/common': 21.2.27
+    '@angular/compiler': 21.2.27
+    '@angular/compiler-cli': 21.2.27
+    '@angular/core': 21.2.27
+    '@angular/platform-browser': 21.2.27
+    '@angular/platform-server': 21.2.27
+    '@angular/router': 21.2.27
+    '@angular/ssr': 21.2.32
+    typescript: ~5.9.3
+  # Angular 20 is out of support since 2026-11, but many apps still run it, and it uses Zone.js by default.
+  angular20:
+    '@angular/build': 20.3.43
+    '@angular/cli': 20.3.43
+    '@angular/common': 20.3.36
+    '@angular/compiler': 20.3.36
+    '@angular/compiler-cli': 20.3.36
+    '@angular/core': 20.3.36
+    '@angular/platform-browser': 20.3.36
+    '@angular/router': 20.3.36
+    typescript: ~5.9.3
+    zone.js: ~0.15.1
   # TypeScript 7 has no JavaScript API yet, so tools that need one (typescript-eslint, astro check)
   # get TypeScript 6 from Microsoft's compatibility package, installed under the name `typescript`.
   # Its CLI is `tsc6`, so `tsc` stays TypeScript 7 wherever both are installed.
@@ -45,3 +82,7 @@ allowBuilds:
   esbuild: true
   sharp: true
   workerd: true
+  # The Angular CLI's optional native helpers ship prebuilt binaries, so their install scripts aren't needed.
+  '@parcel/watcher': false
+  lmdb: false
+  msgpackr-extract: false
