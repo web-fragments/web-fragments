@@ -17,6 +17,8 @@ const fragments = [
 	{ filter: 'pierced-react___react-router-fragment', command: 'preview', urlVariable: 'REACT_ROUTER_ENDPOINT' },
 	{ filter: 'pierced-react___qwik-v1-fragment', command: 'serve', urlVariable: 'QWIK_V1_ENDPOINT' },
 	{ filter: 'pierced-react___qwik-v2-fragment', command: 'serve', urlVariable: 'QWIK_V2_ENDPOINT' },
+	{ filter: 'angular___angular-v21-fragment', command: 'start', urlVariable: 'ANGULAR_V21_ENDPOINT' },
+	{ filter: 'angular___angular-v20-fragment', command: 'start', urlVariable: 'ANGULAR_V20_ENDPOINT' },
 ];
 
 // The host apps, and the spec file that tests each kind of host
@@ -44,6 +46,18 @@ const hosts = [
 		spec: 'node-servers',
 		urlVariable: 'CONNECT_URL',
 		command: 'pnpm -C ../node-servers exec tsx app/server/src/connect.ts',
+	},
+	{
+		name: 'angular-dev',
+		spec: 'angular',
+		urlVariable: 'ANGULAR_DEV_URL',
+		command: 'pnpm -C ../angular exec ng serve --port 0',
+	},
+	{
+		name: 'angular',
+		spec: 'angular',
+		urlVariable: 'ANGULAR_URL',
+		command: 'pnpm -C ../angular start',
 	},
 ];
 
