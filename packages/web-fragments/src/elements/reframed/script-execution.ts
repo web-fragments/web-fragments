@@ -113,8 +113,230 @@ export function executeScriptsInPiercedFragment(shadowRoot: ShadowRoot, iframe: 
 			executeInertPreloadLink(inertElement, iframeDocument);
 		} else {
 			restoreScriptType(inertElement);
+			parserInsertedScripts.add(inertElement);
 			executeInertScript(inertElement, iframeDocument);
 		}
+	});
+}
+
+/**
+ * Scripts that are part of the fragment's html (as opposed to scripts that the fragment's code inserts).
+ *
+ * The browser runs these with the semantics of parser-inserted scripts: module scripts and `defer` scripts run in
+ * document order once the html has been parsed, before DOMContentLoaded.
+ */
+const parserInsertedScripts = new WeakSet<HTMLScriptElement>();
+
+/**
+ * Marks a script as part of the fragment's html, as if the browser's html parser inserted it.
+ */
+export function markParserInserted(script: HTMLScriptElement) {
+	parserInsertedScripts.add(script);
+}
+
+type ParsingState = {
+	/** module and defer scripts of the fragment's html, in document order, waiting for the html to be parsed */
+	deferredScripts: HTMLScriptElement[];
+	/** settle once the parser-blocking scripts of the fragment's html have run or failed to load */
+	parserBlockingScripts: Promise<void>[];
+};
+
+/**
+ * Iframe documents whose fragment html is being parsed (streamed or pierced).
+ */
+const documentsBeingParsed = new WeakMap<Document, ParsingState>();
+
+/**
+ * Starts deferring the module and `defer` scripts of the fragment's html until `executeDeferredScripts()` is called.
+ */
+export function startParsing(iframeDocument: Document) {
+	documentsBeingParsed.set(iframeDocument, { deferredScripts: [], parserBlockingScripts: [] });
+}
+
+/**
+ * Runs the module and `defer` scripts of the fragment's html once all of its html has been parsed, like the browser does
+ * at the end of parsing a document:
+ * - after the parser-blocking scripts have run,
+ * - one at a time in document order, while external scripts are fetched in parallel (see `preloadDeferredScript()`),
+ * - and the returned promise settles once they all ran (or failed to load), which is when DOMContentLoaded fires.
+ */
+export async function executeDeferredScripts(iframeDocument: Document): Promise<void> {
+	const parsingState = documentsBeingParsed.get(iframeDocument);
+	if (!parsingState) return;
+	documentsBeingParsed.delete(iframeDocument);
+
+	await Promise.all(parsingState.parserBlockingScripts);
+
+	let externalScriptsRunning: Promise<void>[] = [];
+	for (const inertScript of parsingState.deferredScripts) {
+		const execScript = createExecScript(inertScript, iframeDocument);
+
+		if (inertScript.src) {
+			// Scripts inserted with async=false run in the order they were inserted, as soon as they are fetched.
+			execScript.async = false;
+			externalScriptsRunning.push(scriptSettled(execScript));
+			appendExecScript(inertScript, execScript, iframeDocument);
+		} else {
+			// The browser runs an inline module script that is inserted by script as soon as its imports are fetched,
+			// regardless of the scripts before it, so we insert it only once those have run.
+			await Promise.all(externalScriptsRunning);
+			externalScriptsRunning = [];
+			await executeInlineModuleScript(inertScript, execScript, iframeDocument);
+		}
+	}
+	await Promise.all(externalScriptsRunning);
+}
+
+/**
+ * Starts downloading an external module or `defer` script of the fragment's html right away, even though it runs later.
+ *
+ * Browsers download these scripts while they parse the html. We insert them into the iframe only when it's their turn to
+ * run, so without the preload their download would wait for the rest of the html and for the inline modules before them.
+ *
+ * The imports of inline modules aren't preloaded, because we'd have to parse the scripts to find them. Fragments can
+ * preload those with `<link rel="modulepreload">`.
+ */
+function preloadDeferredScript(inertScript: HTMLScriptElement, iframeDocument: Document) {
+	if (!inertScript.src) return;
+
+	const link = document.createElement('link');
+	if (inertScript.getAttribute('type') === 'module') {
+		link.rel = 'modulepreload';
+	} else {
+		link.rel = 'preload';
+		link.as = 'script';
+	}
+
+	// The browser reuses the download only if the script is requested in the same way.
+	for (const attribute of ['crossorigin', 'integrity', 'referrerpolicy']) {
+		const value = inertScript.getAttribute(attribute);
+		if (value !== null) link.setAttribute(attribute, value);
+	}
+	// Browsers hide the nonce attribute of connected elements, so read the property.
+	if (inertScript.nonce) link.nonce = inertScript.nonce;
+	// Browsers download module and defer scripts with a low priority by default, but preloads with a high one.
+	link.setAttribute('fetchpriority', inertScript.getAttribute('fetchpriority') ?? 'low');
+	// Like the src of the script that runs in the iframe, the url is resolved against the iframe document.
+	link.setAttribute('href', inertScript.getAttribute('src')!);
+
+	getInternalReference(iframeDocument, 'body').appendChild(iframeDocument.importNode(link, true));
+}
+
+/**
+ * Returns true if the browser would run the script after the html is parsed, if the script were part of the html.
+ */
+function isDeferredScript(script: HTMLScriptElement): boolean {
+	// The `async` property is true for scripts that weren't created by the parser, so we check the attribute.
+	if (script.hasAttribute('async')) return false;
+
+	if (script.getAttribute('type') === 'module') return true;
+
+	return !!script.src && script.hasAttribute('defer') && !script.noModule;
+}
+
+/**
+ * Returns true if the browser would stop parsing the html until the script has run, if it were part of the html.
+ */
+function isParserBlockingScript(script: HTMLScriptElement): boolean {
+	return (
+		!!script.src &&
+		script.getAttribute('type') !== 'module' &&
+		!script.hasAttribute('async') &&
+		!script.hasAttribute('defer') &&
+		!script.noModule
+	);
+}
+
+/**
+ * Returns a promise that resolves once the external script has run, or failed to load.
+ */
+function scriptSettled(execScript: HTMLScriptElement): Promise<void> {
+	return new Promise((resolve) => {
+		// The iframe's addEventListener is patched to retarget listeners to the reframed DOM,
+		// so we use the main window's unpatched one.
+		unpatchedAddEventListener.call(execScript, 'load', () => resolve());
+		unpatchedAddEventListener.call(execScript, 'error', () => resolve());
+	});
+}
+
+const unpatchedAddEventListener = EventTarget.prototype.addEventListener;
+const unpatchedRemoveEventListener = EventTarget.prototype.removeEventListener;
+
+/**
+ * Makes the name of the global property through which an inline module script tells reframed that it started to run
+ * unique for each script. A script can start after we stopped waiting for it, and must not be mistaken for a later one.
+ */
+let inlineModuleCount = 0;
+
+/**
+ * How long (in ms) we keep waiting for an inline module script to start after an error that might not be its own.
+ *
+ * Browsers report an import that throws or can't be resolved only as an `error` event on the window, and nothing in the
+ * event reliably tells it apart from an unrelated error, for example in a timer of another script. After an unrelated
+ * error the script still starts once its imports are loaded; after its own error it never does, so the wait must end.
+ */
+const unattributedErrorGracePeriod = 1000;
+
+/**
+ * Runs an inline module script and returns a promise that resolves once it has run.
+ *
+ * The browser doesn't fire a `load` event for inline scripts, so the script itself tells us when it starts to run:
+ * the first statement of its body calls back into reframed. Its imports run before it, and its body runs synchronously
+ * until its end or its first top-level await, so it has run by the next task. Like the browser, we don't wait for its
+ * top-level awaits.
+ *
+ * The promise also resolves if the script doesn't run at all: when one of its imports fails to load (`error` event),
+ * when it has a syntax error, one of its imports throws or can't be resolved (`error` event on the iframe window, see
+ * `unattributedErrorGracePeriod`), or when the fragment's Content-Security-Policy blocks it (`securitypolicyviolation`
+ * event). A Content-Security-Policy that allows the script by its hash doesn't match the script with the callback, so in
+ * that case we run the original script without waiting for it.
+ */
+function executeInlineModuleScript(
+	inertScript: HTMLScriptElement,
+	execScript: HTMLScriptElement,
+	iframeDocument: Document,
+): Promise<void> {
+	const iframeWindow = iframeDocument.defaultView!;
+	const startedSymbolKey = `web-fragments:inline-module-started:${++inlineModuleCount}`;
+	const startedSymbol = Symbol.for(startedSymbolKey);
+
+	return new Promise<void>((resolve) => {
+		let gracePeriodTimer: ReturnType<typeof setTimeout> | undefined;
+
+		const done = () => {
+			clearTimeout(gracePeriodTimer);
+			Reflect.deleteProperty(iframeWindow, startedSymbol);
+			unpatchedRemoveEventListener.call(execScript, 'error', done);
+			unpatchedRemoveEventListener.call(iframeWindow, 'error', onWindowError);
+			unpatchedRemoveEventListener.call(iframeDocument, 'securitypolicyviolation', onViolation);
+			resolve();
+		};
+		const onWindowError = (event: Event) => {
+			if ((event as ErrorEvent).error?.name === 'SyntaxError') {
+				done();
+			} else {
+				gracePeriodTimer ??= setTimeout(done, unattributedErrorGracePeriod);
+			}
+		};
+		const onViolation = (event: Event) => {
+			if (event.target !== execScript) return;
+			done();
+			const unmodifiedExecScript = createExecScript(inertScript, iframeDocument);
+			appendExecScript(inertScript, unmodifiedExecScript, iframeDocument);
+		};
+
+		Object.defineProperty(iframeWindow, startedSymbol, {
+			// the rest of the script runs synchronously after this callback, so it has run by the next task
+			value: () => setTimeout(done),
+			configurable: true,
+		});
+		unpatchedAddEventListener.call(execScript, 'error', done);
+		unpatchedAddEventListener.call(iframeWindow, 'error', onWindowError);
+		unpatchedAddEventListener.call(iframeDocument, 'securitypolicyviolation', onViolation);
+
+		// Keep the callback on the first line, so that the line numbers of the script don't change.
+		execScript.text = `globalThis[Symbol.for('${startedSymbolKey}')]?.();${execScript.text}`;
+		appendExecScript(inertScript, execScript, iframeDocument);
 	});
 }
 
@@ -179,7 +401,21 @@ export function executeInertScript(inertScript: HTMLScriptElement, iframeDocumen
 		return false;
 	}
 
-	attachScriptsToIframe({ inertScript, iframeDocument });
+	const parsingState = parserInsertedScripts.has(inertScript) ? documentsBeingParsed.get(iframeDocument) : undefined;
+
+	if (parsingState && isDeferredScript(inertScript)) {
+		// Like the browser, run module and defer scripts of the fragment's html once all of the html has been parsed.
+		parsingState.deferredScripts.push(inertScript);
+		alreadyExecutedScriptsAndLinks.add(inertScript);
+		preloadDeferredScript(inertScript, iframeDocument);
+		return true;
+	}
+
+	const execScript = attachScriptsToIframe({ inertScript, iframeDocument });
+
+	if (parsingState && isParserBlockingScript(inertScript)) {
+		parsingState.parserBlockingScripts.push(scriptSettled(execScript));
+	}
 
 	return true;
 }
@@ -230,14 +466,23 @@ export function attachScriptsToIframe({
 	inertScript: HTMLScriptElement;
 	execScript?: HTMLScriptElement;
 	iframeDocument: Document;
-}) {
-	if (!execScript) {
-		execScript = iframeDocument.importNode(inertScript, true);
-	}
+}): HTMLScriptElement {
+	execScript ??= createExecScript(inertScript, iframeDocument);
 
 	// the following line will append the executable script to iframe
 	// - inline scripts (script with textContent) will be executed synchronously when attached
 	// - external scripts (with src attribute) will execute once the current turn of the event loop unwinds
+	appendExecScript(inertScript, execScript, iframeDocument);
+	return execScript;
+}
+
+/**
+ * Creates the copy of an inert script that runs in the iframe, and dispatches its load and error events again on the
+ * inert script in the reframed DOM.
+ */
+function createExecScript(inertScript: HTMLScriptElement, iframeDocument: Document): HTMLScriptElement {
+	const execScript = iframeDocument.importNode(inertScript, true);
+
 	execToInertScriptMap.set(execScript, inertScript);
 
 	// redispatch the load event onto the inert script in the reframed dom
@@ -250,6 +495,10 @@ export function attachScriptsToIframe({
 		inertScript.dispatchEvent(new Event('error', { cancelable: false }));
 	});
 
+	return execScript;
+}
+
+function appendExecScript(inertScript: HTMLScriptElement, execScript: HTMLScriptElement, iframeDocument: Document) {
 	getInternalReference(iframeDocument, 'body').appendChild(execScript);
 	alreadyExecutedScriptsAndLinks.add(inertScript);
 }

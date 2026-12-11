@@ -62,6 +62,13 @@ async function configurePlaygroundRedirectsMiddleware(server: ViteDevServer | Pr
 		if (req.url === '/baz/' || req.url === '/baz') {
 			req.url = '/baz/index.html';
 		}
+
+		// simulate a slow network for requests with a ?delay=<ms> query param
+		const delay = Number(new URL(req.url!, 'http://localhost').searchParams.get('delay'));
+		if (delay > 0) {
+			setTimeout(next, delay);
+			return;
+		}
 		next();
 	});
 }

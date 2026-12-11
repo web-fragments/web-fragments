@@ -1,0 +1,45 @@
+<!doctype html>
+<html>
+	<head>
+		<meta charset="UTF-8" />
+		<title>reframed-deferred-scripts fragment</title>
+		<script vite-ignore>
+			// Records the order in which the fragment's scripts run and its document events fire.
+			window.log = (entry) => {
+				window.executionOrder.push(entry);
+				const output = document.querySelector('#execution-order');
+				if (output) output.textContent = window.executionOrder.join(', ');
+			};
+			window.executionOrder = [];
+
+			document.addEventListener('readystatechange', () => log(`readystatechange: ${document.readyState}`));
+			document.addEventListener('DOMContentLoaded', () => log('DOMContentLoaded'));
+			window.addEventListener('load', () => log('load'));
+
+			// A script that the fragment's code inserts while the html is still being parsed runs as soon as it loaded,
+			// and doesn't delay DOMContentLoaded.
+			const dynamicScript = document.createElement('script');
+			dynamicScript.type = 'module';
+			dynamicScript.src = '/reframed-deferred-scripts/dynamic-module.js?delay=1500';
+			document.head.appendChild(dynamicScript);
+		</script>
+
+		<!-- module and defer scripts run in document order once the html has been parsed, before DOMContentLoaded -->
+		<script vite-ignore type="module" src="/reframed-deferred-scripts/slow-module.js?delay=500"></script>
+		<script vite-ignore type="module">
+			import '/reframed-deferred-scripts/imported-module.js?delay=300';
+			log(`inline module (readyState: ${document.readyState})`);
+		</script>
+		<script vite-ignore defer src="/reframed-deferred-scripts/defer-script.js?delay=100"></script>
+		<script vite-ignore type="module" src="/reframed-deferred-scripts/fast-module.js"></script>
+	</head>
+	<body>
+		<h2>reframed-deferred-scripts fragment</h2>
+		<button id="party-button">Party!</button>
+		<p>Clicks: <output id="click-count">0</output></p>
+		<p>Execution order: <output id="execution-order"></output></p>
+		<!-- delays the end of parsing: the scripts above download in the meantime -->
+		<script vite-ignore src="/reframed-deferred-scripts/parser-blocking-script.js?delay=300"></script>
+		<p id="last-element">The last element of the fragment.</p>
+	</body>
+</html>

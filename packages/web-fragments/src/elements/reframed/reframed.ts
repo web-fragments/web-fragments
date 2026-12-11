@@ -1,7 +1,12 @@
 import WritableDOMStream from 'writable-dom';
 import { initializeIFrameContext } from './iframe-patches';
 import { initializeMainContext } from './main-patches';
-import { executeScriptsInPiercedFragment } from './script-execution';
+import {
+	executeDeferredScripts,
+	executeScriptsInPiercedFragment,
+	markParserInserted,
+	startParsing,
+} from './script-execution';
 import { WebFragmentError } from './utils/web-fragment-error';
 
 type ReframedOptions = {
@@ -150,6 +155,7 @@ export function reframed(
 		}
 
 		initializeIFrameContext(iframe, reframedShadowRoot, wfDocumentElement, options.bound, fragmentAbortController);
+		startParsing(iframe.contentDocument!);
 		resolveIframeReady(iframe);
 	});
 
@@ -161,7 +167,8 @@ export function reframed(
 		reframingDone = reframeWithFetch(reframedSrc, options, iframeReady, rejectLoaded);
 	}
 
-	const ready = reframingDone.then(async () => {
+	const ready = reframingDone.then(() => {
+		// The fragment's html has been parsed.
 		reframedShadowRoot[reframedMetadataSymbol].iframeDocumentReadyState = 'interactive';
 		wfDocumentElement.dispatchEvent(
 			new Event('readystatechange', {
@@ -169,43 +176,51 @@ export function reframed(
 				cancelable: false,
 			}),
 		);
-		wfDocumentElement.dispatchEvent(
-			new Event('DOMContentLoaded', {
-				bubbles: true,
-				cancelable: false,
-			}),
-		);
-
-		// In order to fire window.load event we need to wait for all the images to load.
-		// By now all styles and scripts have loaded, so images are the main kind of resources to wait for.
-		// Other kind of resources should be rare, and we can add them as we discover them causing the event to fire too early.
-		await allImagesLoaded(wfDocumentElement);
-
-		// Wrap the event into a task so we don't execute too early in case there are no images.
-		setTimeout(() => {
-			reframedShadowRoot[reframedMetadataSymbol].iframeDocumentReadyState = 'complete';
-			wfDocumentElement.dispatchEvent(
-				new Event('readystatechange', {
-					bubbles: false,
-					cancelable: false,
-				}),
-			);
-			iframe.contentWindow?.dispatchEvent(
-				new Event('load', {
-					bubbles: false,
-					cancelable: false,
-				}),
-			);
-
-			import.meta.env.DEV &&
-				console.debug('web-fragment loaded', {
-					source: reframedSrc,
-					shadowRoot: reframedShadowRoot,
-				});
-
-			resolveLoaded();
-		});
 	});
+
+	ready
+		.then(async () => {
+			// Like the browser, run the module and defer scripts of the fragment's html, and only then fire DOMContentLoaded.
+			await executeDeferredScripts(iframe.contentDocument!);
+
+			wfDocumentElement.dispatchEvent(
+				new Event('DOMContentLoaded', {
+					bubbles: true,
+					cancelable: false,
+				}),
+			);
+
+			// In order to fire window.load event we need to wait for all the images to load.
+			// By now all styles and scripts have loaded, so images are the main kind of resources to wait for.
+			// Other kind of resources should be rare, and we can add them as we discover them causing the event to fire too early.
+			await allImagesLoaded(wfDocumentElement);
+
+			// Wrap the event into a task so we don't execute too early in case there are no images.
+			setTimeout(() => {
+				reframedShadowRoot[reframedMetadataSymbol].iframeDocumentReadyState = 'complete';
+				wfDocumentElement.dispatchEvent(
+					new Event('readystatechange', {
+						bubbles: false,
+						cancelable: false,
+					}),
+				);
+				iframe.contentWindow?.dispatchEvent(
+					new Event('load', {
+						bubbles: false,
+						cancelable: false,
+					}),
+				);
+
+				import.meta.env.DEV &&
+					console.debug('web-fragment loaded', {
+						source: reframedSrc,
+						shadowRoot: reframedShadowRoot,
+					});
+
+				resolveLoaded();
+			});
+		})
+		.catch(rejectLoaded);
 	ready.catch(rejectLoaded);
 
 	return {
@@ -313,9 +328,27 @@ async function reframeFromTarget(source: ShadowRoot, iframeReady: Promise<HTMLIF
  * patched to return the iframe document, which would create the nodes in the iframe's JS realm. We want the nodes to
  * be created by the main document (just like any other node in the reframed DOM), so we temporarily shadow the patched
  * getter while writable-dom initializes.
+ *
+ * writable-dom creates every node of the streamed html with `ownerDocument.importNode()`, so we also mark the scripts it
+ * creates as part of the fragment's html, which tells them apart from scripts that the fragment's code inserts.
  */
 function createWritableDOMStream(target: HTMLElement): WritableStream<string> {
-	Object.defineProperty(target, 'ownerDocument', { value: document, configurable: true });
+	const owner = new Proxy(document, {
+		get(document, property) {
+			if (property === 'importNode') {
+				return (node: Node, deep?: boolean) => {
+					const importedNode = document.importNode(node, deep);
+					if (importedNode instanceof HTMLScriptElement) {
+						markParserInserted(importedNode);
+					}
+					return importedNode;
+				};
+			}
+			const value = Reflect.get(document, property, document);
+			return typeof value === 'function' ? value.bind(document) : value;
+		},
+	});
+	Object.defineProperty(target, 'ownerDocument', { value: owner, configurable: true });
 	try {
 		return new WritableDOMStream(target);
 	} finally {
