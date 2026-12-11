@@ -66,7 +66,8 @@ const middleware = getWebMiddleware(gateway, { mode: 'production' });
 
 export default {
 	fetch(request, env, ctx) {
-		return middleware(request, () => env.ASSETS.fetch(request));
+		// pass on the request the middleware gives next(): for pierced pages it drops conditional headers
+		return middleware(request, (shellRequest = request) => env.ASSETS.fetch(shellRequest));
 	},
 };
 ```

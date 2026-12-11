@@ -15,7 +15,9 @@ import http from 'node:http';
  * @param webMiddleware The middleware to adapt.
  * @returns The resulting node-style middleware.
  */
-export function webToNodeMiddleware(webMiddleware: (req: Request, next: () => Promise<Response>) => Promise<Response>) {
+export function webToNodeMiddleware(
+	webMiddleware: (req: Request, next: (request?: Request) => Promise<Response>) => Promise<Response>,
+) {
 	return async function nodeMiddleware(
 		nodeRequest: http.IncomingMessage,
 		nodeResponse: http.ServerResponse,
@@ -29,7 +31,9 @@ export function webToNodeMiddleware(webMiddleware: (req: Request, next: () => Pr
 		});
 
 		const { originResponsePromise, sendResponse } = nodeToWebResponse(nodeResponse, nodeNext, callNodeNextPromise);
-		const webNext = function webNodeCompatNext(): Promise<Response> {
+		const webNext = function webNodeCompatNext(request?: Request): Promise<Response> {
+			// the node middlewares that follow read the node request, so give it the headers of the request we were passed
+			if (request) applyRequestHeaderChanges(nodeRequest, webRequest.headers, request.headers);
 			// send a signal that we want the nodeNext fn to be called
 			callNodeNextResolve();
 			return originResponsePromise;
@@ -38,6 +42,41 @@ export function webToNodeMiddleware(webMiddleware: (req: Request, next: () => Pr
 		const processedWebResponse = await webMiddleware(webRequest, webNext);
 		sendResponse(processedWebResponse);
 	};
+}
+
+/**
+ * Applies the header changes between two web requests' headers to a node request, in both `headers` and `rawHeaders`,
+ * so that the node middlewares that follow see them. Headers that didn't change are left as node parsed them.
+ */
+function applyRequestHeaderChanges(nodeReq: http.IncomingMessage, originalHeaders: Headers, headers: Headers) {
+	const changed = new Set<string>();
+	originalHeaders.forEach((_, name) => {
+		if (!headers.has(name)) changed.add(name);
+	});
+	headers.forEach((value, name) => {
+		if (originalHeaders.get(name) !== value) changed.add(name);
+	});
+
+	if (!changed.size) return;
+
+	for (const name of changed) {
+		if (headers.has(name)) {
+			nodeReq.headers[name] = headers.get(name)!;
+		} else {
+			delete nodeReq.headers[name];
+		}
+	}
+
+	const rawHeaders: string[] = [];
+	for (let i = 0; i < nodeReq.rawHeaders.length; i += 2) {
+		if (!changed.has(nodeReq.rawHeaders[i].toLowerCase())) {
+			rawHeaders.push(nodeReq.rawHeaders[i], nodeReq.rawHeaders[i + 1]);
+		}
+	}
+	for (const name of changed) {
+		if (headers.has(name)) rawHeaders.push(name, headers.get(name)!);
+	}
+	nodeReq.rawHeaders = rawHeaders;
 }
 
 interface RequestInitWithDuplex extends RequestInit {

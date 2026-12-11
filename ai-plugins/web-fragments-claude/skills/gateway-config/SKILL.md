@@ -47,7 +47,7 @@ For each registered fragment, check and flag:
 **Middleware placement:**
 
 - [ ] For Express/Connect: `app.use(getNodeMiddleware(...))` must come BEFORE static file middleware and route handlers
-- [ ] For Cloudflare Workers: `getWebMiddleware` wraps the `ASSETS.fetch` call
+- [ ] For Cloudflare Workers: `getWebMiddleware` wraps the `ASSETS.fetch` call, and `next()` fetches the request it is given: `middleware(request, (shellRequest = request) => env.ASSETS.fetch(shellRequest))`
 - [ ] `mode` is set to `'production'` for deployed environments (disables miniflare workarounds and verbose error responses)
 
 **Piercing styles:**
