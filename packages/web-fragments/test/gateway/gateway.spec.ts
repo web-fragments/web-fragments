@@ -427,6 +427,76 @@ for (const environment of environments) {
 				expect(response.headers.get('set-cookie')?.replace(/\s/g, '')).toBe('c1=val1;httpOnly,c2=val2,c3=val3');
 			});
 
+			describe('forwardFragmentHeaders', () => {
+				it(`should forward the listed headers of the fragment's response, not the app shell's`, async () => {
+					mockShellAppResponse(
+						new Response('<html><body>app shell</body></html>', {
+							headers: new Headers([
+								['content-type', 'text/html'],
+								['x-fragment-version', 'shell'],
+								['set-cookie', 'shell=1'],
+							]),
+						}),
+					);
+					mockFragmentFooResponse(
+						'/foo',
+						new Response('<p>foo fragment</p>', {
+							headers: new Headers([
+								['content-type', 'text/html'],
+								['x-fragment-version', 'foo-v2'],
+								['set-cookie', 'foo1=a; HttpOnly'],
+								['set-cookie', 'foo2=b'],
+							]),
+						}),
+					);
+
+					const response = await testRequest(
+						new Request('http://localhost/foo', { headers: { 'sec-fetch-dest': 'document' } }),
+					);
+
+					expect(response.status).toBe(200);
+					expect(response.headers.get('x-fragment-version')).toBe('shell, foo-v2');
+					expect(response.headers.getSetCookie()).toEqual(['shell=1', 'foo1=a; HttpOnly', 'foo2=b']);
+					expect(await response.text()).toContain('<wf-document><p>foo fragment</p></wf-document>');
+				});
+
+				it(`should not add a listed header that the fragment's response doesn't have`, async () => {
+					mockShellAppResponse(
+						new Response('<html><body>app shell</body></html>', { headers: { 'content-type': 'text/html' } }),
+					);
+					mockFragmentFooResponse('/foo', new Response('<p>foo fragment</p>'));
+
+					const response = await testRequest(
+						new Request('http://localhost/foo', { headers: { 'sec-fetch-dest': 'document' } }),
+					);
+
+					expect(response.status).toBe(200);
+					expect(response.headers.has('x-fragment-version')).toBe(false);
+					expect(response.headers.has('set-cookie')).toBe(false);
+				});
+
+				it(`should forward the listed headers of the onSsrFetchError response that is pierced in the fragment's place`, async () => {
+					mockShellAppResponse(
+						new Response('<html><body>app shell</body></html>', { headers: { 'content-type': 'text/html' } }),
+					);
+					mockFragmentBarResponse(
+						'/bar',
+						new Response('fragment failed to render 🙈', { status: 500, headers: { 'x-fragment-version': 'bar-v1' } }),
+					);
+					customFragmentBarOnSsrFetchError = async () => ({
+						response: new Response('<p>bar is unavailable</p>', { headers: { 'x-fragment-version': 'fallback' } }),
+					});
+
+					const response = await testRequest(
+						new Request('http://localhost/bar', { headers: { 'sec-fetch-dest': 'document' } }),
+					);
+
+					expect(response.status).toBe(200);
+					expect(response.headers.get('x-fragment-version')).toBe('fallback');
+					expect(await response.text()).toContain('<wf-document><p>bar is unavailable</p></wf-document>');
+				});
+			});
+
 			it(`should make all script tags and preload links in pierced fragment's shadow root inert`, async () => {
 				mockShellAppResponse(
 					new Response('<html><body>legacy host content</body></html>', { headers: { 'content-type': 'text/html' } }),
@@ -1791,6 +1861,7 @@ for (const environment of environments) {
 				routePatterns: ['/foo/:_*', '/_fragment/foo/:_*'],
 				endpoint: 'http://foo.test:1234',
 				upstream: 'http://foo.test:1234',
+				forwardFragmentHeaders: ['x-fragment-version', 'set-cookie'],
 			});
 
 			fragmentGateway.registerFragment({
@@ -1799,6 +1870,7 @@ for (const environment of environments) {
 				routePatterns: ['/bar/:_*', '/_fragment/bar/:_*'],
 				endpoint: 'http://bar.test:4321',
 				upstream: 'http://bar.test:4321',
+				forwardFragmentHeaders: ['x-fragment-version'],
 				onSsrFetchError: async (...args) => {
 					if (!customFragmentBarOnSsrFetchError) {
 						return {

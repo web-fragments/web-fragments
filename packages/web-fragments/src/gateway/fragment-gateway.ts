@@ -234,6 +234,18 @@ export interface FragmentConfig {
 
 	/**
 	 * An optional list of fragment response headers to append to the combined response from the fragment gateway created by piercing the fragment into the host response.
+	 *
+	 * The headers are copied from the fragment response that is pierced, or from the `onSsrFetchError` response when that is pierced instead.
+	 * A listed header that this response doesn't have isn't added.
+	 *
+	 * @example
+	 * ```ts
+	 * gateway.registerFragment({
+	 * 	fragmentId: 'cart',
+	 * 	// ...
+	 * 	forwardFragmentHeaders: ['set-cookie', 'server-timing'],
+	 * });
+	 * ```
 	 */
 	forwardFragmentHeaders?: string[];
 
