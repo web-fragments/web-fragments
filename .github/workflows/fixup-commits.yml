@@ -1,0 +1,58 @@
+name: Fixup commits
+
+# Sets the `fixup commits` status on every pull request. While a PR is in review, feedback is added
+# as fixup commits (see "Pull request workflow" in CONTRIBUTING.md), so having them is normal and the
+# status is pending (yellow) instead of failing. As a required check it still blocks merging until a
+# committer squashes them after approval. The merge queue can't autosquash, so it would land them on
+# `main` as they are.
+#
+# `pull_request_target` always runs this file from main, with a token that can write statuses, even
+# for pull requests from forks. So this workflow must never check out or run code from the pull
+# request: it only reads commit messages through the API and treats them as untrusted data.
+
+on:
+  pull_request_target:
+    # `edited` covers a changed base branch.
+    types: [opened, synchronize, reopened, edited]
+  merge_group:
+
+permissions:
+  contents: read
+  statuses: write
+
+jobs:
+  set-status:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Look for fixup commits and set the status
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_NAME: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
+          HEAD: ${{ github.event.pull_request.head.sha || github.event.merge_group.head_sha }}
+        run: |
+          set -euo pipefail
+          subjects=$(gh api --paginate "repos/$GITHUB_REPOSITORY/compare/$BASE...$HEAD?per_page=100" \
+            --jq '.commits[].commit.message | split("\n")[0]')
+          count=$(grep -cE '^(fixup|squash|amend)! ' <<<"$subjects" || true)
+
+          if [[ "$count" -eq 0 ]]; then
+            state=success
+            description='None left to squash.'
+          elif [[ "$EVENT_NAME" == "merge_group" ]]; then
+            # A pending status would stall the merge queue, so reject the merge group right away.
+            state=failure
+            description='Squash the fixup commits before adding the PR to the merge queue.'
+          else
+            state=pending
+            description='No action needed. A committer squashes them after approval.'
+          fi
+
+          echo "$count fixup commit(s): $state"
+          gh api --silent "repos/$GITHUB_REPOSITORY/statuses/$HEAD" \
+            -f context='fixup commits' \
+            -f state="$state" \
+            -f description="$description" \
+            -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/main/CONTRIBUTING.md#pull-request-workflow"

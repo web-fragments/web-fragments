@@ -234,37 +234,12 @@ jobs:
           path: packages/web-fragments/test/playground/node_modules/.wf-playground-tests/playwright-report-piercing-${{ env.PIERCING }}/
           retention-days: 30
 
-  # Review feedback is added to a pull request as fixup commits (see "Pull request workflow" in
-  # CONTRIBUTING.md), so this job is expected to be red until a committer squashes them after approval.
-  # The merge queue can't autosquash: it would land the fixup commits on `main` as they are.
-  # It's a separate job so that the other checks still run and report while the PR is in review.
-  no-fixup-commits:
-    if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
-    runs-on: ubuntu-latest
-    steps:
-      - name: Reject unsquashed fixup commits
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-          BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
-          HEAD: ${{ github.event.pull_request.head.sha || github.event.merge_group.head_sha }}
-        run: |
-          subjects=$(gh api --paginate "repos/$GITHUB_REPOSITORY/compare/$BASE...$HEAD?per_page=100" \
-            --jq '.commits[].commit.message | split("\n")[0]')
-          unsquashed=$(grep -E '^(fixup|squash|amend)! ' <<<"$subjects" || true)
-          if [[ -n "$unsquashed" ]]; then
-            echo "::error::This PR has fixup commits. That's expected during review; once it's approved, a committer squashes them (git rebase -i --autosquash) before it goes to the merge queue. See 'Pull request workflow' in CONTRIBUTING.md."
-            echo "$unsquashed"
-            exit 1
-          fi
-          echo "No fixup!, squash! or amend! commits."
-
-  # The single required status check for the jobs above.
-  # It fails if any job failed or was cancelled, so fixup commits block merging too; jobs skipped
-  # because their paths didn't change count as passing.
+  # The single required status check for the test jobs above.
+  # It fails if any job failed or was cancelled; jobs skipped because their paths
+  # didn't change count as passing.
   ci-passed:
     if: always()
-    needs: [changes, unit-tests, gateway-tests, playground-tests, no-fixup-commits]
+    needs: [changes, unit-tests, gateway-tests, playground-tests]
     runs-on: ubuntu-latest
     steps:
       - name: Check job results
