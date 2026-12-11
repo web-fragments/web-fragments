@@ -1,9 +1,31 @@
+load("@aspect_rules_js//js:defs.bzl", "js_library", "js_run_binary")
 load("@npm//:defs.bzl", "npm_link_all_packages")
 load("@npm//samples/pierced-react/fragments/react-router:@react-router/dev/package_json.bzl", rr_bin = "bin")
+
 npm_link_all_packages(name = "node_modules")
 
-SRCS = glob(
-    ["**"],
-    exclude = ["node_modules/**", "dist/**", "build/**", "server/**", "tmp/**", ".wrangler/**", ".cloudflare/**", ".react-router/**", "BUILD.bazel", "fragments/**", "app/client/**"],
-) + [":node_modules"]
-rr_bin.react_router(name = "build", srcs = SRCS, args = ["build"], chdir = package_name(), out_dirs = [".cloudflare"], tags = ["no-sandbox"])
+js_library(
+    name = "sources",
+    srcs = glob(
+        ["**"],
+        exclude = ["node_modules/**", "dist/**", "build/**", "server/**", "tmp/**", ".wrangler/**", ".cloudflare/**", ".react-router/**", "BUILD.bazel"],
+    ),
+    deps = [":node_modules"],
+)
+
+rr_bin.react_router(
+    name = "build",
+    srcs = [":sources"],
+    args = ["build"],
+    chdir = package_name(),
+    out_dirs = [".cloudflare"],
+    tags = ["no-sandbox"],
+)
+
+# The sources and the build output: what it takes to serve the fragment
+js_library(
+    name = "app",
+    srcs = [":build"],
+    visibility = ["//samples:__subpackages__"],
+    deps = [":sources"],
+)

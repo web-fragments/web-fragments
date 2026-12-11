@@ -1,9 +1,27 @@
 load("@npm//:defs.bzl", "npm_link_all_packages")
+load("@npm//samples/tests:@playwright/test/package_json.bzl", playwright_bin = "bin")
 
 npm_link_all_packages(name = "node_modules")
 
-SRCS = glob(
-    ["**"],
-    exclude = ["node_modules/**", "dist/**", "build/**", "server/**", "tmp/**", ".wrangler/**", ".cloudflare/**", ".react-router/**", "BUILD.bazel", "fragments/**", "app/client/**"],
-) + [":node_modules"]
-
+# Spike: one host and one browser. The gateways route to the fragments on fixed ports, so these tests can't share a machine.
+playwright_bin.playwright_test(
+    name = "connect_chromium",
+    size = "large",
+    args = ["test", "--project=connect:chromium"],
+    chdir = package_name(),
+    data = glob(["*.ts"]) + [
+        "package.json",
+        "tsconfig.json",
+        ":node_modules",
+        "//samples/node-servers:app",
+        "//samples/pierced-react/fragments/qwik-v1:app",
+        "//samples/pierced-react/fragments/qwik-v2:app",
+        "//samples/pierced-react/fragments/react-router:app",
+        "//tools/playwright:chromium",
+    ],
+    env = {
+        "PLAYWRIGHT_BROWSERS_PATH": "../../$(rootpath //tools/playwright:chromium)/..",
+        "WF_HOSTS": "connect",
+    },
+    tags = ["exclusive", "no-sandbox"],
+)

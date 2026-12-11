@@ -1,12 +1,37 @@
 load("@aspect_rules_js//js:defs.bzl", "js_library")
 load("@npm//:defs.bzl", "npm_link_all_packages")
+load("@npm//samples/node-servers/app/client:vite/package_json.bzl", vite_bin = "bin")
 
 npm_link_all_packages(name = "node_modules")
 
-SRCS = glob(
-    ["**"],
-    exclude = ["node_modules/**", "dist/**", "build/**", "server/**", "tmp/**", ".wrangler/**", ".cloudflare/**", ".react-router/**", "BUILD.bazel", "fragments/**", "app/client/**"],
-) + [":node_modules"]
+js_library(
+    name = "config",
+    srcs = [
+        "package.json",
+        "tsconfig.json",
+    ],
+)
 
+# The client's vite config writes to ../../../dist, which is this package's dist/, where the servers serve it from
+vite_bin.vite(
+    name = "client",
+    srcs = [
+        ":config",
+        "//samples/node-servers/app/client:sources",
+    ],
+    args = ["build"],
+    chdir = package_name() + "/app/client",
+    out_dirs = ["dist"],
+    tags = ["no-sandbox"],
+)
 
-js_library(name = "tsconfig", srcs = ["tsconfig.json"], visibility = ["//samples:__subpackages__"])
+# Everything needed to run the Express and Connect servers
+js_library(
+    name = "app",
+    srcs = glob(["app/server/**"]) + [":client"],
+    visibility = ["//samples:__subpackages__"],
+    deps = [
+        ":config",
+        ":node_modules",
+    ],
+)

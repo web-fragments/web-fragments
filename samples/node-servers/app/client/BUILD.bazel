@@ -1,9 +1,14 @@
+load("@aspect_rules_js//js:defs.bzl", "js_library")
 load("@npm//:defs.bzl", "npm_link_all_packages")
-load("@npm//samples/node-servers/app/client:vite/package_json.bzl", vite_bin = "bin")
+
 npm_link_all_packages(name = "node_modules")
 
-SRCS = glob(
-    ["**"],
-    exclude = ["node_modules/**", "dist/**", "build/**", "server/**", "tmp/**", ".wrangler/**", ".cloudflare/**", ".react-router/**", "BUILD.bazel", "fragments/**", "app/client/**"],
-) + [":node_modules"]
-vite_bin.vite(name = "build", srcs = SRCS + ["//samples/node-servers:tsconfig"], args = ["build", "--outDir", "../bazel-dist", "--emptyOutDir"], chdir = package_name(), out_dirs = ["bazel-dist"], tags = ["no-sandbox"])
+js_library(
+    name = "sources",
+    srcs = glob(
+        ["**"],
+        exclude = ["node_modules/**", "BUILD.bazel"],
+    ),
+    visibility = ["//samples/node-servers:__pkg__"],
+    deps = [":node_modules"],
+)

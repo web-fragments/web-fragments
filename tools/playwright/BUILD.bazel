@@ -19,3 +19,10 @@ playwright_browser(
     archive = "@pw_webkit_mac_arm64//file",
     install_dir = "webkit-2388",
 )
+
+# "Desktop Chrome" (used by the samples' tests) runs the full browser in the new headless mode, not the headless shell
+playwright_browser(
+    name = "chromium_full",
+    archive = "@pw_chromium_full_mac_arm64//file",
+    install_dir = "chromium-1255",
+)

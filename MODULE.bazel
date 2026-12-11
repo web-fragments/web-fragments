@@ -27,6 +27,12 @@ http_file(
 )
 
 http_file(
+    name = "pw_chromium_full_mac_arm64",
+    downloaded_file_path = "browser.zip",
+    url = "https://cdn.playwright.dev/builds/cft/159.0.8154.6/mac-arm64/chrome-mac-arm64.zip",
+)
+
+http_file(
     name = "pw_firefox_mac_arm64",
     downloaded_file_path = "browser.zip",
     url = "https://cdn.playwright.dev/dbazure/download/playwright/builds/firefox/1572/firefox-mac-arm64.zip",
