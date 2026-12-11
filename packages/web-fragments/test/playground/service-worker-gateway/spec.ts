@@ -69,6 +69,20 @@ process.env.PIERCING !== 'false' &&
 			expect(await page.evaluate(() => window.piercedFragmentHost)).toBe(true);
 		});
 
+		test("should drop the fragment endpoint's reserved x-web-fragment headers", async ({ page }) => {
+			await page.goto('/service-worker-gateway/');
+			await expect.poll(() => isControlledByServiceWorker(page)).toBe(true);
+
+			// a soft navigation request, like the one <web-fragment> makes, to the endpoint that sends these headers
+			const headers = await page.evaluate(async () => {
+				const response = await fetch('/service-worker-gateway/', {
+					headers: { 'x-fragment-mode': 'embedded', 'x-web-fragment-id': 'service-worker-gateway' },
+				});
+				return { id: response.headers.get('x-web-fragment-id'), foo: response.headers.get('x-web-fragment-foo') };
+			});
+			expect(headers).toEqual({ id: 'service-worker-gateway', foo: null });
+		});
+
 		test('should tell the client that the fragment endpoint redirected', async ({ page }) => {
 			await page.goto('/service-worker-gateway/');
 			await expect.poll(() => isControlledByServiceWorker(page)).toBe(true);

@@ -279,6 +279,11 @@ async function getFragmentGatewayMiddleware(getServerUrl: () => string) {
 			if (req.url === '/service-worker-gateway/redirected') {
 				req.url = '/service-worker-gateway/fragment.html';
 			}
+			if (req.url?.startsWith('/service-worker-gateway/')) {
+				// reserved for the gateway, which must drop them, see dropReservedHeaders() in web.ts
+				res.setHeader('x-web-fragment-id', 'spoofed');
+				res.setHeader('x-web-fragment-foo', 'from the fragment endpoint');
+			}
 
 			if (req.url?.endsWith('/')) {
 				req.url = req.url + 'fragment.html';
