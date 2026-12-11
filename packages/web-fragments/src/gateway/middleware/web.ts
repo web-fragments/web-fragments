@@ -131,6 +131,7 @@ export function getWebMiddleware(
 			}
 
 			// Combine the html responses from the fragment and app shell
+			let piercedFragmentHeaders: Headers;
 			return fragmentResponsePromise!
 				.then(function rejectErrorResponses(response: Response) {
 					if (response.ok) return response;
@@ -140,6 +141,11 @@ export function getWebMiddleware(
 				.catch(async function handleFetchErrorsAndDecode(error: Response | Error) {
 					// an onSsrFetchError response is built by the app, so it may be encoded too
 					return decodeFragmentHtmlToPierce(await handleFetchErrors(error));
+				})
+				.then((piercedResponse) => {
+					// the headers to forward come from the response that is pierced: the fragment's, or its onSsrFetchError fallback
+					piercedFragmentHeaders = piercedResponse.headers;
+					return piercedResponse;
 				})
 				.then(stripDoctype)
 				.then(prefixHtmlHeadBody)
@@ -157,7 +163,8 @@ export function getWebMiddleware(
 					combinedResponse.headers.append('vary', 'sec-fetch-dest');
 					// Append X-Web-Fragment-Id for debugging purposes
 					combinedResponse.headers.append('x-web-fragment-id', matchedFragment.fragmentId);
-					return attachForwardedHeaders(Promise.resolve(combinedResponse), matchedFragment)(combinedResponse);
+					forwardFragmentHeaders(piercedFragmentHeaders, combinedResponse.headers, matchedFragment);
+					return combinedResponse;
 				})
 				.catch(renderErrorResponse);
 		}
@@ -784,22 +791,21 @@ export function neutralizeScriptAndLinkTags(fragmentResponse: Response): Respons
 }
 
 /**
- * Attaches forwarded headers to a response.
- * @param {Promise<Response>} fragmentResponse - The response object of the fragment.
+ * Appends the headers listed in the fragment's `forwardFragmentHeaders` from the pierced fragment response to the
+ * combined response. A header the fragment response doesn't have isn't added.
+ * @param {Headers} fragmentHeaders - The headers of the fragment response pierced into the app shell.
+ * @param {Headers} combinedHeaders - The headers of the combined response.
  * @param {FragmentConfig} fragmentConfig - Configuration object for the fragment.
- * @returns {Function} - A function that processes and integrates the fragment response.
  */
-function attachForwardedHeaders(fragmentResponse: Promise<Response>, fragmentConfig: FragmentConfig) {
-	return async (response: Response) => {
-		const fragmentHeaders = (await fragmentResponse).headers;
-		const { forwardFragmentHeaders = [] } = fragmentConfig;
-
-		for (const header of forwardFragmentHeaders) {
-			response.headers.append(header, fragmentHeaders.get(header) || '');
+function forwardFragmentHeaders(fragmentHeaders: Headers, combinedHeaders: Headers, fragmentConfig: FragmentConfig) {
+	for (const header of fragmentConfig.forwardFragmentHeaders ?? []) {
+		// Set-Cookie can't be combined into one value, so forward each cookie separately
+		const values =
+			header.toLowerCase() === 'set-cookie' ? fragmentHeaders.getSetCookie() : [fragmentHeaders.get(header)];
+		for (const value of values) {
+			if (value !== null) combinedHeaders.append(header, value);
 		}
-
-		return response;
-	};
+	}
 }
 
 /**
