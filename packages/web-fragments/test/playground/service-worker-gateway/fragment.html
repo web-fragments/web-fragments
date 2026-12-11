@@ -1,0 +1,17 @@
+<!doctype html>
+<html>
+	<head>
+		<meta charset="UTF-8" />
+		<title>service-worker-gateway fragment</title>
+	</head>
+	<body>
+		<h2>Hello from a fragment served by a Service Worker gateway!</h2>
+		<p id="fragment-location"></p>
+		<!-- an asset of the fragment, which the Service Worker gateway proxies to the fragment endpoint -->
+		<script src="/service-worker-gateway/asset.js" vite-ignore></script>
+		<script>
+			window.fragmentScriptRan = true;
+			document.getElementById('fragment-location').textContent = location.pathname;
+		</script>
+	</body>
+</html>

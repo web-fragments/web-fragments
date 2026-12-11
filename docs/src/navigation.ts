@@ -35,6 +35,16 @@ export const headerData = {
 				},
 
 				{
+					text: 'Deploying the gateway',
+					href: getPermalink('/documentation/deployment'),
+				},
+
+				{
+					text: 'Service Worker gateway',
+					href: getPermalink('/documentation/service-worker'),
+				},
+
+				{
 					text: 'Broadcasting events',
 					href: getPermalink('/documentation/broadcasting-state'),
 				},

@@ -4,6 +4,7 @@ bfcache
 Cina
 combinators
 Culveyhouse
+Fastly
 FOUC
 htmlrewriter
 importmap
@@ -19,7 +20,9 @@ qwik
 Qwik
 retarget
 Saffary
+SFRA
 shadowroot
+Sitecore
 Venditto
 vite
 vitest
@@ -50,3 +53,6 @@ workerd
 unlayered
 unstub
 internetdisconnected
+controllerchange
+statechange
+updatefound

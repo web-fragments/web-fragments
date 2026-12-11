@@ -1,7 +1,7 @@
 ---
 title: 'Gateway'
 layout: '~/layouts/MarkdownLayout.astro'
-updateDate: 2025-03-19
+updateDate: 2026-12-08
 ---
 
 ## What is the Fragments Gateway
@@ -11,7 +11,7 @@ Operating the micro-frontend deployment on a single origin avoid configuration o
 
 The gateway routes all requests from the browser to the right destination — either the existing application, fragment endpoints, or both.
 
-The fragment gateway is implemented as a lightweight middleware that is compatible with both Node.js or Web based request/response APIs.
+The fragment gateway is implemented as a lightweight middleware that is compatible with both Node.js or Web based request/response APIs. See [Deploying the gateway](/documentation/deployment) for where it can run.
 
 ## Gateway usage
 
@@ -52,6 +52,33 @@ gateway.registerFragment({
 	endpoint: 'https://mycart.example.com',
 });
 ```
+
+## Installing the middleware
+
+The gateway runs in front of your application as middleware. [Deploying the gateway](/documentation/deployment) compares where it can run.
+
+In runtimes with the fetch API, such as Cloudflare Workers, Netlify Edge Functions or Vercel Routing Middleware, use `getWebMiddleware()`:
+
+```javascript
+import { getWebMiddleware } from 'web-fragments/gateway';
+
+const middleware = getWebMiddleware(gateway);
+
+// in your platform's request handler: next() fetches the request from your application
+const response = await middleware(request, next);
+```
+
+In Node.js servers, such as Express or Connect, use `getNodeMiddleware()`:
+
+```javascript
+import express from 'express';
+import { getNodeMiddleware } from 'web-fragments/gateway/node';
+
+const app = express();
+app.use(getNodeMiddleware(gateway));
+```
+
+When you can't run middleware, `getWebMiddleware()` can also run in the browser, in a [Service Worker](/documentation/service-worker).
 
 ## Requirements and conventions
 
