@@ -30,6 +30,21 @@ function isBodilessMethod(method: string): boolean {
 }
 
 /**
+ * Request headers that let the app shell answer with less than its full html: a 304 Not Modified, or a 206 Partial
+ * Content. The gateway can't pierce a fragment into either, so it drops them from the app shell request of a pierced
+ * navigation. See https://github.com/web-fragments/web-fragments/issues/358
+ */
+const PARTIAL_OR_CONDITIONAL_REQUEST_HEADERS = ['if-none-match', 'if-modified-since', 'range', 'if-range'];
+
+/**
+ * Response headers that validate the app shell's html. They don't describe a page with a fragment pierced into it, so
+ * a client that revalidates with them would keep a stale fragment. See https://github.com/web-fragments/web-fragments/issues/358
+ */
+const APP_SHELL_VALIDATOR_HEADERS = ['etag', 'last-modified'];
+
+let warnedAboutAppShell304 = false;
+
+/**
  * Creates middleware for handling web-based fragment rendering.
  * @param {FragmentGateway} gateway - The fragment gateway instance.
  * @param {FragmentMiddlewareOptions} [options={}] - Optional middleware settings.
@@ -38,10 +53,10 @@ function isBodilessMethod(method: string): boolean {
 export function getWebMiddleware(
 	gateway: FragmentGateway,
 	options: FragmentMiddlewareOptions = {},
-): (request: Request, next: () => Promise<Response>) => Promise<Response> {
+): (request: Request, next: (request?: Request) => Promise<Response>) => Promise<Response> {
 	const { additionalHeaders = {}, mode = 'development' }: FragmentMiddlewareOptions = options;
 
-	return async (request: Request, next: () => Promise<Response>): Promise<Response> => {
+	return async (request: Request, next: (request?: Request) => Promise<Response>): Promise<Response> => {
 		const { pathname, search = '' } = new URL(request.url);
 		const requestFragmentId = request.headers.get('x-web-fragment-id') ?? undefined;
 		const matchedFragment = gateway.matchRequestToFragment(`${pathname}${search}`, requestFragmentId);
@@ -110,10 +125,24 @@ export function getWebMiddleware(
 				);
 			};
 
+			// The gateway needs the app shell's full html to pierce the fragment into, so don't let the app shell answer a
+			// conditional or range request of a pierced page with a 304 or a 206. A request with a body keeps its headers:
+			// it never gets a 304, and its body can be read only once.
+			const shellRequestHeadersToDrop =
+				matchedFragment.piercing && isBodilessMethod(request.method)
+					? PARTIAL_OR_CONDITIONAL_REQUEST_HEADERS.filter((name) => request.headers.has(name))
+					: [];
+			let appShellRequest: Request | undefined;
+			if (shellRequestHeadersToDrop.length) {
+				const headers = new Headers(request.headers);
+				shellRequestHeadersToDrop.forEach((name) => headers.delete(name));
+				appShellRequest = new Request(request, { headers });
+			}
+
 			// Fetch the app shell response from the origin and clone it so we can modify it
 			let originalNextResponse: Response;
 			try {
-				originalNextResponse = await next();
+				originalNextResponse = await (appShellRequest ? next(appShellRequest) : next());
 			} catch (error) {
 				discardFragmentResponse();
 				throw error;
@@ -121,6 +150,16 @@ export function getWebMiddleware(
 			const appShellResponse = new Response(originalNextResponse.body, originalNextResponse);
 
 			const isHTMLResponse = appShellResponse.headers.get('content-type')?.startsWith('text/html');
+
+			if (appShellResponse.status === 304 && appShellRequest && !warnedAboutAppShell304) {
+				warnedAboutAppShell304 = true;
+				console.warn(
+					`Web Fragments: the app shell answered a conditional request for ${pathname}, where the gateway pierces the ` +
+						`"${matchedFragment.fragmentId}" fragment, with a 304 Not Modified, so the client may keep showing a stale ` +
+						'fragment. Make the next() function you pass to the gateway middleware send the request that the middleware ' +
+						'passes to it, for example: middleware(request, (shellRequest = request) => fetch(shellRequest))',
+				);
+			}
 
 			// If the app shell response is an error or not HTML or we are not piercing, pass it through to the client
 			if (!appShellResponse.ok || !isHTMLResponse || !matchedFragment.piercing) {
@@ -159,6 +198,9 @@ export function getWebMiddleware(
 					}),
 				)
 				.then((combinedResponse) => {
+					// The app shell's validators describe the app shell alone, not the page with the fragment pierced into it.
+					// A client that revalidated the page with them would get a 304 and keep a stale fragment.
+					APP_SHELL_VALIDATOR_HEADERS.forEach((name) => combinedResponse.headers.delete(name));
 					// Append Vary header to prevent BFCache issues
 					combinedResponse.headers.append('vary', 'sec-fetch-dest');
 					// Append X-Web-Fragment-Id for debugging purposes

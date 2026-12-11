@@ -51,6 +51,16 @@ export const onRequest: PagesFunction = async (context) => {
 };
 ```
 
+The middleware sometimes calls `next()` with a request: for a page with a pierced fragment, the original request without its conditional and range headers (`If-None-Match`, `If-Modified-Since`, `Range`, `If-Range`), because the gateway needs the app shell's full html. Cloudflare Pages' `next()` already accepts a request. Elsewhere, make your `next()` send the request it's given:
+
+```javascript
+export default {
+	fetch(request, env) {
+		return middleware(request, (shellRequest = request) => env.ASSETS.fetch(shellRequest));
+	},
+};
+```
+
 ## Node.js support middleware type
 
 ### Usage

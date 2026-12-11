@@ -362,6 +362,137 @@ for (const environment of environments) {
 				);
 			});
 
+			describe('validators of pierced pages', () => {
+				const pierced = `<html><body>legacy host content<web-fragment-host class="foo" fragment-id="fragmentFoo" data-piercing="true"><template shadowrootmode="open"><style>${WF_DOCUMENT_STYLES}</style><wf-document><p>foo fragment v2</p></wf-document></template></web-fragment-host></body></html>`;
+				const shellWithValidators = () =>
+					new Response('<html><body>legacy host content</body></html>', {
+						headers: {
+							'content-type': 'text/html',
+							etag: '"shell-1"',
+							'last-modified': 'Mon, 10 Mar 2025 23:55:13 GMT',
+						},
+					});
+
+				it(`should not send the app shell's etag or last-modified with a pierced page`, async () => {
+					mockShellAppResponse(shellWithValidators());
+					mockFragmentFooResponse('/foo', new Response('<p>foo fragment v2</p>'));
+
+					const response = await testRequest(
+						new Request('http://localhost/foo', { headers: { 'sec-fetch-dest': 'document' } }),
+					);
+
+					expect(response.status).toBe(200);
+					expect(await response.text()).toBe(pierced);
+					expect(response.headers.get('etag')).toBeNull();
+					expect(response.headers.get('last-modified')).toBeNull();
+				});
+
+				for (const etag of ['"shell-1"', 'W/"shell-1"']) {
+					it(`should serve the current fragment to a conditional request for a pierced page with If-None-Match: ${etag}`, async () => {
+						mockShellAppResponse(shellWithValidators());
+						mockFragmentFooResponse('/foo', new Response('<p>foo fragment v2</p>'));
+
+						const response = await testRequest(
+							new Request('http://localhost/foo', {
+								headers: {
+									'sec-fetch-dest': 'document',
+									'if-none-match': etag,
+									'if-modified-since': 'Mon, 10 Mar 2025 23:55:13 GMT',
+								},
+							}),
+						);
+
+						expect(response.status).toBe(200);
+						expect(await response.text()).toBe(pierced);
+						expect(mockShellAppResponse.requestHeaders!.has('if-none-match')).toBe(false);
+						expect(mockShellAppResponse.requestHeaders!.has('if-modified-since')).toBe(false);
+					});
+				}
+
+				it(`should not send range headers to the app shell of a pierced page`, async () => {
+					mockShellAppResponse(shellWithValidators());
+					mockFragmentFooResponse('/foo', new Response('<p>foo fragment v2</p>'));
+
+					const response = await testRequest(
+						new Request('http://localhost/foo', {
+							headers: { 'sec-fetch-dest': 'document', range: 'bytes=0-10', 'if-range': '"shell-1"' },
+						}),
+					);
+
+					expect(response.status).toBe(200);
+					expect(await response.text()).toBe(pierced);
+					expect(mockShellAppResponse.requestHeaders!.has('range')).toBe(false);
+					expect(mockShellAppResponse.requestHeaders!.has('if-range')).toBe(false);
+					// the other request headers still reach the app shell
+					expect(mockShellAppResponse.requestHeaders!.get('sec-fetch-dest')).toBe('document');
+				});
+
+				it(`should keep the validators of a route that doesn't pierce, and let the app shell revalidate it`, async () => {
+					mockShellAppResponse(shellWithValidators());
+
+					const response = await testRequest(
+						new Request('http://localhost/unpierced', {
+							headers: { 'sec-fetch-dest': 'document', 'if-none-match': '"shell-1"' },
+						}),
+					);
+
+					expect(response.status).toBe(304);
+					expect(response.headers.get('etag')).toBe('"shell-1"');
+				});
+
+				if (environment === 'web') {
+					it(`should warn once when the app shell answers a pierced page with a 304 because next() ignored its request`, async () => {
+						const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+						const gateway = new FragmentGateway();
+						gateway.registerFragment({
+							fragmentId: 'fragmentFoo',
+							piercingClassNames: ['foo'],
+							routePatterns: ['/foo/:_*'],
+							endpoint: 'http://foo.test:1234',
+						});
+						const middleware = getWebMiddleware(gateway);
+						const request = () =>
+							new Request('http://localhost/foo', {
+								headers: { 'sec-fetch-dest': 'document', 'if-none-match': '"shell-1"' },
+							});
+
+						for (let i = 0; i < 2; i++) {
+							mockFragmentFooResponse('/foo', new Response('<p>foo fragment v2</p>'));
+							const originalRequest = request();
+							// a next() that always sends the original request, so the app shell still sees If-None-Match
+							const response = await middleware(originalRequest, async () => {
+								mockShellAppResponse(shellWithValidators());
+								return mockShellAppResponse.getResponse(originalRequest.headers)!;
+							});
+							expect(response.status).toBe(304);
+						}
+
+						expect(warn).toHaveBeenCalledTimes(1);
+						expect(warn.mock.calls[0][0]).toContain('304 Not Modified');
+						warn.mockRestore();
+					});
+				}
+
+				it(`should keep the validators of an app shell page without fragments, and let the app shell revalidate it`, async () => {
+					mockShellAppResponse(shellWithValidators());
+					const response = await testRequest(
+						new Request('http://localhost/', { headers: { 'sec-fetch-dest': 'document' } }),
+					);
+					expect(response.status).toBe(200);
+					expect(response.headers.get('etag')).toBe('"shell-1"');
+					expect(response.headers.get('last-modified')).toBe('Mon, 10 Mar 2025 23:55:13 GMT');
+					await response.body?.cancel();
+
+					mockShellAppResponse(shellWithValidators());
+					const revalidated = await testRequest(
+						new Request('http://localhost/', {
+							headers: { 'sec-fetch-dest': 'document', 'if-none-match': '"shell-1"' },
+						}),
+					);
+					expect(revalidated.status).toBe(304);
+				});
+			});
+
 			it(`should append additional headers to the SSR request for the fragment`, async () => {
 				fetchMock.doMockIf((request) => {
 					if (request.url.toString() === 'http://foo.test:1234/foo') {
@@ -2043,12 +2174,12 @@ for (const environment of environments) {
 					// The web case is simple and doesn't even require an HTTP server.
 					// We simply pass around Requests and Responses.
 					testRequest = function webTestRequest(request: Request): Promise<Response> {
-						return webMiddleware(request, async function nextFn() {
+						return webMiddleware(request, async function nextFn(shellRequest = request) {
 							// read the body like an app's next() that fetches the original request does
-							if (request.method !== 'GET' && request.method !== 'HEAD') {
-								mockShellAppResponse.requestBody = await request.text();
+							if (shellRequest.method !== 'GET' && shellRequest.method !== 'HEAD') {
+								mockShellAppResponse.requestBody = await shellRequest.text();
 							}
-							const appShellResponse = mockShellAppResponse.getResponse();
+							const appShellResponse = mockShellAppResponse.getResponse(shellRequest.headers);
 							if (!appShellResponse) {
 								throw new Error('No app shell response provided, use mockShellAppResponse to set it');
 							}
@@ -2080,7 +2211,9 @@ for (const environment of environments) {
 							await new Promise((resolve) => setTimeout(resolve, 50));
 							mockShellAppResponse.requestBody = await streamConsumers.text(req);
 						}
-						let appShellResponse = mockShellAppResponse.getResponse();
+						let appShellResponse = mockShellAppResponse.getResponse(
+							new Headers(Object.entries(req.headers).map(([name, value]) => [name, String(value)])),
+						);
 
 						if (!appShellResponse) {
 							throw new Error('No app shell response provided, use mockShellAppResponse to set it');
@@ -2152,6 +2285,7 @@ for (const environment of environments) {
 			vi.resetModules();
 			mockShellAppResponse.response = null;
 			mockShellAppResponse.requestBody = null;
+			mockShellAppResponse.requestHeaders = null;
 			customFragmentBarOnSsrFetchError = null;
 		});
 	});
@@ -2172,9 +2306,21 @@ async function mockShellAppResponse(response: Response) {
 /** The body of the last request with a body that the app shell received. */
 mockShellAppResponse.requestBody = null as string | null;
 
-mockShellAppResponse.getResponse = function (): Response | null {
+/** The headers of the last request that the app shell received. */
+mockShellAppResponse.requestHeaders = null as Headers | null;
+
+/** Returns the mocked response, or a 304 if the request's If-None-Match matches its ETag, like a real app shell. */
+mockShellAppResponse.getResponse = function (requestHeaders: Headers): Response | null {
+	mockShellAppResponse.requestHeaders = requestHeaders;
 	const r = mockShellAppResponse.response;
 	mockShellAppResponse.response = null;
+	const etag = r?.headers.get('etag');
+	const ifNoneMatch = requestHeaders.get('if-none-match');
+	// weak comparison, as RFC 9110 requires for If-None-Match
+	const opaqueTag = (tag: string) => tag.trim().replace(/^W\//, '');
+	if (r && etag && ifNoneMatch?.split(',').some((tag) => opaqueTag(tag) === opaqueTag(etag))) {
+		return new Response(null, { status: 304, headers: { etag } });
+	}
 	return r;
 };
 

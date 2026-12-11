@@ -102,6 +102,9 @@ import { getWebMiddleware } from 'web-fragments/middleware';
 
 const middleware = getWebMiddleware(myGateway);
 
+// For a pierced page, the middleware calls next() with the request to send to the app shell, so use that request:
+// middleware(request, (shellRequest = request) => fetch(shellRequest));
+//
 // Now follow a platform / router specific guide:
 //
 // - Cloudflare Pages: https://developers.cloudflare.com/pages/functions/middleware/
