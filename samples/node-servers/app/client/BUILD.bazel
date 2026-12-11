@@ -6,4 +6,4 @@ SRCS = glob(
     ["**"],
     exclude = ["node_modules/**", "dist/**", "build/**", "server/**", "tmp/**", ".wrangler/**", ".cloudflare/**", ".react-router/**", "BUILD.bazel", "fragments/**", "app/client/**"],
 ) + [":node_modules"]
-vite_bin.vite(name = "build", srcs = SRCS + ["//samples/node-servers:tsconfig"], args = ["build", "--outDir", "bazel-dist"], chdir = package_name(), out_dirs = ["bazel-dist"])
+vite_bin.vite(name = "build", srcs = SRCS + ["//samples/node-servers:tsconfig"], args = ["build", "--outDir", "../bazel-dist", "--emptyOutDir"], chdir = package_name(), out_dirs = ["bazel-dist"], tags = ["no-sandbox"])

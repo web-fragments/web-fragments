@@ -6,4 +6,4 @@ SRCS = glob(
     ["**"],
     exclude = ["node_modules/**", "dist/**", "build/**", "server/**", "tmp/**", ".wrangler/**", ".cloudflare/**", ".react-router/**", "BUILD.bazel", "fragments/**", "app/client/**"],
 ) + [":node_modules"]
-vite_bin.vite(name = "build", srcs = SRCS, args = ["build"], chdir = package_name(), out_dirs = ["dist"])
+vite_bin.vite(name = "build", srcs = SRCS, args = ["build"], chdir = package_name(), out_dirs = [".cloudflare"], tags = ["no-sandbox"])

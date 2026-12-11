@@ -10,3 +10,7 @@ samples/pierced-react/fragments/qwik-v2/node_modules
 samples/pierced-react/fragments/react-router/node_modules
 samples/pierced-react/node_modules
 samples/tests/node_modules
+samples/angular/fragments/angular-v20/node_modules
+samples/angular/fragments/angular-v21/node_modules
+samples/angular/node_modules
+samples/netlify/node_modules
