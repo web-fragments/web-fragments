@@ -362,6 +362,183 @@ for (const environment of environments) {
 				);
 			});
 
+			// https://github.com/web-fragments/web-fragments/issues/373
+			describe('streaming', () => {
+				const shell =
+					'<html><body>shell content<web-fragment fragment-id="fragmentFoo"></web-fragment>after the fragment</body></html>';
+				const pierced = (fragmentHtml: string) =>
+					`<html><body>shell content<web-fragment fragment-id="fragmentFoo"><template shadowrootmode="open"><web-fragment-host class="foo" fragment-id="fragmentFoo" data-piercing="true"><template shadowrootmode="open"><style>${WF_DOCUMENT_STYLES}</style><wf-document>${fragmentHtml}</wf-document></template></web-fragment-host></template></web-fragment>after the fragment</body></html>`;
+
+				/** A fragment body that sends its first chunk, then waits for release() before it sends the rest. */
+				function gatedFragmentBody(first: string, rest: string) {
+					let release!: () => void;
+					const released = new Promise<void>((resolve) => (release = resolve));
+					const body = new ReadableStream<Uint8Array>({
+						async start(controller) {
+							controller.enqueue(new TextEncoder().encode(first));
+							await released;
+							controller.enqueue(new TextEncoder().encode(rest));
+							controller.close();
+						},
+					});
+					return { body, release };
+				}
+
+				function withTimeout<T>(promise: Promise<T>, message: string, ms = 2000): Promise<T> {
+					let timer: ReturnType<typeof setTimeout>;
+					const timeout = new Promise<never>((_, reject) => (timer = setTimeout(() => reject(new Error(message)), ms)));
+					return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+				}
+
+				/** Reads a response body chunk by chunk, keeping the text received so far. */
+				function bodyReader(response: Response) {
+					const reader = response.body!.getReader();
+					const decoder = new TextDecoder();
+					const body = {
+						text: '',
+						async readUntil(expected: string) {
+							while (!body.text.includes(expected)) {
+								const { done, value } = await withTimeout(
+									reader.read(),
+									`"${expected}" never arrived, received so far: ${body.text}`,
+								);
+								if (done) throw new Error(`the body ended before "${expected}": ${body.text}`);
+								body.text += decoder.decode(value, { stream: true });
+							}
+						},
+						async readToEnd() {
+							while (true) {
+								const { done, value } = await withTimeout(reader.read(), `the body never ended: ${body.text}`);
+								if (done) return body.text;
+								body.text += decoder.decode(value, { stream: true });
+							}
+						},
+					};
+					return body;
+				}
+
+				it(`should send the app shell and each fragment chunk as they arrive, without waiting for the whole fragment`, async () => {
+					const fragment = gatedFragmentBody('<p>first chunk</p>', '<p>second chunk</p>');
+					try {
+						mockShellAppResponse(new Response(shell, { headers: { 'content-type': 'text/html' } }));
+						mockFragmentFooResponse('/foo', new Response(fragment.body, { headers: { 'content-type': 'text/html' } }));
+
+						const response = await withTimeout(
+							testRequest(new Request('http://localhost/foo', { headers: { 'sec-fetch-dest': 'document' } })),
+							'the pierced page waited for the whole fragment before it answered',
+						);
+						expect(response.status).toBe(200);
+
+						const body = bodyReader(response);
+						await body.readUntil('<p>first chunk</p>');
+						expect(body.text).toContain('shell content');
+						expect(body.text).not.toContain('second chunk');
+						expect(body.text).not.toContain('after the fragment');
+
+						fragment.release();
+						expect(await body.readToEnd()).toBe(pierced('<p>first chunk</p><p>second chunk</p>'));
+					} finally {
+						fragment.release();
+					}
+				});
+
+				it(`should pass comments in the app shell and the fragment through as they are`, async () => {
+					mockShellAppResponse(
+						new Response(
+							'<html><body><!--wf-fragment-forged-->shell content<web-fragment fragment-id="fragmentFoo"></web-fragment>after the fragment</body></html>',
+							{ headers: { 'content-type': 'text/html' } },
+						),
+					);
+					mockFragmentFooResponse('/foo', new Response('<p>a</p><!--wf-fragment-forged--><p>b</p>'));
+
+					const response = await testRequest(
+						new Request('http://localhost/foo', { headers: { 'sec-fetch-dest': 'document' } }),
+					);
+
+					expect(response.status).toBe(200);
+					expect(await response.text()).toBe(
+						'<html><body><!--wf-fragment-forged-->' +
+							pierced('<p>a</p><!--wf-fragment-forged--><p>b</p>').slice('<html><body>'.length),
+					);
+				});
+
+				it(`should abort the page, rather than finish the app shell after it, when the fragment fails partway through`, async () => {
+					const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+					const processErrors: unknown[] = [];
+					const onProcessError = (error: unknown) => processErrors.push(error);
+					process.on('unhandledRejection', onProcessError);
+					process.on('uncaughtException', onProcessError);
+					try {
+						mockShellAppResponse(new Response(shell, { headers: { 'content-type': 'text/html' } }));
+						const body = new ReadableStream<Uint8Array>({
+							async start(controller) {
+								// the connection resets inside an attribute value, which would swallow the rest of the app shell
+								controller.enqueue(new TextEncoder().encode('<p>partial</p><div class="ab'));
+								await new Promise((resolve) => setTimeout(resolve, 50));
+								controller.error(new Error('fragment connection reset'));
+							},
+						});
+						mockFragmentFooResponse('/foo', new Response(body, { headers: { 'content-type': 'text/html' } }));
+
+						const response = await testRequest(
+							new Request('http://localhost/foo', { headers: { 'sec-fetch-dest': 'document' } }),
+						);
+						expect(response.status).toBe(200);
+
+						const reader = bodyReader(response);
+						await reader.readUntil('<p>partial</p>');
+						// an aborted response, not a page that hangs until the reader gives up
+						await expect(reader.readToEnd()).rejects.not.toThrow(/never ended/);
+						expect(reader.text).not.toContain('after the fragment');
+
+						// let the gateway finish with the response
+						await new Promise((resolve) => setTimeout(resolve, 100));
+						expect(processErrors).toEqual([]);
+					} finally {
+						process.off('unhandledRejection', onProcessError);
+						process.off('uncaughtException', onProcessError);
+						consoleError.mockRestore();
+					}
+				});
+
+				it(`should serve the app shell as is when it has no place for the fragment`, async () => {
+					// no <web-fragment> and no </body>
+					mockShellAppResponse(
+						new Response('<p>shell without a body</p>', { headers: { 'content-type': 'text/html' } }),
+					);
+					mockFragmentFooResponse('/foo', new Response('<p>foo fragment</p>'));
+
+					const response = await testRequest(
+						new Request('http://localhost/foo', { headers: { 'sec-fetch-dest': 'document' } }),
+					);
+
+					expect(response.status).toBe(200);
+					expect(await response.text()).toBe('<p>shell without a body</p>');
+				});
+
+				it(`should pierce the fragment into the first matching <web-fragment> only`, async () => {
+					mockShellAppResponse(
+						new Response(
+							'<html><body>shell content<web-fragment fragment-id="fragmentFoo"></web-fragment>after the fragment<web-fragment fragment-id="fragmentFoo"></web-fragment></body></html>',
+							{ headers: { 'content-type': 'text/html' } },
+						),
+					);
+					mockFragmentFooResponse('/foo', new Response('<p>foo fragment</p>'));
+
+					const response = await testRequest(
+						new Request('http://localhost/foo', { headers: { 'sec-fetch-dest': 'document' } }),
+					);
+
+					expect(response.status).toBe(200);
+					expect(await response.text()).toBe(
+						pierced('<p>foo fragment</p>').replace(
+							'after the fragment',
+							'after the fragment<web-fragment fragment-id="fragmentFoo"></web-fragment>',
+						),
+					);
+				});
+			});
+
 			describe('validators of pierced pages', () => {
 				const pierced = `<html><body>legacy host content<web-fragment-host class="foo" fragment-id="fragmentFoo" data-piercing="true"><template shadowrootmode="open"><style>${WF_DOCUMENT_STYLES}</style><wf-document><p>foo fragment v2</p></wf-document></template></web-fragment-host></body></html>`;
 				const shellWithValidators = () =>
