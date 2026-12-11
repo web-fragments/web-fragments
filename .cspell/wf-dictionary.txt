@@ -50,3 +50,4 @@ workerd
 unlayered
 unstub
 internetdisconnected
+commitlint

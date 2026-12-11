@@ -13,10 +13,12 @@
 		"release": "pnpm build && pnpm changeset publish"
 	},
 	"devDependencies": {
-		"prettier": "^3.10.2",
-		"cspell": "^10.7.0",
 		"@changesets/changelog-github": "^2.0.1",
-		"@changesets/cli": "^3.1.0"
+		"@changesets/cli": "^3.1.0",
+		"@commitlint/cli": "^21.3.0",
+		"@commitlint/config-conventional": "^21.3.0",
+		"cspell": "^10.7.0",
+		"prettier": "^3.10.2"
 	},
 	"engines": {
 		"pnpm": ">=12",
