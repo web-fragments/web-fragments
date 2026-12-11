@@ -55,7 +55,7 @@ To iterate on one playground scenario: `cd test/playground && PIERCING=true pnpm
 - `docs/**`: `pnpm -C docs build`; the PR gets a docs preview link (see `docs/README.md`)
 - Always: `pnpm types:check`, `pnpm prettier:check`, `pnpm cspell:check`
 
-CI: `pull-request.yml` runs build, prettier and types on every PR (check `checks`). `ci.yml` runs the unit, gateway and playground jobs only when their paths change, and its `ci-passed` job gates them; `checks` and `ci-passed` are the required checks. `docs-preview-build.yml` builds the docs of PRs that change them, without secrets, and `docs-preview-deploy.yml` (a `workflow_run` workflow, so it always runs from `main`) uploads that build as a Cloudflare Workers preview and comments its URL; it must never run code from the PR. The playground job runs on `ubuntu-latest`; Playwright's browser versions come from the `@playwright/test` version in the `catalog` of `pnpm-workspace.yaml`.
+CI: `pull-request.yml` runs build, prettier and types on every PR (check `checks`). `ci.yml` runs the unit, gateway and playground jobs only when their paths change, and its `no-fixup-commits` job on every PR. Its `ci-passed` job gates them all; `checks` and `ci-passed` are the required checks. `docs-preview-build.yml` builds the docs of PRs that change them, without secrets, and `docs-preview-deploy.yml` (a `workflow_run` workflow, so it always runs from `main`) uploads that build as a Cloudflare Workers preview and comments its URL; it must never run code from the PR. The playground job runs on `ubuntu-latest`; Playwright's browser versions come from the `@playwright/test` version in the `catalog` of `pnpm-workspace.yaml`.
 
 ## Code conventions
 
@@ -80,7 +80,13 @@ CI: `pull-request.yml` runs build, prettier and types on every PR (check `checks
   ```
 
 - Release is automated: changesets opens a "Version Packages" PR on `main`; merging it publishes to npm.
-- Keep history clean. Before a PR merges, squash away intermediate attempts, fixups and reverts so the PR lands as the final change only. The merge queue keeps commits as they are, so the `checks` job fails while a PR has `fixup!`, `squash!` or `amend!` commits. The final commit message and PR description describe the final state, plus a brief note of approaches that were tried and failed, and why.
+- Follow the [pull request workflow](./CONTRIBUTING.md#pull-request-workflow):
+  - Open every PR as a draft (`gh pr create --draft`). While it's a draft, amend, squash and force push freely. Mark it ready for review (`gh pr ready`) once CI passes and its commits are the ones that should land, without intermediate attempts, fixups or reverts.
+  - Once a PR is ready for review, address feedback only with fixup commits on top: `git commit --fixup <commit>`, or `git commit --allow-empty -m 'amend! <current subject>' -m '<new subject>' -m '<new body>'` to change a commit message. Target the commit the change belongs to, and push without force. Other people may push to the same branch, so fetch first, and if your push is rejected, run `git pull --rebase` instead of force pushing.
+  - After that point, force push only when the PR's owner or a repo committer explicitly asks for it, or to rebase. When you rebase, fix each conflicting commit individually so that it's compatible with the new base, and keep the fixup commits (`git rebase --no-autosquash`). Use `--force-with-lease`, never `--force`, and say on the PR what you did.
+  - Once the PR has all its approvals, a repo committer squashes the fixup commits (`git rebase -i --autosquash --keep-base upstream/main`) and sends it to the merge queue. Don't do either unless a committer asks you to. The squash must leave the code unchanged.
+  - The `no-fixup-commits` job, and `ci-passed` with it, is red while a PR has `fixup!`, `squash!` or `amend!` commits, because the merge queue would land them as they are. During review that's expected, so don't squash to get it green; every other job should pass.
+- Keep history clean. The final commit messages and PR description describe the final state, plus a brief note of approaches that were tried and failed, and why. When fixup commits change what the PR does, update the description, and change the commit message with an `amend!` commit.
 - Fill in the PR template (`.github/PULL_REQUEST_TEMPLATE.md`).
 - Don't merge a PR with unresolved review comments. Answer every review comment with a brief reply that says how it was incorporated, or why it was dismissed, and then resolve its thread.
 
