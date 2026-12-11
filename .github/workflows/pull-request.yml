@@ -54,22 +54,3 @@ jobs:
       - name: Run types check
         shell: bash
         run: pnpm types:check
-
-      # Temporary: remove this step once the `fixup commits` status (fixup-commits.yml) is a required
-      # check. It's the last step, so that fixup commits don't keep the other ones from running.
-      - name: Reject unsquashed fixup commits
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
-          BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
-          HEAD: ${{ github.event.pull_request.head.sha || github.event.merge_group.head_sha }}
-        run: |
-          subjects=$(gh api "repos/$REPO/compare/$BASE...$HEAD" --jq '.commits[].commit.message | split("\n")[0]')
-          unsquashed=$(grep -E '^(fixup|squash|amend)! ' <<<"$subjects" || true)
-          if [ -n "$unsquashed" ]; then
-            echo "::error::This PR has fixup commits. That's expected during review and needs no action: a committer squashes them after approval. Everything else in this job passed."
-            echo "$unsquashed"
-            exit 1
-          fi
-          echo "No fixup!, squash! or amend! commits."
