@@ -55,3 +55,5 @@ internetdisconnected
 referrerpolicy
 fetchpriority
 requestfinished
+lmdb
+msgpackr
