@@ -1,0 +1,9 @@
+load("@npm//:defs.bzl", "npm_link_all_packages")
+load("@npm//samples/pierced-react/fragments/qwik-v2:@qwik.dev/core/package_json.bzl", qwik_bin = "bin")
+npm_link_all_packages(name = "node_modules")
+
+SRCS = glob(
+    ["**"],
+    exclude = ["node_modules/**", "dist/**", "build/**", "server/**", "tmp/**", ".wrangler/**", ".cloudflare/**", ".react-router/**", "BUILD.bazel", "fragments/**", "app/client/**"],
+) + [":node_modules"]
+qwik_bin.qwik(name = "build", srcs = SRCS, args = ["build"], chdir = package_name(), out_dirs = ["dist", "server"])

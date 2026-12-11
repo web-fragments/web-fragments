@@ -1,0 +1,12 @@
+load("@aspect_rules_js//js:defs.bzl", "js_library")
+load("@npm//:defs.bzl", "npm_link_all_packages")
+
+npm_link_all_packages(name = "node_modules")
+
+SRCS = glob(
+    ["**"],
+    exclude = ["node_modules/**", "dist/**", "build/**", "server/**", "tmp/**", ".wrangler/**", ".cloudflare/**", ".react-router/**", "BUILD.bazel", "fragments/**", "app/client/**"],
+) + [":node_modules"]
+
+
+js_library(name = "tsconfig", srcs = ["tsconfig.json"], visibility = ["//samples:__subpackages__"])
