@@ -1,9 +1,38 @@
+load("@aspect_rules_js//js:defs.bzl", "js_library")
 load("@npm//:defs.bzl", "npm_link_all_packages")
 load("@npm//samples/pierced-react:vite/package_json.bzl", vite_bin = "bin")
+
 npm_link_all_packages(name = "node_modules")
 
-SRCS = glob(
-    ["**"],
-    exclude = ["node_modules/**", "dist/**", "build/**", "server/**", "tmp/**", ".wrangler/**", ".cloudflare/**", ".react-router/**", "BUILD.bazel", "fragments/**", "app/client/**"],
-) + [":node_modules"]
-vite_bin.vite(name = "build", srcs = SRCS, args = ["build"], chdir = package_name(), out_dirs = [".cloudflare"], tags = ["no-sandbox"])
+js_library(
+    name = "sources",
+    srcs = glob(
+        ["**"],
+        exclude = ["node_modules/**", "dist/**", ".cloudflare/**", "fragments/**", "BUILD.bazel"],
+    ),
+    deps = [":node_modules"],
+)
+
+vite_bin.vite(
+    name = "build",
+    srcs = [":sources"],
+    args = ["build"],
+    chdir = package_name(),
+    out_dirs = [".cloudflare"],
+    tags = ["no-sandbox"],
+)
+
+# The sources and the build output: what it takes to serve the host with `vite dev` or `vite preview`
+js_library(
+    name = "app",
+    srcs = [":build"],
+    visibility = ["//samples:__subpackages__", "//tools/samples:__pkg__"],
+    deps = [":sources"],
+)
+
+# `bazel run //samples/pierced-react:dev` builds the fragments as needed and starts them, then runs `vite dev` for the
+# host from the source tree, so that edits to the host hot-reload
+alias(name = "dev", actual = "//tools/samples:dev_pierced_react")
+
+# `bazel run //samples/pierced-react:preview` serves the built host and the fragments
+alias(name = "preview", actual = "//tools/samples:preview_pierced_react")

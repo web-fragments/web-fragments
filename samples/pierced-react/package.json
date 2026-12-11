@@ -3,6 +3,8 @@
 	"private": true,
 	"type": "module",
 	"scripts": {
+		"bazel:dev": "bazelisk run //samples/pierced-react:dev",
+		"bazel:preview": "bazelisk run //samples/pierced-react:preview",
 		"dev": "vite",
 		"build": "tsc -b && vite build",
 		"preview": "vite preview",

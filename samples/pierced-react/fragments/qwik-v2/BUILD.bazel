@@ -26,6 +26,6 @@ js_run_binary(
 js_library(
     name = "app",
     srcs = [":build"],
-    visibility = ["//samples:__subpackages__"],
+    visibility = ["//samples:__subpackages__", "//tools/samples:__pkg__"],
     deps = [":sources"],
 )

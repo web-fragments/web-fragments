@@ -29,9 +29,15 @@ vite_bin.vite(
 js_library(
     name = "app",
     srcs = glob(["app/server/**"]) + [":client"],
-    visibility = ["//samples:__subpackages__"],
+    visibility = ["//samples:__subpackages__", "//tools/samples:__pkg__"],
     deps = [
         ":config",
         ":node_modules",
     ],
 )
+
+# `bazel run //samples/node-servers:dev_express` builds the package, the client and the fragments as needed,
+# then starts the fragments and the server
+alias(name = "dev_express", actual = "//tools/samples:dev_express")
+
+alias(name = "dev_connect", actual = "//tools/samples:dev_connect")

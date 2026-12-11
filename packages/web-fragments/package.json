@@ -50,6 +50,7 @@
 		"dist"
 	],
 	"scripts": {
+		"bazel:test": "bazelisk test //packages/web-fragments/...",
 		"dev": "pnpm dev:playground",
 		"dev:playground": "pnpm -C test/playground dev",
 		"preview:playground": "pnpm -C test/playground preview",
