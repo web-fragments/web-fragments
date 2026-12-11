@@ -105,7 +105,7 @@ git commit --all --fixup <commit>
 git push
 ```
 
-That's it! Thank you for your contribution! Once the pull request is approved, a repo committer squashes the fixup commits and sends it to the merge queue. Until then, the pull request's `fixups squashed` status is pending, and you don't need to do anything about it.
+That's it! Thank you for your contribution! Once the pull request is approved, a repo committer squashes the fixup commits and sends it to the merge queue. Until then, the pull request's `fixups` status is pending, and you don't need to do anything about it.
 
 See [Pull request workflow](https://github.com/web-fragments/web-fragments/blob/main/CONTRIBUTING.md#pull-request-workflow) in CONTRIBUTING.md for the details, including how to update a commit message and when a force push is fine.
 
