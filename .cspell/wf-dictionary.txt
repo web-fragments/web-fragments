@@ -6,6 +6,7 @@ unsquashed
 oneline
 Cina
 combinators
+commitlint
 Culveyhouse
 Fastly
 FOUC
