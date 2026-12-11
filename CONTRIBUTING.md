@@ -121,7 +121,7 @@ The development team reserves the right not to accept pull requests from communi
 
 #### Pull request workflow
 
-A pull request goes through these stages:
+A pull request goes through these stages. A repo committer is a maintainer with write access to this repository.
 
 | Stage            | What happens                                                                       | Force push?                              |
 | ---------------- | ---------------------------------------------------------------------------------- | ---------------------------------------- |
@@ -186,7 +186,7 @@ Before you force push, make sure that you have everybody's commits (`git pull --
 
 #### Merging a pull request
 
-Once a pull request has all the necessary approvals and every review comment is resolved, a repo committer (somebody with write access to this repository) squashes the fixup commits and sends the pull request to the merge queue. GitHub's merge queue can't squash fixup commits on its own, so this is a manual step:
+Once a pull request has all the necessary approvals and every review comment is resolved, a repo committer squashes the fixup commits and sends the pull request to the merge queue. GitHub's merge queue can't squash fixup commits on its own, so this is a manual step:
 
 ```shell
 gh pr checkout <number>
