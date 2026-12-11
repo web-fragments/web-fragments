@@ -234,12 +234,51 @@ jobs:
           path: packages/web-fragments/test/playground/node_modules/.wf-playground-tests/playwright-report-piercing-${{ env.PIERCING }}/
           retention-days: 30
 
-  # The single required status check for the test jobs above.
+  # Checks the messages of the commits that would land on `main` against commitlint.config.js.
+  commit-messages:
+    if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
+    timeout-minutes: 10
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repo
+        uses: actions/checkout@v7
+        with:
+          # commitlint reads the messages of all the commits between the base and the head.
+          fetch-depth: 0
+
+      # Downloads the standalone pnpm binary for the version set by `packageManager` in the
+      # root package.json, and caches pnpm's lockfile verification. The install runs in a
+      # separate step, after Node.js is set up.
+      - name: Install pnpm
+        uses: pnpm/setup@v3
+        with:
+          install: false
+
+      - name: Install Node.js 22
+        uses: actions/setup-node@v7
+        with:
+          # No `cache: 'pnpm'`: restoring the ~360 MB pnpm store takes longer than a cold pnpm 12 install.
+          node-version: 22
+
+      - name: Install pnpm Dependencies
+        shell: bash
+        run: pnpm install --frozen-lockfile
+
+      - name: Check commit messages
+        shell: bash
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
+          HEAD: ${{ github.event.pull_request.head.sha || github.event.merge_group.head_sha }}
+        run: >
+          pnpm commitlint --from "$BASE" --to "$HEAD" --verbose
+          --help-url "https://github.com/web-fragments/web-fragments/blob/main/CONTRIBUTING.md#commit-message-guidelines"
+
+  # The single required status check for the jobs above.
   # It fails if any job failed or was cancelled; jobs skipped because their paths
   # didn't change count as passing.
   ci-passed:
     if: always()
-    needs: [changes, unit-tests, gateway-tests, playground-tests]
+    needs: [changes, unit-tests, gateway-tests, playground-tests, commit-messages]
     runs-on: ubuntu-latest
     steps:
       - name: Check job results
