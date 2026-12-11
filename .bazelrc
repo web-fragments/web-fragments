@@ -1,2 +1,3 @@
 common --enable_platform_specific_config
 build --incompatible_strict_action_env
+build --disk_cache=~/Library/Caches/wf-bazel-disk-cache
