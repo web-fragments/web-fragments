@@ -3,6 +3,7 @@ baselined
 bfcache
 Cina
 combinators
+commitlint
 Culveyhouse
 FOUC
 htmlrewriter
