@@ -1,6 +1,6 @@
 name: Fixup commits
 
-# Sets the `fixups squashed` status on every pull request. While a PR is in review, feedback is added
+# Sets the `fixups` status on every pull request. While a PR is in review, feedback is added
 # as fixup commits (see "Pull request workflow" in CONTRIBUTING.md), so having them is normal and the
 # status is pending (yellow) instead of failing. As a required check it still blocks merging until a
 # committer squashes them after approval. The merge queue can't autosquash, so it would land them on
@@ -54,7 +54,7 @@ jobs:
 
           echo "$count fixup $noun: $state"
           gh api --silent "repos/$GITHUB_REPOSITORY/statuses/$HEAD" \
-            -f context='fixups squashed' \
+            -f context='fixups' \
             -f state="$state" \
             -f description="$description" \
             -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/main/CONTRIBUTING.md#pull-request-workflow"
