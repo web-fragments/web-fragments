@@ -18,6 +18,7 @@ portaling
 qwik
 Qwik
 retarget
+retargeted
 Saffary
 shadowroot
 Venditto
