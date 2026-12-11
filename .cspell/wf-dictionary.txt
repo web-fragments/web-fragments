@@ -1,6 +1,9 @@
 # Custom Dictionary Words
 baselined
 bfcache
+autosquash
+unsquashed
+oneline
 Cina
 combinators
 Culveyhouse
