@@ -12,6 +12,8 @@ const fragments = [
 	{ filter: 'pierced-react___react-router-fragment', command: 'preview', port: 3000 },
 	{ filter: 'pierced-react___qwik-v1-fragment', command: 'serve', port: 8123 },
 	{ filter: 'pierced-react___qwik-v2-fragment', command: 'serve', port: 8124 },
+	{ filter: 'angular___angular-v21-fragment', command: 'start', port: 4201 },
+	{ filter: 'angular___angular-v20-fragment', command: 'start', port: 4202 },
 ];
 
 // The host apps, and the spec file that tests each kind of host
@@ -35,6 +37,8 @@ const hosts = [
 		port: 3006,
 		command: 'pnpm -C ../node-servers exec tsx app/server/src/connect.ts',
 	},
+	{ name: 'angular-dev', spec: 'angular', port: 4200, command: 'pnpm -C ../angular exec ng serve --port 4200' },
+	{ name: 'angular', spec: 'angular', port: 4000, command: 'pnpm -C ../angular start' },
 ];
 
 const browsers = [

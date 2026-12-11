@@ -50,3 +50,5 @@ workerd
 unlayered
 unstub
 internetdisconnected
+lmdb
+msgpackr
