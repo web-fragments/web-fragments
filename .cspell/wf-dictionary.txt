@@ -50,3 +50,6 @@ workerd
 unlayered
 unstub
 internetdisconnected
+webfragmentslogo
+inlines
+isbot
