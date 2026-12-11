@@ -24,6 +24,12 @@ Install the `web-fragments` package as a dependency to your existing web applica
 $ npm install web-fragments
 ```
 
+If your fragment gateway runs on Node.js 22, also install [`urlpattern-polyfill`](https://www.npmjs.com/package/urlpattern-polyfill). The gateway matches route patterns with the built-in [`URLPattern`](https://developer.mozilla.org/en-US/docs/Web/API/URL_Pattern_API) API, which Node.js 22 doesn't have, so there it loads the polyfill instead. No code changes are needed. Node.js 24+, Cloudflare Workers, Deno and Bun have `URLPattern` built in and don't need it.
+
+```bash
+$ npm install urlpattern-polyfill
+```
+
 <!--
 Note: Is your existing frontend app not an npm/JavaScript project? You can still use Web Fragments! See advanced usage.
 -->
@@ -98,7 +104,7 @@ If your existing application already has a middleware infrastructure, or it is d
 For Web ([Fetch](https://developer.mozilla.org/en-US/docs/Web/API/Fetch_API)) based middleware systems obtain a Web compatible middleware function and integrate it into your application:
 
 ```js
-import { getWebMiddleware } from 'web-fragments/middleware';
+import { getWebMiddleware } from 'web-fragments/gateway';
 
 const middleware = getWebMiddleware(myGateway);
 

@@ -2,6 +2,7 @@ import http from 'node:http';
 
 import { FragmentGateway, FragmentMiddlewareOptions } from 'web-fragments/gateway';
 import { getWebMiddleware } from './web';
+import { urlPatternLoader } from '../url-pattern';
 import { webToNodeMiddleware, nodeRequestToUrl } from './web-to-node-adapter';
 
 /**
@@ -14,6 +15,10 @@ export function getNodeMiddleware(gateway: FragmentGateway, options: FragmentMid
 	const webMiddleware = getWebMiddleware(gateway, options);
 
 	return async (nodeRequest: http.IncomingMessage, nodeResponse: http.ServerResponse, nodeNext: () => void) => {
+		// On Node.js 22, wait for the URLPattern polyfill that route patterns are matched with.
+		const urlPatternLoading = urlPatternLoader.load();
+		if (urlPatternLoading) await urlPatternLoading;
+
 		if (!(nodeRequest.url && matchNodeRequestToFragment(gateway, nodeRequest))) {
 			nodeResponse.setHeader('x-web-fragment-id', '<app-shell>');
 			return nodeNext();

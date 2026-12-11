@@ -9,7 +9,7 @@ Scaffold a new web-fragment end-to-end. Work through the following steps:
 1. Ask the user (or infer from $ARGUMENTS) for:
 
    - `fragmentId` — a short kebab-case identifier, e.g. `user-profile`
-   - `routePatterns` — one or more path-to-regexp patterns, e.g. `/profile/:userId`, `/profile/:_*`
+   - `routePatterns` — one or more URL Pattern route patterns, e.g. `/profile/:userId`, `/profile/:_*`
    - Deployment target: `cloudflare` (Cloudflare Workers / Pages) or `node` (Express / Connect)
    - Whether SSR piercing should be enabled (default: yes)
    - `endpoint` — the fragment's origin URL, e.g. `http://localhost:3001`
@@ -115,7 +115,7 @@ initializeWebFragments();
 5. Remind the user of key caveats:
    - The gateway middleware must be placed **before** static file serving in the middleware chain.
    - The host app's origin must not send `X-Frame-Options: DENY` or `frame-ancestors 'none'` for the fragment's routes — reframed loads a same-origin hidden iframe there as the fragment's isolated JS execution context.
-   - Route patterns follow path-to-regexp v6 syntax. Use `/:_*` to match all sub-paths.
+   - Route patterns use the URL Pattern syntax (`URLPattern`), matched case-insensitively and with an optional trailing slash. Use `/:_*` to match all sub-paths.
    - `endpoint` can also be a `fetch`-compatible function for custom routing logic.
 
 Output each generated file as a separate fenced code block labelled with where it belongs. If the user has an existing gateway file open or mentioned, insert the `registerFragment` call into it directly using the Edit tool.

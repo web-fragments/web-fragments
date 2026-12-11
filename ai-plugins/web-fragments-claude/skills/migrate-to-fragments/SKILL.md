@@ -28,7 +28,7 @@ A good fragment candidate:
 List each candidate with:
 
 - Proposed `fragmentId`
-- Proposed `routePatterns` (path-to-regexp v6 syntax, e.g. `/account/:_*`)
+- Proposed `routePatterns` (URL Pattern syntax, e.g. `/account/:_*`)
 - Current location in the monolith
 - Extraction complexity: low / medium / high
 - Key dependencies to untangle
