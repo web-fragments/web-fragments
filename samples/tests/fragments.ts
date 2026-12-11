@@ -152,3 +152,28 @@ export function failOnPageErrors() {
 		expect(errors, 'uncaught exceptions in the page').toEqual([]);
 	});
 }
+
+/**
+ * Asserts that the home page's party button, a small fragment deployed on another origin, throws confetti when clicked.
+ *
+ * The tests serve a local stand-in for the fragment (party-button/server.mjs), so they don't depend on its deployment.
+ */
+export async function expectPartyButton(page: Page) {
+	const partyButton = fragmentLocator(page, 'party-button');
+	const button = partyButton.getByRole('button', { name: /Let's party/ });
+	await expect(button).toBeVisible();
+	// The host embeds the local stand-in, not the deployed fragment
+	await expect(partyButton.locator('script[src$="/party.js"]')).toHaveCount(1);
+	// The fragment's script adds the click listener on DOMContentLoaded, so wait until its document has loaded
+	await expect
+		.poll(() =>
+			page.evaluate(
+				() => document.querySelector<HTMLIFrameElement>('iframe[name="wf:party-button"]')?.contentDocument?.readyState,
+			),
+		)
+		.toBe('complete');
+
+	await button.click();
+	// The fragment draws on a full-page canvas that it adds to its body
+	await expect(partyButton.locator('canvas')).toBeAttached();
+}

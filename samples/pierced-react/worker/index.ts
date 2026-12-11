@@ -60,11 +60,12 @@ const qwikV2 = {
 gateway.registerFragment({ fragmentId: 'qwik-v2', ...qwikV2 });
 gateway.registerFragment({ fragmentId: 'qwik-v2-no-piercing', ...qwikV2, piercing: false });
 
-// A tiny fragment deployed on its own origin, embedded on the home page via <web-fragment src>
+// A tiny fragment deployed on its own origin, embedded on the home page via <web-fragment src>.
+// PARTY_BUTTON_ENDPOINT can point it to another server, as the samples' tests do.
 gateway.registerFragment({
 	fragmentId: 'party-button',
 	routePatterns: ['/__wf/dev.web-fragments.demos.fragments.party-button/:_*'],
-	endpoint: 'https://party-button.fragments.demos.web-fragments.dev',
+	endpoint: env.PARTY_BUTTON_ENDPOINT,
 });
 
 // `vite dev` runs the gateway in development mode, a `vite build` for deployment in production mode

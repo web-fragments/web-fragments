@@ -29,7 +29,8 @@ samples/
 
 The node-servers hosts embed the React Router and Qwik 1 fragments of pierced-react, and the Netlify host embeds the React
 Router one. The home pages of pierced-react and node-servers also embed a small fragment deployed on another origin
-(https://party-button.fragments.demos.web-fragments.dev), so they need internet access.
+(https://party-button.fragments.demos.web-fragments.dev), so they need internet access. Set `PARTY_BUTTON_ENDPOINT` to
+serve it from elsewhere: the tests point it to a local stand-in.
 
 ## Running a sample
 

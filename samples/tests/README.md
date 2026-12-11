@@ -8,6 +8,7 @@ End-to-end [Playwright](https://playwright.dev) tests for the sample apps. They 
 - navigating inside a fragment updates the fragment and the URL without reloading the page
 - the fragments are interactive
 - an Angular fragment that's rendered on the server hydrates the pierced DOM instead of rendering it again (angular)
+- the home page's party button, a fragment deployed on another origin, throws confetti (pierced-react and node-servers)
 
 | Project                 | Host                                                                     |
 | ----------------------- | ------------------------------------------------------------------------ |
@@ -36,3 +37,5 @@ pnpm exec playwright test -g 'soft navigation'
 ```
 
 Playwright always starts its own fragments and hosts. Netlify Dev chooses an available port. The other servers listen on port 0, so the operating system gives each a free port. Playwright reads each server's URL from its output: `playwright.config.ts` explains how. The hosts' URLs are printed when the tests start.
+
+The tests don't need internet access. Instead of the party button's deployment, the hosts embed a local stand-in, [`party-button/server.mjs`](./party-button/server.mjs), which Playwright starts and passes to them in `PARTY_BUTTON_ENDPOINT`. Like the real fragment, it adds its click listener on `DOMContentLoaded` from a module script, which it serves with a delay, so the test also checks that a fragment's module scripts run before its `DOMContentLoaded`.
