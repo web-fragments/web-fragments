@@ -6,6 +6,8 @@
 	</head>
 	<body>
 		<h2>zone.js fragment</h2>
+		<!-- created by the HTML parser, like server-rendered HTML that Angular hydrates -->
+		<button id="parsed-button">parsed button</button>
 		<div id="container"></div>
 		<script type="module">
 			import 'zone.js';
@@ -41,7 +43,13 @@
 				customElement.textContent = 'custom element';
 				listen(customElement, 'click', 'custom element');
 
-				document.getElementById('container').append(createdButton, createdSvg, customElement);
+				const container = document.getElementById('container');
+				container.append(createdButton, createdSvg, customElement);
+
+				listen(document.getElementById('parsed-button'), 'click', 'parsed button');
+
+				container.insertAdjacentHTML('beforeend', '<button id="inner-html-button">innerHTML button</button>');
+				listen(document.getElementById('inner-html-button'), 'click', 'innerHTML button');
 
 				listen(document, 'click', 'document');
 				listen(window, 'click', 'window');

@@ -39,6 +39,16 @@ test('fragment event listeners run in the zone that registered them (zone.js)', 
 		expect(await getZoneLog(fragmentContext)).toEqual(['custom element: app', 'document: app', 'window: app']);
 	});
 
+	await step('listeners on elements created by the HTML parser', async () => {
+		await clearZoneLog(fragmentContext);
+		await fragment.locator('#parsed-button').click();
+		expect(await getZoneLog(fragmentContext)).toEqual(['parsed button: app', 'document: app', 'window: app']);
+
+		await clearZoneLog(fragmentContext);
+		await fragment.locator('#inner-html-button').click();
+		expect(await getZoneLog(fragmentContext)).toEqual(['innerHTML button: app', 'document: app', 'window: app']);
+	});
+
 	await step('listeners on the window and document', async () => {
 		await clearZoneLog(fragmentContext);
 		// a keydown on the main <body> is retargeted to the fragment's window and document
@@ -51,6 +61,7 @@ test('fragment event listeners run in the zone that registered them (zone.js)', 
 		await clearZoneLog(fragmentContext);
 
 		await fragment.locator('#created-button').click();
+		await fragment.locator('#parsed-button').click();
 		await page.keyboard.press('x');
 		expect(await getZoneLog(fragmentContext)).toEqual([]);
 	});
