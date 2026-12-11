@@ -1085,6 +1085,24 @@ for (const environment of environments) {
 				expect(softNavResponse.headers.get('x-web-fragment-export-named-iframes')).toBe('true');
 			});
 
+			it(`should not let a fragment opt in to exportNamedIframes with its own response header`, async () => {
+				// fragmentFoo doesn't set exportNamedIframes
+				mockFragmentFooResponse(
+					'/foo/some/path',
+					new Response('<p>foo</p>', {
+						headers: { 'content-type': 'text/html', 'x-web-fragment-export-named-iframes': 'true' },
+					}),
+				);
+
+				const softNavResponse = await testRequest(
+					new Request('http://localhost/foo/some/path', { headers: { 'sec-fetch-dest': 'empty' } }),
+				);
+
+				expect(softNavResponse.status).toBe(200);
+				expect(await softNavResponse.text()).toBe('<p>foo</p>');
+				expect(softNavResponse.headers.has('x-web-fragment-export-named-iframes')).toBe(false);
+			});
+
 			it(`should serve a fragment soft navigation request`, async () => {
 				mockFragmentFooResponse(
 					'/foo/some/path',

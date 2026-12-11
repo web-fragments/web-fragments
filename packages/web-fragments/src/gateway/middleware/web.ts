@@ -206,8 +206,11 @@ export function getWebMiddleware(
 			const fragmentSoftNavResponse = new Response(softNavResponse.body, softNavResponse);
 			fragmentSoftNavResponse.headers.append('vary', 'sec-fetch-dest');
 			fragmentSoftNavResponse.headers.append('x-web-fragment-id', matchedFragment.fragmentId);
-			if (matchedFragment.exportNamedIframes !== undefined) {
-				// tells the browser the fragment's exportNamedIframes config, see FragmentConfig
+			// Tells the browser the fragment's exportNamedIframes config, see FragmentConfig. Only the gateway config decides,
+			// so drop a header that the fragment sent itself.
+			if (matchedFragment.exportNamedIframes === undefined) {
+				fragmentSoftNavResponse.headers.delete('x-web-fragment-export-named-iframes');
+			} else {
 				fragmentSoftNavResponse.headers.set(
 					'x-web-fragment-export-named-iframes',
 					String(matchedFragment.exportNamedIframes),
