@@ -65,6 +65,30 @@ export const qwikV2: Fragment = {
 	expectMainPage: (fragment) => expect(fragment.getByText('Qwik 2 Counter', { exact: true })).toBeVisible(),
 };
 
+export const angularV21: Fragment = {
+	id: 'angular-v21',
+	fetchedId: 'angular-v21-2',
+	path: '/angular-v21-page',
+	detailsPath: '/angular-v21-page/details',
+	detailsLink: /Go to details/,
+	expectMainPage: (fragment) => expect(fragment.getByText('Angular 21 Counter', { exact: true })).toBeVisible(),
+	expectDetailsPage: (fragment) => expect(fragment.getByRole('heading', { name: 'Details Page' })).toBeVisible(),
+	initialCount: 0,
+	// the counter sets data-hydrated once Angular has hydrated the server-rendered page
+	expectReady: (fragment) => expect(fragment.locator('.counter[data-hydrated]')).toBeVisible(),
+};
+
+export const angularV20: Fragment = {
+	...angularV21,
+	id: 'angular-v20',
+	fetchedId: 'angular-v20-2',
+	path: '/angular-v20-page',
+	detailsPath: '/angular-v20-page/details',
+	expectMainPage: (fragment) => expect(fragment.getByText('Angular 20 Counter', { exact: true })).toBeVisible(),
+	// the fragment renders in the browser only, so its counter is interactive as soon as it shows
+	expectReady: (fragment) => expect(fragment.locator('.counter')).toBeVisible(),
+};
+
 export function fragmentLocator(page: Page, fragmentId: string) {
 	return page.locator(`web-fragment[fragment-id="${fragmentId}"]`);
 }
