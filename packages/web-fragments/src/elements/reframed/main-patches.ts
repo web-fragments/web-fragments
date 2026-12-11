@@ -6,6 +6,7 @@ export function initializeMainContext(patchHistory: boolean) {
 		Object.assign(window, { [reframedInitializedSymbol]: true });
 		monkeyPatchDOMInsertionMethods();
 		monkeyPatchMiscNodeMethods();
+		monkeyPatchEventListenerMethods();
 	}
 
 	if (patchHistory && !(reframedInitializedHistoryPatchSymbol in window)) {
@@ -179,6 +180,57 @@ function monkeyPatchMiscNodeMethods() {
 			return iframeDocument;
 		}
 		return !options ? realRoot : _Node_getRootNode.call(this, options);
+	};
+}
+
+/**
+ * Registers listeners on nodes of a fragment's DOM through the fragment's iframe realm.
+ *
+ * A fragment's DOM lives in the main document, so most of its nodes are main-realm objects whose addEventListener and
+ * removeEventListener come from the main realm's EventTarget.prototype. But the fragment's zone.js patches the iframe
+ * realm's EventTarget.prototype, so listeners registered through the main realm's methods run outside the fragment's
+ * zones, and Angular doesn't run change detection after them (issue #272).
+ *
+ * The fragment's createElement() and createElementNS() give the elements they create own methods that use the iframe
+ * realm (see iframe-patches.ts), which also works while those elements aren't attached to the fragment yet. This patch
+ * covers every other node once it's in a fragment's DOM, such as the nodes of the fragment's server-rendered HTML that
+ * Angular hydrates, and nodes created with innerHTML or cloneNode(). Listeners on nodes outside of fragments are
+ * registered as before.
+ */
+function monkeyPatchEventListenerMethods() {
+	const unpatchedAddEventListener = EventTarget.prototype.addEventListener;
+	const unpatchedRemoveEventListener = EventTarget.prototype.removeEventListener;
+
+	// The iframe window whose methods registered listeners on a target, so that they are removed the same way even if
+	// the target moves in or out of a fragment in between. zone.js can only remove the listeners it added.
+	const listenerRealms = new WeakMap<EventTarget, Window & typeof globalThis>();
+
+	const getFragmentWindow = (target: EventTarget) =>
+		target instanceof Node
+			? (getIframeDocumentIfWithinReframedDom(target, false)?.defaultView as (Window & typeof globalThis) | null)
+			: undefined;
+
+	EventTarget.prototype.addEventListener = function addEventListener(
+		this: EventTarget,
+		...args: Parameters<EventTarget['addEventListener']>
+	) {
+		const fragmentWindow = getFragmentWindow(this);
+		if (!fragmentWindow) {
+			return unpatchedAddEventListener.apply(this, args);
+		}
+		listenerRealms.set(this, fragmentWindow);
+		return fragmentWindow.EventTarget.prototype.addEventListener.apply(this, args);
+	};
+
+	EventTarget.prototype.removeEventListener = function removeEventListener(
+		this: EventTarget,
+		...args: Parameters<EventTarget['removeEventListener']>
+	) {
+		const fragmentWindow = listenerRealms.get(this) ?? getFragmentWindow(this);
+		if (!fragmentWindow) {
+			return unpatchedRemoveEventListener.apply(this, args);
+		}
+		return fragmentWindow.EventTarget.prototype.removeEventListener.apply(this, args);
 	};
 }
 

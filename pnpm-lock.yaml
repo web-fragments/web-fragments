@@ -652,6 +652,9 @@ importers:
       vite:
         specifier: 'catalog:'
         version: 8.4.1(@types/node@22.20.7)(esbuild@0.28.2)(jiti@1.21.6)(terser@5.51.4)(yaml@2.9.1)
+      zone.js:
+        specifier: ^0.16.4
+        version: 0.16.4
 
 packages:
 
@@ -9819,6 +9822,9 @@ packages:
 
   zod@4.6.7:
     resolution: {integrity: sha512-g8W2D2kU6a8untc053fX1uVBKzM7yqAxW/3zwk83+6RyF2+SKOuV+c0wBDhUwzV1PaGapmZH+rmcUzPf+3CGwg==}
+
+  zone.js@0.16.4:
+    resolution: {integrity: sha512-mLuujaXilpBVQYb6iN9NuSZLlvsOKNdYmrB5KK24TIhqoHekRHGSWmzn0UQUxgRJekwyqt+0SJSjYAwk7g4ARQ==}
 
   zwitch@2.0.4:
     resolution: {integrity: sha512-bXE4cR/kVZhKZX/RjPEflHaKVhUVl85noU3v6b8apfQEc1x4A+zBxjZ4lN8LqGd6WZ3dl98pY4o717VFmoPp+A==}
@@ -20467,5 +20473,7 @@ snapshots:
   zod@3.23.8: {}
 
   zod@4.6.7: {}
+
+  zone.js@0.16.4: {}
 
   zwitch@2.0.4: {}
