@@ -1,0 +1,1 @@
+window.log('imported module');

@@ -1,0 +1,84 @@
+<!doctype html>
+<html>
+	<head>
+		<meta charset="UTF-8" />
+		<title>reframed-deferred-scripts-errors fragment</title>
+		<script vite-ignore>
+			// Records the order in which the fragment's scripts run, its uncaught errors, and DOMContentLoaded.
+			window.executionOrder = [];
+			window.log = (entry) => {
+				window.executionOrder.push(entry);
+				const output = document.querySelector('#execution-order');
+				if (output) output.textContent = window.executionOrder.join(', ');
+			};
+			window.onerror = (message, source, line, column, error) => log(`uncaught ${error.name}`);
+			document.addEventListener('DOMContentLoaded', () => log('DOMContentLoaded'));
+		</script>
+
+		<!-- an unrelated error, thrown while the next inline module waits for its import -->
+		<script vite-ignore type="module">
+			setTimeout(() => {
+				throw new Error('unrelated error');
+			}, 50);
+		</script>
+		<script vite-ignore type="module">
+			import '/reframed-deferred-scripts-errors/slow-import.js?delay=500';
+			log('module with slow import');
+		</script>
+
+		<!-- an import that takes longer than we wait for after an unrelated error: the module runs late, while we wait for
+		     the next one, and must not end that wait -->
+		<script vite-ignore type="module">
+			setTimeout(() => {
+				throw new Error('another unrelated error');
+			}, 50);
+		</script>
+		<script vite-ignore type="module">
+			import '/reframed-deferred-scripts-errors/late-import.js?delay=1500';
+			log('late module');
+		</script>
+		<script vite-ignore type="module">
+			import '/reframed-deferred-scripts-errors/late-import.js?delay=1501';
+			log('module after the late module');
+		</script>
+
+		<!-- modules that fail: the scripts after them still run, and DOMContentLoaded still fires -->
+		<script vite-ignore type="module">
+			log('never logged: syntax error');
+			let = ;
+		</script>
+		<script vite-ignore type="module">
+			import { missing } from '/reframed-deferred-scripts-errors/slow-import.js?delay=500';
+			log('never logged: missing export');
+		</script>
+		<script vite-ignore type="module">
+			import '/reframed-deferred-scripts-errors/throwing-import.js';
+			log('never logged: import throws');
+		</script>
+		<script vite-ignore type="module">
+			import 'unresolvable-import';
+			log('never logged: unresolvable import');
+		</script>
+		<script vite-ignore type="module">
+			import '/reframed-deferred-scripts-errors/missing-import.js';
+			log('never logged: import is not found');
+		</script>
+		<script vite-ignore type="module" src="/reframed-deferred-scripts-errors/missing-module.js"></script>
+		<script vite-ignore type="module">
+			log('module that throws');
+			throw new TypeError('thrown by an inline module');
+		</script>
+		<script vite-ignore type="module">
+			log('module with pending top-level await');
+			await new Promise(() => {});
+			log('never logged: after the await');
+		</script>
+		<script vite-ignore type="module">
+			log('last module');
+		</script>
+	</head>
+	<body>
+		<h2>reframed-deferred-scripts-errors fragment</h2>
+		<p>Execution order: <output id="execution-order"></output></p>
+	</body>
+</html>
