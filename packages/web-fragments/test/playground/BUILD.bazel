@@ -1,0 +1,46 @@
+load("@aspect_rules_js//js:defs.bzl", "js_library")
+load("@npm//:defs.bzl", "npm_link_all_packages")
+load("@npm//packages/web-fragments/test/playground:@playwright/test/package_json.bzl", playwright_bin = "bin")
+
+npm_link_all_packages(name = "node_modules")
+
+BROWSERS = {
+    "chromium": "//tools/playwright:chromium",
+    "firefox": "//tools/playwright:firefox",
+    "webkit": "//tools/playwright:webkit",
+}
+
+js_library(
+    name = "sources",
+    srcs = glob(
+        ["**"],
+        exclude = ["node_modules/**", "BUILD.bazel"],
+    ),
+    deps = [
+        ":node_modules",
+        "//packages/web-fragments:sources",
+    ],
+)
+
+PORT = 15400
+
+[
+    playwright_bin.playwright_test(
+        name = "%s_%s" % (browser, "pierced" if piercing else "nonpierced"),
+        size = "large",
+        args = ["test", "--project=" + browser],
+        chdir = package_name(),
+        data = [
+            ":sources",
+            BROWSERS[browser],
+        ],
+        env = {
+            "PIERCING": "true" if piercing else "false",
+            "PLAYWRIGHT_BROWSERS_PATH": "../../../../$(rootpath %s)/.." % BROWSERS[browser],
+            "WF_PORT": str(PORT + 1 + 2 * i + (0 if piercing else 1)),
+        },
+        tags = ["no-sandbox"] if browser == "firefox" else [],
+    )
+    for i, browser in enumerate(BROWSERS.keys())
+    for piercing in [True, False]
+]

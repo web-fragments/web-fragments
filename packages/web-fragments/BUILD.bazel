@@ -1,0 +1,65 @@
+load("@aspect_rules_js//js:defs.bzl", "js_library")
+load("@npm//:defs.bzl", "npm_link_all_packages")
+load("@npm//packages/web-fragments:typescript/package_json.bzl", tsc_bin = "bin")
+load("@npm//packages/web-fragments:vite/package_json.bzl", vite_bin = "bin")
+load("@npm//packages/web-fragments:vitest/package_json.bzl", vitest_bin = "bin")
+
+package(default_visibility = ["//visibility:public"])
+
+npm_link_all_packages(name = "node_modules")
+
+js_library(
+    name = "sources",
+    srcs = glob(
+        ["src/**"],
+        exclude = ["src/**/*.spec.ts"],
+    ) + [
+        "package.json",
+        "tsconfig.base.json",
+        "tsconfig.json",
+        "vite.config.ts",
+    ],
+    deps = [":node_modules"],
+)
+
+js_library(
+    name = "specs",
+    srcs = glob(["src/**/*.spec.ts"]),
+    deps = [":sources"],
+)
+
+[
+    tsc_bin.tsc(
+        name = "types_" + project,
+        srcs = [":sources", ":specs"],
+        args = ["-p", "src/" + project, "--outDir", "types"],
+        chdir = package_name(),
+        out_dirs = ["types/" + project],
+    )
+    for project in ["elements", "gateway"]
+]
+
+[
+    tsc_bin.tsc_test(
+        name = "types_check_" + name,
+        args = ["-p", path, "--noEmit", "--emitDeclarationOnly", "false"],
+        chdir = package_name(),
+        data = [":sources", ":specs"],
+    )
+    for name, path in {"elements": "src/elements", "gateway": "src/gateway", "root": "."}.items()
+]
+
+vite_bin.vite(
+    name = "bundle",
+    srcs = [":sources"],
+    args = ["build", "--outDir", "bundle"],
+    chdir = package_name(),
+    out_dirs = ["bundle"],
+)
+
+vitest_bin.vitest_test(
+    name = "unit_tests",
+    args = ["run", "src"],
+    chdir = package_name(),
+    data = [":sources", ":specs"],
+)

@@ -1,0 +1,10 @@
+node_modules
+docs/node_modules
+e2e/node-servers/app/client/node_modules
+e2e/node-servers/node_modules
+e2e/pierced-react/fragments/qwik/node_modules
+e2e/pierced-react/fragments/remix/node_modules
+e2e/pierced-react/node_modules
+packages/web-fragments/node_modules
+packages/web-fragments/test/gateway/node_modules
+packages/web-fragments/test/playground/node_modules

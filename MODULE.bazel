@@ -1,0 +1,38 @@
+module(name = "web_fragments")
+
+bazel_dep(name = "aspect_rules_js", version = "3.6.1")
+bazel_dep(name = "rules_nodejs", version = "6.7.7")
+bazel_dep(name = "bazel_skylib", version = "1.9.2")
+
+node = use_extension("@rules_nodejs//nodejs:extensions.bzl", "node", dev_dependency = True)
+node.toolchain(node_version = "22.23.4")
+
+npm = use_extension("@aspect_rules_js//npm:extensions.bzl", "npm", dev_dependency = True)
+npm.npm_translate_lock(
+    name = "npm",
+    pnpm_lock = "//:pnpm-lock.yaml",
+)
+use_repo(npm, "npm")
+
+# Spike: Playwright browsers as hermetic downloads. rules_playwright 0.5.3 doesn't know the
+# Chrome for Testing URLs that Playwright 1.65 uses, so the archives are declared by hand
+# (macOS arm64 only for now; integrity hashes still to be pinned).
+http_file = use_repo_rule("@bazel_tools//tools/build_defs/repo:http.bzl", "http_file")
+
+http_file(
+    name = "pw_chromium_mac_arm64",
+    downloaded_file_path = "browser.zip",
+    url = "https://cdn.playwright.dev/builds/cft/159.0.8154.6/mac-arm64/chrome-headless-shell-mac-arm64.zip",
+)
+
+http_file(
+    name = "pw_firefox_mac_arm64",
+    downloaded_file_path = "browser.zip",
+    url = "https://cdn.playwright.dev/dbazure/download/playwright/builds/firefox/1572/firefox-mac-arm64.zip",
+)
+
+http_file(
+    name = "pw_webkit_mac_arm64",
+    downloaded_file_path = "browser.zip",
+    url = "https://cdn.playwright.dev/dbazure/download/playwright/builds/webkit/2388/webkit-mac-26-arm64.zip",
+)

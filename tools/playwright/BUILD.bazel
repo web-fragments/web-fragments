@@ -1,0 +1,21 @@
+load(":browser.bzl", "playwright_browser")
+
+package(default_visibility = ["//visibility:public"])
+
+playwright_browser(
+    name = "chromium",
+    archive = "@pw_chromium_mac_arm64//file",
+    install_dir = "chromium_headless_shell-1255",
+)
+
+playwright_browser(
+    name = "firefox",
+    archive = "@pw_firefox_mac_arm64//file",
+    install_dir = "firefox-1572",
+)
+
+playwright_browser(
+    name = "webkit",
+    archive = "@pw_webkit_mac_arm64//file",
+    install_dir = "webkit-2388",
+)

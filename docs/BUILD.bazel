@@ -1,0 +1,16 @@
+load("@npm//:defs.bzl", "npm_link_all_packages")
+load("@npm//docs:astro/package_json.bzl", astro_bin = "bin")
+
+npm_link_all_packages(name = "node_modules")
+
+astro_bin.astro(
+    name = "site",
+    srcs = glob(
+        ["**"],
+        exclude = ["node_modules/**", "dist/**", ".astro/**", "BUILD.bazel"],
+    ) + [":node_modules"],
+    args = ["build"],
+    chdir = package_name(),
+    env = {"ASTRO_TELEMETRY_DISABLED": "1"},
+    out_dirs = ["dist"],
+)

@@ -1,0 +1,15 @@
+load("@npm//:defs.bzl", "npm_link_all_packages")
+load("@npm//packages/web-fragments/test/gateway:vitest/package_json.bzl", vitest_bin = "bin")
+
+npm_link_all_packages(name = "node_modules")
+
+vitest_bin.vitest_test(
+    name = "gateway_tests",
+    args = ["run"],
+    chdir = package_name(),
+    data = glob(["*.ts"]) + [
+        "package.json",
+        ":node_modules",
+        "//packages/web-fragments:sources",
+    ],
+)
