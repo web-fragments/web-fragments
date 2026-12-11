@@ -156,7 +156,7 @@ If the push is rejected because somebody else pushed to the branch in the meanti
 
 That's it! Thank you for your contribution!
 
-While the pull request has fixup commits, its `fixup commits` status is pending (yellow). You don't need to do anything about it: it only keeps the pull request from merging before a committer squashes the fixup commits. For now, the last step of the `checks` job also fails until then, which is expected too.
+While the pull request has fixup commits, its `fixup commits` status is pending (yellow). You don't need to do anything about it: it only keeps the pull request from merging before a committer squashes the fixup commits.
 
 ##### Updating the commit message
 
