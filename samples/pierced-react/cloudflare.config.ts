@@ -20,6 +20,9 @@ export default defineConfig({
 			REACT_ROUTER_ENDPOINT: bindings.secret(),
 			QWIK_V1_ENDPOINT: bindings.secret(),
 			QWIK_V2_ENDPOINT: bindings.secret(),
+			// The party button on the home page, a fragment deployed on its own origin. vite.config.ts sets its default,
+			// and the samples' tests point it to a local stand-in.
+			PARTY_BUTTON_ENDPOINT: bindings.secret(),
 		},
 	},
 });

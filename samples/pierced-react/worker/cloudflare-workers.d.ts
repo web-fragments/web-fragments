@@ -5,5 +5,6 @@ declare module 'cloudflare:workers' {
 		REACT_ROUTER_ENDPOINT: string;
 		QWIK_V1_ENDPOINT: string;
 		QWIK_V2_ENDPOINT: string;
+		PARTY_BUTTON_ENDPOINT: string;
 	};
 }

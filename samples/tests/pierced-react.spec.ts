@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import {
 	expectInteractive,
+	expectPartyButton,
 	expectPierced,
 	expectSameDocument,
 	failOnPageErrors,
@@ -31,6 +32,11 @@ test('the home page renders', async ({ page }) => {
 	await page.goto('/');
 	await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
 	await expect(navLink(page, 'Home')).toHaveAttribute('aria-current', 'page');
+});
+
+test('the party button on the home page throws confetti', async ({ page }) => {
+	await page.goto('/');
+	await expectPartyButton(page);
 });
 
 for (const fragment of fragments) {

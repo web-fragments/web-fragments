@@ -8,6 +8,8 @@ export default defineConfig(async ({ command }) => {
 	// `vite dev` and `vite preview` also build and serve the fragments the gateway routes to
 	if (command === 'serve') {
 		await Promise.all([ensureFragment('react-router'), ensureFragment('qwik-v1'), ensureFragment('qwik-v2')]);
+		// The party button on the home page runs on its own origin, unless PARTY_BUTTON_ENDPOINT points it elsewhere
+		process.env.PARTY_BUTTON_ENDPOINT ??= 'https://party-button.fragments.demos.web-fragments.dev';
 	}
 
 	return {

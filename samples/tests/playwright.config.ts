@@ -21,6 +21,10 @@ const fragments = [
 	{ filter: 'angular___angular-v20-fragment', command: 'start', urlVariable: 'ANGULAR_V20_ENDPOINT' },
 ];
 
+// A local stand-in for the party button, a fragment deployed on its own origin that some hosts embed on their home page,
+// so the tests don't depend on that deployment
+const partyButton = { command: 'node party-button/server.mjs', urlVariable: 'PARTY_BUTTON_ENDPOINT' };
+
 // The host apps, and the spec file that tests each kind of host
 const hosts = [
 	{
@@ -117,6 +121,12 @@ export default defineConfig({
 			wait: waitForUrl(fragment.urlVariable),
 			timeout: 60_000,
 		})),
+		{
+			name: 'party-button',
+			command: partyButton.command,
+			wait: waitForUrl(partyButton.urlVariable),
+			timeout: 60_000,
+		},
 		...hosts.map((host) => ({
 			name: host.name,
 			command: host.command,
