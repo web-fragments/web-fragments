@@ -17,6 +17,7 @@ import { Component, CUSTOM_ELEMENTS_SCHEMA, input, signal } from '@angular/core'
 			<!--
 				The fragment-id attributes are static: <web-fragment> reads fragment-id when it's inserted into the document,
 				and Angular sets bound attributes, such as [attr.fragment-id], only after it inserted the element.
+				See https://github.com/web-fragments/web-fragments/issues/395.
 			-->
 			<div>
 				<h2>Pierced fragment</h2>

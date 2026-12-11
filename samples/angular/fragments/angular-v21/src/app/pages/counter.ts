@@ -1,9 +1,11 @@
 import { afterNextRender, Component, HostListener, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { DeferredCounter } from './deferred-counter';
+import { ViewportCounter } from './viewport-counter';
 
 @Component({
 	selector: 'app-counter',
-	imports: [RouterLink],
+	imports: [RouterLink, DeferredCounter, ViewportCounter],
 	template: `
 		<h3>Angular 21 Counter</h3>
 		<!-- data-hydrated tells the samples' tests that Angular has hydrated the server-rendered counter -->
@@ -13,9 +15,30 @@ import { RouterLink } from '@angular/router';
 			<button (click)="increment()">+</button>
 		</div>
 		<p class="hint">Press + or - anywhere on the page, too.</p>
+		<!--
+			The server renders the first @defer block's content, and Angular hydrates it only once it's clicked
+			(incremental hydration), replaying the click. The second block renders its placeholder on the server,
+			and loads its counter's chunk in the browser once it's visible.
+		-->
+		<section class="deferred">
+			@defer (hydrate on interaction) {
+				<app-deferred-counter trigger="hydrate on interaction" />
+			}
+			@defer (on viewport) {
+				<app-viewport-counter trigger="on viewport" />
+			} @placeholder {
+				<p>The viewport counter loads once it's visible.</p>
+			}
+		</section>
 		<a routerLink="/angular-v21-page/details">Go to details</a>
 	`,
 	styles: `
+		.deferred {
+			display: flex;
+			flex-direction: column;
+			gap: 0.5rem;
+			margin-bottom: 1rem;
+		}
 		.counter {
 			display: flex;
 			gap: 1rem;

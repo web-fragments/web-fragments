@@ -1,9 +1,11 @@
 import { Component, HostListener } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { DeferredCounter } from './deferred-counter';
+import { ViewportCounter } from './viewport-counter';
 
 @Component({
 	selector: 'app-counter',
-	imports: [RouterLink],
+	imports: [RouterLink, DeferredCounter, ViewportCounter],
 	template: `
 		<h3>Angular 20 Counter</h3>
 		<div class="counter">
@@ -12,9 +14,28 @@ import { RouterLink } from '@angular/router';
 			<button (click)="increment()">+</button>
 		</div>
 		<p class="hint">Press + or - anywhere on the page, too.</p>
+		<!-- Each @defer block loads its counter's chunk from the fragment's deployUrl when its trigger fires -->
+		<section class="deferred">
+			@defer (on interaction) {
+				<app-deferred-counter trigger="on interaction" />
+			} @placeholder {
+				<button>Load the deferred counter</button>
+			}
+			@defer (on viewport) {
+				<app-viewport-counter trigger="on viewport" />
+			} @placeholder {
+				<p>The viewport counter loads once it's visible.</p>
+			}
+		</section>
 		<a routerLink="/angular-v20-page/details">Go to details</a>
 	`,
 	styles: `
+		.deferred {
+			display: flex;
+			flex-direction: column;
+			gap: 0.5rem;
+			margin-bottom: 1rem;
+		}
 		.counter {
 			display: flex;
 			gap: 1rem;

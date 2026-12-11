@@ -64,6 +64,7 @@ component ([`src/app/pages/fragment-page.ts`](./src/app/pages/fragment-page.ts))
 - **Keep the `fragment-id` attribute static.** `<web-fragment>` reads `fragment-id` when it's inserted into the document,
   but Angular sets bound attributes such as `[attr.fragment-id]` after it inserts the element, so `<web-fragment>` throws
   "missing fragment-id attribute". Write `fragment-id="…"` in the template instead.
+  ([#395](https://github.com/web-fragments/web-fragments/issues/395))
 - **Don't bundle the gateway's HTML rewriter into an Angular server.** The gateway uses
   [`htmlrewriter`](https://www.npmjs.com/package/wf-htmlrewriter) on Node.js, which loads a WebAssembly file at runtime,
   and the Angular CLI's server bundle can't include it
