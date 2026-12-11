@@ -1,0 +1,35 @@
+<!doctype html>
+<html>
+	<head>
+		<meta charset="UTF-8" />
+		<title>WF Playground: nested-iframes-portaled</title>
+		<style>
+			web-fragment {
+				border: 1px red dashed;
+			}
+		</style>
+	</head>
+	<body>
+		<h1>WF Playground: nested-iframes-portaled</h1>
+		<p>
+			The same fragment as in <a href="/nested-iframes/">/nested-iframes/</a>, but the app shell has no
+			<code>&lt;web-fragment&gt;</code> element until you press the button. With piercing on, the gateway pierces the
+			fragment at the end of the body, where it runs and inserts its iframe, and the button portals it into a new
+			<code>&lt;web-fragment&gt;</code>.
+		</p>
+		<button id="portal-fragment">portal fragment</button>
+
+		<script type="module">
+			import { initializeWebFragments, WebFragment } from 'web-fragments';
+			initializeWebFragments();
+
+			const button = document.querySelector('button#portal-fragment');
+			button.addEventListener('click', () => {
+				button.disabled = true;
+				const wf = new WebFragment();
+				wf.setAttribute('fragment-id', 'nested-iframes-portaled');
+				document.body.appendChild(wf);
+			});
+		</script>
+	</body>
+</html>

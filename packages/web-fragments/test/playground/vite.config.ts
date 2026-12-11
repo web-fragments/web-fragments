@@ -1,5 +1,6 @@
 import { defineConfig, ViteDevServer, PreviewServer } from 'vite';
 import { glob } from 'glob';
+import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { FragmentGateway } from '../../src/gateway';
@@ -46,6 +47,11 @@ export default defineConfig({
 			configurePreviewServer: configurePlaygroundRedirectsMiddleware,
 		},
 		{
+			name: 'playground-third-party-origin',
+			configureServer: configureThirdPartyOrigin,
+			configurePreviewServer: configureThirdPartyOrigin,
+		},
+		{
 			name: 'web-fragments-middleware',
 			configureServer: configureGatewayMiddleware,
 			configurePreviewServer: configureGatewayMiddleware,
@@ -63,6 +69,31 @@ async function configurePlaygroundRedirectsMiddleware(server: ViteDevServer | Pr
 			req.url = '/baz/index.html';
 		}
 		next();
+	});
+}
+
+/**
+ * Serves the files in public/third-party-origin/ from a second origin, http://127.0.0.1:<playground port + 1000>,
+ * for tests that need a cross-origin iframe, such as nested-iframes.
+ */
+function configureThirdPartyOrigin(server: ViteDevServer | PreviewServer) {
+	server.httpServer!.once('listening', () => {
+		const addressInfo = server.httpServer!.address();
+		if (!addressInfo || typeof addressInfo === 'string') return;
+
+		const thirdPartyDir = path.resolve(import.meta.dirname, 'public/third-party-origin');
+		const thirdPartyServer = http.createServer((req, res) => {
+			const { pathname } = new URL(req.url ?? '/', 'http://127.0.0.1');
+			const filePath = path.join(thirdPartyDir, path.normalize(pathname.replace(/^\/third-party-origin\//, '/')));
+			if (!filePath.startsWith(thirdPartyDir + path.sep) || !fs.existsSync(filePath)) {
+				res.writeHead(404).end();
+				return;
+			}
+			res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+			fs.createReadStream(filePath).pipe(res);
+		});
+		thirdPartyServer.listen(addressInfo.port + 1000, '127.0.0.1');
+		server.httpServer!.once('close', () => thirdPartyServer.close());
 	});
 }
 
@@ -134,6 +165,10 @@ async function getFragmentGatewayMiddleware(getServerUrl: () => string) {
 				// only the fragment's "app" is a fragment route, so that /fragment-redirects/ is served by the app shell
 				fragmentConfig.routePatterns = ['/fragment-redirects/app/:_*'];
 				break;
+			case 'nested-iframes':
+			case 'nested-iframes-portaled':
+				fragmentConfig.exportNamedIframes = true;
+				break;
 			case 'fragment-csp':
 				fragmentConfig.iframeHeaders = {
 					'Content-Security-Policy': `
@@ -180,6 +215,13 @@ async function getFragmentGatewayMiddleware(getServerUrl: () => string) {
 
 			if (req.url?.endsWith('/')) {
 				req.url = req.url + 'fragment.html';
+			}
+			// nested-iframes-portaled and nested-iframes-not-exported reuse the fragment of nested-iframes
+			if (
+				req.url === '/nested-iframes-portaled/fragment.html' ||
+				req.url === '/nested-iframes-not-exported/fragment.html'
+			) {
+				req.url = '/nested-iframes/fragment.html';
 			}
 			return next();
 		}

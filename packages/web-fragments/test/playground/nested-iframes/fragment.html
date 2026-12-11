@@ -1,0 +1,88 @@
+<!doctype html>
+<html>
+	<head>
+		<meta charset="UTF-8" />
+		<title>Fragment with a third-party iframe</title>
+		<style>
+			#payment-element {
+				width: 300px;
+				border: 1px solid gray;
+			}
+		</style>
+	</head>
+	<body>
+		<h2>Fragment with a third-party iframe</h2>
+		<p>
+			Like Stripe.js, the fragment inserts a named iframe from another origin, which checks that it was mounted normally
+			and then completes a postMessage handshake with the fragment, which looks the iframe up by name to reply.
+		</p>
+		<ul>
+			<li><input type="checkbox" id="frame-ready" /> the iframe passed its mount check and said it's ready</li>
+			<li><input type="checkbox" id="frame-mounted" /> the iframe rendered after the handshake</li>
+		</ul>
+		<p id="frame-error"></p>
+		<button id="unmount">unmount the payment element</button>
+		<button id="insert-before-frame">insert a note before the iframe</button>
+		<button id="remove-frame">remove the iframe with removeChild()</button>
+
+		<div id="payment-element"></div>
+
+		<p>A named iframe in the fragment's html:</p>
+		<div id="static-frame-container"><iframe name="static-frame" srcdoc="static iframe"></iframe></div>
+
+		<script>
+			const thirdPartyOrigin = `http://127.0.0.1:${Number(location.port) + 1000}`;
+
+			const iframe = document.createElement('iframe');
+			iframe.name = '__privateStripeFrame1234';
+			iframe.src = `${thirdPartyOrigin}/third-party-origin/payment-frame.html?hostOrigin=${encodeURIComponent(location.origin)}`;
+			iframe.style.cssText = 'display: block; width: 100%; height: 1px; border: 0;';
+
+			window.addEventListener('message', (event) => {
+				if (event.origin !== thirdPartyOrigin || event.data?.from !== 'third-party-frame') return;
+				if (event.source !== iframe.contentWindow) {
+					document.getElementById('frame-error').textContent = 'message from an unexpected window';
+					return;
+				}
+
+				switch (event.data.type) {
+					case 'ready':
+						document.getElementById('frame-ready').checked = true;
+						// like Stripe.js, look the iframe up by name to message it
+						const frameWindow = window.frames[iframe.name];
+						if (!frameWindow) {
+							// that's where Stripe.js fails when the iframe's own check passed, but the fragment can't see it
+							document.getElementById('frame-error').textContent = 'Frame lookup by name failed.';
+							break;
+						}
+						frameWindow.postMessage({ type: 'ack' }, thirdPartyOrigin);
+						break;
+					case 'mounted':
+						iframe.style.height = `${event.data.height}px`;
+						document.getElementById('frame-mounted').checked = true;
+						break;
+					case 'error':
+						document.getElementById('frame-error').textContent = event.data.message;
+						break;
+				}
+			});
+
+			// like Stripe.js, wrap the iframe in a container before inserting it into the page
+			const wrapper = document.createElement('div');
+			wrapper.className = 'StripeElement';
+			wrapper.appendChild(iframe);
+			document.getElementById('payment-element').appendChild(wrapper);
+
+			document.getElementById('unmount').addEventListener('click', () => wrapper.remove());
+
+			// like frameworks do, use the iframe as a reference node of the parent that it was inserted into
+			document.getElementById('insert-before-frame').addEventListener('click', () => {
+				const note = document.createElement('p');
+				note.id = 'note';
+				note.textContent = 'inserted before the iframe';
+				wrapper.insertBefore(note, iframe);
+			});
+			document.getElementById('remove-frame').addEventListener('click', () => wrapper.removeChild(iframe));
+		</script>
+	</body>
+</html>
