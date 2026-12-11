@@ -20,9 +20,9 @@ failOnPageErrors();
 // so Angular doesn't update the fragment's view after its event handlers run.
 const zoneJsIssue = 'https://github.com/web-fragments/web-fragments/issues/272';
 
-// The host's Angular handles the events of a fragment that uses incremental hydration as its own, because Angular's
-// event dispatch walks out of the fragment's shadow root, and both Angular apps patch the same event
-const eventDispatchIssue = 'EVENT_DISPATCH_ISSUE';
+// Events in a fragment that uses incremental hydration reach the event dispatchers of both the fragment's and the host's
+// Angular. Both patch `stopPropagation` on the same event, and the second one throws.
+const eventDispatchIssue = 'https://github.com/web-fragments/web-fragments/issues/400';
 
 type AngularFragment = Fragment & {
 	navLabel: string;
