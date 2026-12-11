@@ -12,8 +12,11 @@ As a contributor, here are the guidelines we would like you to follow:
   - [Build the project from source](#build-the-project-from-source)
   - [Submitting a Pull Request (PR)](#submitting-a-pull-request-pr)
   - [Reviewing a Pull Request](#reviewing-a-pull-request)
+    - [Pull request workflow](#pull-request-workflow)
     - [Addressing review feedback](#addressing-review-feedback)
       - [Updating the commit message](#updating-the-commit-message)
+      - [Force pushes](#force-pushes)
+    - [Merging a pull request](#merging-a-pull-request)
     - [After your pull request is merged](#after-your-pull-request-is-merged)
 - [Coding Rules](#coding-rules)
 - [Commit Message Guidelines](#commit-message-guidelines)
@@ -108,11 +111,28 @@ Note: the optional commit `-a` command line option will automatically "add" and 
 git push origin my-fix-branch
 ```
 
-10. In GitHub, send a pull request to `web-fragments:main`.
+10. In GitHub, send a pull request to `web-fragments:main`, and open it as a **draft**. While it's a draft, you can amend, rebase and force push freely.
+
+11. When CI passes and the commits are in the shape you'd like to merge, mark the pull request as **ready for review**. From then on, follow the [pull request workflow](#pull-request-workflow).
 
 ### Reviewing a Pull Request
 
 The development team reserves the right not to accept pull requests from community members who haven't been good citizens of the community. Such behavior includes not following the [our code of conduct](#code-of-conduct).
+
+#### Pull request workflow
+
+A pull request goes through these stages. A repo committer is a maintainer with write access to this repository.
+
+| Stage            | What happens                                                                       | Force push?                              |
+| ---------------- | ---------------------------------------------------------------------------------- | ---------------------------------------- |
+| Draft            | Every pull request starts here. Shape the commits until they are ready for review. | Yes, freely                              |
+| Ready for review | Feedback is addressed only with fixup commits, pushed on top of the existing ones. | No, with [two exceptions](#force-pushes) |
+| Approved         | A repo committer squashes the fixup commits with a final interactive rebase.       | Yes, for the final rebase                |
+| Merge queue      | The committer sends the pull request to the merge queue, which lands it on `main`. | No                                       |
+
+This way reviewers can see exactly what changed since they last looked, several people can push small fixes to the same pull request without overwriting each other's work, and the history of `main` still contains only the final commits.
+
+The "Version Packages" pull request is the one exception: the release automation generates it and updates it by force pushing.
 
 #### Addressing review feedback
 
@@ -122,42 +142,65 @@ If we ask for changes via code reviews then:
 
 2. Re-run the test suites to ensure tests are still passing.
 
-3. Create a fixup commit and push to your GitHub repository (this will update your Pull Request):
+3. Commit the change as a fixup of the commit it belongs to, and push it without force:
 
 ```shell
-git commit --all --fixup HEAD
+git log --oneline upstream/main..   # find the commit that the change belongs to
+git commit --all --fixup <commit>
 git push
 ```
+
+If the push is rejected because somebody else pushed to the branch in the meantime, run `git pull --rebase` and push again.
 
 4. Reply to every review comment with a brief note on how you addressed it, or why you didn't, and resolve the conversation once it's settled. We don't merge a pull request while any review comment is unresolved.
 
 That's it! Thank you for your contribution!
 
+While the pull request has fixup commits, its `fixups` status is pending (yellow). You don't need to do anything about it: it only keeps the pull request from merging before a committer squashes the fixup commits.
+
 ##### Updating the commit message
 
-A reviewer might often suggest changes to a commit message (for example, to add more context for a change or adhere to our [commit message guidelines](#commit-message-guidelines)). In order to update the commit message of the last commit on your branch:
-
-1. Check out your branch:
+A reviewer might often suggest changes to a commit message (for example, to add more context for a change or adhere to our [commit message guidelines](#commit-message-guidelines)). Propose the new message with a fixup commit too:
 
 ```shell
-git checkout my-fix-branch
+git commit --fixup=reword:<commit>
+git push
 ```
 
-2. Amend the last commit and modify the commit message:
+This opens your editor with the current message. Keep the first line (`amend! ...`) as it is, because it tells git which commit to update, and edit the message below it. The result is an empty commit that holds the new message, and the final rebase applies it. To change the code and the message together, stage the code and use `--fixup=amend:<commit>` instead.
+
+##### Force pushes
+
+Once a pull request is ready for review, force push to its branch only in these two cases:
+
+- The pull request's owner or a repo committer explicitly asks for it.
+- The branch needs a rebase, for example because it conflicts with `main`. Update each conflicting commit individually, so that every commit is compatible with the new base. Don't resolve the conflicts in one extra commit, and don't squash the fixup commits yet:
 
 ```shell
-git commit --amend
-```
-
-3. Push to your GitHub repository:
-
-```shell
+git fetch upstream
+git rebase --no-autosquash upstream/main
 git push --force-with-lease
 ```
 
-> NOTE:<br />
-> If you need to update the commit message of an earlier commit, you can use `git rebase` in interactive mode.
-> See the [git docs](https://git-scm.com/docs/git-rebase#_interactive_mode) for more details.
+Before you force push, make sure that you have everybody's commits (`git pull --rebase`). Always use `--force-with-lease`, never `--force`, and leave a comment on the pull request that says what you did.
+
+#### Merging a pull request
+
+Once a pull request has all the necessary approvals and every review comment is resolved, a repo committer squashes the fixup commits and sends the pull request to the merge queue. GitHub's merge queue can't squash fixup commits on its own, so this is a manual step:
+
+```shell
+gh pr checkout <number>
+git fetch upstream
+git rebase -i --autosquash --keep-base upstream/main
+git diff @{1}                                        # prints nothing: only the history changed
+git push --force-with-lease=<branch>:@{1}            # rejected if somebody pushed in the meantime
+```
+
+`--keep-base` squashes the commits without moving them to a newer `main`, so the approved code doesn't change. If the pull request also needs a rebase, do that first as a separate push, as described in [Force pushes](#force-pushes).
+
+Check that the commit messages and the pull request's description describe the final state, wait for CI to pass, and add the pull request to the merge queue.
+
+To let committers do this on your fork, keep [Allow edits by maintainers](https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/working-with-forks/allowing-changes-to-a-pull-request-branch-created-from-a-fork) enabled on your pull request. GitHub doesn't offer it for forks owned by an organization; in that case we'll ask you to do the final rebase.
 
 #### After your pull request is merged
 
