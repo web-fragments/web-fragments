@@ -20,6 +20,10 @@ failOnPageErrors();
 // so Angular doesn't update the fragment's view after its event handlers run.
 const zoneJsIssue = 'https://github.com/web-fragments/web-fragments/issues/272';
 
+// The host's Angular handles the events of a fragment that uses incremental hydration as its own, because Angular's
+// event dispatch walks out of the fragment's shadow root, and both Angular apps patch the same event
+const eventDispatchIssue = 'EVENT_DISPATCH_ISSUE';
+
 type AngularFragment = Fragment & {
 	navLabel: string;
 	/** The fragment is rendered on the server, and Angular hydrates that DOM in the browser */
@@ -28,6 +32,8 @@ type AngularFragment = Fragment & {
 	clicksKnownIssue?: string;
 	/** Why the fragment's listeners on the document don't update its view yet, a link to the issue */
 	documentListenersKnownIssue?: string;
+	/** Why clicks in the fragment make the host's Angular log errors, a link to the issue */
+	hostErrorsKnownIssue?: string;
 };
 
 const fragments: AngularFragment[] = [
@@ -37,6 +43,7 @@ const fragments: AngularFragment[] = [
 		hydrates: true,
 		clicksKnownIssue: zoneJsIssue,
 		documentListenersKnownIssue: zoneJsIssue,
+		hostErrorsKnownIssue: eventDispatchIssue,
 	},
 	{
 		...angularV20,
@@ -128,6 +135,80 @@ for (const fragment of fragments) {
 			// the counter's @HostListener('document:keydown') listens on the host page's document
 			await page.keyboard.press('+');
 			await expect(value).toHaveText(String(fragment.initialCount + 1));
+		});
+
+		test('a @defer (on viewport) block loads its chunk once visible', async ({ page }) => {
+			await page.goto(fragment.path);
+			const pierced = fragmentLocator(page, fragment.id);
+			await fragment.expectReady(pierced);
+			await expect(pierced.getByRole('heading', { name: 'Deferred counter (on viewport)' })).toBeVisible();
+		});
+
+		test('clicks in a @defer block update its view', async ({ page }) => {
+			test.fixme(!!fragment.clicksKnownIssue, fragment.clicksKnownIssue);
+			await page.goto(fragment.path);
+			const pierced = fragmentLocator(page, fragment.id);
+			await fragment.expectReady(pierced);
+			const viewportCounter = pierced
+				.getByRole('heading', { name: 'Deferred counter (on viewport)' })
+				.locator('xpath=following-sibling::div[1]');
+			await expect(viewportCounter.locator('span')).toHaveText('0');
+			await viewportCounter.getByRole('button', { name: '+', exact: true }).click();
+			await expect(viewportCounter.locator('span')).toHaveText('1');
+		});
+
+		if (fragment.hydrates) {
+			test('a @defer (hydrate on interaction) block hydrates and replays the click that triggered it', async ({
+				page,
+			}) => {
+				test.fixme(!!fragment.clicksKnownIssue, fragment.clicksKnownIssue);
+				await page.goto(fragment.path);
+				const pierced = fragmentLocator(page, fragment.id);
+				await fragment.expectReady(pierced);
+				// wait for the other @defer block, so that the next chunk the fragment loads is this block's
+				await expect(pierced.getByRole('heading', { name: 'Deferred counter (on viewport)' })).toBeVisible();
+
+				// the server rendered the block's content, but its code isn't loaded until it's used
+				const heading = pierced.getByRole('heading', { name: 'Deferred counter (hydrate on interaction)' });
+				await expect(heading).toBeVisible();
+				await heading.evaluate((element) => ((element as any).__serverRendered = true));
+				const counter = heading.locator('xpath=following-sibling::div[1]');
+				await expect(counter.locator('span')).toHaveText('0');
+
+				const chunk = page.waitForRequest(new RegExp(`/__wf/dev\\.web-fragments\\.samples\\.${fragment.id}/.+\\.js`));
+				await counter.getByRole('button', { name: '+', exact: true }).click();
+				await chunk;
+				// Angular replayed the click on the hydrated block, which kept its server-rendered DOM
+				await expect(counter.locator('span')).toHaveText('1');
+				expect(await heading.evaluate((element) => (element as any).__serverRendered)).toBe(true);
+			});
+		} else {
+			test('a @defer (on interaction) block loads its chunk when clicked', async ({ page }) => {
+				await page.goto(fragment.path);
+				const pierced = fragmentLocator(page, fragment.id);
+				await fragment.expectReady(pierced);
+				// wait for the other @defer block, so that the next chunk the fragment loads is this block's
+				await expect(pierced.getByRole('heading', { name: 'Deferred counter (on viewport)' })).toBeVisible();
+
+				const chunk = page.waitForRequest(new RegExp(`/__wf/dev\\.web-fragments\\.samples\\.${fragment.id}/.+\\.js`));
+				await pierced.getByRole('button', { name: 'Load the deferred counter' }).click();
+				await chunk;
+				await expect(pierced.getByRole('heading', { name: 'Deferred counter (on interaction)' })).toBeVisible();
+			});
+		}
+
+		test('clicks in the fragment log no errors', async ({ page }) => {
+			test.fixme(!!fragment.hostErrorsKnownIssue, fragment.hostErrorsKnownIssue);
+			const errors: string[] = [];
+			page.on('console', (message) => message.type() === 'error' && errors.push(message.text()));
+			await page.goto(fragment.path);
+			const pierced = fragmentLocator(page, fragment.id);
+			await fragment.expectReady(pierced);
+
+			await pierced.locator('.counter').getByRole('button', { name: '+', exact: true }).click();
+			await pierced.getByRole('link', { name: fragment.detailsLink }).click();
+			await fragment.expectDetailsPage(pierced);
+			expect(errors).toEqual([]);
 		});
 
 		test('the host stays interactive next to the fragment', async ({ page }) => {
