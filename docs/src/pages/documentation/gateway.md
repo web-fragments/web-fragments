@@ -66,6 +66,10 @@ The gateway serves a request from the first registered fragment whose `routePatt
 
 When the patterns of several fragments match, a request can pick one of them by naming it in the `X-Web-Fragment-Id` header. `<web-fragment>` sends its `fragment-id` in this header with the soft navigation requests it makes. If the header names none of the matching fragments, the gateway serves the request from the first one registered and logs a warning, since the request may be served by the wrong fragment. To fix it, make the route patterns of these fragments not overlap.
 
+### Reserved response headers
+
+The `X-Web-Fragment` response header, and every response header that starts with `X-Web-Fragment-`, are reserved for the gateway, which uses them to tell the browser about a fragment. The gateway drops them from the responses of fragment endpoints and of `onSsrFetchError`, also when they are listed in `forwardFragmentHeaders`. Pick another name for your own headers, for example `X-Cart-Version`.
+
 ### Form submissions and other navigations with a request body
 
 A hard navigation that isn't a `GET` or `HEAD`, such as a `<form method="post">` submitted without JavaScript, goes to the app shell with its request body, also when its URL matches the route of a piercing fragment. The app shell owns the document, so it handles the submission, just like it would without Web Fragments. The gateway then pierces each fragment with a `GET` of the same URL, without the body.

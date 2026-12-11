@@ -237,6 +237,7 @@ export interface FragmentConfig {
 	 *
 	 * The headers are copied from the fragment response that is pierced, or from the `onSsrFetchError` response when that is pierced instead.
 	 * A listed header that this response doesn't have isn't added.
+	 * The `x-web-fragment` and `x-web-fragment-*` headers are reserved for the gateway, so they are never forwarded.
 	 *
 	 * @example
 	 * ```ts
