@@ -82,7 +82,9 @@ Note: the optional commit `-a` command line option will automatically "add" and 
 git push origin my-fix-branch
 ```
 
-9. In GitHub, send a pull request to `web-fragments:main`.
+9. In GitHub, send a pull request to `web-fragments:main`, and open it as a **draft**. While it's a draft, you can amend, rebase and force push freely.
+
+10. When CI passes and the commits are in the shape you'd like to merge, mark the pull request as **ready for review**.
 
 ### Reviewing a Pull Request
 
@@ -96,40 +98,16 @@ If we ask for changes via code reviews then:
 
 2. Re-run the test suites to ensure tests are still passing.
 
-3. Create a fixup commit and push to your GitHub repository (this will update your Pull Request):
+3. Commit the change as a fixup of the commit it belongs to, and push it without force. Once a pull request is ready for review, we don't force push to it, so that reviewers can see what changed:
 
 ```shell
-git commit --all --fixup HEAD
+git commit --all --fixup <commit>
 git push
 ```
 
-That's it! Thank you for your contribution!
+That's it! Thank you for your contribution! Once the pull request is approved, a repo committer squashes the fixup commits and sends it to the merge queue. Until then, the `no-fixup-commits` and `ci-passed` checks are expected to be red.
 
-##### Updating the commit message
-
-A reviewer might often suggest changes to a commit message (for example, to add more context for a change or adhere to our [commit message guidelines](#commit-message-guidelines)). In order to update the commit message of the last commit on your branch:
-
-1. Check out your branch:
-
-```shell
-git checkout my-fix-branch
-```
-
-2. Amend the last commit and modify the commit message:
-
-```shell
-git commit --amend
-```
-
-3. Push to your GitHub repository:
-
-```shell
-git push --force-with-lease
-```
-
-> NOTE:<br />
-> If you need to update the commit message of an earlier commit, you can use `git rebase` in interactive mode.
-> See the [git docs](https://git-scm.com/docs/git-rebase#_interactive_mode) for more details.
+See [Pull request workflow](https://github.com/web-fragments/web-fragments/blob/main/CONTRIBUTING.md#pull-request-workflow) in CONTRIBUTING.md for the details, including how to update a commit message and when a force push is fine.
 
 #### After your pull request is merged
 
