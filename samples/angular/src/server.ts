@@ -15,7 +15,7 @@ const browserDistFolder = join(import.meta.dirname, '../browser');
 // scripts/with-fragments.mjs starts the fragments and sets the endpoint variables to their URLs
 const gateway = new FragmentGateway();
 
-// Angular 21: zoneless, rendered on the server, hydrated in the browser
+// Angular 21 with Zone.js: rendered on the server, hydrated in the browser
 gateway.registerFragment({
 	fragmentId: 'angular-v21',
 	routePatterns: ['/angular-v21-page/:_*', '/__wf/dev.web-fragments.samples.angular-v21/:_*'],
