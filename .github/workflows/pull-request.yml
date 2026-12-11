@@ -58,10 +58,12 @@ jobs:
         run: pnpm build
 
       # Preview packages are for pull requests; a merge group has no PR to comment on.
+      # `--pnpm` packs with `pnpm pack`, which applies `publishConfig` like our npm releases do,
+      # so the preview's `exports` point to `dist/` and not to the TypeScript sources.
       - name: Publish preview package via pkg.pr.new
         if: github.event_name == 'pull_request'
         shell: bash
-        run: pnpm dlx pkg-pr-new publish ./packages/web-fragments
+        run: pnpm dlx pkg-pr-new publish --pnpm ./packages/web-fragments
 
       - name: Run prettier check
         shell: bash
