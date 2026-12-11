@@ -733,4 +733,26 @@ describe('reframed: event registration', () => {
 			expect(await getCalls()).toBe(callsAfterAbort);
 		});
 	});
+
+	test('removeEventListener removes listeners from the window, document, <html> and <body>', async ({ page }) => {
+		type RemoveTest = { calls: string[] };
+		await fragmentContext.evaluate(() => {
+			const removeTest: RemoveTest = { calls: [] };
+			(window as unknown as { removeTest: RemoveTest }).removeTest = removeTest;
+			const targets = { window, document, html: document.documentElement, body: document.body };
+			for (const [name, target] of Object.entries(targets)) {
+				const listener = () => removeTest.calls.push(name);
+				target.addEventListener('keydown', listener);
+				target.removeEventListener('keydown', listener);
+			}
+		});
+
+		// a keydown on the main <body> is retargeted to the fragment's window, document, <html> and <body>
+		await page.keyboard.press('x');
+		await expect.poll(() => page.evaluate(() => window.eventLog.length)).toBeGreaterThan(0);
+
+		expect(
+			await fragmentContext.evaluate(() => (window as unknown as { removeTest: RemoveTest }).removeTest.calls),
+		).toEqual([]);
+	});
 });
