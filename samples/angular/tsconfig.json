@@ -1,0 +1,44 @@
+{
+	"compileOnSave": false,
+	"compilerOptions": {
+		"strict": true,
+		"noImplicitOverride": true,
+		"noPropertyAccessFromIndexSignature": true,
+		"noImplicitReturns": true,
+		"noFallthroughCasesInSwitch": true,
+		"skipLibCheck": true,
+		"isolatedModules": true,
+		"experimentalDecorators": true,
+		"target": "ES2024",
+		"module": "preserve",
+		"importHelpers": true,
+		// In this repository, web-fragments resolves to its TypeScript sources, which the Angular CLI can't compile with
+		// this app's settings. Use its build output instead, which is what apps get when they install web-fragments from npm.
+		"paths": {
+			"web-fragments": [
+				"../../packages/web-fragments/dist/elements/index",
+				"../../packages/web-fragments/dist/elements.js"
+			],
+			"web-fragments/gateway": [
+				"../../packages/web-fragments/dist/gateway/index",
+				"../../packages/web-fragments/dist/gateway.js"
+			],
+			"web-fragments/gateway/node": [
+				"../../packages/web-fragments/dist/gateway/middleware/node",
+				"../../packages/web-fragments/dist/gateway/node.js"
+			]
+		}
+	},
+	"angularCompilerOptions": {
+		"enableI18nLegacyMessageIdFormat": false,
+		"strictInjectionParameters": true,
+		"strictInputAccessModifiers": true,
+		"strictTemplates": true
+	},
+	"files": [],
+	"references": [
+		{
+			"path": "./tsconfig.app.json"
+		}
+	]
+}

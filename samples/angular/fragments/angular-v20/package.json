@@ -1,0 +1,29 @@
+{
+	"name": "angular___angular-v20-fragment",
+	"private": true,
+	"type": "module",
+	"scripts": {
+		"dev": "ng serve --port 4202",
+		"build": "ng build",
+		"start": "PORT=4202 node server.mjs",
+		"buildAndServe": "pnpm build && pnpm start",
+		"types:check": "tsc -p tsconfig.app.json --noEmit"
+	},
+	"dependencies": {
+		"@angular/common": "catalog:angular20",
+		"@angular/compiler": "catalog:angular20",
+		"@angular/core": "catalog:angular20",
+		"@angular/platform-browser": "catalog:angular20",
+		"@angular/router": "catalog:angular20",
+		"rxjs": "catalog:",
+		"tslib": "^2.8.1",
+		"zone.js": "catalog:angular20"
+	},
+	"devDependencies": {
+		"@angular/build": "catalog:angular20",
+		"@angular/cli": "catalog:angular20",
+		"@angular/compiler-cli": "catalog:angular20",
+		"@types/node": "^22.20.7",
+		"typescript": "catalog:angular20"
+	}
+}
