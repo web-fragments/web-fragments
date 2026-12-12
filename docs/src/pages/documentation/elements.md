@@ -18,7 +18,7 @@ import { initializeWebFragments } from 'web-fragments';
 initializeWebFragments();
 ```
 
-This initialization should occur as early as possible during the bootstrap of a the existing application.
+This initialization should occur as early as possible during the bootstrap of a the existing application. Calling `initializeWebFragments()` again later is harmless.
 
 Please notice that different frameworks may require additional utilities to work with `custom elements`. For example `Angular` needs `CUSTOM_ELEMENTS_SCHEMA` to be provided.
 
