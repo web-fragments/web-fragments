@@ -73,7 +73,7 @@ jobs:
 
           matches() { grep -Eq "$1" changed-files.txt && echo true || echo false; }
 
-          shared='^(\.github/workflows/ci\.yml|pnpm-lock\.yaml|pnpm-workspace\.yaml|package\.json)$'
+          shared='^(\.github/workflows/ci\.yml|scripts/.*|pnpm-lock\.yaml|pnpm-workspace\.yaml|package\.json)$'
           unit=$(matches "^packages/|$shared")
           gateway=$(matches "^packages/web-fragments/(src|test)/gateway/|$shared")
           playground=$(matches "^packages/web-fragments/|$shared")

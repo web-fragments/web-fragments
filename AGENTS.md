@@ -50,6 +50,8 @@ To iterate on one playground scenario: `cd test/playground && PIERCING=true pnpm
 
 The samples' tests build every sample and run each host app with the fragments: `pnpm -C samples/tests test`, or `pnpm -C samples/tests exec playwright test --project='express:chromium'` for one host and browser once the samples are built.
 
+The test suites and the samples can run in several checkouts at the same time: a server whose default port is taken gets a free one, and its URL is printed. When you add a server, pick its port with `scripts/ports.ts` in whatever starts it, and pass it down in `PORT` and the endpoint variables (such as `REACT_ROUTER_ENDPOINT`) instead of hardcoding it.
+
 ## What to run for a change
 
 - `src/elements/**` (including reframed): `test:unit` and the relevant playground scenarios in both piercing modes; the full `test:playground` before opening a PR

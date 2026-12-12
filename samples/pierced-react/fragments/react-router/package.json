@@ -5,8 +5,8 @@
 	"type": "module",
 	"scripts": {
 		"build": "react-router build",
-		"dev": "react-router dev --port 3000 --strictPort",
-		"preview": "vite preview --port 3000 --strictPort",
+		"dev": "node ../../../../scripts/with-port.ts 3000 REACT_ROUTER_ENDPOINT react-router dev --strictPort --port",
+		"preview": "node ../../../../scripts/with-port.ts 3000 REACT_ROUTER_ENDPOINT vite preview --strictPort --port",
 		"buildAndServe": "pnpm build && pnpm preview",
 		"deploy": "pnpm build && cf deploy",
 		"types:check": "react-router typegen && tsc"

@@ -12,7 +12,8 @@ embed it on `/qwik-v1-page`.
 | `pnpm serve`  | Serves the build from a local Worker on http://localhost:8123 (`wrangler dev`) |
 | `pnpm deploy` | Builds and deploys the Worker                                                  |
 
-The host samples build and serve this fragment for you.
+The host samples build and serve this fragment for you. If the port of `pnpm serve` is taken, the fragment uses a free
+port and prints the `QWIK_V1_ENDPOINT` to start a host with.
 
 ## How it's built
 

@@ -31,4 +31,4 @@ pnpm exec playwright test --project='express:chromium'
 pnpm exec playwright test -g 'soft navigation'
 ```
 
-Playwright starts the fragments and the hosts. A host or fragment that's already running on its port is reused, except on CI.
+Playwright always starts its own fragments and hosts. A server whose port is taken gets a free one, so the tests of several checkouts can run at the same time. The ports are printed when the tests start.

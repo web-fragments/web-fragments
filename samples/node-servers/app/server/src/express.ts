@@ -43,7 +43,7 @@ gateway.registerFragment({
     fragmentId: 'react-router',
     piercingClassNames: ['react-router'],
     routePatterns: ['/rr-page/:_*', '/_fragment/react-router/:_*'],
-    endpoint: 'http://localhost:3000',
+    endpoint: process.env.REACT_ROUTER_ENDPOINT ?? 'http://localhost:3000',
     onSsrFetchError: () => ({
         response: new Response('<p>React Router fragment not found</p>', {
             headers: { 'content-type': 'text/html' },
@@ -55,7 +55,7 @@ gateway.registerFragment({
     fragmentId: 'qwik-v1',
     piercingClassNames: ['qwik-v1'],
     routePatterns: ['/qwik-v1-page/:_*', '/_fragment/qwik-v1/:_*'],
-    endpoint: 'http://localhost:8123',
+    endpoint: process.env.QWIK_V1_ENDPOINT ?? 'http://localhost:8123',
     forwardFragmentHeaders: ['x-fragment-name'],
     onSsrFetchError: () => ({
         response: new Response('<p>Qwik fragment not found</p>', {
@@ -96,6 +96,7 @@ app.use((req, res, next) => {
 });
 
 
-app.listen(PORT, () => {
+app.listen(PORT, (error) => {
+    if (error) throw error;
     console.log(`Server running at http://localhost:${PORT}`);
 });

@@ -1,6 +1,7 @@
 import { defineConfig, devices } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { pickTestPorts } from '../../../../scripts/ports';
 
 /**
  * In order to reduce test rerun latency while ensuring we don't run tests against stale code, we run the tests as follows:
@@ -9,10 +10,12 @@ import { fileURLToPath } from 'node:url';
  */
 const VSCODE_MODE = !!process.env.VSCODE_CWD;
 const PIERCING = process.env.PIERCING || true;
+// A free port instead if this one is taken, for example by the tests of another checkout
+const { playground: PORT } = await pickTestPorts({ playground: VSCODE_MODE ? 4998 : 4999 });
 const WEBSERVER_COMMAND = VSCODE_MODE
-	? `PIERCING=${PIERCING} pnpm dev --port 4998`
-	: `PIERCING=${PIERCING} pnpm preview --port 4999`;
-const WEBSERVER_URL = VSCODE_MODE ? 'http://localhost:4998' : 'http://localhost:4999';
+	? `PIERCING=${PIERCING} pnpm dev --strictPort --port ${PORT}`
+	: `PIERCING=${PIERCING} pnpm preview --strictPort --port ${PORT}`;
+const WEBSERVER_URL = `http://localhost:${PORT}`;
 
 /**
  * On macOS 27, Playwright's Firefox exits with "Could not find profile folder." when the app that runs the tests
