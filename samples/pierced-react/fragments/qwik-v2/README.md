@@ -5,14 +5,15 @@ Cloudflare Worker. The host app embeds it on `/qwik-v2-page`.
 
 ## Commands
 
-| Command       | What it does                                                                   |
-| ------------- | ------------------------------------------------------------------------------ |
-| `pnpm dev`    | Runs the fragment on its own with Vite's dev server                            |
-| `pnpm build`  | Builds the client into `dist/` and the server into `server/`                   |
-| `pnpm serve`  | Serves the build from a local Worker on http://localhost:8124 (`wrangler dev`) |
-| `pnpm deploy` | Builds and deploys the Worker                                                  |
+| Command       | What it does                                                         |
+| ------------- | -------------------------------------------------------------------- |
+| `pnpm dev`    | Runs the fragment on its own with Vite's dev server                  |
+| `pnpm build`  | Builds the client into `dist/` and the server into `server/`         |
+| `pnpm serve`  | Serves the build from a local Worker on a free port (`wrangler dev`) |
+| `pnpm deploy` | Builds and deploys the Worker                                        |
 
-The host's `pnpm dev` builds and serves this fragment for you.
+The host's `pnpm dev` builds and serves this fragment for you. To use one that you serve
+yourself, start the host with `QWIK_V2_ENDPOINT` set to the URL that `pnpm serve` prints.
 
 ## How it's built
 

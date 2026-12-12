@@ -81,7 +81,7 @@ In order to ensure the tests are fast to develop `pnpm dev` and VSCode Playwrigh
 
 To ensure that tests run reliably, `pnpm test` runs against the production build for all scenarios, not relying on HMR code loader and thus minimizing a possibility of the code-preprocessing introducing interference, which would render the tests unreliable.
 
-All three of `pnpm dev`, Playwright's VSCode extension, and `pnpm test` run their web server on unique ports to ensure that we don't accidentally mix up the servers and run tests against stale version of the code.
+Playwright, whether run by `pnpm test` or the VSCode extension, always starts its own web server on a free port, so we don't accidentally run tests against a stale version of the code, and several checkouts can run the tests at the same time.
 
 ### Why not support Server Side Rendering (SSR) in the testing harness?
 

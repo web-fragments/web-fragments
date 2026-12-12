@@ -2,19 +2,16 @@ import { spawn } from 'node:child_process';
 import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
+import { endpointVariables, startFragment } from '../../pierced-react/fragments/start.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const nodeServersRoot = path.resolve(__dirname, '..');
-const workspaceRoot = path.resolve(nodeServersRoot, '..', '..');
 
 const PNPM_COMMAND = process.platform === 'win32' ? 'pnpm.cmd' : 'pnpm';
 
 // The fragments of the pierced-react sample, which the servers' gateways route to
-const fragments = [
-	{ id: 'react-router', filter: 'pierced-react___react-router-fragment' },
-	{ id: 'qwik-v1', filter: 'pierced-react___qwik-v1-fragment' },
-];
+const fragments = ['react-router', 'qwik-v1'];
 
 const serverTarget = process.argv[2] ?? 'express';
 const serverEntries = {
@@ -31,12 +28,10 @@ const childProcesses = [];
 let shuttingDown = false;
 
 function spawnProcess(name, command, args, options) {
-	const child = spawn(command, args, {
-		stdio: 'inherit',
-		env: process.env,
-		...options,
-	});
+	return watchProcess(name, spawn(command, args, { stdio: 'inherit', ...options }));
+}
 
+function watchProcess(name, child) {
 	childProcesses.push({ name, child });
 
 	child.on('exit', (code, signal) => {
@@ -89,17 +84,23 @@ if (process.stdin) {
 }
 
 console.log('Starting fragments in parallel...');
-for (const fragment of fragments) {
-	spawnProcess(`fragment:${fragment.id}`, PNPM_COMMAND, ['--filter', fragment.filter, 'buildAndServe'], {
-		cwd: workspaceRoot,
-		env: { ...process.env, NODE_ENV: 'production' },
-	});
-}
+const endpoints = {};
+await Promise.all(
+	fragments.map(async (name) => {
+		// The fragment already runs elsewhere if its endpoint variable is set
+		if (process.env[endpointVariables[name]]) return;
+
+		const { child, url } = startFragment(name);
+		watchProcess(`fragment:${name}`, child);
+		endpoints[endpointVariables[name]] = await url;
+	}),
+);
 
 const serverEntry = serverEntries[serverTarget];
 console.log(`Launching ${serverTarget} server...`);
 const serverProcess = spawnProcess(`server:${serverTarget}`, PNPM_COMMAND, ['exec', 'tsx', serverEntry], {
 	cwd: nodeServersRoot,
+	env: { ...process.env, ...endpoints },
 });
 
 serverProcess.on('exit', (code, signal) => {

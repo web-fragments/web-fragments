@@ -9,5 +9,5 @@ export default defineConfig({
 		assetsDir: '_fragment/react-router/assets',
 	},
 	// The Cloudflare plugin runs the React Router server build in workerd, as the Worker in cloudflare.config.ts
-	plugins: [cloudflare({ viteEnvironment: { name: 'ssr' } }), reactRouter()],
+	plugins: [cloudflare({ viteEnvironment: { name: 'ssr' }, inspectorPort: 0 }), reactRouter()],
 });

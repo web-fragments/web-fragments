@@ -10,9 +10,8 @@ import { fileURLToPath } from 'node:url';
 const VSCODE_MODE = !!process.env.VSCODE_CWD;
 const PIERCING = process.env.PIERCING || true;
 const WEBSERVER_COMMAND = VSCODE_MODE
-	? `PIERCING=${PIERCING} pnpm dev --port 4998`
-	: `PIERCING=${PIERCING} pnpm preview --port 4999`;
-const WEBSERVER_URL = VSCODE_MODE ? 'http://localhost:4998' : 'http://localhost:4999';
+	? `PIERCING=${PIERCING} pnpm dev --port 0`
+	: `PIERCING=${PIERCING} pnpm preview --port 0`;
 
 /**
  * On macOS 27, Playwright's Firefox exits with "Could not find profile folder." when the app that runs the tests
@@ -55,7 +54,7 @@ export default defineConfig({
 
 	use: {
 		// Base URL to use in actions like `await page.goto('/')`.
-		baseURL: WEBSERVER_URL,
+		baseURL: process.env.PLAYGROUND_URL,
 
 		// Collect trace when retrying the failed test.
 		trace: 'on-first-retry',
@@ -86,7 +85,8 @@ export default defineConfig({
 	// Run your local dev server before starting the tests.
 	webServer: {
 		command: WEBSERVER_COMMAND,
-		url: WEBSERVER_URL,
-		reuseExistingServer: false,
+		// The server listens on port 0, so the operating system gives it a free port and any number of test runs can run
+		// at once. Playwright waits until Vite prints the URL, and stores it in PLAYGROUND_URL, where the workers read it.
+		wait: { stdout: /Local:\s+(?<PLAYGROUND_URL>http:\/\/localhost:\d+)\// },
 	},
 });
