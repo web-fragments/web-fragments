@@ -5,8 +5,9 @@ def _playwright_browser_impl(ctx):
     ctx.actions.run_shell(
         inputs = [ctx.file.archive],
         outputs = [out],
-        # Bazel rejects a tree with dangling symlinks, and WebKit's archive has one (WebKit.framework/Frameworks)
-        command = "unzip -q {zip} -d {out} && find {out} -type l ! -exec test -e {{}} \\; -delete && touch {out}/INSTALLATION_COMPLETE {out}/DEPENDENCIES_VALIDATED".format(
+        # A cache doesn't store empty directories, so a symlink to one (WebKit.framework/Frameworks) would dangle in
+        # a tree restored from the cache, and Bazel rejects such a tree. Give empty directories a placeholder file.
+        command = "unzip -q {zip} -d {out} && find {out} -type d -empty -exec touch {{}}/.keep \\; && touch {out}/INSTALLATION_COMPLETE {out}/DEPENDENCIES_VALIDATED".format(
             zip = ctx.file.archive.path,
             out = out.path,
         ),
