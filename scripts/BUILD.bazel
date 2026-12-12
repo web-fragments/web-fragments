@@ -1,0 +1,8 @@
+load("@aspect_rules_js//js:defs.bzl", "js_library")
+
+# Port selection for dev and test servers, used by the Playwright configs and tools/samples/serve.mjs
+js_library(
+    name = "ports",
+    srcs = ["ports.ts"],
+    visibility = ["//visibility:public"],
+)

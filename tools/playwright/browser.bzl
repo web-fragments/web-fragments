@@ -5,7 +5,8 @@ def _playwright_browser_impl(ctx):
     ctx.actions.run_shell(
         inputs = [ctx.file.archive],
         outputs = [out],
-        command = "unzip -q {zip} -d {out} && touch {out}/INSTALLATION_COMPLETE {out}/DEPENDENCIES_VALIDATED".format(
+        # Bazel rejects a tree with dangling symlinks, and WebKit's archive has one (WebKit.framework/Frameworks)
+        command = "unzip -q {zip} -d {out} && find {out} -type l ! -exec test -e {{}} \\; -delete && touch {out}/INSTALLATION_COMPLETE {out}/DEPENDENCIES_VALIDATED".format(
             zip = ctx.file.archive.path,
             out = out.path,
         ),

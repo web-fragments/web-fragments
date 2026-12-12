@@ -19,10 +19,12 @@ js_library(
     deps = [
         ":node_modules",
         "//packages/web-fragments:sources",
+        "//scripts:ports",
     ],
 )
 
-PORT = 15400
+# Playwright workers per target. Bazel runs several targets at once and counts each as this many cores.
+WORKERS = 3
 
 [
     playwright_bin.playwright_test(
@@ -37,10 +39,10 @@ PORT = 15400
         env = {
             "PIERCING": "true" if piercing else "false",
             "PLAYWRIGHT_BROWSERS_PATH": "../../../../$(rootpath %s)/.." % BROWSERS[browser],
-            "WF_PORT": str(PORT + 1 + 2 * i + (0 if piercing else 1)),
+            "WF_WORKERS": str(WORKERS),
         },
-        tags = ["no-sandbox"] if browser == "firefox" else [],
+        tags = ["cpu:%d" % WORKERS] + (["no-sandbox"] if browser == "firefox" else []),
     )
-    for i, browser in enumerate(BROWSERS.keys())
+    for browser in BROWSERS.keys()
     for piercing in [True, False]
 ]

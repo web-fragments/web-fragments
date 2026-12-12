@@ -15,20 +15,24 @@ js_library(
         "//samples/pierced-react/fragments/qwik-v1:app",
         "//samples/pierced-react/fragments/qwik-v2:app",
         "//samples/pierced-react/fragments/react-router:app",
+        "//scripts:ports",
         "//tools/samples:serve",
     ],
 )
 
-# host: (the app it needs, the port it is tested on)
+# host: the app it needs
 HOSTS = {
-    "express": ("//samples/node-servers:app", 13005),
-    "connect": ("//samples/node-servers:app", 13006),
-    "pierced-react-preview": ("//samples/pierced-react:app", 14173),
-    "pierced-react-dev": ("//samples/pierced-react:app", 15173),
+    "express": "//samples/node-servers:app",
+    "connect": "//samples/node-servers:app",
+    "pierced-react-preview": "//samples/pierced-react:app",
+    "pierced-react-dev": "//samples/pierced-react:app",
 }
 
 # One test target per host and browser, such as //samples/tests:express_firefox.
-# The gateways route to the fragments on fixed ports, so these targets can't run next to each other ("exclusive").
+# Every target starts its own fragments and host on free ports, so the targets run in parallel.
+# Playwright workers per target. Bazel runs several targets at once and counts each as this many cores.
+WORKERS = 3
+
 [
     playwright_bin.playwright_test(
         name = "%s_%s" % (host.replace("-", "_"), browser),
@@ -37,15 +41,15 @@ HOSTS = {
         chdir = package_name(),
         data = [
             ":sources",
-            HOSTS[host][0],
+            HOSTS[host],
             "//tools/playwright:" + browser,
         ],
         env = {
             "PLAYWRIGHT_BROWSERS_PATH": "../../$(rootpath //tools/playwright:%s)/.." % browser,
             "WF_HOST": host,
-            "WF_HOST_PORT": str(HOSTS[host][1]),
+            "WF_WORKERS": str(WORKERS),
         },
-        tags = ["exclusive", "no-sandbox"],
+        tags = ["cpu:%d" % WORKERS, "no-sandbox"],
     )
     for host in HOSTS.keys()
     for browser in ["chromium", "firefox", "webkit"]

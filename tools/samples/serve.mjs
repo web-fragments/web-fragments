@@ -2,6 +2,8 @@
 //
 //   serve.mjs <server>[:<port>][@source] ...     e.g. serve.mjs react-router qwik-v1 qwik-v2 express:3005
 //
+// Without a port a server gets its default port, or a free one if that's taken (scripts/ports.ts).
+//
 // A server marked @source runs from the source tree instead (only under `bazel run`), so that its dev server
 // sees edits and hot-reloads them. It uses the node_modules that `pnpm install` created there.
 //
@@ -12,6 +14,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { announce, pickPort } from '../../scripts/ports.ts';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const tmp = fs.mkdtempSync(path.join(process.env.TEST_TMPDIR ?? os.tmpdir(), 'wf-samples-'));
@@ -23,9 +26,9 @@ const fragments = 'samples/pierced-react/fragments';
 
 const servers = {
 	// fragments, on the ports the hosts' gateways route to
-	'react-router': { dir: `${fragments}/react-router`, port: 3000, args: (p) => [vite, 'preview', '--port', p, '--strictPort'] },
-	'qwik-v1': { dir: `${fragments}/qwik-v1`, port: 8123, args: (p) => [wrangler, 'dev', '--port', p, '--inspector-port', '9232'] },
-	'qwik-v2': { dir: `${fragments}/qwik-v2`, port: 8124, args: (p) => [wrangler, 'dev', '--port', p, '--inspector-port', '9233'] },
+	'react-router': { dir: `${fragments}/react-router`, port: 3000, endpoint: 'REACT_ROUTER_ENDPOINT', args: (p) => [vite, 'preview', '--port', p, '--strictPort'] },
+	'qwik-v1': { dir: `${fragments}/qwik-v1`, port: 8123, endpoint: 'QWIK_V1_ENDPOINT', args: (p) => [wrangler, 'dev', '--port', p, '--inspector-port', '0'] },
+	'qwik-v2': { dir: `${fragments}/qwik-v2`, port: 8124, endpoint: 'QWIK_V2_ENDPOINT', args: (p) => [wrangler, 'dev', '--port', p, '--inspector-port', '0'] },
 	// hosts
 	express: { dir: 'samples/node-servers', port: 3005, args: () => [tsx, 'app/server/src/express.ts'] },
 	connect: { dir: 'samples/node-servers', port: 3006, args: () => [tsx, 'app/server/src/connect.ts'] },
@@ -34,6 +37,7 @@ const servers = {
 };
 
 const children = [];
+const endpoints = {};
 let stopping = false;
 function stop(code) {
 	if (stopping) return;
@@ -42,11 +46,16 @@ function stop(code) {
 	setTimeout(() => process.exit(code), 500);
 }
 process.on('SIGINT', () => stop(0));
+// A test runner that is killed can't stop its servers. Stop them when the process that started this one is gone.
+const parent = process.ppid;
+setInterval(() => process.ppid !== parent && stop(1), 1000).unref();
 process.on('SIGTERM', () => stop(0));
 
 function writableCopy(name, dir) {
 	const from = path.join(root, dir);
-	const to = path.join(tmp, name);
+	// keep the repo's layout in the copy, because the apps' configs import ../../scripts/ports
+	const to = path.join(tmp, name, dir);
+	fs.cpSync(path.join(root, 'scripts'), path.join(tmp, name, 'scripts'), { recursive: true, dereference: true });
 	fs.cpSync(from, to, {
 		recursive: true,
 		dereference: true,
@@ -76,11 +85,15 @@ async function start(spec) {
 	const [name, portOverride] = spec.replace('@source', '').split(':');
 	const server = servers[name];
 	if (!server) throw new Error(`Unknown server "${name}". Known servers: ${Object.keys(servers).join(', ')}`);
-	const port = String(portOverride ?? server.port);
+	// the port the caller picked, or the default one, or a free one if that's taken
+	const port = String(portOverride ?? (await pickPort(server.port)));
+	if (!portOverride) announce(name, Number(port), server.port);
+	if (server.endpoint) endpoints[server.endpoint] = `http://localhost:${port}`;
 	const child = spawn(process.execPath, server.args(port), {
 		cwd: fromSource ? path.join(process.env.BUILD_WORKSPACE_DIRECTORY, server.dir) : writableCopy(name, server.dir),
 		stdio: 'inherit',
-		env: { ...process.env, PORT: port, SKIP_FRAGMENTS: 'true', WRANGLER_SEND_METRICS: 'false' },
+		// the hosts' gateways learn where the fragments run from the endpoint variables
+		env: { ...process.env, ...endpoints, PORT: port, WRANGLER_SEND_METRICS: 'false' },
 	});
 	children.push(child);
 	child.on('exit', (code) => {

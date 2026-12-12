@@ -4,6 +4,7 @@ js_library(
     name = "serve",
     srcs = ["serve.mjs"],
     visibility = ["//samples:__subpackages__"],
+    deps = ["//scripts:ports"],
 )
 
 FRAGMENTS = [
@@ -23,7 +24,7 @@ DEV_SERVERS = {
 [
     js_binary(
         name = name,
-        data = FRAGMENTS + DEV_SERVERS[name][1],
+        data = FRAGMENTS + DEV_SERVERS[name][1] + ["//scripts:ports"],
         entry_point = "serve.mjs",
         fixed_args = ["react-router", "qwik-v1", "qwik-v2", DEV_SERVERS[name][0]],
         visibility = ["//samples:__subpackages__"],
