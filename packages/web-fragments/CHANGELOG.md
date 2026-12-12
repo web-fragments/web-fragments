@@ -1,5 +1,280 @@
 # web-fragments
 
+## 0.9.0
+
+### Minor Changes
+
+- [#325](https://github.com/web-fragments/web-fragments/pull/325) [`e1451d8`](https://github.com/web-fragments/web-fragments/commit/e1451d816a709469ae1e033f2648e8a244ce8555) Thanks [@IgorMinar](https://github.com/IgorMinar)! - Node.js 22 is now the minimum supported version for `web-fragments/gateway` and `web-fragments/gateway/node`
+
+  Node.js 20 reached end of life on 2026-04-30 and is no longer tested or supported. The gateway is now tested on Node.js 22, the oldest Node.js LTS line still supported upstream, and on Node.js 26, the newest stable release. Nothing in the package changed, and it doesn't declare an `engines` field, so installs on Node.js 20 still work, but problems specific to Node.js 20 won't be fixed. If your gateway runs on Node.js 20, upgrade to Node.js 22 or newer.
+
+- [#369](https://github.com/web-fragments/web-fragments/pull/369) [`9aeff30`](https://github.com/web-fragments/web-fragments/commit/9aeff30e0cd1fc8d5646f8cdb25d2608794d89d3) Thanks [@IgorMinar](https://github.com/IgorMinar)! - fix(gateway): send POST navigations to the app shell and pierce fragments with a GET
+
+  A hard navigation with a request body, such as a `<form method="post">` submitted without JavaScript, to a route of a piercing fragment didn't work reliably: the fragment endpoint took the body, so `getWebMiddleware()` failed with `TypeError: Body is unusable`, and the app shell behind `getNodeMiddleware()` could get an empty body.
+
+  Now the gateway (`web-fragments/gateway` and `web-fragments/gateway/node`) sends such a navigation to the app shell with its body, and pierces the fragment with a `GET` of the same URL. The app shell owns the document, so it handles the submission, like a multi-page app or CMS expects. This is how `<iframe>` behaves too: after a form `POST` to a page, the page's server gets the `POST`, and each `<iframe>` in the page loads its document with a `GET`.
+
+  ```html
+  <!-- in the app shell's page, where the fragment registered for '/blog/:_*' is pierced -->
+  <form method="post" action="/blog/hello">…</form>
+  ```
+
+  `getNodeMiddleware()` also no longer starts reading the request body before anyone asks for it, so an app shell behind it gets the whole body of these navigations, also when it reads the body late (for example after a session lookup) and also on routes of fragments registered with `piercing: false`.
+
+  **Breaking change, in theory:** one obscure setup behaves differently. With `getNodeMiddleware()`, if the app shell answered a `POST` to a pierced route without reading its body, the fragment endpoint used to get the `POST` with its body. Now it gets a `GET`, and the app shell gets the body. We know of no app that depends on this, so we don't expect it to affect anyone. If your fragment handles a form `POST` this way, handle the `POST` in the app shell, or submit the form with `fetch()` from the fragment, which still sends the `POST` and its body to the fragment endpoint:
+
+  ```js
+  // before: <form method="post" action="/shop/cart"> submitted as a navigation
+  // after: the same form, submitted from the fragment's JavaScript
+  form.addEventListener('submit', async (event) => {
+  	event.preventDefault();
+  	await fetch(form.action, { method: 'POST', body: new FormData(form) });
+  });
+  ```
+
+  Redirects from the app shell (POST-redirect-GET) pass through to the browser as before. Requests that a fragment makes with `fetch()` or `XMLHttpRequest` still go to the fragment endpoint with their body, so fragments should submit their own forms with `fetch()`.
+
+  Fragment forms that are submitted before the fragment's JavaScript has loaded go to the app shell too. If your app needs them to reach the fragment, please tell us about your use case in [#368](https://github.com/web-fragments/web-fragments/issues/368): a POST-redirect-GET to the fragment is one way we could support them.
+
+- [#113](https://github.com/web-fragments/web-fragments/pull/113) [`993f26b`](https://github.com/web-fragments/web-fragments/commit/993f26b9f3e08b2f0b4a6136ea3bbf6fe5518b1a) Thanks [@m0tts](https://github.com/m0tts)! - feat(elements): dispatch `load` and `error` events on `<web-fragment>`
+
+  Like `<img>` and `<iframe>`, `<web-fragment>` now dispatches a `load` event once its fragment has loaded, or an `error` event (an `ErrorEvent` whose `error` property holds the reason) if the fragment's HTML couldn't be fetched or the fragment couldn't be initialized. Use them to show loading indicators and fallbacks, or to report fragment failures to your error monitoring. See [Load and error events](https://web-fragments.dev/documentation/elements#load-and-error-events).
+
+### Patch Changes
+
+- [#295](https://github.com/web-fragments/web-fragments/pull/295) [`ae0a8f5`](https://github.com/web-fragments/web-fragments/commit/ae0a8f5391fd92a6072f11e8c38cb4d73256ed2e) Thanks [@anfibiacreativa](https://github.com/anfibiacreativa)! - fix(reframed): make patched history properties configurable and writable
+
+  The `history` property on bound fragment windows and the `pushState`, `back`, `forward` and `length` overrides on unbound fragment windows were defined without `configurable` and `writable`, which made them permanently locked. Frameworks, extensions or tooling that wrap or re-define these properties inside a fragment no longer throw.
+
+- [#326](https://github.com/web-fragments/web-fragments/pull/326) [`6cc1b8e`](https://github.com/web-fragments/web-fragments/commit/6cc1b8ed8d89be8b2d7a51a04410d296866e93c0) Thanks [@MikeFTV](https://github.com/MikeFTV)! - fix(gateway): decode a still-encoded fetcher response before piercing it
+
+  A fetcher (function) `endpoint` may return HTML that is still `gzip` or `deflate` encoded, e.g. an app with
+  compression middleware. The gateway rewrote the compressed bytes when piercing the fragment into the app shell, so
+  the pierced fragment was garbage. It now decodes such a body first, using `DecompressionStream`.
+
+  - When piercing, the gateway asks a fetcher only for `Accept-Encoding: gzip, deflate`, instead of passing on the
+    browser's `br` and `zstd`, which it can't decode (Cloudflare Workers excepted, where the runtime handles encoding).
+  - The body is only decoded when it starts with the signature of its declared coding (the gzip magic number, or a
+    valid zlib header for `deflate`). A fetcher that wraps `fetch()` returns a decoded body that still carries
+    `Content-Encoding`, and that body is left as is.
+  - A `br` body (and a raw `deflate` body without a zlib header) is not decoded.
+
+- [#328](https://github.com/web-fragments/web-fragments/pull/328) [`68d82bb`](https://github.com/web-fragments/web-fragments/commit/68d82bb231d6942c162fd4a3fb28f2c9f7f3f0de) Thanks [@anfibiacreativa](https://github.com/anfibiacreativa)! - fix(gateway): decode a fetcher's compressed html for soft navigations too, and handle bodies the gateway can't decode
+
+  This extends the decoding of still-encoded fetcher (function) `endpoint` html that is used for piercing:
+
+  - Soft navigations: the gateway decodes `gzip` and `deflate` html before adding the `wf-html`/`wf-head`/`wf-body`
+    prefixes, and sends it without the stale `Content-Encoding` and `Content-Length` headers (weakening a strong
+    `ETag`). Before, the compressed bytes reached the client unprefixed, so the DOM dropped the fragment's
+    `<html>`/`<head>`/`<body>`, or the html rewriter corrupted them. As for piercing, the gateway asks a fetcher only
+    for `Accept-Encoding: gzip, deflate` for soft navigations.
+  - A fetcher that wraps `fetch()` returns html that is already decoded but still labelled `Content-Encoding: gzip`.
+    For soft navigations the gateway now drops those stale headers, so the client no longer fails to decode it.
+  - Stacked codings, such as `Content-Encoding: gzip, deflate`, are decoded too.
+  - An encoded `onSsrFetchError` response is decoded before piercing, as the fragment response is.
+  - The gateway never runs its html rewrites over bytes it couldn't decode. When piercing, html in a coding it can't
+    decode (such as `br` or `zstd`) or a malformed encoded body serves the fragment fetch error (`onSsrFetchError`)
+    instead of garbage. Soft navigations pass such html through untouched, so the client can still decode it.
+
+- [#335](https://github.com/web-fragments/web-fragments/pull/335) [`3797322`](https://github.com/web-fragments/web-fragments/commit/3797322345277f5fc9f314fe60e2592a9b3f1d36) Thanks [@ofri-peretz](https://github.com/ofri-peretz)! - fix(gateway): drop the encoding headers of a zstd response that fetch() already decoded
+
+  A URL endpoint that sends `zstd` without being asked to gets its body decoded by `fetch()` on Node.js 24 (undici 7),
+  but the gateway forwarded it with `content-encoding: zstd` still attached, so clients failed to decode it. The gateway
+  now checks whether the body starts with a zstd frame: a body that does keeps its headers (Node.js 22 passes zstd through
+  still encoded), a decoded one loses `content-encoding` and `content-length`, as for the other codings.
+
+- [#333](https://github.com/web-fragments/web-fragments/pull/333) [`38833fa`](https://github.com/web-fragments/web-fragments/commit/38833fac06d6d0189074a0319745fe31fc81d0bc) Thanks [@IgorMinar](https://github.com/IgorMinar)! - fix(elements): don't run a pierced fragment's scripts again in the host page when it's portaled in Firefox 144+
+
+  When a pierced `<web-fragment-host>` was moved into its `<web-fragment>`, browsers that support `moveBefore()` used it without first making the fragment's scripts inert. Firefox 144 and newer then ran those scripts a second time, in the host page's window instead of the fragment's, which typically failed because the host page's `document` can't see the fragment's DOM. The scripts are now kept inert while the fragment is moved, as they already were in browsers without `moveBefore()`.
+
+- [#387](https://github.com/web-fragments/web-fragments/pull/387) [`4e12390`](https://github.com/web-fragments/web-fragments/commit/4e12390217203fb94409df58089c45277550481c) Thanks [@IgorMinar](https://github.com/IgorMinar)! - fix(gateway): forward the fragment's own headers with `forwardFragmentHeaders`
+
+  `forwardFragmentHeaders` copied the listed headers from the page itself, so a pierced page got a second copy of the app shell's values instead of the fragment's. Now `web-fragments/gateway` and `web-fragments/gateway/node`:
+
+  - copy the listed headers from the fragment response that is pierced into the page, or from the `onSsrFetchError` response when that is pierced instead;
+  - don't add a listed header that this response doesn't have (before, an empty header was added);
+  - forward each of the fragment's `Set-Cookie` headers separately, instead of one header with the cookies joined by commas.
+
+  ```ts
+  gateway.registerFragment({
+  	fragmentId: 'cart',
+  	// ...
+  	// the page now gets the cart fragment's cookies and Server-Timing, next to the app shell's
+  	forwardFragmentHeaders: ['set-cookie', 'server-timing'],
+  });
+  ```
+
+- [#388](https://github.com/web-fragments/web-fragments/pull/388) [`66c4a2d`](https://github.com/web-fragments/web-fragments/commit/66c4a2de3e47b30fff41af16eabfacac04cc358c) Thanks [@IgorMinar](https://github.com/IgorMinar)! - fix(elements): run a fragment's module and `defer` scripts before its `DOMContentLoaded` event
+
+  A fragment's `DOMContentLoaded` event fired as soon as its html was in place, before its module scripts and `defer` scripts had run. A fragment that registers a `DOMContentLoaded` listener in a module script missed the event whenever that script loaded slowly, so the listener never ran. For example, this click handler was never registered:
+
+  ```html
+  <button id="party">Party!</button>
+  <script type="module">
+  	document.addEventListener('DOMContentLoaded', () => {
+  		document.querySelector('#party').addEventListener('click', celebrate);
+  	});
+  </script>
+  ```
+
+  Fragments now load like documents do. Once the fragment's html has been parsed, `document.readyState` becomes `'interactive'`, its module scripts (inline and external) and `defer` scripts run one at a time in document order, and only then does `DOMContentLoaded` fire. This applies to both pierced and fetched fragments. Scripts that a fragment's code inserts, and `async` scripts, still run as soon as they are loaded, and `DOMContentLoaded` doesn't wait for them.
+
+- [#249](https://github.com/web-fragments/web-fragments/pull/249) [`1ae6bea`](https://github.com/web-fragments/web-fragments/commit/1ae6bea476a1aefe6e8f38e5a7ee57f3edb0e217) Thanks [@m0tts](https://github.com/m0tts)! - fix(elements): follow redirects returned by the fragment endpoint when a fragment is fetched in the browser
+
+  Since the gateway passes fragment redirects through to the browser, `<web-fragment>` received the redirect target's content but kept the original URL, so the fragment's `location` didn't match what its server rendered. A `<web-fragment>` that fetches its content in the browser (an unbound fragment, or a bound fragment that wasn't pierced, for example after a client-side navigation or with `piercing: false`) now behaves like an iframe or the browser following a redirect:
+
+  - If the redirect target is still served by the same fragment, the fragment's `location` is replaced with the redirect target, without a new history entry. For a bound fragment this updates the host's `location` too, and dispatches `popstate` on the host window, just like the fragment calling `history.replaceState()`. The `src` attribute of an unbound fragment keeps its original value, like an iframe's `src` attribute.
+  - If the redirect target is served by the app shell, another fragment, or another origin, a bound fragment navigates the host to it with `location.replace()`, and an unbound fragment shows an error, since it can't navigate the host.
+
+  Pierced fragments are unchanged: the gateway still renders a fragment fetch error when the fragment endpoint redirects a request it is piercing.
+
+  Additionally, `history.replaceState()` in an unbound fragment now updates the fragment's own history stack, so `history.back()` and `history.forward()` no longer restore the location from before the `replaceState()` call.
+
+- [#332](https://github.com/web-fragments/web-fragments/pull/332) [`de517a8`](https://github.com/web-fragments/web-fragments/commit/de517a83d0ee5e84000d14fa4b39da317945897c) Thanks [@ofri-peretz](https://github.com/ofri-peretz)! - `getNodeMiddleware` no longer terminates the Node.js process when a fragment response body errors midway
+
+  When the fragment server dropped the connection halfway through a response, or a fetcher returned a body stream that failed, the error surfaced as an unhandled `'error'` event and the whole gateway process exited. The failing request's response is now aborted and the gateway keeps serving other requests, and the error is logged with `console.error`.
+
+  When a client disconnects before a fragment response has been fully sent, the gateway now also cancels the fragment response body, so the fragment endpoint is no longer read to the end for nobody.
+
+- [#291](https://github.com/web-fragments/web-fragments/pull/291) [`2afcb71`](https://github.com/web-fragments/web-fragments/commit/2afcb71c2329b26d8b0fc2b49e8553719b5e3557) Thanks [@kaledkowski](https://github.com/kaledkowski)! - fix(gateway): handle failed fragment fetches and request bodies in the Node.js gateway
+
+  - `web-fragments/gateway/node`: forwarding a request with a body (POST, PUT, PATCH, DELETE) to a fragment no longer fails with `TypeError: RequestInit: duplex option is required when sending a body`, which left the request hanging and crashed the process with an unhandled rejection.
+  - `web-fragments/gateway`: when the fragment endpoint can't be reached for an asset, data or soft navigation request, the gateway now calls the fragment's `onSsrFetchError` handler and serves its response (or the default error response), instead of rejecting. Previously only pierced (document) requests used `onSsrFetchError`. Use the request's `sec-fetch-dest` header to tell document requests from others.
+
+- [#351](https://github.com/web-fragments/web-fragments/pull/351) [`8114f8b`](https://github.com/web-fragments/web-fragments/commit/8114f8bd532faa63c74c9178982ac4a3a55fa0cc) Thanks [@IgorMinar](https://github.com/IgorMinar)! - fix(gateway): match fragment routes with search params in the Node.js middleware, and warn about ambiguous fragment ids
+
+  - `getNodeMiddleware` from `web-fragments/gateway/node` now matches route patterns with search params (for example `/page?tab=:tab`) and honors the `X-Web-Fragment-Id` header, the same way `getWebMiddleware` from `web-fragments/gateway` already did. Before, such requests were always passed on to the app shell.
+  - When the `routePatterns` of several fragments match a request, and its `X-Web-Fragment-Id` header names none of them, the gateway now logs a one-time warning. The request is still served by the first fragment registered, as before, but it may be the wrong one: make the route patterns of these fragments not overlap.
+
+- [#383](https://github.com/web-fragments/web-fragments/pull/383) [`5eaeae9`](https://github.com/web-fragments/web-fragments/commit/5eaeae914c293775ecc9bbd462f7c93f08367bb8) Thanks [@IgorMinar](https://github.com/IgorMinar)! - fix(gateway): don't crash when a pierced fragment fails while the app shell response is passed through
+
+  On a hard navigation to a pierced route, the gateway starts fetching the fragment while it waits for the app shell. When the app shell response is an error, a redirect or not HTML, the gateway serves it as is, without the fragment. If the fragment fetch then failed, its rejection was left unhandled, which can terminate the Node.js process. The gateway now discards that fragment response (and cancels its body, so the connection to the fragment endpoint is released), in both `web-fragments/gateway` and `web-fragments/gateway/node`. The same applies when the app shell `next()` itself throws.
+
+  Thanks to Natalia Venditto (@anfibiacreativa) for finding this.
+
+- [#316](https://github.com/web-fragments/web-fragments/pull/316) [`e2c95d7`](https://github.com/web-fragments/web-fragments/commit/e2c95d7687e06ba419a5ba7ba03b9630f4e48ec6) Thanks [@IgorMinar](https://github.com/IgorMinar)! - fix(elements): run scripts inserted via a DocumentFragment in the fragment, and update writable-dom to 1.0.6+
+
+  - A fragment script that inserted a `DocumentFragment` containing `<script>` elements had those scripts run in the host page's window instead of the fragment's. They now run in the fragment, like scripts inserted any other way.
+  - `<web-fragment>` now streams fragment HTML with the latest `writable-dom` (^1.0.6), which fixes streaming of inline scripts and styles and reduces DOM mutations while streaming.
+
+- [#327](https://github.com/web-fragments/web-fragments/pull/327) [`8bcfc08`](https://github.com/web-fragments/web-fragments/commit/8bcfc08e476b9887fe7a69efd531d5d71c881de9) Thanks [@anfibiacreativa](https://github.com/anfibiacreativa)! - fix(elements): let layered app styles override the default `display` of fragment elements
+
+  The default `display: block` styles for `<web-fragment>`, `<web-fragment-host>` and the elements that stand in for a fragment's `<html>` and `<body>` were unlayered. Unlayered rules beat every cascade layer regardless of specificity, so they overrode app styles that live in a layer, such as a utility class from a CSS framework that uses `@layer` (Tailwind CSS and most modern ones do) on the fragment's `<body>` or on `<web-fragment>`. This affected fragments rendered by `<web-fragment>` and fragments pierced into the host page by `web-fragments/gateway`.
+
+  The defaults now live in a `web-fragments-defaults` cascade layer that is declared first, so every app layer wins over them. Unlayered app styles behave as before. The fragment's head stays hidden: its `display: none` is still unlayered, so no layered app style can reveal it.
+
+  Layered app rules that match these elements now apply where they were ignored before. For example, a layered reset such as `* { all: unset; }` now also resets their `display`. If that changes your layout, scope the rule so it doesn't match these elements, or set their `display` explicitly.
+
+- [#383](https://github.com/web-fragments/web-fragments/pull/383) [`fa5861e`](https://github.com/web-fragments/web-fragments/commit/fa5861efca782c87f4962f6413a5d13926b3ae62) Thanks [@IgorMinar](https://github.com/IgorMinar)! - fix(gateway): don't crash the Node.js gateway when a client disconnects before its response is ready
+
+  With `getNodeMiddleware()` from `web-fragments/gateway/node` on Node.js 24 or newer, a client that disconnected while the gateway was still waiting for a fragment or the app shell crashed the process with `ERR_STREAM_UNABLE_TO_PIPE`. The gateway now drops the response for a client that is gone.
+
+- [#318](https://github.com/web-fragments/web-fragments/pull/318) [`5fcb8ea`](https://github.com/web-fragments/web-fragments/commit/5fcb8eafb77dc6a6b4b92a19d5852562ee9e8ea0) Thanks [@anfibiacreativa](https://github.com/anfibiacreativa)! - fix(gateway): drop stale `Content-Encoding` and `Content-Length` headers from decoded fragment responses
+
+  `fetch()` decodes compressed fragment responses but keeps the headers of the compressed payload. Outside of workerd, which re-encodes outgoing bodies, the gateway forwarded those headers as is, so Node.js hosts (`getNodeMiddleware`) served truncated assets in development mode and a decoded body labelled as `gzip`/`br` in production mode.
+
+  - For URL `endpoint`s, the gateway now drops both headers on runtimes that don't re-encode, and weakens a strong `ETag`, since it described the encoded bytes.
+  - On those runtimes the gateway asks URL `endpoint`s only for `gzip, deflate, br`, which every supported `fetch()` decodes (Node.js 22 doesn't decode `zstd`). A response in any other coding is passed through with its headers.
+  - Fetcher (function) `endpoint` responses keep these headers, since their body may still be encoded, e.g. an app with compression middleware. The gateway decodes such html itself when it pierces it or serves it for a soft navigation (see the entries on decoding still-encoded fetcher html).
+  - The development-mode miniflare workaround now only applies on workerd. It no longer relabels a still-encoded fetcher body as `identity`.
+
+  Node.js hosts now serve these fragment responses uncompressed. Add compression middleware in front of the gateway if you want them compressed.
+
+- [#365](https://github.com/web-fragments/web-fragments/pull/365) [`99b4951`](https://github.com/web-fragments/web-fragments/commit/99b4951f31bd8808a7be25f0d9819ed3775e6854) Thanks [@IgorMinar](https://github.com/IgorMinar)! - fix(gateway): update path-to-regexp to 6.3.0 to fix CVE-2024-45296
+
+  `web-fragments/gateway` matches `routePatterns` with path-to-regexp, which is bundled into the package. Version 6.3.0 fixes [CVE-2024-45296](https://github.com/advisories/GHSA-9wv6-86v2-598j): a route pattern with two parameters in one path segment separated by something other than `.` (for example `/:a-:b`) compiled to a regular expression that could take very long on some request paths (ReDoS). Route matching is otherwise unchanged.
+
+- [#385](https://github.com/web-fragments/web-fragments/pull/385) [`ceaac8b`](https://github.com/web-fragments/web-fragments/commit/ceaac8bbd408347f316e8e59bf5c7ed562350035) Thanks [@IgorMinar](https://github.com/IgorMinar)! - fix(gateway): don't let browsers revalidate a pierced page with the app shell's `ETag`
+
+  A page with a pierced fragment was sent with the app shell's `ETag` and `Last-Modified` headers. When the browser revalidated the page with them, the app shell answered `304 Not Modified`, and the browser kept showing the old fragment, even after the fragment was redeployed.
+
+  Now the gateway (`web-fragments/gateway` and `web-fragments/gateway/node`) handles a pierced page like this:
+
+  - it doesn't send the app shell's `ETag` and `Last-Modified` with the page, because they don't describe the fragment in it;
+  - it drops `If-None-Match`, `If-Modified-Since`, `Range` and `If-Range` from the request that goes to the app shell, so it always gets the app shell's full html to pierce the fragment into.
+
+  Responses that the gateway doesn't pierce keep their validators and revalidate as before.
+
+  To drop those request headers, `getWebMiddleware()` now calls `next()` with the request to send to the app shell. Cloudflare Pages' `next()` and `getNodeMiddleware()` already use it. If your `next()` fetches the original request itself, make it use the request it's given:
+
+  ```js
+  // before
+  middleware(request, () => env.ASSETS.fetch(request));
+  // after
+  middleware(request, (shellRequest = request) => env.ASSETS.fetch(shellRequest));
+  ```
+
+  If it doesn't, the gateway logs a warning once when the app shell answers a pierced page with a `304`.
+
+- [#333](https://github.com/web-fragments/web-fragments/pull/333) [`d6e5269`](https://github.com/web-fragments/web-fragments/commit/d6e52693bb6fb429e6f2284b0610449509f747cb) Thanks [@IgorMinar](https://github.com/IgorMinar)! - `web-fragments` is now tested with Playwright 1.65.2 in Chromium 159, Firefox 159 and WebKit 27.2 (previously Chromium 139, Firefox 140 and WebKit 26.0)
+
+- [#376](https://github.com/web-fragments/web-fragments/pull/376) [`23a2cf2`](https://github.com/web-fragments/web-fragments/commit/23a2cf25c532f617b42fa037d28f92bc363bafea) Thanks [@IgorMinar](https://github.com/IgorMinar)! - fix(elements): run fragments' `requestAnimationFrame()` callbacks in Firefox
+
+  A fragment's `requestAnimationFrame()` callbacks never ran in Firefox, because Firefox doesn't run them in the hidden iframe that runs the fragment's scripts. Animation frames are now scheduled on the main window in every browser. This fixes React 19 streamed content (for example a `<Suspense>` boundary resolved by a React Router loader) staying hidden in a pierced fragment in Firefox.
+
+- [#384](https://github.com/web-fragments/web-fragments/pull/384) [`b977a35`](https://github.com/web-fragments/web-fragments/commit/b977a35f371a0583767ed0a8781e3d2bf26f42fe) Thanks [@IgorMinar](https://github.com/IgorMinar)! - fix(elements): run inline scripts that get their text after they're inserted
+
+  A streamed fragment response sometimes ends a chunk right after an opening `<script>` tag. The script was then inserted without any text, and it never ran once its text arrived, so the fragment intermittently missed some of its scripts. In Qwik 1 fragments loaded after the page, this lost Qwik's event registration, and the fragment didn't resume. Now, like in browsers, such a script runs in the fragment once its text is inserted, and never in the main window:
+
+  ```js
+  // in a fragment
+  const script = document.createElement('script');
+  document.body.appendChild(script); // nothing runs yet
+  script.appendChild(document.createTextNode('console.log("runs now")'));
+  ```
+
+- [#378](https://github.com/web-fragments/web-fragments/pull/378) [`cdf585e`](https://github.com/web-fragments/web-fragments/commit/cdf585e7eacad4ac275395b8410958bbfb268754) Thanks [@IgorMinar](https://github.com/IgorMinar)! - fix(elements): give fragment nodes the right `ownerDocument` and `getRootNode()` whichever window reaches them first
+
+  In Chromium, a node's JavaScript object is created by the window whose code reaches the node first. When fragment code first reached a node through its own `MutationObserver` or `IntersectionObserver` callback, the node didn't get Web Fragments' DOM patches: `node.ownerDocument` returned the app shell's document instead of the fragment's `document`, and `node.getRootNode()` returned the shadow root instead of `document`.
+
+  ```js
+  // inside a fragment
+  new MutationObserver(([record]) => {
+  	record.addedNodes[0].ownerDocument === document; // now true, was false
+  }).observe(container, { childList: true });
+  container.innerHTML = '<p>new</p>';
+  ```
+
+  This fixes client-side navigation in pierced Qwik 1 fragments, which sometimes failed with `Code(10)` and fell back to a full page load.
+
+- [#377](https://github.com/web-fragments/web-fragments/pull/377) [`11fc14d`](https://github.com/web-fragments/web-fragments/commit/11fc14da77f776e9dce30c19ca8f8679b6663d10) Thanks [@IgorMinar](https://github.com/IgorMinar)! - fix(elements): make `document.createTreeWalker(document)` and `document.createNodeIterator(document)` traverse the fragment's DOM
+
+  Inside a fragment, a `TreeWalker` or `NodeIterator` rooted at `document` used to walk the hidden iframe's document instead of the fragment's DOM. They now walk the fragment's DOM, starting at `document.documentElement`, just as `document.querySelectorAll()` already does:
+
+  ```js
+  // inside a fragment
+  const walker = document.createTreeWalker(document, NodeFilter.SHOW_ELEMENT);
+  walker.firstChild() === document.documentElement; // true
+  ```
+
+  This fixes Qwik 2 fragments, which walk `document` when they start, and failed to resume and to navigate client-side.
+
+- [#381](https://github.com/web-fragments/web-fragments/pull/381) [`05e3704`](https://github.com/web-fragments/web-fragments/commit/05e370461f7e4f4d13d25aac840411e58b020ecd) Thanks [@IgorMinar](https://github.com/IgorMinar)! - fix(elements): run fragments' view transition updates in Firefox
+
+  Firefox never ran the update callback of `document.startViewTransition()` called by a fragment, so frameworks that apply a client-side navigation inside a view transition (such as Qwik City) changed the URL but never rendered the new page. A fragment isn't rendered by its own document, so its view transitions couldn't animate anything in any browser. Fragments now skip them, the same way browsers skip view transitions in hidden documents: the update callback runs, `ready` rejects with an `InvalidStateError` and `finished` resolves once the update is done.
+
+  ```js
+  // in a fragment
+  const transition = document.startViewTransition(() => renderNextPage());
+  await transition.updateCallbackDone; // the page is updated, in every browser
+  ```
+
+- [#311](https://github.com/web-fragments/web-fragments/pull/311) [`f40e1ac`](https://github.com/web-fragments/web-fragments/commit/f40e1ac7e85286cff1f2071ad461adc72c9719a5) Thanks [@bycorekci](https://github.com/bycorekci)! - Fix listener leak when a `<web-fragment>` is removed: listeners that the fragment registered on its `window` (for example `resize`, `popstate`, and the history listeners Web Fragments adds for each fragment) are now removed from the host page as soon as the `<web-fragment>` element is removed. Previously this cleanup relied on the iframe's `unload` event, which Chromium blocks, so in Chrome and Edge those listeners kept running, and kept the removed fragment's memory alive. Web Fragments no longer adds an `unload` listener to the fragment iframe, which also stops the related permissions policy warning in Chromium's console.
+
+- [#256](https://github.com/web-fragments/web-fragments/pull/256) [`46155b2`](https://github.com/web-fragments/web-fragments/commit/46155b2bdeb525eafdad64094909f738326efda9) Thanks [@kanashimia](https://github.com/kanashimia)! - fix(elements): depend on `writable-dom` from npm instead of a GitHub fork
+
+  Installing `web-fragments` no longer fetches and builds a fork of `writable-dom` from GitHub. It now uses `writable-dom@1.0.3` from npm, so installs are faster and work in environments without GitHub access.
+
+- [#331](https://github.com/web-fragments/web-fragments/pull/331) [`e4d253a`](https://github.com/web-fragments/web-fragments/commit/e4d253ab52aee14f015d69491dd33733ffa56494) Thanks [@IgorMinar](https://github.com/IgorMinar)! - Fix fragment listeners that kept running in Safari: when a fragment adds a listener to its `window` or `document`, Web Fragments registers a copy on the host page and removes it through an abort signal. In Safari that signal could be garbage collected while the listener was still registered, so aborting the `AbortSignal` passed to `addEventListener()`, or removing the `<web-fragment>`, didn't remove the listener.
+
+- [#330](https://github.com/web-fragments/web-fragments/pull/330) [`a6aa889`](https://github.com/web-fragments/web-fragments/commit/a6aa88919dabdff9b5cba4fafee89cfd3c25d4fe) Thanks [@IgorMinar](https://github.com/IgorMinar)! - fix(elements): update writable-dom to 1.0.7
+
+  `<web-fragment>` now streams fragment HTML with `writable-dom` 1.0.7, which fixes several bugs with inline scripts in streamed HTML:
+
+  - an inline script could run before its closing tag arrived, when a streamed chunk ended with text inside the script that looks like an end tag (for example `//</div>`), or when the script was inside SVG
+  - an inline script that was the last child of an element followed by more content never ran
+  - inline script and style text was copied twice, and unchanged text was rewritten (and styles parsed again)
+
 ## 0.8.2
 
 ### Patch Changes
