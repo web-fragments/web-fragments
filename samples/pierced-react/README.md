@@ -23,18 +23,40 @@ pnpm --filter pierced-react dev
 
 This starts the host with Vite and the [Cloudflare Vite plugin](https://developers.cloudflare.com/workers/vite-plugin/),
 so the Worker and its gateway run in the Workers runtime, on http://localhost:5173. It also builds and serves the
-fragments on the ports the gateway expects: React Router on 3000, Qwik on 8123 and Qwik 2 on 8124. The first start
-takes a minute while the fragments build.
+fragments, and starts the host once they run. The first start takes a minute while the fragments build.
+
+Nothing depends on a fixed port, so you can run the samples from several checkouts at once:
+
+1. Each fragment listens on port 0: the operating system gives it a free port, and the fragment prints its URL.
+2. [`fragments/start.ts`](./fragments/start.ts) reads the URL from that output.
+3. The host gets the URLs in `REACT_ROUTER_ENDPOINT`, `QWIK_V1_ENDPOINT` and `QWIK_V2_ENDPOINT`, and the gateway routes to
+   them.
+
+If port 5173 is taken, Vite uses the next free one for the host.
+
+The host only starts the fragments whose variable isn't set. To run one yourself, pass its URL:
+
+```sh
+pnpm --filter pierced-react___qwik-v1-fragment buildAndServe  # prints its URL, such as http://localhost:53114
+QWIK_V1_ENDPOINT=http://localhost:53114 pnpm --filter pierced-react dev
+```
 
 ## Build and deploy
 
 ```sh
 pnpm --filter pierced-react build    # type-checks and builds the Worker and the app into .cloudflare/output
 pnpm --filter pierced-react preview  # serves the production build locally
-pnpm --filter pierced-react deploy   # deploys with `cf deploy`
+pnpm --filter pierced-react run deploy --secrets-file endpoints.env  # deploys with `cf deploy`
 ```
 
 [`cloudflare.config.ts`](./cloudflare.config.ts) configures the Worker. Its static assets are the React app, and
 `runWorkerFirst` sends every request to the Worker first, so the gateway can pierce fragments into page navigations.
-Each fragment deploys on its own: see its README. The fragment endpoints in `worker/index.ts` point to localhost, so
-change them to the deployed fragments' URLs before you deploy the host.
+Each fragment deploys on its own: see its README. To deploy the host, put the deployed fragments' URLs in a file and pass
+it with `--secrets-file`:
+
+```sh
+# endpoints.env
+REACT_ROUTER_ENDPOINT=https://...
+QWIK_V1_ENDPOINT=https://...
+QWIK_V2_ENDPOINT=https://...
+```

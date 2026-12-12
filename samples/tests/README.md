@@ -8,12 +8,12 @@ End-to-end [Playwright](https://playwright.dev) tests for the sample apps. They 
 - navigating inside a fragment updates the fragment and the URL without reloading the page
 - the fragments are interactive
 
-| Project                 | Host                                                                             |
-| ----------------------- | -------------------------------------------------------------------------------- |
-| `pierced-react-dev`     | [pierced-react](../pierced-react) with `vite dev` on http://localhost:5173       |
-| `pierced-react-preview` | [pierced-react](../pierced-react)'s production build with `vite preview` (:4173) |
-| `express`               | [node-servers](../node-servers)' Express server on http://localhost:3005         |
-| `connect`               | [node-servers](../node-servers)' Connect server on http://localhost:3006         |
+| Project                 | Host                                                                     |
+| ----------------------- | ------------------------------------------------------------------------ |
+| `pierced-react-dev`     | [pierced-react](../pierced-react) with `vite dev`                        |
+| `pierced-react-preview` | [pierced-react](../pierced-react)'s production build with `vite preview` |
+| `express`               | [node-servers](../node-servers)' Express server                          |
+| `connect`               | [node-servers](../node-servers)' Connect server                          |
 
 Each host runs in Chromium, Firefox and WebKit, as projects named `<host>:<browser>`.
 
@@ -31,4 +31,4 @@ pnpm exec playwright test --project='express:chromium'
 pnpm exec playwright test -g 'soft navigation'
 ```
 
-Playwright starts the fragments and the hosts. A host or fragment that's already running on its port is reused, except on CI.
+Playwright always starts its own fragments and hosts. Each listens on port 0, so the operating system gives it a free port, and the tests of several checkouts can run at the same time. Playwright reads each server's URL from its output: `playwright.config.ts` explains how. The hosts' URLs are printed when the tests start.

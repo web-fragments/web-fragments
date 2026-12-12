@@ -1,8 +1,8 @@
 import { Frame, Locator, Page, Request, expect } from '@playwright/test';
 
-export default function globalSetup({ webServer }: { webServer: { command: string; url: string } }) {
+export default function globalSetup({ webServer }: { webServer: { command: string } }) {
 	console.log('Starting dev server with: ', webServer.command);
-	console.log('         dev server url : ', webServer.url);
+	console.log('         dev server url : ', process.env.PLAYGROUND_URL);
 }
 
 /**
