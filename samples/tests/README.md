@@ -7,6 +7,7 @@ End-to-end [Playwright](https://playwright.dev) tests for the sample apps. They 
 - a second instance of a fragment loads lazily when it's added to the page ("Toggle host")
 - navigating inside a fragment updates the fragment and the URL without reloading the page
 - the fragments are interactive
+- the home page's party button, a fragment deployed on another origin, throws confetti (this test needs internet access)
 
 | Project                 | Host                                                                             |
 | ----------------------- | -------------------------------------------------------------------------------- |

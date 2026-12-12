@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import {
 	expectInteractive,
+	expectPartyButton,
 	expectPierced,
 	expectSameDocument,
 	failOnPageErrors,
@@ -24,6 +25,11 @@ const fragments: Array<Fragment & { navLabel: string }> = [
 test('the home page renders', async ({ page }) => {
 	await page.goto('/');
 	await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+});
+
+test('the party button on the home page throws confetti', async ({ page }) => {
+	await page.goto('/');
+	await expectPartyButton(page);
 });
 
 for (const fragment of fragments) {
