@@ -9,7 +9,10 @@ js_library(
     srcs = glob(
         ["**"],
         exclude = ["node_modules/**", "dist/**", ".cloudflare/**", "fragments/**", "BUILD.bazel"],
-    ),
+    ) + [
+        # vite.config.ts imports the fragments' launcher; the fragments themselves are separate packages
+        "fragments/start.ts",
+    ],
     deps = [":node_modules"],
 )
 

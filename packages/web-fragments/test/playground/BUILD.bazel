@@ -19,7 +19,6 @@ js_library(
     deps = [
         ":node_modules",
         "//packages/web-fragments:sources",
-        "//scripts:ports",
     ],
 )
 

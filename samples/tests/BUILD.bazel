@@ -15,7 +15,6 @@ js_library(
         "//samples/pierced-react/fragments/qwik-v1:app",
         "//samples/pierced-react/fragments/qwik-v2:app",
         "//samples/pierced-react/fragments/react-router:app",
-        "//scripts:ports",
         "//tools/samples:serve",
     ],
 )
