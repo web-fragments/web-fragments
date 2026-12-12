@@ -73,7 +73,7 @@ function shutdown(exitCode = 0) {
 
 	setTimeout(() => {
 		for (const { child } of childProcesses) {
-			if (!child.killed) {
+			if (child.exitCode === null && child.signalCode === null) {
 				child.kill('SIGKILL');
 			}
 		}

@@ -9,7 +9,8 @@
 		"build": "tsc -p tsconfig.json && pnpm --dir app/client build",
 		"clean": "rm -rf dist && rm -rf node_modules",
 		"all:connect": "pnpm clean && pnpm i && pnpm build && pnpm dev:connect",
-		"all:express": "pnpm clean && pnpm i && pnpm build && pnpm dev:express"
+		"all:express": "pnpm clean && pnpm i && pnpm build && pnpm dev:express",
+		"test": "node --test \"scripts/*.test.mjs\""
 	},
 	"license": "MIT",
 	"dependencies": {
