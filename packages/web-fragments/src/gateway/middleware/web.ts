@@ -6,6 +6,7 @@ import { FragmentGateway, FragmentMiddlewareOptions, FragmentConfig, FragmentGat
 import { HTMLRewriter } from 'htmlrewriter';
 import { WF_DOCUMENT_STYLES, WF_HOST_STYLES } from '../default-styles';
 import { FragmentRequestType, identifyRequestType } from '../request-type';
+import { spliceStream } from './splice-stream';
 
 const isNativeHtmlRewriter = HTMLRewriter.toString().endsWith('{ [native code] }');
 
@@ -520,10 +521,18 @@ export function getWebMiddleware(
 				})
 				.transform(appShellResponse);
 		} else {
-			const fragmentContent = await fragmentResponse.text();
+			// The wasm HTMLRewriter can only insert strings, so it inserts a marker where the fragment goes, and the
+			// fragment's body is spliced in place of the marker as both responses stream through. The marker carries a
+			// random token, so that the app shell can't forge it. See https://github.com/web-fragments/web-fragments/issues/373
+			// getRandomValues() rather than randomUUID(), which older browsers lack in a Service Worker gateway
+			const token = Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) =>
+				byte.toString(16).padStart(2, '0'),
+			);
+			const marker = `<!--wf-fragment-${token.join('')}-->`;
+			const fragmentHost = `<web-fragment-host class="${piercingClassNames.join(' ')}" fragment-id="${fragmentId}" data-piercing="true"><template shadowrootmode="open"><style>${WF_DOCUMENT_STYLES}</style><wf-document>${marker}</wf-document></template></web-fragment-host>`;
 			let fragmentPierced = false;
 
-			return new HTMLRewriter()
+			const rewrittenResponse = new HTMLRewriter()
 				.on('head', {
 					element(element) {
 						element.prepend(
@@ -538,12 +547,10 @@ export function getWebMiddleware(
 				})
 				.on('web-fragment', {
 					element(element) {
-						if (element.getAttribute('fragment-id') !== fragmentId) return;
+						// the fragment's body can be read only once, so it's pierced into the first matching element only
+						if (fragmentPierced || element.getAttribute('fragment-id') !== fragmentId) return;
 
-						element.append(
-							`<template shadowrootmode="open"><web-fragment-host class="${piercingClassNames.join(' ')}" fragment-id="${fragmentId}" data-piercing="true"><template shadowrootmode="open"><style>${WF_DOCUMENT_STYLES}</style><wf-document>${fragmentContent}</wf-document></template></web-fragment-host></template>`,
-							{ html: true },
-						);
+						element.append(`<template shadowrootmode="open">${fragmentHost}</template>`, { html: true });
 						fragmentPierced = true;
 					},
 				})
@@ -552,14 +559,23 @@ export function getWebMiddleware(
 						element.onEndTag((endTag) => {
 							if (fragmentPierced) return;
 
-							endTag.before(
-								`<web-fragment-host class="${piercingClassNames.join(' ')}" fragment-id="${fragmentId}" data-piercing="true"><template shadowrootmode="open"><style>${WF_DOCUMENT_STYLES}</style><wf-document>${fragmentContent}</wf-document></template></web-fragment-host>`,
-								{ html: true },
-							);
+							endTag.before(fragmentHost, { html: true });
+							fragmentPierced = true;
 						});
 					},
 				})
 				.transform(appShellResponse);
+
+			if (!rewrittenResponse.body) {
+				fragmentResponse.body?.cancel().catch(() => {});
+				return rewrittenResponse;
+			}
+
+			// If the fragment's body fails partway through, the page fails too. It has already started, so it can't turn
+			// into an error page, and the rest of the app shell can't follow safely: the fragment may have stopped inside
+			// a tag or a <style> or <script> element, which would swallow the markup after it.
+			const body = spliceStream(rewrittenResponse.body, marker, fragmentResponse.body);
+			return new Response(body, rewrittenResponse);
 		}
 	}
 }
