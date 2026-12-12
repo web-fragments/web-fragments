@@ -15,8 +15,10 @@ The host samples start this fragment for you. To run it on its own:
 
 ```sh
 pnpm dev            # dev server with HMR on http://localhost:3000
-pnpm buildAndServe  # production build served on http://localhost:3000, as the gateways expect
+pnpm buildAndServe  # production build served on http://localhost:3000
 ```
+
+If port 3000 is taken, the fragment uses a free port and prints the `REACT_ROUTER_ENDPOINT` to start a host with.
 
 ## Deployment
 

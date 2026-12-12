@@ -13,6 +13,7 @@ Cloudflare Worker. The host app embeds it on `/qwik-v2-page`.
 | `pnpm deploy` | Builds and deploys the Worker                                                  |
 
 The host's `pnpm dev` builds and serves this fragment for you.
+If the port of `pnpm serve` is taken, the fragment uses a free port and prints the `QWIK_V2_ENDPOINT` to start a host with.
 
 ## How it's built
 

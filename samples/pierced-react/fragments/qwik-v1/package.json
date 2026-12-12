@@ -19,7 +19,7 @@
 		"dev": "vite --mode ssr",
 		"dev.debug": "node --inspect-brk ./node_modules/vite/bin/vite.js --mode ssr --force",
 		"preview": "qwik build preview && vite preview --open",
-		"serve": "wrangler dev --port 8123 --inspector-port 9232",
+		"serve": "node ../../../../scripts/with-port.ts 8123 QWIK_V1_ENDPOINT wrangler dev --inspector-port 0 --port",
 		"start": "vite --open --mode ssr",
 		"buildAndServe": "pnpm build && pnpm serve",
 		"types:check": "tsc --noEmit",

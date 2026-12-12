@@ -58,7 +58,7 @@ To create a new scenario, create a new directory, let's say `fragment-creation`,
 
 You can now open the scenario in a browser with:
 
-- `pnpm run dev`
+- `pnpm run dev`, which prints the server's URL (the port differs from the one below if that's taken)
 - open `http://localhost:5173/<scenario-name>/`
 - you can also navigate to the fragment directly (in the standalone mode) by opening `http://localhost:5173/<scenario-name>/fragment`
 
@@ -82,6 +82,7 @@ In order to ensure the tests are fast to develop `pnpm dev` and VSCode Playwrigh
 To ensure that tests run reliably, `pnpm test` runs against the production build for all scenarios, not relying on HMR code loader and thus minimizing a possibility of the code-preprocessing introducing interference, which would render the tests unreliable.
 
 All three of `pnpm dev`, Playwright's VSCode extension, and `pnpm test` run their web server on unique ports to ensure that we don't accidentally mix up the servers and run tests against stale version of the code.
+The tests always start their own server. If its port is taken, for example by the tests of another checkout, they use a free one.
 
 ### Why not support Server Side Rendering (SSR) in the testing harness?
 

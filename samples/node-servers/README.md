@@ -25,4 +25,7 @@ pnpm --filter node-servers dev:connect  # Connect on http://localhost:3006
 `dev` and `dev:connect` run [`scripts/dev-with-fragments.mjs`](./scripts/dev-with-fragments.mjs), which builds and
 serves both fragments, then starts the server with [tsx](https://tsx.is). Ctrl+C stops everything.
 
+A server whose port is taken uses a free one instead, so look for the URLs in the output. If you run a fragment
+yourself, set `REACT_ROUTER_ENDPOINT` or `QWIK_V1_ENDPOINT` to its URL and the script won't start it.
+
 The client pages live in [`app/client`](./app/client/) and are built with Vite.

@@ -15,6 +15,11 @@ export default defineConfig({
 		},
 		env: {
 			ASSETS: bindings.assets(),
+			// Where the fragments run. They aren't secret, but `vite preview` only reads secrets from its environment,
+			// where vite.config.ts sets them: it uses the values that other variables had during the build.
+			REACT_ROUTER_ENDPOINT: bindings.secret(),
+			QWIK_V1_ENDPOINT: bindings.secret(),
+			QWIK_V2_ENDPOINT: bindings.secret(),
 		},
 	},
 });
