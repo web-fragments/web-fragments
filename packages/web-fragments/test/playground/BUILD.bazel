@@ -24,7 +24,7 @@ js_library(
 )
 
 # Playwright workers per target. Bazel runs several targets at once and counts each as this many cores.
-WORKERS = 3
+WORKERS = 2
 
 [
     playwright_bin.playwright_test(

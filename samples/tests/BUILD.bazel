@@ -31,7 +31,7 @@ HOSTS = {
 # One test target per host and browser, such as //samples/tests:express_firefox.
 # Every target starts its own fragments and host on free ports, so the targets run in parallel.
 # Playwright workers per target. Bazel runs several targets at once and counts each as this many cores.
-WORKERS = 3
+WORKERS = 2
 
 [
     playwright_bin.playwright_test(
