@@ -11,6 +11,10 @@ html follows chunk by chunk as the fragment sends it, as it already did on Cloud
 path on every runtime: the `HTMLRewriter` that is built into Cloudflare Workers and Bun, and an up-to-date WebAssembly
 build of the same rewriter elsewhere.
 
+With `getWebMiddleware`, the gateway reads the fragment's response only as fast as the client reads the page, and it
+cancels the fragment's response when the client goes away, when the app shell fails while it streams, and when the app
+shell has no place for the fragment.
+
 One thing behaves differently: a fragment response that fails partway through its body no longer turns the page into a
 500 error, because the page has already started. The gateway aborts the response instead, as a server does when it
 fails while streaming: the browser keeps the part of the page that arrived. It doesn't send the rest of the app shell,

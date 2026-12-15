@@ -520,6 +520,134 @@ for (const environment of environments) {
 					expect(response.status).toBe(200);
 					expect(await response.text()).toBe('<p>shell without a body</p>');
 				});
+
+				/** An endless fragment body that records how much of it was read, and whether it was cancelled. */
+				function endlessFragmentBody() {
+					const state = { pulls: 0, cancelled: false };
+					const body = new ReadableStream<Uint8Array>(
+						{
+							async pull(controller) {
+								state.pulls++;
+								await new Promise((resolve) => setTimeout(resolve, 5));
+								controller.enqueue(new TextEncoder().encode(`<p>chunk ${state.pulls}</p>`));
+							},
+							cancel() {
+								state.cancelled = true;
+							},
+						},
+						{ highWaterMark: 0 },
+					);
+					return { body, state };
+				}
+
+				it(`should cancel the fragment response when the app shell has no place for the fragment`, async () => {
+					const fragment = endlessFragmentBody();
+					mockShellAppResponse(
+						new Response('<p>shell without a body</p>', { headers: { 'content-type': 'text/html' } }),
+					);
+					mockFragmentFooResponse('/foo', new Response(fragment.body, { headers: { 'content-type': 'text/html' } }));
+
+					const response = await testRequest(
+						new Request('http://localhost/foo', { headers: { 'sec-fetch-dest': 'document' } }),
+					);
+
+					expect(await withTimeout(response.text(), 'the page never ended')).toBe('<p>shell without a body</p>');
+					await vi.waitFor(() => expect(fragment.state.cancelled).toBe(true));
+				});
+
+				it(`should cancel the fragment response when the app shell response has no body`, async () => {
+					const fragment = endlessFragmentBody();
+					mockShellAppResponse(new Response(null, { headers: { 'content-type': 'text/html' } }));
+					mockFragmentFooResponse('/foo', new Response(fragment.body, { headers: { 'content-type': 'text/html' } }));
+
+					const response = await testRequest(
+						new Request('http://localhost/foo', { headers: { 'sec-fetch-dest': 'document' } }),
+					);
+
+					expect(response.status).toBe(200);
+					expect(await withTimeout(response.text(), 'the page never ended')).toBe('');
+					await vi.waitFor(() => expect(fragment.state.cancelled).toBe(true));
+				});
+
+				// With the web middleware only: the node test servers can't make an app shell fail midway, and the node
+				// adapter doesn't tell the web middleware yet that a client is slow or has gone away.
+				if (environment === 'web') {
+					it(`should cancel the fragment response when the app shell fails while it streams`, async () => {
+						const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+						try {
+							const fragment = endlessFragmentBody();
+							const shellBody = new ReadableStream<Uint8Array>({
+								async start(controller) {
+									controller.enqueue(new TextEncoder().encode('<html><body>shell content'));
+									await new Promise((resolve) => setTimeout(resolve, 50));
+									controller.error(new Error('app shell connection reset'));
+								},
+							});
+							mockShellAppResponse(new Response(shellBody, { headers: { 'content-type': 'text/html' } }));
+							mockFragmentFooResponse(
+								'/foo',
+								new Response(fragment.body, { headers: { 'content-type': 'text/html' } }),
+							);
+
+							const response = await testRequest(
+								new Request('http://localhost/foo', { headers: { 'sec-fetch-dest': 'document' } }),
+							);
+
+							await expect(bodyReader(response).readToEnd()).rejects.not.toThrow(/never ended/);
+							await vi.waitFor(() => expect(fragment.state.cancelled).toBe(true));
+						} finally {
+							consoleError.mockRestore();
+						}
+					});
+
+					it(`should cancel the app shell and the fragment responses when the client goes away`, async () => {
+						const fragment = endlessFragmentBody();
+						let shellCancelled = false;
+						const shellBody = new ReadableStream<Uint8Array>({
+							start(controller) {
+								// the rest of the app shell never arrives
+								controller.enqueue(new TextEncoder().encode(shell.slice(0, shell.indexOf('after the fragment'))));
+							},
+							cancel() {
+								shellCancelled = true;
+							},
+						});
+						mockShellAppResponse(new Response(shellBody, { headers: { 'content-type': 'text/html' } }));
+						mockFragmentFooResponse('/foo', new Response(fragment.body, { headers: { 'content-type': 'text/html' } }));
+
+						const response = await testRequest(
+							new Request('http://localhost/foo', { headers: { 'sec-fetch-dest': 'document' } }),
+						);
+						const reader = response.body!.getReader();
+						let text = '';
+						while (!text.includes('<p>chunk 2</p>')) {
+							text += new TextDecoder().decode((await withTimeout(reader.read(), 'the fragment never arrived')).value);
+						}
+						await reader.cancel();
+
+						await vi.waitFor(() => expect(fragment.state.cancelled).toBe(true));
+						expect(shellCancelled).toBe(true);
+					});
+
+					it(`should read the fragment response only as fast as the client reads the page`, async () => {
+						const fragment = endlessFragmentBody();
+						mockShellAppResponse(new Response(shell, { headers: { 'content-type': 'text/html' } }));
+						mockFragmentFooResponse('/foo', new Response(fragment.body, { headers: { 'content-type': 'text/html' } }));
+
+						const response = await testRequest(
+							new Request('http://localhost/foo', { headers: { 'sec-fetch-dest': 'document' } }),
+						);
+						const reader = response.body!.getReader();
+						await withTimeout(reader.read(), 'the page never started');
+
+						// the client stalls, while the fragment could deliver 40 more chunks
+						await new Promise((resolve) => setTimeout(resolve, 200));
+						expect(fragment.state.pulls).toBeLessThan(10);
+
+						await reader.cancel();
+						await vi.waitFor(() => expect(fragment.state.cancelled).toBe(true));
+					});
+				}
 			});
 
 			describe('validators of pierced pages', () => {
