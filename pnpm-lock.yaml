@@ -508,9 +508,9 @@ importers:
 
   packages/web-fragments:
     dependencies:
-      htmlrewriter:
-        specifier: npm:wf-htmlrewriter@0.0.13
-        version: wf-htmlrewriter@0.0.13
+      '@web-fragments/html-rewriter':
+        specifier: 0.2.1
+        version: 0.2.1
     devDependencies:
       '@types/node':
         specifier: ^22.20.7
@@ -605,12 +605,12 @@ importers:
       '@angular/ssr':
         specifier: 'catalog:'
         version: 22.3.1(94c2e9f4d0aec890d0ced845481309d4)
+      '@web-fragments/html-rewriter':
+        specifier: 0.2.1
+        version: 0.2.1
       express:
         specifier: ^5.3.0
         version: 5.3.0(supports-color@10.2.2)
-      htmlrewriter:
-        specifier: npm:wf-htmlrewriter@0.0.13
-        version: wf-htmlrewriter@0.0.13
       rxjs:
         specifier: 'catalog:'
         version: 7.8.2
@@ -6496,6 +6496,9 @@ packages:
 
   '@vue/shared@3.5.47':
     resolution: {integrity: sha512-MrIBiAoWPEs9NBg2ZElTghaUMDfpVL+Zbogw31saY9vmHXShBncOAUzuYkAVASRWB3AsDhgCcn8L9LDG7Lez2Q==}
+
+  '@web-fragments/html-rewriter@0.2.1':
+    resolution: {integrity: sha512-POwZUUyGFufo1uNJs3jP/HDSPIKtqEW/1vxz2XUbk2/WZ4FYpFZxSfaaaDVYMAc/Aj4rM4XSmG2WpqnO4YgAKw==}
 
   '@whatwg-node/disposablestack@0.0.6':
     resolution: {integrity: sha512-LOtTn+JgJvX8WfBVJtF08TGrdjuFzGJc4mkP8EdDI8ADbvO7kiexYep1o8dwnt0okb0jYclCDXF13xU7Ge4zSw==}
@@ -12782,9 +12785,6 @@ packages:
   webpack-virtual-modules@0.6.2:
     resolution: {integrity: sha512-66/V2i5hQanC51vBQKPH4aI8NMAcBW59FVBs+rC7eGHupMyfn34q7rZIE+ETlJ+XTevqfUhVVBgSUNSW2flEUQ==}
 
-  wf-htmlrewriter@0.0.13:
-    resolution: {integrity: sha512-ymlCpT94FPRo1eHGOoFgoLQfdJwofayAumP9Bcxl6XBZaoR0Qk1kAIvhsfXY1PADZs1Y6crbujQC8LnaMUi0OQ==}
-
   whatwg-url@5.0.0:
     resolution: {integrity: sha512-saE57nupxk6v3HY35+jzBwYa0rKSy0XR8JSxZPwgLr7ys0IBzhGviA1/TUGJLmSVqs8pb9AnvICXEuOHLprYTw==}
 
@@ -18813,6 +18813,8 @@ snapshots:
       '@vue/shared': 3.5.47
 
   '@vue/shared@3.5.47': {}
+
+  '@web-fragments/html-rewriter@0.2.1': {}
 
   '@whatwg-node/disposablestack@0.0.6':
     dependencies:
@@ -26607,8 +26609,6 @@ snapshots:
   webidl-conversions@3.0.1: {}
 
   webpack-virtual-modules@0.6.2: {}
-
-  wf-htmlrewriter@0.0.13: {}
 
   whatwg-url@5.0.0:
     dependencies:
