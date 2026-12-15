@@ -483,11 +483,18 @@ export function getWebMiddleware(
 		const exportNamedIframesAttr =
 			exportNamedIframes === undefined ? '' : ` export-named-iframes="${exportNamedIframes}"`;
 
-		// HTMLRewriter takes the fragment's body as a stream, and writes it into the app shell as it arrives, so the page
-		// starts with the app shell's first bytes on every runtime.
+		// HTMLRewriter takes the fragment's body as a stream, and writes it into the app shell as it arrives. The page
+		// starts with the app shell's first bytes, and the gateway never holds a whole response in memory.
 		// See https://github.com/web-fragments/web-fragments/pull/104 and https://github.com/web-fragments/web-fragments/issues/373
-		const fragmentStream = asReadableStream`<web-fragment-host class="${piercingClassNames.join(' ')}" fragment-id="${fragmentId}"${exportNamedIframesAttr} data-piercing="true"><template shadowrootmode="open"><style>${WF_DOCUMENT_STYLES}</style><wf-document>${fragmentResponse.body ?? ''}</wf-document></template></web-fragment-host>`;
+		const fragmentHost = streamOf`<web-fragment-host class="${piercingClassNames.join(' ')}" fragment-id="${fragmentId}"${exportNamedIframesAttr} data-piercing="true"><template shadowrootmode="open"><style>${WF_DOCUMENT_STYLES}</style><wf-document>${fragmentResponse.body ?? ''}</wf-document></template></web-fragment-host>`;
 		let fragmentPierced = false;
+
+		// The fragment's response is of no use once the app shell fails, or the client goes away. Both reach the app
+		// shell's body: a failure comes out of it, and the rewriter cancels it when its own output is cancelled.
+		const appShellBody = appShellResponse.body && onSettled(appShellResponse.body, fragmentHost.discard);
+
+		// an app shell without a body has no place for the fragment either, and nothing for the rewriter to go through
+		if (!appShellBody) fragmentHost.discard();
 
 		return new HTMLRewriter()
 			.on('head', {
@@ -506,7 +513,7 @@ export function getWebMiddleware(
 				element(element) {
 					if (element.getAttribute('fragment-id') !== fragmentId) return;
 					element.append('<template shadowrootmode="open">', { html: true });
-					element.append(fragmentStream, { html: true });
+					element.append(fragmentHost.stream, { html: true });
 					element.append('</template>', { html: true });
 					fragmentPierced = true;
 				},
@@ -515,12 +522,18 @@ export function getWebMiddleware(
 				element(element) {
 					element.onEndTag((endTag) => {
 						if (fragmentPierced) return;
-						endTag.before(fragmentStream, { html: true });
+						endTag.before(fragmentHost.stream, { html: true });
 						fragmentPierced = true;
 					});
 				},
 			})
-			.transform(appShellResponse);
+			.onDocument({
+				end() {
+					// the app shell has no place for the fragment
+					if (!fragmentPierced) fragmentHost.discard();
+				},
+			})
+			.transform(new Response(appShellBody, appShellResponse));
 	}
 }
 
@@ -830,42 +843,102 @@ function renderErrorResponse(err: Response | Error): Response {
  * It supports interpolating other ReadableStreams, which allows you
  * to easily wrap streams with text or combine multiple streams, etc.
  *
+ * An interpolated stream is read only as fast as the result is, and is cancelled when the result is.
+ *
  * @example
  * const wrappedBody = asReadableStream`<template>${response.body}</template>`;
  * const combinedStream = asReadableStream`${stream1}${stream2}`;
  */
 export function asReadableStream(strings: TemplateStringsArray, ...values: Array<string | number | ReadableStream>) {
-	return new ReadableStream({
-		async start(controller) {
-			try {
-				for (let i = 0; i < strings.length; i++) {
-					if (strings[i]) {
-						controller.enqueue(new TextEncoder().encode(strings[i]));
-					}
+	return streamOf(strings, ...values).stream;
+}
 
-					if (i < values.length) {
-						const value = values[i];
+/**
+ * Like asReadableStream, and also returns a function that discards the content: it cancels the interpolated streams,
+ * and ends the result, even while the result is being read by someone else.
+ */
+function streamOf(strings: TemplateStringsArray, ...values: Array<string | number | ReadableStream>) {
+	const encoder = new TextEncoder();
+	// the parts that are left, in order: the strings and the values interleaved
+	const parts: Array<string | ReadableStream> = [];
+	strings.forEach((string, i) => {
+		if (string) parts.push(string);
+		if (i < values.length) {
+			const value = values[i];
+			if (value instanceof ReadableStream) parts.push(value);
+			else if (String(value)) parts.push(String(value));
+		}
+	});
 
-						if (value instanceof ReadableStream) {
-							const reader = value.getReader();
+	let reader: ReadableStreamDefaultReader<Uint8Array> | undefined;
+	let controller!: ReadableStreamDefaultController<Uint8Array>;
+	let done = false;
 
-							while (true) {
-								const { done, value: chunk } = await reader.read();
-								if (done) break;
-								controller.enqueue(chunk);
-							}
-						} else {
-							const stringValue = String(value);
-							if (stringValue) {
-								controller.enqueue(new TextEncoder().encode(stringValue));
-							}
-						}
-					}
+	const cancelParts = () => {
+		done = true;
+		reader?.cancel().catch(() => {});
+		for (const part of parts) if (part instanceof ReadableStream) part.cancel().catch(() => {});
+		parts.length = 0;
+	};
+
+	const stream = new ReadableStream<Uint8Array>({
+		start(streamController) {
+			controller = streamController;
+		},
+		async pull() {
+			while (!done) {
+				if (reader) {
+					const result = await reader.read();
+					if (done) return;
+					if (!result.done) return controller.enqueue(result.value);
+					reader = undefined;
+					continue;
 				}
+				const part = parts.shift();
+				if (part === undefined) {
+					done = true;
+					return controller.close();
+				}
+				if (typeof part === 'string') return controller.enqueue(encoder.encode(part));
+				reader = part.getReader();
+			}
+		},
+		cancel: cancelParts,
+	});
+
+	return {
+		stream,
+		discard() {
+			if (done) return;
+			cancelParts();
+			try {
+				controller.close();
+			} catch {
+				// the stream was cancelled or has failed already
+			}
+		},
+	};
+}
+
+/**
+ * Returns a stream with the content of the given one, which calls the callback once it fails or is cancelled.
+ */
+function onSettled(source: ReadableStream<Uint8Array>, callback: () => void): ReadableStream<Uint8Array> {
+	const reader = source.getReader();
+	return new ReadableStream<Uint8Array>({
+		async pull(controller) {
+			try {
+				const { done, value } = await reader.read();
+				if (done) controller.close();
+				else controller.enqueue(value);
 			} catch (error) {
+				callback();
 				controller.error(error);
 			}
-			controller.close();
+		},
+		cancel(reason) {
+			callback();
+			return reader.cancel(reason);
 		},
 	});
 }
