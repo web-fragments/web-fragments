@@ -1,0 +1,55 @@
+<!doctype html>
+<html>
+	<head>
+		<meta charset="UTF-8" />
+		<title>WF Playground: duplicate-fragment-ids</title>
+	</head>
+	<body>
+		<h1>WF Playground: duplicate-fragment-ids</h1>
+
+		<script type="module">
+			import { initializeWebFragments } from 'web-fragments';
+
+			// Record the events of every <web-fragment>, by the id of the section it is in.
+			window.fragmentEvents = [];
+			const record = (fragment) => {
+				for (const type of ['load', 'error']) {
+					fragment.addEventListener(type, (event) => {
+						window.fragmentEvents.push({ section: fragment.parentElement.id, type, message: event.message });
+					});
+				}
+			};
+			document.querySelectorAll('web-fragment').forEach(record);
+
+			initializeWebFragments();
+
+			// What an app does when it renders a fragment a second time by mistake.
+			window.addDuplicate = () => {
+				const fragment = document.createElement('web-fragment');
+				fragment.setAttribute('fragment-id', 'duplicate-fragment-ids');
+				document.querySelector('#added').appendChild(fragment);
+				record(fragment);
+			};
+
+			// What a framework does when it re-renders: the new element is inserted before the old one is removed.
+			window.replaceFirst = () => {
+				const section = document.querySelector('#first');
+				const fragment = document.createElement('web-fragment');
+				fragment.setAttribute('fragment-id', 'duplicate-fragment-ids');
+				section.appendChild(fragment);
+				record(fragment);
+				section.firstElementChild.remove();
+			};
+		</script>
+
+		<section id="first" aria-label="First">
+			<web-fragment fragment-id="duplicate-fragment-ids"></web-fragment>
+		</section>
+
+		<section id="second" aria-label="Second">
+			<web-fragment fragment-id="duplicate-fragment-ids"></web-fragment>
+		</section>
+
+		<section id="added" aria-label="Added"></section>
+	</body>
+</html>

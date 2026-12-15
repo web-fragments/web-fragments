@@ -11,9 +11,15 @@ import { fragmentLoaded, type WebFragmentHost } from './web-fragment-host';
  * - `load` fires after the fragment's own `window` `load` event, once the fragment is displayed in this element.
  * - `error` fires if the fragment's html can't be fetched (network error or a non-200 response) or if its reframed
  *   context can't be initialized (for example because the gateway is missing a fragment registration for its url).
+ *   It also fires on an element whose `fragment-id` another `<web-fragment>` in the page already has: a fragment
+ *   can be on a page only once, so the second element stays empty.
  */
 export class WebFragment extends HTMLElement {
+	/** The connected element of each fragment id. A fragment can be on a page only once. */
+	static #connected = new Map<string, WebFragment>();
+
 	#loadEventsObserved = false;
+	#connectedAs: string | undefined;
 
 	async connectedCallback() {
 		const fragmentId = this.getAttribute('fragment-id');
@@ -23,6 +29,16 @@ export class WebFragment extends HTMLElement {
 		if (!fragmentId) {
 			throw new Error('The <web-fragment> is missing fragment-id attribute!');
 		}
+
+		if (WebFragment.#isConnectedElsewhere(fragmentId, this)) {
+			// An app may replace one element with another in a single task, inserting the new one before it removes the
+			// old one. Give the old one the chance to leave before calling this a duplicate.
+			await Promise.resolve();
+			if (!this.isConnected) return;
+			if (WebFragment.#isConnectedElsewhere(fragmentId, this)) return this.#reportDuplicate(fragmentId);
+		}
+		WebFragment.#connected.set(fragmentId, this);
+		this.#connectedAs = fragmentId;
 
 		if (this.shadowRoot) {
 			assert(this.shadowRoot.firstElementChild !== null, `<web-fragment> contains a shadowroot but no children!`);
@@ -65,6 +81,34 @@ export class WebFragment extends HTMLElement {
 			this.shadowRoot?.appendChild(fragmentHost);
 			this.#dispatchLoadEvents(fragmentHost as WebFragmentHost, Promise.resolve());
 		}
+	}
+
+	disconnectedCallback() {
+		if (this.#connectedAs !== undefined && WebFragment.#connected.get(this.#connectedAs) === this) {
+			WebFragment.#connected.delete(this.#connectedAs);
+		}
+		this.#connectedAs = undefined;
+	}
+
+	static #isConnectedElsewhere(fragmentId: string, element: WebFragment): boolean {
+		const other = WebFragment.#connected.get(fragmentId);
+		return other !== undefined && other !== element && other.isConnected;
+	}
+
+	/**
+	 * Reports that another <web-fragment> in the page already shows this fragment. Fragments are told apart by their
+	 * id, in the gateway and in the browser, so a second element can't show the fragment a second time.
+	 */
+	#reportDuplicate(fragmentId: string) {
+		const error = new Error(
+			`Web Fragments: this page contains more than one <web-fragment fragment-id="${fragmentId}">. ` +
+				'A fragment can be on a page only once, so only the first element shows it. ' +
+				'To show a fragment twice, register it a second time with another fragmentId.',
+		);
+		console.error(error.message);
+		if (this.#loadEventsObserved) return;
+		this.#loadEventsObserved = true;
+		this.dispatchEvent(new ErrorEvent('error', { error, message: error.message }));
 	}
 
 	async #dispatchLoadEvents(fragmentHost: WebFragmentHost, portaled: Promise<void>) {

@@ -32,6 +32,17 @@ Please notice that different frameworks may require additional utilities to work
 <web-fragment fragment-id="some-id"></web-fragment>
 ```
 
+A fragment can be on a page only once. If a page contains a second `<web-fragment>` with the same `fragment-id`, only the first element shows the fragment. The second one stays empty and dispatches an [`error` event](#load-and-error-events), and both the gateway and the browser log an error that names the fragment. To show the same fragment twice, register it with the gateway a second time under another `fragmentId`:
+
+```js
+gateway.registerFragment({ fragmentId: 'cart', endpoint: 'https://cart.example.com', routePatterns: ['/cart/:_*'] });
+gateway.registerFragment({
+	fragmentId: 'mini-cart',
+	endpoint: 'https://cart.example.com',
+	routePatterns: ['/mini-cart/:_*'],
+});
+```
+
 By default, `<web-fragment>` will create a bound fragment, which shares (binds) `window.location` and navigation history with the existing application that contains the fragment.
 The `window.location` in a bound fragment is initialized to the current `window.location` of the top level application.
 Navigation initialized from the existing application or a web fragment will be reflected in both contexts.
@@ -46,7 +57,7 @@ Both bound and unbound fragments run in a dedicated JavaScript context through [
 Like `<img>` and `<iframe>`, `<web-fragment>` tells the application when its fragment has loaded or failed to load:
 
 - `load` fires once the fragment has loaded: after the fragment's own `window` `load` event, and once the fragment is displayed in the `<web-fragment>` element.
-- `error` fires if the fragment failed to load. It's an [`ErrorEvent`](https://developer.mozilla.org/en-US/docs/Web/API/ErrorEvent) whose `error` property holds the reason: the fragment's HTML couldn't be fetched (a network error, with the original error as `error.cause`, or a response other than HTTP 200), or the fragment couldn't be initialized (for example because the gateway has no fragment registration for its URL).
+- `error` fires if the fragment failed to load. It's an [`ErrorEvent`](https://developer.mozilla.org/en-US/docs/Web/API/ErrorEvent) whose `error` property holds the reason: the fragment's HTML couldn't be fetched (a network error, with the original error as `error.cause`, or a response other than HTTP 200), or the fragment couldn't be initialized (for example because the gateway has no fragment registration for its URL). It also fires on a `<web-fragment>` whose `fragment-id` another element in the page already has.
 
 Each `<web-fragment>` dispatches one of the two events, once, after it's connected to the document, so a listener added right after inserting the element won't miss it.
 The events don't bubble, so add the listeners to the `<web-fragment>` element itself.
