@@ -14,6 +14,9 @@
 		"importHelpers": true,
 		// In this repository, web-fragments resolves to its TypeScript sources, which the Angular CLI can't compile with
 		// this app's settings. Use its build output instead, which is what apps get when they install web-fragments from npm.
+		// That makes the build output part of this app's sources, so `ng serve` resolves the gateway's dependency
+		// `@web-fragments/html-rewriter` from this app, and package.json lists it for that reason. An app that installs
+		// web-fragments from npm needs neither the paths nor that dependency.
 		"paths": {
 			"web-fragments": [
 				"../../packages/web-fragments/dist/elements/index",

@@ -70,7 +70,7 @@
 		"prepare": "pnpm build"
 	},
 	"dependencies": {
-		"htmlrewriter": "npm:wf-htmlrewriter@0.0.13"
+		"@web-fragments/html-rewriter": "0.2.1"
 	},
 	"devDependencies": {
 		"@types/node": "^22.20.7",
