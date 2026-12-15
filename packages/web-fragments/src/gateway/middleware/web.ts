@@ -194,6 +194,7 @@ export function getWebMiddleware(
 						appShellResponse,
 						fragmentResponse,
 						fragmentConfig: matchedFragment,
+						pathname,
 						gateway: gateway,
 					}),
 				)
@@ -464,13 +465,33 @@ export function getWebMiddleware(
 		fragmentResponse,
 		fragmentConfig,
 		gateway,
+		pathname,
 	}: {
 		appShellResponse: Response;
 		fragmentResponse: Response;
 		fragmentConfig: FragmentConfig;
 		gateway: FragmentGatewayConfig;
+		pathname: string;
 	}) {
 		const { fragmentId, piercingClassNames = [] } = fragmentConfig;
+
+		/**
+		 * A fragment can be on a page only once: its response can be read only once, and the browser tells fragments
+		 * apart by their id. An app shell with a second <web-fragment> for the fragment is a mistake in the app, so say
+		 * so. The page has already started, so it can't fail anymore: only the first element is pierced.
+		 */
+		let duplicateReported = false;
+		const reportDuplicate = (element: { append(content: string, options: { html: boolean }): unknown }) => {
+			const message = duplicateFragmentMessage(fragmentId, pathname);
+			if (!duplicateReported) console.error(message);
+			duplicateReported = true;
+			if (mode === 'development') {
+				element.append(
+					`<template shadowrootmode="open"><p style="color: #b00020; font: 14px/1.4 sans-serif;">${escapeHtml(message)}</p></template>`,
+					{ html: true },
+				);
+			}
+		};
 
 		// Native HTMLRewriter now supports appending/merging of streams directly, so we don't need to block the rewriting
 		// until we have the full fragment content. This improves performance.
@@ -498,6 +519,7 @@ export function getWebMiddleware(
 				.on('web-fragment', {
 					element(element) {
 						if (element.getAttribute('fragment-id') !== fragmentId) return;
+						if (fragmentPierced) return reportDuplicate(element);
 						element.append('<template shadowrootmode="open">', { html: true });
 
 						(element.append as any as (content: ReadableStream, options: { html: boolean }) => void)(fragmentStream, {
@@ -539,6 +561,7 @@ export function getWebMiddleware(
 				.on('web-fragment', {
 					element(element) {
 						if (element.getAttribute('fragment-id') !== fragmentId) return;
+						if (fragmentPierced) return reportDuplicate(element);
 
 						element.append(
 							`<template shadowrootmode="open"><web-fragment-host class="${piercingClassNames.join(' ')}" fragment-id="${fragmentId}" data-piercing="true"><template shadowrootmode="open"><style>${WF_DOCUMENT_STYLES}</style><wf-document>${fragmentContent}</wf-document></template></web-fragment-host></template>`,
@@ -562,6 +585,21 @@ export function getWebMiddleware(
 				.transform(appShellResponse);
 		}
 	}
+}
+
+/**
+ * The error for an app shell that contains more than one <web-fragment> element for a fragment.
+ */
+function duplicateFragmentMessage(fragmentId: string, pathname: string): string {
+	return (
+		`Web Fragments: the app shell for ${pathname} contains more than one <web-fragment fragment-id="${fragmentId}">. ` +
+		'A fragment can be on a page only once, so only the first element shows it. ' +
+		'To show a fragment twice, register it a second time with another fragmentId.'
+	);
+}
+
+function escapeHtml(text: string): string {
+	return text.replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`);
 }
 
 /**

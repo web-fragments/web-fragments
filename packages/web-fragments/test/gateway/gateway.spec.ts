@@ -362,6 +362,43 @@ for (const environment of environments) {
 				);
 			});
 
+			describe('an app shell with more than one <web-fragment> for the fragment', () => {
+				const shell =
+					'<html><body>shell content<web-fragment fragment-id="fragmentFoo"></web-fragment>between<web-fragment fragment-id="fragmentFoo"></web-fragment><web-fragment fragment-id="fragmentFoo"></web-fragment></body></html>';
+				const piercedElement = `<web-fragment fragment-id="fragmentFoo"><template shadowrootmode="open"><web-fragment-host class="foo" fragment-id="fragmentFoo" data-piercing="true"><template shadowrootmode="open"><style>${WF_DOCUMENT_STYLES}</style><wf-document><p>foo fragment</p></wf-document></template></web-fragment-host></template></web-fragment>`;
+				const message =
+					'Web Fragments: the app shell for /foo contains more than one <web-fragment fragment-id="fragmentFoo">. ' +
+					'A fragment can be on a page only once, so only the first element shows it. ' +
+					'To show a fragment twice, register it a second time with another fragmentId.';
+
+				it(`should pierce the fragment into the first one only, and report the others`, async () => {
+					const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+					try {
+						mockShellAppResponse(new Response(shell, { headers: { 'content-type': 'text/html' } }));
+						mockFragmentFooResponse('/foo', new Response('<p>foo fragment</p>'));
+
+						const response = await testRequest(
+							new Request('http://localhost/foo', { headers: { 'sec-fetch-dest': 'document' } }),
+						);
+
+						expect(response.status).toBe(200);
+						const html = await response.text();
+						expect(html.split('<p>foo fragment</p>').length - 1).toBe(1);
+						expect(html.startsWith(`<html><body>shell content${piercedElement}between<web-fragment`)).toBe(true);
+
+						// the error is logged once for the page, and in development each extra element shows it
+						expect(consoleError.mock.calls).toEqual([[message]]);
+						const shownMessage = message.replace(/[<>"]/g, (char) => `&#${char.charCodeAt(0)};`);
+						const duplicateElement = `<web-fragment fragment-id="fragmentFoo"><template shadowrootmode="open"><p style="color: #b00020; font: 14px/1.4 sans-serif;">${shownMessage}</p></template></web-fragment>`;
+						expect(html).toBe(
+							`<html><body>shell content${piercedElement}between${duplicateElement}${duplicateElement}</body></html>`,
+						);
+					} finally {
+						consoleError.mockRestore();
+					}
+				});
+			});
+
 			describe('validators of pierced pages', () => {
 				const pierced = `<html><body>legacy host content<web-fragment-host class="foo" fragment-id="fragmentFoo" data-piercing="true"><template shadowrootmode="open"><style>${WF_DOCUMENT_STYLES}</style><wf-document><p>foo fragment v2</p></wf-document></template></web-fragment-host></body></html>`;
 				const shellWithValidators = () =>
