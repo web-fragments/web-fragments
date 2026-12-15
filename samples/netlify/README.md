@@ -23,9 +23,9 @@ pnpm --filter netlify-host dev
 Open the URL printed by Netlify Dev and try the counter. View the page source to see the fragment's HTML inside
 `<web-fragment-host>` before JavaScript runs.
 
-Rebuild after editing the sample. [Vite's library build](./vite.edge.config.ts) bundles the gateway with the
-HTML rewriter's WebAssembly for Deno. Importing the package directly in Netlify's bundler selects the Node.js
-implementation, which reads the WebAssembly from disk.
+Rebuild after editing the sample. [Vite's library build](./vite.edge.config.ts) bundles the gateway into one
+file for the Edge Function, with the HTML rewriter's WebAssembly inside it, so the function needs no other file at
+runtime.
 
 Run `pnpm -C samples/tests test` to build and test all samples, including the
 [Netlify tests](../tests/netlify.spec.ts) in Chromium, Firefox and WebKit.

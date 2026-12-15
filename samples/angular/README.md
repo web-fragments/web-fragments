@@ -72,12 +72,6 @@ component ([`src/app/pages/fragment-page.ts`](./src/app/pages/fragment-page.ts))
   but Angular sets bound attributes such as `[attr.fragment-id]` after it inserts the element, so `<web-fragment>` throws
   "missing fragment-id attribute". Write `fragment-id="…"` in the template instead.
   ([#395](https://github.com/web-fragments/web-fragments/issues/395))
-- **Don't bundle the gateway's HTML rewriter into an Angular server.** The gateway uses
-  [`htmlrewriter`](https://www.npmjs.com/package/wf-htmlrewriter) on Node.js, which loads a WebAssembly file at runtime,
-  and the Angular CLI's server bundle can't include it
-  ([#280](https://github.com/web-fragments/web-fragments/issues/280)). The host lists `htmlrewriter` in
-  `externalDependencies` of `angular.json`, and as a dependency in `package.json`, so Node.js loads it from
-  `node_modules`.
 - **Expect errors in the console with incremental hydration.** When a fragment uses `withIncrementalHydration()`, each
   click in it makes the host's Angular log "Cannot redefine property: stopPropagation"
   ([#400](https://github.com/web-fragments/web-fragments/issues/400)). The fragment still works.
