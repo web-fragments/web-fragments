@@ -35,7 +35,7 @@ Work through each category below. For each check, inspect actual project files â
 
 - Is `piercing: true` set in `registerFragment()`? It defaults to true, but check for an explicit `false`.
 - Is the request a hard navigation (`sec-fetch-dest: document`)? Piercing only fires on full-page loads, not fetch/XHR.
-- Is HTMLRewriter available? On Node.js, the WASM HTMLRewriter from the `htmlrewriter` package is used. Check it is importable and not throwing.
+- Is HTMLRewriter available? Outside Cloudflare Workers and Bun, the WebAssembly HTMLRewriter from the `@web-fragments/html-rewriter` package is used. Check it is importable and not throwing.
 - Does the app shell HTML contain a `<web-fragment fragment-id="...">` placeholder on the matching route? Without it, the gateway appends the `<web-fragment-host>` at the end of `<body>` as a fallback â€” piercing still works but layout may shift.
 - Does the fragment's `endpoint` return HTML with a proper `content-type: text/html` header?
 

@@ -3,11 +3,9 @@
  */
 
 import { FragmentGateway, FragmentMiddlewareOptions, FragmentConfig, FragmentGatewayConfig } from '../fragment-gateway';
-import { HTMLRewriter } from 'htmlrewriter';
+import { HTMLRewriter } from '@web-fragments/html-rewriter';
 import { WF_DOCUMENT_STYLES, WF_HOST_STYLES } from '../default-styles';
 import { FragmentRequestType, identifyRequestType } from '../request-type';
-
-const isNativeHtmlRewriter = HTMLRewriter.toString().endsWith('{ [native code] }');
 
 // workerd re-encodes outgoing bodies to match their Content-Encoding header; Node.js sends the body as is.
 // navigator.userAgent needs the global_navigator compat flag (default since 2022-03-21); without it
@@ -485,95 +483,44 @@ export function getWebMiddleware(
 		const exportNamedIframesAttr =
 			exportNamedIframes === undefined ? '' : ` export-named-iframes="${exportNamedIframes}"`;
 
-		// Native HTMLRewriter now supports appending/merging of streams directly, so we don't need to block the rewriting
-		// until we have the full fragment content. This improves performance.
-		// See: https://github.com/web-fragments/web-fragments/pull/104
-		//
-		// Since the wasm HTMLRewriter doesn't have this feature yet, so we need to split the implementation into two for now.
-		if (isNativeHtmlRewriter) {
-			let fragmentPierced = false;
-			const fragmentStream = asReadableStream`
-			<web-fragment-host class="${piercingClassNames.join(' ')}" fragment-id="${fragmentId}"${exportNamedIframesAttr} data-piercing="true">
-				<template shadowrootmode="open"><style>${WF_DOCUMENT_STYLES}</style><wf-document>${fragmentResponse.body ?? ''}</wf-document></template>
-			</web-fragment-host>`;
+		// HTMLRewriter takes the fragment's body as a stream, and writes it into the app shell as it arrives, so the page
+		// starts with the app shell's first bytes on every runtime.
+		// See https://github.com/web-fragments/web-fragments/pull/104 and https://github.com/web-fragments/web-fragments/issues/373
+		const fragmentStream = asReadableStream`<web-fragment-host class="${piercingClassNames.join(' ')}" fragment-id="${fragmentId}"${exportNamedIframesAttr} data-piercing="true"><template shadowrootmode="open"><style>${WF_DOCUMENT_STYLES}</style><wf-document>${fragmentResponse.body ?? ''}</wf-document></template></web-fragment-host>`;
+		let fragmentPierced = false;
 
-			return new HTMLRewriter()
-				.on('head', {
-					element(element) {
-						element.prepend(
-							// prettier-ignore
-							`<style>${WF_HOST_STYLES}</style>`,
-							{ html: true },
-						);
-						element.append(gateway.piercingStyles ?? '', { html: true });
-					},
-				})
-				.on('web-fragment', {
-					element(element) {
-						if (element.getAttribute('fragment-id') !== fragmentId) return;
-						element.append('<template shadowrootmode="open">', { html: true });
-
-						(element.append as any as (content: ReadableStream, options: { html: boolean }) => void)(fragmentStream, {
-							html: true,
-						});
-						element.append('</template>', { html: true });
+		return new HTMLRewriter()
+			.on('head', {
+				element(element) {
+					element.prepend(
+						// Inject WF stylesheet
+						// Since fragments will most likely contain other block elements, WF related elements should be blocks themselves by default
+						// prettier-ignore
+						`<style>${WF_HOST_STYLES}</style>`,
+						{ html: true },
+					);
+					element.append(gateway.piercingStyles ?? '', { html: true });
+				},
+			})
+			.on('web-fragment', {
+				element(element) {
+					if (element.getAttribute('fragment-id') !== fragmentId) return;
+					element.append('<template shadowrootmode="open">', { html: true });
+					element.append(fragmentStream, { html: true });
+					element.append('</template>', { html: true });
+					fragmentPierced = true;
+				},
+			})
+			.on('body', {
+				element(element) {
+					element.onEndTag((endTag) => {
+						if (fragmentPierced) return;
+						endTag.before(fragmentStream, { html: true });
 						fragmentPierced = true;
-					},
-				})
-				.on('body', {
-					async element(element) {
-						element.onEndTag((endTag) => {
-							if (fragmentPierced) return;
-
-							(endTag.before as any as (content: ReadableStream, options: { html: boolean }) => void)(fragmentStream, {
-								html: true,
-							});
-						});
-					},
-				})
-				.transform(appShellResponse);
-		} else {
-			const fragmentContent = await fragmentResponse.text();
-			let fragmentPierced = false;
-
-			return new HTMLRewriter()
-				.on('head', {
-					element(element) {
-						element.prepend(
-							// Inject WF stylesheet
-							// Since fragments will most likely contain other block elements, WF related elements should be blocks themselves by default
-							// prettier-ignore
-							`<style>${WF_HOST_STYLES}</style>`,
-							{ html: true },
-						);
-						element.append(gateway.piercingStyles ?? '', { html: true });
-					},
-				})
-				.on('web-fragment', {
-					element(element) {
-						if (element.getAttribute('fragment-id') !== fragmentId) return;
-
-						element.append(
-							`<template shadowrootmode="open"><web-fragment-host class="${piercingClassNames.join(' ')}" fragment-id="${fragmentId}"${exportNamedIframesAttr} data-piercing="true"><template shadowrootmode="open"><style>${WF_DOCUMENT_STYLES}</style><wf-document>${fragmentContent}</wf-document></template></web-fragment-host></template>`,
-							{ html: true },
-						);
-						fragmentPierced = true;
-					},
-				})
-				.on('body', {
-					element(element) {
-						element.onEndTag((endTag) => {
-							if (fragmentPierced) return;
-
-							endTag.before(
-								`<web-fragment-host class="${piercingClassNames.join(' ')}" fragment-id="${fragmentId}"${exportNamedIframesAttr} data-piercing="true"><template shadowrootmode="open"><style>${WF_DOCUMENT_STYLES}</style><wf-document>${fragmentContent}</wf-document></template></web-fragment-host>`,
-								{ html: true },
-							);
-						});
-					},
-				})
-				.transform(appShellResponse);
-		}
+					});
+				},
+			})
+			.transform(appShellResponse);
 	}
 }
 
