@@ -98,7 +98,7 @@ If your existing application already has a middleware infrastructure, or it is d
 For Web ([Fetch](https://developer.mozilla.org/en-US/docs/Web/API/Fetch_API)) based middleware systems obtain a Web compatible middleware function and integrate it into your application:
 
 ```js
-import { getWebMiddleware } from 'web-fragments/middleware';
+import { getWebMiddleware } from 'web-fragments/gateway';
 
 const middleware = getWebMiddleware(myGateway);
 
