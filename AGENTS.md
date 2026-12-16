@@ -27,7 +27,7 @@ The package depends on `writable-dom` from npm. reframed patches `ownerDocument`
 
 ## Setup and commands
 
-Requires Node >= 22 and pnpm 12. The root `package.json` pins the exact pnpm version in `packageManager`; CI installs that version, and pnpm 10 or newer switches to it automatically (pnpm 9 stops with an engine error: install pnpm 12 first). `engineStrict` is on. Dependencies that run install scripts must be listed under `allowBuilds` in `pnpm-workspace.yaml`. `tsc` is TypeScript 7 (default `catalog`); tools that need the TypeScript JavaScript API, such as typescript-eslint and `astro check`, get TypeScript 6 through the `ts6` catalog.
+Requires Node.js `^22.23.4 || ^24.22.0 || >=26.12.0` and pnpm 12. The Node.js range in the root `package.json` `engines` is narrower than "22 or newer" because workspace dependencies need recent minors: Astro 7 (`docs/`) needs 22.23.4, and Cloudflare's `cf` CLI (`samples/`) needs 22.23, 24.22 or 26.12. The root `package.json` pins the exact pnpm version in `packageManager`; CI installs that version, and pnpm 10 or newer switches to it automatically (pnpm 9 stops with an engine error: install pnpm 12 first). `engineStrict` is on, so `pnpm install` fails on a Node.js version that the root `engines` or any dependency doesn't support. This range is for working in this repo; the published package supports Node.js 22 and newer. Dependencies that run install scripts must be listed under `allowBuilds` in `pnpm-workspace.yaml`. `tsc` is TypeScript 7 (default `catalog`); tools that need the TypeScript JavaScript API, such as typescript-eslint and `astro check`, get TypeScript 6 through the `ts6` catalog.
 
 ```sh
 pnpm install
