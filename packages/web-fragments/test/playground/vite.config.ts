@@ -244,6 +244,10 @@ async function getFragmentGatewayMiddleware(getServerUrl: () => string) {
 			) {
 				req.url = '/nested-iframes/fragment.html';
 			}
+			// zone-js-host-injected-client reuses the fragment of zone-js-host
+			if (req.url === '/zone-js-host-injected-client/fragment.html') {
+				req.url = '/zone-js-host/fragment.html';
+			}
 			return next();
 		}
 

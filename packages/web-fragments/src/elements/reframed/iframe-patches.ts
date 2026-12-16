@@ -1,4 +1,4 @@
-import { initializeMainContextPatchesInFrame } from './main-patches';
+import { initializeMainContextPatchesInFrame, registerFragmentRealm } from './main-patches';
 import { ReframedShadowRoot, reframedMetadataSymbol } from './reframed';
 import { execToInertScriptMap } from './script-execution';
 import { assert } from './utils/assert';
@@ -34,6 +34,7 @@ export function initializeIFrameContext(
 	const mainWindow = mainDocument.defaultView!;
 
 	initializeMainContextPatchesInFrame(iframeWindow);
+	registerFragmentRealm(iframeWindow);
 
 	/** ---------------------------------------------- Window Patches ------------------------------------------------ */
 
@@ -563,55 +564,23 @@ export function initializeIFrameContext(
 		...args: Parameters<EventTarget['removeEventListener']>
 	) => iframeEventTargetPrototype.removeEventListener.apply(target, args);
 
-	// Elements without a dash in their tag name are created in the main realm (see createElement below), so their
-	// add/removeEventListener come from the main realm's EventTarget.prototype. Give them own methods that use the
-	// iframe realm's instead. This covers elements the fragment creates with createElement() and createElementNS(),
-	// which is how Angular's renderer builds the DOM it binds listeners to. Elements created by the HTML parser
-	// (the fragment's server-rendered HTML, innerHTML) or by cloneNode() are not covered.
-	// The methods are created once and shared by all elements.
-	const elementEventListenerMethods: PropertyDescriptorMap = {
-		addEventListener: {
-			configurable: true,
-			writable: true,
-			value: function addEventListener(this: EventTarget, ...args: Parameters<EventTarget['addEventListener']>) {
-				return iframeRealmAddEventListener(this, ...args);
-			},
-		},
-		removeEventListener: {
-			configurable: true,
-			writable: true,
-			value: function removeEventListener(this: EventTarget, ...args: Parameters<EventTarget['removeEventListener']>) {
-				return iframeRealmRemoveEventListener(this, ...args);
-			},
-		},
-	};
-	const patchElementEventListeners = (element: Element) => {
-		Object.defineProperties(element, elementEventListenerMethods);
-	};
-
 	Object.defineProperties(iframeDocument, {
 		createElement: {
 			value: function createElement(...[tagName]: Parameters<Document['createElement']>) {
-				// create the element within iframeDocument if it contains a dash as it could be a custom element defined only in the iframe context
-				const isIframeRealmElement = tagName.includes('-');
-				const element = Document.prototype.createElement.apply(
-					isIframeRealmElement ? iframeDocument : mainDocument,
+				return Document.prototype.createElement.apply(
+					// create the element within iframeDocument if it contains a dash as it could be a custom element defined only in the iframe context
+					tagName.includes('-') ? iframeDocument : mainDocument,
 					arguments as any,
 				);
-				if (!isIframeRealmElement) patchElementEventListeners(element);
-				return element;
 			},
 		},
 		createElementNS: {
 			value: function createElementNS(...[namespaceURI, tagName]: Parameters<Document['createElementNS']>) {
-				// create the element within iframeDocument if it contains a dash as it could be a custom element defined only in the iframe context
-				const isIframeRealmElement = namespaceURI === 'http://www.w3.org/1999/xhtml' && tagName.includes('-');
-				const element = Document.prototype.createElementNS.apply(
-					isIframeRealmElement ? iframeDocument : mainDocument,
+				return Document.prototype.createElementNS.apply(
+					// create the element within iframeDocument if it contains a dash as it could be a custom element defined only in the iframe context
+					namespaceURI === 'http://www.w3.org/1999/xhtml' && tagName.includes('-') ? iframeDocument : mainDocument,
 					arguments as any,
 				);
-				if (!isIframeRealmElement) patchElementEventListeners(element);
-				return element;
 			},
 		},
 	});

@@ -22,6 +22,36 @@ This initialization should occur as early as possible during the bootstrap of a 
 
 Please notice that different frameworks may require additional utilities to work with `custom elements`. For example `Angular` needs `CUSTOM_ELEMENTS_SCHEMA` to be provided.
 
+### Using zone.js
+
+Angular apps that use [zone.js](https://www.npmjs.com/package/zone.js) work both as the app shell and as fragments, also on the same page. Each one loads its own zone.js, and its event listeners run in its own zones, whichever of them the listener's target belongs to.
+
+The app shell should load zone.js as early as possible, like Angular CLI apps do. Both of these orders work:
+
+- zone.js first, then Web Fragments
+- Web Fragments first, then zone.js while the page is still loading, for example when a script at the top of `<head>` initializes Web Fragments and Angular loads zone.js at the end of `<body>`
+
+```html
+<head>
+	<!-- calls initializeWebFragments() -->
+	<script type="module" src="web-fragments-setup.js"></script>
+</head>
+<body>
+	<web-fragment fragment-id="cart"></web-fragment>
+	<app-root></app-root>
+	<!-- loads zone.js -->
+	<script type="module" src="polyfills.js"></script>
+	<script type="module" src="main.js"></script>
+</body>
+```
+
+A few things aren't supported in the app shell:
+
+- Loading zone.js lazily, long after the first fragment was created.
+- Replacing `addEventListener()` or `removeEventListener()` on the app shell's `EventTarget.prototype` with `Object.defineProperty()` after the first fragment was created. Assign the replacement instead: `EventTarget.prototype.addEventListener = myAddEventListener`. Reading the method back then returns a wrapper around the replacement.
+
+A fragment's listener object without a prototype, such as `Object.assign(Object.create(null), { handleEvent() {} })`, is treated as the app shell's listener, so it doesn't run in the fragment's zones. Use a function or a regular object instead.
+
 ## The `<web-fragment>` element
 
 `<web-fragment>` is a custom element responsible for marking the location in the existing application where a Web Fragment should be nested.

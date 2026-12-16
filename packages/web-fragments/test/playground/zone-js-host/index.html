@@ -1,0 +1,31 @@
+<!doctype html>
+<html>
+	<head>
+		<meta charset="UTF-8" />
+		<title>WF Playground: zone-js-host</title>
+	</head>
+	<body>
+		<h1>WF Playground: zone-js-host</h1>
+		<button id="host-button">host button</button>
+
+		<script type="module">
+			import { initializeWebFragments } from 'web-fragments';
+			import { startHostApp } from './host-app.js';
+
+			if (location.hash === '#fragment-first') {
+				// The fragment loads and adds listeners before the host's zone.js loads
+				initializeWebFragments();
+				while (!window.frames['wf:zone-js-host']?.zoneLog) await new Promise((resolve) => setTimeout(resolve));
+				await import('zone.js');
+			} else {
+				// Like an Angular host app: zone.js loads before everything else
+				await import('zone.js');
+				initializeWebFragments();
+			}
+
+			startHostApp();
+		</script>
+
+		<web-fragment fragment-id="zone-js-host"></web-fragment>
+	</body>
+</html>

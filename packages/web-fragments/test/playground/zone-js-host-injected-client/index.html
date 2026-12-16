@@ -1,0 +1,22 @@
+<!doctype html>
+<html>
+	<head>
+		<meta charset="UTF-8" />
+		<title>WF Playground: zone-js-host-injected-client</title>
+		<!-- The spec in ../zone-js-host injects the web-fragments client here, at the top of <head> -->
+	</head>
+	<body>
+		<h1>WF Playground: zone-js-host-injected-client</h1>
+		<button id="host-button">host button</button>
+
+		<web-fragment fragment-id="zone-js-host-injected-client"></web-fragment>
+
+		<!-- Like in an Angular CLI app, zone.js is loaded by a module script at the end of <body> -->
+		<script type="module">
+			import 'zone.js';
+			import { startHostApp } from '../zone-js-host/host-app.js';
+
+			startHostApp();
+		</script>
+	</body>
+</html>
