@@ -11,9 +11,18 @@ html follows chunk by chunk as the fragment sends it, as it already did on Cloud
 path on every runtime: the `HTMLRewriter` that is built into Cloudflare Workers and Bun, and an up-to-date WebAssembly
 build of the same rewriter elsewhere.
 
-With `getWebMiddleware`, the gateway reads the fragment's response only as fast as the client reads the page, and it
-cancels the fragment's response when the client goes away, when the app shell fails while it streams, and when the app
-shell has no place for the fragment.
+The gateway reads the fragment's response only as fast as the client reads the page, and it cancels the fragment's
+response when the client goes away, when the app shell fails while it streams, and when the app shell has no place for
+the fragment.
+
+`getNodeMiddleware` (`web-fragments/gateway/node`) treats the app's own response the same way:
+
+- A slow client slows the app down. `response.write()` returns `false` once the gateway's buffer is full, and `'drain'`
+  is emitted when there is room again, as for any Node.js response. Before, the gateway buffered everything that the
+  app wrote.
+- A client that goes away no longer makes `response.write()` throw in an app that writes some more.
+- An app that destroys its response midway, as `stream.pipeline()` does when the response body fails, gets its response
+  aborted. Before, the client waited forever.
 
 One thing behaves differently: a fragment response that fails partway through its body no longer turns the page into a
 500 error, because the page has already started. The gateway aborts the response instead, as a server does when it
