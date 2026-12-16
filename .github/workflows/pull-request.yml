@@ -35,6 +35,15 @@ jobs:
       - name: Checkout Repo
         uses: actions/checkout@v7
 
+      # GitHub shows the root README and npm shows the package's, so both have the same text, with absolute links.
+      - name: Check that both READMEs are identical
+        shell: bash
+        run: |
+          if ! diff README.md packages/web-fragments/README.md; then
+            echo "::error::README.md and packages/web-fragments/README.md differ. Make the same change in both."
+            exit 1
+          fi
+
       # Downloads the standalone pnpm binary for the version set by `packageManager` in the
       # root package.json, and caches pnpm's lockfile verification. The install runs in a
       # separate step, after Node.js is set up.
