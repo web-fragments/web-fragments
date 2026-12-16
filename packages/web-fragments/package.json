@@ -1,6 +1,18 @@
 {
 	"name": "web-fragments",
-	"description": "",
+	"description": "A radically new architecture for micro-frontends: independently deployed apps, isolated from each other, that look and feel like one.",
+	"keywords": [
+		"micro-frontends",
+		"microfrontends",
+		"web-fragments",
+		"web-components",
+		"custom-elements",
+		"isolation",
+		"gateway",
+		"middleware",
+		"incremental-migration"
+	],
+	"homepage": "https://web-fragments.dev",
 	"type": "module",
 	"repository": {
 		"type": "git",
