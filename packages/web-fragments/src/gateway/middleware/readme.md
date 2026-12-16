@@ -11,7 +11,7 @@ Standard middleware provides support to standard request, response, next object 
 Initialize the gateway and register the fragments
 
 ```javascript
-import { FragmentGateway, getStandardMiddleware } from 'web-fragments/gateway';
+import { FragmentGateway, getWebMiddleware } from 'web-fragments/gateway';
 // Initialize the FragmentGateway
 const gateway = new FragmentGateway({
 	piercingStyles: `<style id="fragment-piercing-styles" type="text/css">
