@@ -486,8 +486,9 @@ export function getWebMiddleware(
 			if (!duplicateReported) console.error(message);
 			duplicateReported = true;
 			if (mode === 'development') {
+				// <web-fragment> looks for data-wf-duplicate, and removes the error if it gets to show the fragment after all
 				element.append(
-					`<template shadowrootmode="open"><p style="color: #b00020; font: 14px/1.4 sans-serif;">${escapeHtml(message)}</p></template>`,
+					`<template shadowrootmode="open"><p data-wf-duplicate style="color: #b00020; font: 14px/1.4 sans-serif;">${escapeHtml(message)}</p></template>`,
 					{ html: true },
 				);
 			}
@@ -594,7 +595,7 @@ function duplicateFragmentMessage(fragmentId: string, pathname: string): string 
 	return (
 		`Web Fragments: the app shell for ${pathname} contains more than one <web-fragment fragment-id="${fragmentId}">. ` +
 		'A fragment can be on a page only once, so only the first element shows it. ' +
-		'To show a fragment twice, register it a second time with another fragmentId.'
+		"Showing a fragment more than once isn't supported yet: https://github.com/web-fragments/web-fragments/issues/413"
 	);
 }
 

@@ -369,7 +369,7 @@ for (const environment of environments) {
 				const message =
 					'Web Fragments: the app shell for /foo contains more than one <web-fragment fragment-id="fragmentFoo">. ' +
 					'A fragment can be on a page only once, so only the first element shows it. ' +
-					'To show a fragment twice, register it a second time with another fragmentId.';
+					"Showing a fragment more than once isn't supported yet: https://github.com/web-fragments/web-fragments/issues/413";
 
 				it(`should pierce the fragment into the first one only, and report the others`, async () => {
 					const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
@@ -388,8 +388,8 @@ for (const environment of environments) {
 
 						// the error is logged once for the page, and in development each extra element shows it
 						expect(consoleError.mock.calls).toEqual([[message]]);
-						const shownMessage = message.replace(/[<>"]/g, (char) => `&#${char.charCodeAt(0)};`);
-						const duplicateElement = `<web-fragment fragment-id="fragmentFoo"><template shadowrootmode="open"><p style="color: #b00020; font: 14px/1.4 sans-serif;">${shownMessage}</p></template></web-fragment>`;
+						const shownMessage = message.replace(/[<>"']/g, (char) => `&#${char.charCodeAt(0)};`);
+						const duplicateElement = `<web-fragment fragment-id="fragmentFoo"><template shadowrootmode="open"><p data-wf-duplicate style="color: #b00020; font: 14px/1.4 sans-serif;">${shownMessage}</p></template></web-fragment>`;
 						expect(html).toBe(
 							`<html><body>shell content${piercedElement}between${duplicateElement}${duplicateElement}</body></html>`,
 						);
