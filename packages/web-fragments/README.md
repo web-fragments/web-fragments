@@ -1,79 +1,206 @@
 <!-- prettier-ignore -->
 <div align="center">
 
-<img src="./docs/src/assets/favicons/favicon.svg" alt="web-fragments-logo" align="center" height="64" />
+<img src="https://raw.githubusercontent.com/web-fragments/web-fragments/main/docs/src/assets/favicons/favicon.svg" alt="Web Fragments logo" height="64" />
 
-# Web Fragments: A radically new architecture to build micro-frontends
+# Web Fragments
 
-[![Official documentation](https://img.shields.io/badge/Official%20Docs-8A2BE2?style=flat-square)](https://web-fragments.dev/)
-[![Our blog](https://img.shields.io/badge/Blog%20post-F28021?style=flat-square&logo=cloudflare&logoColor=white)](https://blog.cloudflare.com/better-micro-frontends)
-[![New to micro-frontends?](https://img.shields.io/badge/Microfrontend.dev-2F80ED?style=flat-square)](https://microfrontend.dev)
-[![Build Status](https://img.shields.io/github/actions/workflow/status/web-fragments/web-fragments/release.yml?style=flat-square&label=Release%20Status)](https://github.com/web-fragments/web-fragments/actions)
-![Node version](https://img.shields.io/badge/Node.js->=22-3c873a?style=flat-square)
-[![TypeScript](https://img.shields.io/badge/TypeScript-blue?style=flat-square&logo=typescript&logoColor=white)](https://www.typescriptlang.org)
-[![License](https://img.shields.io/badge/License-MIT-white?style=flat-square)](LICENSE)
+**A radically new architecture for micro-frontends: independently deployed apps, isolated from each other, that look and feel like one.**
 
-[Overview](#overview) | [The Goal](#the-goal) | [Getting started](#getting-started) | [More Resources](#more-resources)
+[![npm version](https://img.shields.io/npm/v/web-fragments?style=flat-square)](https://www.npmjs.com/package/web-fragments)
+[![Documentation](https://img.shields.io/badge/Docs-web--fragments.dev-fuchsia?style=flat-square)](https://web-fragments.dev/)
+[![Discord](https://img.shields.io/badge/Discord-8A2BE2?style=flat-square&logo=discord&logoColor=white)](https://discord.gg/dcgA8YxyCb)
+[![License](https://img.shields.io/badge/License-MIT-white?style=flat-square)](https://github.com/web-fragments/web-fragments/blob/main/LICENSE)
+
+[Why](#why-web-fragments) | [Quick start](#quick-start) | [How it works](#how-it-works) | [Isolation](#what-is-and-isnt-isolated) | [Comparison](#how-it-compares) | [Compatibility](#compatibility-and-known-limitations) | [Learn more](#learn-more)
 
 </div>
 
-## Overview
+Web Fragments lets you build a web UI out of separate apps, called fragments. Each fragment can use its own framework, build and deployment, and still shares the page, the URL and the browser history with the rest of your UI. It works with the app you already have, whatever it's built with.
 
-Web Fragments are a radically new approach to Web micro-frontends which is framework, tooling, and platform agnostic.
+> [!NOTE]
+> Web Fragments is in beta and inching towards a stable 1.0 release, while already supporting production usage and actively soliciting [feedback](https://discord.gg/dcgA8YxyCb). We're very careful with breaking changes. We document each one, with migration steps, in the [release notes](https://github.com/web-fragments/web-fragments/releases), and where possible we deprecate an API first and plan to remove it only in 1.0, so that upgrading stays smooth.
 
-New to micro-frontends? Check out https://microfrontend.dev
+## Why Web Fragments
 
-> [!NOTE] The project is in beta, but is already being used in production by teams at [Cloudflare](https://www.cloudflare.com/).
-> We are looking for teams and companies interested in providing early feedback that can help us shape the feature set and APIs.
+- **Modernize incrementally.** Replace a large frontend one route or one widget at a time, starting with the most valuable parts, instead of betting on a rewrite.
+- **Let teams ship independently.** Each fragment is developed, tested, deployed and rolled back on its own. Teams don't wait for a shared release, or for everyone to upgrade a shared framework.
+- **Consolidate a multitude of apps into a cohesive user experience, safely.** Different frameworks, build tools, hosting solutions and even conflicting dependencies can coexist on a single page without breaking each other.
+- **Scale development with AI agents.** Agents work best on small, self-contained codebases with clear boundaries. A fragment is exactly that, so many people and agents can build and ship in parallel, and the isolation limits how far a mistake in one fragment can spread.
+- **Build new kinds of user experiences with generated UIs.** Make your product hyper-context-aware and hyper-customized to each user by bringing UIs generated on the fly into it, [without redeploying the product](#add-apps-at-runtime). A fragment is just an app served over HTTP, so it can be generated a moment ago, or on demand for each user, and still appear as part of the page.
 
-## The goal
+## Quick start
 
-The main goal of Web Fragments is to enable teams operating enterprise web frontends so they can:
+This adds a [small demo fragment](https://github.com/web-fragments/party-button-fragment), which is already deployed, to the home page of your app.
 
-1. Modernize and re-platform their apps using an incremental migration approach that is low risk and allows product owners to prioritize the most valuable parts of the frontend.
-2. Scale large web frontends via decentralization and decomposition of monolithic web frontends into independently developed and released micro-frontends, that still form a cohesive user experience.
+**1. Install the package**
 
-## What's radically different about Web Fragments?
+```sh
+npm install web-fragments
+```
 
-Unlike other micro-frontend technologies, Web Fragments focuses on isolating individual micro-frontends from each other by executing their client-side JavaScript in separate JavaScript context, while enabling them to share the same DOM document, browser navigation and history.
+**2. Initialize the library** in your app's client-side code, as early as possible:
 
-Just like Docker enables containerization of applications, Web Fragments enable containerization of web frontends on the client-side, and by extension also on the server-side.
+```js
+import { initializeWebFragments } from 'web-fragments';
 
-This JavaScript execution context isolation and low-overhead virtualization enables large monolithic web frontends to be broken up into smaller, independently developed and released web applications, that in production are composed into a single cohesive UI.
-In this way Web Fragments enable scaling and incremental modernization of the frontend tech stack.
+initializeWebFragments();
+```
 
-## Getting started
+**3. Place the fragment** in your app's HTML or templates:
 
-The best way to learn more is going to [our official documentation](https://web-fragments.dev/documentation/getting-started/).
+```html
+<web-fragment fragment-id="party-button"></web-fragment>
+```
 
-You can also check out the [sample demos present in this repository](https://github.com/web-fragments/web-fragments/tree/main/samples):
+**4. Register the fragment** with the gateway, which runs on your server:
 
-| Link to sample                                                                                       | Runtime        | API                                                                   | Platforms           |
-| ---------------------------------------------------------------------------------------------------- | -------------- | --------------------------------------------------------------------- | ------------------- |
-| [Pierced React host](https://github.com/web-fragments/web-fragments/tree/main/samples/pierced-react) | Edge worker    | [Web Fetch API](https://developer.mozilla.org/docs/Web/API/Fetch_API) | Cloudflare Workers  |
-| [Node server samples](https://github.com/web-fragments/web-fragments/tree/main/samples/node-servers) | Node.js server | Node.js HTTP APIs (Express, Connect)                                  | Any Node.js runtime |
+```js
+// gateway.js
+import { FragmentGateway } from 'web-fragments/gateway';
 
-## Claude Code plugin
+export const gateway = new FragmentGateway();
 
-If you use [Claude Code](https://claude.com/claude-code), the Web Fragments plugin adds skills for scaffolding fragments, reviewing gateway configuration, debugging, CSP, and performance. Install it with:
+gateway.registerFragment({
+	fragmentId: 'party-button',
+	// where the fragment is deployed
+	endpoint: 'https://party-button.fragments.demos.web-fragments.dev',
+	routePatterns: [
+		// the page of your app that shows the fragment
+		'/',
+		// the fragment's own assets
+		'/__wf/dev.web-fragments.demos.fragments.party-button/:_*',
+	],
+});
+```
+
+**5. Add the gateway as middleware** in front of your app. With Express:
+
+```js
+import express from 'express';
+import { getNodeMiddleware } from 'web-fragments/gateway/node';
+import { gateway } from './gateway.js';
+
+const app = express();
+
+app.use(getNodeMiddleware(gateway));
+app.use(express.static('public')); // your existing app
+
+app.listen(3000);
+```
+
+Or in a Cloudflare Worker that serves your app's static assets:
+
+```js
+import { getWebMiddleware } from 'web-fragments/gateway';
+import { gateway } from './gateway.js';
+
+const middleware = getWebMiddleware(gateway);
+
+export default {
+	fetch(request, env) {
+		return middleware(request, (shellRequest = request) => env.ASSETS.fetch(shellRequest));
+	},
+};
+```
+
+Open your app and press the button. 🎉 The [getting started guide](https://web-fragments.dev/documentation/getting-started/) explains each step.
+
+### Add apps at runtime
+
+An `endpoint` can also be a function. One registration can then serve any number of apps, including ones that didn't exist when you deployed the gateway:
+
+```js
+gateway.registerFragment({
+	fragmentId: 'generated-apps',
+	piercing: false,
+	routePatterns: ['/_generated/:appId/:_*'],
+	endpoint: async (request) => {
+		const appId = new URL(request.url).pathname.split('/')[2];
+		const html = await loadGeneratedApp(appId); // from your storage
+
+		return new Response(html, { headers: { 'content-type': 'text/html' } });
+	},
+});
+```
+
+```html
+<web-fragment fragment-id="sales-report" src="/_generated/sales-report/"></web-fragment>
+```
+
+Generated code needs the same trust as the rest of your app: see [what is and isn't isolated](#what-is-and-isnt-isolated).
+
+## How it works
+
+1. **The gateway** is a thin middleware in front of your app. It sends each request to your app or to a fragment's endpoint, so everything lives on one origin.
+2. **Piercing** puts the fragment's server-rendered HTML into the first response of your app, so users see the fragment before your app's JavaScript has loaded.
+3. **`<web-fragment>`** marks where the fragment belongs in the page. It adopts the pierced fragment, or fetches it from the gateway, and keeps its DOM in a shadow root.
+4. **Reframing** runs the fragment's JavaScript in its own context, backed by a hidden iframe. Its `document`, `location` and `history` are patched to work on the page, so the fragment's code usually doesn't need to know that it runs in a fragment. Removing the element frees the context and everything in it.
+
+Read more about the [gateway](https://web-fragments.dev/documentation/gateway/), the [elements](https://web-fragments.dev/documentation/elements/) and [reframing](https://web-fragments.dev/documentation/reframing/).
+
+## What is and isn't isolated
+
+| Separate for each fragment                     | Shared with the page                                              |
+| ---------------------------------------------- | ----------------------------------------------------------------- |
+| JavaScript globals, modules, timers, framework | The document, viewport and main thread                            |
+| Styles, through shadow DOM                     | Cookies, `localStorage` and other storage                         |
+| Stack, build and deployment                    | URL and history, unless the fragment has its own `src` (as above) |
+
+**This isolation prevents accidents, not attacks.** A fragment runs on your app's origin with the same privileges as your app, so only register fragments whose code you trust, including generated code. A security sandbox for untrusted fragments is being discussed in [#257](https://github.com/web-fragments/web-fragments/issues/257).
+
+## How it compares
+
+|                                         | Web Fragments                                                       | `<iframe>`                             | Module Federation        |
+| --------------------------------------- | ------------------------------------------------------------------- | -------------------------------------- | ------------------------ |
+| Separate JavaScript context             | Yes                                                                 | Yes                                    | No                       |
+| Content flows with the page             | Yes                                                                 | No, it's a box                         | Yes                      |
+| Shares the URL and history              | Yes                                                                 | No                                     | Yes                      |
+| Server-rendered into the first response | Yes                                                                 | No                                     | Depends on the framework |
+| Can share dependencies between apps     | Not by default, by design. Limited sharing is possible when desired | No                                     | Yes                      |
+| Security boundary for untrusted code    | No                                                                  | Yes, if cross-origin or with `sandbox` | No                       |
+| Needs a server-side piece               | Yes, for now (see below)                                            | No                                     | No                       |
+
+Sharing dependencies makes downloads smaller, but couples the apps' versions and releases. Web Fragments chooses independence by default.
+
+**Coming soon:** running the gateway in a service worker, which makes the server-side gateway optional, is in progress in [#292](https://github.com/web-fragments/web-fragments/pull/292). It's meant for apps on static hosting. Where you can run middleware on a server or at the edge, that remains the preferred setup.
+
+## Compatibility and known limitations
+
+- **Gateway:** Node.js 22 or newer (Express, Connect) and Cloudflare Workers. Other platforms with fetch-style middleware can use `getWebMiddleware()`, but aren't tested yet.
+- **Browsers:** every change is tested in Chromium, Firefox and WebKit.
+- **Frameworks:** Web Fragments is framework-agnostic. We've built demos with React, React Router, [Solid](https://github.com/web-fragments/solid-sierpinski-triangle-fragment), [Vue](https://github.com/anfibiacreativa/web-fragments-react-migration-path), Qwik 1 and 2, Angular and others.
+- **Not supported yet:** Next.js fragments ([#290](https://github.com/web-fragments/web-fragments/issues/290)), fragments inside fragments ([#238](https://github.com/web-fragments/web-fragments/issues/238)), and WebSockets through the gateway ([#201](https://github.com/web-fragments/web-fragments/issues/201)).
+
+## Learn more
+
+- **Docs:** [web-fragments.dev](https://web-fragments.dev/), with a [glossary](https://web-fragments.dev/documentation/glossary/) and [troubleshooting](https://web-fragments.dev/documentation/troubleshooting/)
+- **Samples:** [React app on Cloudflare Workers](https://github.com/web-fragments/web-fragments/tree/main/samples/pierced-react) and [Express and Connect servers](https://github.com/web-fragments/web-fragments/tree/main/samples/node-servers)
+- **Videos:** [Web Fragments at Scale](https://www.youtube.com/watch?v=JY2Yjy2020I) and [more talks and interviews](https://web-fragments.dev/blog/web-fragments-resources)
+- **Background:** [fate-sharing and micro-frontends](https://igor.dev/posts/fate-sharing-and-micro-frontends/), and the early research on [better micro-frontends](https://blog.cloudflare.com/better-micro-frontends) and [fragment piercing](https://blog.cloudflare.com/fragment-piercing)
+- **New to micro-frontends?** Start at [microfrontend.dev](https://microfrontend.dev)
+
+### Claude Code plugin
+
+The plugin adds skills to [Claude Code](https://claude.com/claude-code) for creating, migrating, debugging and tuning fragments:
 
 ```
 /plugin marketplace add web-fragments/web-fragments
 /plugin install web-fragments@web-fragments
 ```
 
-See [ai-plugins/web-fragments-claude](https://github.com/web-fragments/web-fragments/tree/main/ai-plugins/web-fragments-claude) for the list of skills.
+See the [list of skills](https://github.com/web-fragments/web-fragments/tree/main/ai-plugins/web-fragments-claude).
 
-## More resources
+## Contributing
 
-We blogged about the philosophy of our approach and published some early research on the Cloudflare blog. You can check out a post introducing the previous generation of Web Fragments: https://blog.cloudflare.com/better-micro-frontends.
+Contributions are welcome! Read the [contributing guidelines](https://github.com/web-fragments/web-fragments/blob/main/CONTRIBUTING.md) and the [code of conduct](https://github.com/web-fragments/web-fragments/blob/main/CODE_OF_CONDUCT.md), and say hi in **#development** on [Discord](https://discord.gg/dcgA8YxyCb).
 
-We also blogged about how Web Fragments can enable incremental adoption of micro-frontends: https://blog.cloudflare.com/fragment-piercing
+## Credits
 
-> Incremental adoption of micro-frontends with Cloudflare Workers
->
-> Large frontend applications are often hard to improve without major investments. With Cloudflare Workers, our fragment-based micro-frontend architecture, and fragment piercing technique, engineering teams can incrementally improve large frontends in a fraction of the time, yielding significant user and developer experience gains.
+Web Fragments builds on the ideas, work and support of many others. Thank you to:
 
-This research and development is sponsored by Cloudflare:
-
-<img src="https://github.com/user-attachments/assets/daee5d2d-174d-4679-80d5-29cc3b38a903" data-canonical-src="https://github.com/user-attachments/assets/daee5d2d-174d-4679-80d5-29cc3b38a903" width="300" />
+- **Google Cloud and their web platform team**, for pioneering some of the iframe isolation ideas many years ago. They inspired reframed, the isolation library inside Web Fragments.
+- **The [Module Federation](https://module-federation.io/) project and team**, for proving the need for micro-frontends.
+- **[Natalia Venditto](https://github.com/anfibiacreativa)'s [microfrontend.dev](https://microfrontend.dev)**, for researching and documenting many aspects of micro-frontends: the need for them, recommendations and best practices.
+- **[Cloudflare](https://www.cloudflare.com/)**, for sponsoring the research and piloting the first ever deployment of Web Fragments in a mission-critical setting, which was instrumental in proving the validity of the overall approach.
+- **The countless people from the web development community** who talked to us and shared their experiences and struggles with developing large web applications and adopting micro-frontends.

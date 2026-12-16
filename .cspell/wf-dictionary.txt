@@ -32,6 +32,7 @@ writabledom
 qinit
 micro-frontends
 microfrontend
+microfrontends
 frontends
 webp
 resumability
