@@ -70,6 +70,8 @@ for (const environment of environments) {
 		let testRequest: (request: Request, hostResponse?: Response) => Promise<Response>;
 		let customFragmentBarOnSsrFetchError:
 			((req: Request, responseOrError: Response | Error) => Promise<{ response: Response }>) | null = null;
+		// what the fragmentConfigurableFetcher endpoint returns
+		let configurableFetcherResponse: (request: Request) => Response | Promise<Response> = () => new Response('');
 
 		describe(`app shell requests`, () => {
 			it(`should serve requests from the app shell when no fragments matched`, async () => {
@@ -1873,6 +1875,100 @@ for (const environment of environments) {
 				expect(body).toBe(ENCODED_FETCHER_BODY);
 			});
 
+			// https://github.com/web-fragments/web-fragments/issues/321
+			for (const [requestType, secFetchDest] of [
+				['an asset', 'script'],
+				['a data', 'empty'],
+			]) {
+				it(`should drop stale encoding headers from ${requestType} response that a fetcher already decoded`, async () => {
+					const response = await testRequest(
+						new Request('http://localhost/_fragment/fetch-wrapping-fetcher/app.js', {
+							headers: { 'sec-fetch-dest': secFetchDest },
+						}),
+					);
+
+					expect(response.status).toBe(200);
+					expect(response.headers.get('content-encoding')).toBeNull();
+					expect(response.headers.get('content-length')).not.toBe('42');
+					expect(response.headers.get('etag')).toBe('W/"gzip-bytes"');
+					expect(await response.text()).toBe(ENCODED_FETCHER_BODY);
+				});
+			}
+
+			describe(`encoding headers of a fetcher's response`, () => {
+				// an asset request by default: data requests also run through prefixHtmlHeadBody() (see #405)
+				const requestFetcher = (headers: Record<string, string>, init: RequestInit = {}) =>
+					testRequest(
+						new Request('http://localhost/_fragment/configurable-fetcher/data.json', {
+							...init,
+							headers: { 'sec-fetch-dest': 'script', ...headers },
+						}),
+					);
+
+				it(`should keep the encoding headers of a 206 partial response`, async () => {
+					// a range from the middle of a gzip body doesn't start with the gzip signature
+					const range = (await encode(ENCODED_FETCHER_BODY, 'gzip')).slice(10, 30);
+					configurableFetcherResponse = () =>
+						new Response(range, {
+							status: 206,
+							headers: {
+								'content-type': 'application/json',
+								'content-encoding': 'gzip',
+								'content-range': 'bytes 10-29/100',
+								'content-length': String(range.length),
+							},
+						});
+
+					const response = await requestFetcher({ 'accept-encoding': 'gzip' });
+
+					expect(response.status).toBe(206);
+					expect(response.headers.get('content-encoding')).toBe('gzip');
+					expect(response.headers.get('content-length')).toBe(String(range.length));
+					// an HTTP client fails to decode the partial gzip body itself
+					await response.arrayBuffer().catch(() => {});
+				});
+
+				it(`should keep the encoding headers of a 304 response, which has no body`, async () => {
+					configurableFetcherResponse = () =>
+						new Response(null, { status: 304, headers: { 'content-encoding': 'gzip', etag: '"gzip-bytes"' } });
+
+					const response = await requestFetcher({ 'accept-encoding': 'gzip', 'if-none-match': '"gzip-bytes"' });
+
+					expect(response.status).toBe(304);
+					expect(response.headers.get('content-encoding')).toBe('gzip');
+					expect(response.headers.get('etag')).toBe('"gzip-bytes"');
+				});
+
+				it(`should keep the encoding headers of a HEAD response, which has no body`, async () => {
+					configurableFetcherResponse = () =>
+						new Response(null, {
+							headers: { 'content-type': 'application/json', 'content-encoding': 'gzip', 'content-length': '42' },
+						});
+
+					const response = await requestFetcher({ 'accept-encoding': 'gzip' }, { method: 'HEAD' });
+
+					expect(response.status).toBe(200);
+					expect(response.headers.get('content-encoding')).toBe('gzip');
+					expect(response.headers.get('content-length')).toBe('42');
+				});
+
+				for (const coding of ['br', 'x-unknown']) {
+					it(`should keep the encoding headers of a ${coding} response, which may still be encoded`, async () => {
+						configurableFetcherResponse = () =>
+							new Response(ENCODED_JSON, {
+								headers: { 'content-type': 'application/json', 'content-encoding': coding },
+							});
+
+						const response = await requestFetcher({ 'accept-encoding': 'gzip' });
+
+						expect(response.status).toBe(200);
+						expect(response.headers.get('content-encoding')).toBe(coding);
+						// an HTTP client may fail to decode the body itself
+						await response.arrayBuffer().catch(() => {});
+					});
+				}
+			});
+
 			it(`should pass through asset responses without a content-encoding unchanged`, async () => {
 				mockFragmentFooResponse(
 					'/_fragment/foo/plain.js',
@@ -2131,6 +2227,30 @@ for (const environment of environments) {
 			});
 
 			fragmentGateway.registerFragment({
+				fragmentId: 'fragmentConfigurableFetcher',
+				routePatterns: ['/_fragment/configurable-fetcher/:_*'],
+				endpoint: async function configurableFetcher(request: Request) {
+					return configurableFetcherResponse(request);
+				} as typeof fetch,
+			});
+
+			fragmentGateway.registerFragment({
+				fragmentId: 'fragmentFetchWrappingFetcher',
+				routePatterns: ['/_fragment/fetch-wrapping-fetcher/:_*'],
+				// like a fetcher that wraps fetch(): fetch() decoded the body, but kept the encoded payload's headers
+				endpoint: async function fetchWrappingFetcher() {
+					return new Response(ENCODED_FETCHER_BODY, {
+						headers: {
+							'content-type': 'text/javascript',
+							'content-encoding': 'gzip',
+							'content-length': '42',
+							etag: '"gzip-bytes"',
+						},
+					});
+				} as typeof fetch,
+			});
+
+			fragmentGateway.registerFragment({
 				fragmentId: 'fragmentEncodedHtmlFetcher',
 				routePatterns: ['/encoded-page/:_*'],
 				// like an app with compression middleware: the HTML is still gzip-encoded
@@ -2322,6 +2442,7 @@ for (const environment of environments) {
 			mockShellAppResponse.requestBody = null;
 			mockShellAppResponse.requestHeaders = null;
 			customFragmentBarOnSsrFetchError = null;
+			configurableFetcherResponse = () => new Response('');
 		});
 	});
 }

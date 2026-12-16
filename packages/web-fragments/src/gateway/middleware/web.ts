@@ -454,8 +454,11 @@ export function getWebMiddleware(
 		const fragmentResponse = await fragmentFetch(fragmentReq, { redirect: 'manual' });
 
 		// Only our own fetch() is known to decode the body. A fetcher endpoint may return a body that is
-		// still encoded (e.g. an app with compression middleware), so its headers must stay as they are.
-		return fetchDecodesBody ? await dropStaleEncodingHeaders(fragmentResponse) : fragmentResponse;
+		// still encoded (e.g. an app with compression middleware), so its headers stay unless the body is decoded.
+		if (fetchDecodesBody) return await dropStaleEncodingHeaders(fragmentResponse);
+		const fetcherMayReturnStaleHeaders = typeof endpoint === 'function' && !runtimeReEncodesResponseBodies();
+		if (fetcherMayReturnStaleHeaders) return await dropStaleFetcherEncodingHeaders(fragmentResponse);
+		return fragmentResponse;
 
 		// TODO: add timeout handling
 		// return fetch(fragmentReq, { signal: abortController.signal }).finally(
@@ -606,6 +609,29 @@ async function dropStaleEncodingHeaders(response: Response): Promise<Response> {
 
 	// fetch() passes a body with a coding it doesn't know through still encoded, and then the headers are right
 	return response;
+}
+
+/**
+ * A fetcher that wraps `fetch()` returns a body that fetch() already decoded, but with the Content-Encoding and
+ * Content-Length headers of the encoded payload, while a fetcher like an app with compression middleware returns a
+ * body that is still encoded. The headers alone can't tell the two apart, so drop them only when the body doesn't
+ * start with the signature of its outermost coding (see hasSignature()); text never starts with those bytes.
+ * br has no signature, so a br response keeps its headers.
+ *
+ * @see https://github.com/web-fragments/web-fragments/issues/321
+ */
+async function dropStaleFetcherEncodingHeaders(response: Response): Promise<Response> {
+	// A response without a body (HEAD, 304) has no signature to check. A range from the middle of an encoded body
+	// (206) doesn't start with the signature either, but is still encoded.
+	if (!response.body || response.status === 206) return response;
+	const formats = getContentCodings(response).map((coding) => SELF_DECODED_CODINGS[coding]);
+	// br has no signature, and an unknown coding may be still encoded or not, so their headers stay
+	if (!formats.length || !formats.every(Boolean)) return response;
+
+	const peeked = await peekSignature(response.body);
+	return hasSignature(formats.at(-1)!, peeked.signature)
+		? new Response(peeked.body, response)
+		: withDecodedBody(response, peeked.body);
 }
 
 /**
