@@ -72,6 +72,8 @@ If you are contributing bug fixes or new features to this project, you will need
 
 You may need to follow specific instructions per package or project.
 
+You need Node.js `^22.23.4 || ^24.22.0 || >=26.12.0` (a recent release of Node.js 22, 24, 26 or newer) and pnpm 12; `pnpm install` stops with an engine error on other versions. See [AGENTS.md](./AGENTS.md#setup-and-commands) for the setup and test commands.
+
 ### Submitting a Pull Request (PR)
 
 Before you submit your Pull Request (PR) consider the following guidelines:
