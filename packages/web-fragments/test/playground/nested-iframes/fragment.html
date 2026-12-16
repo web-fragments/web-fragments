@@ -31,7 +31,12 @@
 		<div id="static-frame-container"><iframe name="static-frame" srcdoc="static iframe"></iframe></div>
 
 		<script>
-			const thirdPartyOrigin = `http://127.0.0.1:${Number(location.port) + 1000}`;
+			// The second origin has its own free port, so ask the playground's server for it, see vite.config.ts. The request
+			// is synchronous, so that the iframe is inserted while the fragment's html is parsed.
+			const originRequest = new XMLHttpRequest();
+			originRequest.open('GET', '/third-party-origin', false);
+			originRequest.send();
+			const thirdPartyOrigin = originRequest.responseText;
 
 			const iframe = document.createElement('iframe');
 			iframe.name = '__privateStripeFrame1234';
