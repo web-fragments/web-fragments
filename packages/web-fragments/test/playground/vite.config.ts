@@ -1,7 +1,9 @@
 import { defineConfig, ViteDevServer, PreviewServer } from 'vite';
 import { glob } from 'glob';
+import { once } from 'node:events';
 import fs from 'node:fs';
 import http from 'node:http';
+import type { AddressInfo } from 'node:net';
 import path from 'node:path';
 import { FragmentGateway } from '../../src/gateway';
 import { getNodeMiddleware } from '../../src/gateway/middleware/node';
@@ -80,27 +82,28 @@ async function configurePlaygroundRedirectsMiddleware(server: ViteDevServer | Pr
 }
 
 /**
- * Serves the files in public/third-party-origin/ from a second origin, http://127.0.0.1:<playground port + 1000>,
- * for tests that need a cross-origin iframe, such as nested-iframes.
+ * Serves the files in public/third-party-origin/ from a second origin, http://127.0.0.1:<free port>, for tests that need
+ * a cross-origin iframe, such as nested-iframes. Pages get the origin from /third-party-origin.
  */
-function configureThirdPartyOrigin(server: ViteDevServer | PreviewServer) {
-	server.httpServer!.once('listening', () => {
-		const addressInfo = server.httpServer!.address();
-		if (!addressInfo || typeof addressInfo === 'string') return;
+async function configureThirdPartyOrigin(server: ViteDevServer | PreviewServer) {
+	const thirdPartyDir = path.resolve(import.meta.dirname, 'public/third-party-origin');
+	const thirdPartyServer = http.createServer((req, res) => {
+		const { pathname } = new URL(req.url ?? '/', 'http://127.0.0.1');
+		const filePath = path.join(thirdPartyDir, path.normalize(pathname.replace(/^\/third-party-origin\//, '/')));
+		if (!filePath.startsWith(thirdPartyDir + path.sep) || !fs.existsSync(filePath)) {
+			res.writeHead(404).end();
+			return;
+		}
+		res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+		fs.createReadStream(filePath).pipe(res);
+	});
+	await once(thirdPartyServer.listen(0, '127.0.0.1'), 'listening');
+	server.httpServer!.once('close', () => thirdPartyServer.close());
 
-		const thirdPartyDir = path.resolve(import.meta.dirname, 'public/third-party-origin');
-		const thirdPartyServer = http.createServer((req, res) => {
-			const { pathname } = new URL(req.url ?? '/', 'http://127.0.0.1');
-			const filePath = path.join(thirdPartyDir, path.normalize(pathname.replace(/^\/third-party-origin\//, '/')));
-			if (!filePath.startsWith(thirdPartyDir + path.sep) || !fs.existsSync(filePath)) {
-				res.writeHead(404).end();
-				return;
-			}
-			res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-			fs.createReadStream(filePath).pipe(res);
-		});
-		thirdPartyServer.listen(addressInfo.port + 1000, '127.0.0.1');
-		server.httpServer!.once('close', () => thirdPartyServer.close());
+	const { port } = thirdPartyServer.address() as AddressInfo;
+	server.middlewares.use(function thirdPartyOriginMiddleware(req, res, next) {
+		if (req.url !== '/third-party-origin') return next();
+		res.writeHead(200, { 'Content-Type': 'text/plain' }).end(`http://127.0.0.1:${port}`);
 	});
 }
 

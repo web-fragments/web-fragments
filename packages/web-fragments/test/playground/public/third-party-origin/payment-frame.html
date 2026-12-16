@@ -1,6 +1,6 @@
 <!--
 	A stand-in for a third-party iframe, such as the ones Stripe.js inserts to render a payment form.
-	The playground serves this file from a second origin, http://127.0.0.1:<playground port + 1000>, see vite.config.ts.
+	The playground serves this file from a second origin, see vite.config.ts.
 
 	Like Stripe's iframes, it first checks that its parent can look it up by name, and refuses to render otherwise.
 	Then it asks its parent to confirm the handshake, and only renders once the parent replied, with a message whose
