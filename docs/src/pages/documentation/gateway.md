@@ -103,6 +103,26 @@ export default {
 };
 ```
 
+### Compressed responses from an `endpoint` function
+
+A fragment's `endpoint` can be a function with the signature of `fetch()`, for example one that wraps `fetch()` to rewrite the url or add headers. `fetch()` decodes a compressed response, but keeps its `Content-Encoding` and `Content-Length` headers. Outside of Cloudflare Workers, the gateway drops those headers from a `gzip` or `deflate` response when the body is already decoded.
+
+The gateway can't tell yet whether a `br` body is still encoded. If your `endpoint` function wraps `fetch()` and the fragment's server answers with `br`, drop the headers yourself:
+
+```js
+async function cartEndpoint(request, init) {
+	const { pathname, search } = new URL(request.url);
+	const response = await fetch(new URL(pathname + search, 'https://mycart.example.com'), {
+		...init,
+		headers: request.headers,
+	});
+	const decoded = new Response(response.body, response);
+	decoded.headers.delete('content-encoding');
+	decoded.headers.delete('content-length');
+	return decoded;
+}
+```
+
 ---
 
 #### Authors
