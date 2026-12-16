@@ -2,6 +2,15 @@ import { assert } from './reframed/utils/assert';
 import { fragmentLoaded, type WebFragmentHost } from './web-fragment-host';
 
 /**
+ * How long a second `<web-fragment>` with the same `fragment-id` may wait for the first one before it's reported.
+ *
+ * Frameworks can keep the element they replace in the page while its exit animation runs (Vue and Svelte transitions,
+ * Angular animations). Nothing tells such a replacement apart from a mistake except that the old element leaves, and
+ * exit animations rarely take longer than a second.
+ */
+const DUPLICATE_GRACE_PERIOD_MS = 2000;
+
+/**
  * The web component that is used to render a web fragment.
  *
  * Like `<img>` and `<iframe>`, it dispatches a `load` event once the fragment has loaded, or an `error` event (an
@@ -11,36 +20,93 @@ import { fragmentLoaded, type WebFragmentHost } from './web-fragment-host';
  * - `load` fires after the fragment's own `window` `load` event, once the fragment is displayed in this element.
  * - `error` fires if the fragment's html can't be fetched (network error or a non-200 response) or if its reframed
  *   context can't be initialized (for example because the gateway is missing a fragment registration for its url).
- *   It also fires on an element whose `fragment-id` another `<web-fragment>` in the page already has: a fragment
- *   can be on a page only once, so the second element stays empty.
+ *
+ * A fragment can be on a page only once. An element whose `fragment-id` another `<web-fragment>` in the page already
+ * has stays empty until that one is removed, and then shows the fragment and fires `load` as usual. If both are still in
+ * the page after two seconds, the waiting element also fires an `error` event that reports the duplicate.
  */
 export class WebFragment extends HTMLElement {
-	/** The connected element of each fragment id. A fragment can be on a page only once. */
-	static #connected = new Map<string, WebFragment>();
+	/** The element that shows the fragment, for each fragment id. A fragment can be on a page only once. */
+	static #active = new Map<string, WebFragment>();
+	/** The connected elements that wait for the active one to leave, for each fragment id, in connection order. */
+	static #waiting = new Map<string, Set<WebFragment>>();
 
 	#loadEventsObserved = false;
-	#connectedAs: string | undefined;
+	#duplicateReported = false;
+	#activeAs: string | undefined;
+	#waitingAs: string | undefined;
+	#duplicateTimer: ReturnType<typeof setTimeout> | undefined;
 
 	async connectedCallback() {
 		const fragmentId = this.getAttribute('fragment-id');
-		const fragmentSrc = this.getAttribute('src');
-		let settledFragmentHost = null;
 
 		if (!fragmentId) {
 			throw new Error('The <web-fragment> is missing fragment-id attribute!');
 		}
 
-		if (WebFragment.#isConnectedElsewhere(fragmentId, this)) {
-			// An app may replace one element with another in a single task, inserting the new one before it removes the
-			// old one. Give the old one the chance to leave before calling this a duplicate.
-			await Promise.resolve();
-			if (!this.isConnected) return;
-			if (WebFragment.#isConnectedElsewhere(fragmentId, this)) return this.#reportDuplicate(fragmentId);
+		const active = WebFragment.#active.get(fragmentId);
+		if (active !== this && (active?.isConnected || WebFragment.#waiting.has(fragmentId))) {
+			this.#wait(fragmentId);
+		} else {
+			this.#show(fragmentId);
 		}
-		WebFragment.#connected.set(fragmentId, this);
-		this.#connectedAs = fragmentId;
+	}
 
-		if (this.shadowRoot) {
+	disconnectedCallback() {
+		this.#stopWaiting();
+
+		const fragmentId = this.#activeAs;
+		if (fragmentId === undefined) return;
+		this.#activeAs = undefined;
+
+		// This callback also runs when the element is moved, and an app may remove several elements one by one. Hand over
+		// once the app's task is done, and only if this element really left. By then its iframe is gone too.
+		queueMicrotask(() => {
+			if (WebFragment.#active.get(fragmentId) !== this) return;
+			if (this.#activeAs === fragmentId) return;
+			WebFragment.#active.delete(fragmentId);
+
+			const [next] = WebFragment.#waiting.get(fragmentId) ?? [];
+			if (next) {
+				next.#stopWaiting();
+				next.#show(fragmentId);
+			}
+		});
+	}
+
+	/** Waits for the element that shows the fragment to leave, and reports a duplicate if it stays. */
+	#wait(fragmentId: string) {
+		const waiting = WebFragment.#waiting.get(fragmentId) ?? new Set();
+		WebFragment.#waiting.set(fragmentId, waiting.add(this));
+		this.#waitingAs = fragmentId;
+
+		if (!this.#duplicateReported) {
+			this.#duplicateTimer = setTimeout(() => this.#reportDuplicate(fragmentId), DUPLICATE_GRACE_PERIOD_MS);
+		}
+	}
+
+	#stopWaiting() {
+		clearTimeout(this.#duplicateTimer);
+		if (this.#waitingAs === undefined) return;
+
+		const waiting = WebFragment.#waiting.get(this.#waitingAs);
+		waiting?.delete(this);
+		if (waiting?.size === 0) WebFragment.#waiting.delete(this.#waitingAs);
+		this.#waitingAs = undefined;
+	}
+
+	#show(fragmentId: string) {
+		WebFragment.#active.set(fragmentId, this);
+		this.#activeAs = fragmentId;
+
+		const fragmentSrc = this.getAttribute('src');
+		let settledFragmentHost = null;
+
+		if (this.shadowRoot?.querySelector('[data-wf-duplicate]')) {
+			// In development mode the gateway renders its duplicate error into the extra elements. This one isn't a
+			// duplicate anymore, so it starts over as an element that wasn't pierced.
+			this.shadowRoot.replaceChildren();
+		} else if (this.shadowRoot) {
 			assert(this.shadowRoot.firstElementChild !== null, `<web-fragment> contains a shadowroot but no children!`);
 			assert(
 				this.shadowRoot.firstElementChild.getAttribute('fragment-id') === fragmentId,
@@ -83,31 +149,22 @@ export class WebFragment extends HTMLElement {
 		}
 	}
 
-	disconnectedCallback() {
-		if (this.#connectedAs !== undefined && WebFragment.#connected.get(this.#connectedAs) === this) {
-			WebFragment.#connected.delete(this.#connectedAs);
-		}
-		this.#connectedAs = undefined;
-	}
-
-	static #isConnectedElsewhere(fragmentId: string, element: WebFragment): boolean {
-		const other = WebFragment.#connected.get(fragmentId);
-		return other !== undefined && other !== element && other.isConnected;
-	}
-
 	/**
 	 * Reports that another <web-fragment> in the page already shows this fragment. Fragments are told apart by their
 	 * id, in the gateway and in the browser, so a second element can't show the fragment a second time.
+	 *
+	 * This doesn't count as the element's `load` or `error` event: the element still fires one if it shows the fragment
+	 * later on.
 	 */
 	#reportDuplicate(fragmentId: string) {
 		const error = new Error(
 			`Web Fragments: this page contains more than one <web-fragment fragment-id="${fragmentId}">. ` +
 				'A fragment can be on a page only once, so only the first element shows it. ' +
-				'To show a fragment twice, register it a second time with another fragmentId.',
+				'This element will show the fragment once the first one is removed. ' +
+				"Showing a fragment more than once isn't supported yet: https://github.com/web-fragments/web-fragments/issues/413",
 		);
+		this.#duplicateReported = true;
 		console.error(error.message);
-		if (this.#loadEventsObserved) return;
-		this.#loadEventsObserved = true;
 		this.dispatchEvent(new ErrorEvent('error', { error, message: error.message }));
 	}
 

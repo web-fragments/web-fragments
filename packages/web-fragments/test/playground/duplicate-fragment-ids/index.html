@@ -23,22 +23,24 @@
 
 			initializeWebFragments();
 
-			// What an app does when it renders a fragment a second time by mistake.
-			window.addDuplicate = () => {
+			const createFragment = () => {
 				const fragment = document.createElement('web-fragment');
 				fragment.setAttribute('fragment-id', 'duplicate-fragment-ids');
-				document.querySelector('#added').appendChild(fragment);
 				record(fragment);
+				return fragment;
 			};
 
-			// What a framework does when it re-renders: the new element is inserted before the old one is removed.
-			window.replaceFirst = () => {
+			// What an app does when it renders a fragment a second time by mistake.
+			window.addDuplicate = () => document.querySelector('#added').append(createFragment());
+
+			// What a framework does when it re-renders: the new element is inserted before the old one is removed. With an
+			// exit animation, the old one stays until the animation is done.
+			window.replaceFirst = (exitAnimationMs) => {
 				const section = document.querySelector('#first');
-				const fragment = document.createElement('web-fragment');
-				fragment.setAttribute('fragment-id', 'duplicate-fragment-ids');
-				section.appendChild(fragment);
-				record(fragment);
-				section.firstElementChild.remove();
+				const oldFragment = section.querySelector('web-fragment');
+				section.append(createFragment());
+				if (!exitAnimationMs) return oldFragment.remove();
+				setTimeout(() => oldFragment.remove(), exitAnimationMs);
 			};
 		</script>
 
