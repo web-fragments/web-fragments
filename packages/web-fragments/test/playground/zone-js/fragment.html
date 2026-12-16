@@ -51,6 +51,58 @@
 				container.insertAdjacentHTML('beforeend', '<button id="inner-html-button">innerHTML button</button>');
 				listen(document.getElementById('inner-html-button'), 'click', 'innerHTML button');
 
+				// elements created by the HTML parser inside a nested shadow root
+				const shadowHost = document.createElement('div');
+				container.append(shadowHost);
+				const nestedShadowRoot = shadowHost.attachShadow({ mode: 'open' });
+				nestedShadowRoot.innerHTML = '<button id="nested-shadow-button">nested shadow button</button>';
+				listen(nestedShadowRoot.querySelector('button'), 'click', 'nested shadow button');
+
+				// parsed and cloned elements that get their listener before they're attached to the fragment
+				const listenAndAttach = (element, id) => {
+					element.id = id;
+					element.textContent = id;
+					listen(element, 'click', id);
+					container.append(element);
+				};
+				listenAndAttach(createdButton.cloneNode(true), 'cloned-button');
+
+				const detachedDiv = document.createElement('div');
+				detachedDiv.innerHTML = '<button></button>';
+				listenAndAttach(detachedDiv.firstElementChild, 'detached-inner-html-button');
+
+				const template = document.createElement('template');
+				template.innerHTML = '<button></button>';
+				listenAndAttach(template.content.cloneNode(true).firstElementChild, 'template-clone-button');
+				listenAndAttach(document.importNode(template.content, true).firstElementChild, 'imported-button');
+
+				const range = document.createRange();
+				listenAndAttach(range.createContextualFragment('<button></button>').firstElementChild, 'range-button');
+
+				const parsedDocument = new DOMParser().parseFromString('<button></button>', 'text/html');
+				listenAndAttach(parsedDocument.querySelector('button'), 'dom-parser-button');
+
+				container.insertAdjacentHTML('beforeend', '<button></button>');
+				const reattachedButton = container.lastElementChild;
+				reattachedButton.remove();
+				listenAndAttach(reattachedButton, 'reattached-button');
+
+				// a listener object, whose handleEvent() is called
+				class ClickListener {
+					handleEvent() {
+						window.zoneLog.push(`listener object: ${Zone.current.name}`);
+					}
+				}
+				const clickListener = new ClickListener();
+				container.insertAdjacentHTML('beforeend', '<button id="listener-object-button">listener object</button>');
+				const listenerObjectButton = container.lastElementChild;
+				listenerObjectButton.addEventListener('click', clickListener);
+				listeners.push(() => listenerObjectButton.removeEventListener('click', clickListener));
+
+				// an event target of the main window that isn't a node, such as the ones Angular CDK's BreakpointObserver uses
+				window.mediaQueryList = window.matchMedia('(min-width: 1px)');
+				listen(window.mediaQueryList, 'change', 'media query');
+
 				listen(document, 'click', 'document');
 				listen(window, 'click', 'window');
 				listen(document, 'keydown', 'document keydown');
