@@ -26,6 +26,16 @@ The goal of the monkey-patches is to preserve all of DOM and JavaScript APIs as 
 In this way, all the iframe's DOM operations are "reframed" and safely executed in the main DOM document without causing collisions.
 This is why the internal library as well as the technique are called "reframed" and "reframing" respectively.
 
+The scripts in a fragment's HTML run in the same order as in a regular document, whether or not the fragment is pierced.
+For example, an inline script can use a library that a `<script src>` above it loads:
+
+```html
+<script src="/library.js"></script>
+<script>
+	library.init(); // runs once library.js has loaded and run
+</script>
+```
+
 ## Iframes inside a fragment
 
 A fragment can insert iframes into its DOM, for example to embed a video or a payment form.

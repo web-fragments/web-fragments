@@ -1,0 +1,23 @@
+<!doctype html>
+<html>
+	<head>
+		<meta charset="UTF-8" />
+		<title>reframed-import-map fragment</title>
+		<script>
+			window.executionOrder = [];
+			document.addEventListener('DOMContentLoaded', () => executionOrder.push('DOMContentLoaded'));
+		</script>
+	</head>
+	<body>
+		<h2>reframed-import-map fragment</h2>
+		<script vite-ignore src="/reframed-import-map/blocking.js"></script>
+
+		<!-- the type is escaped because Vite would otherwise move the import map into the <head> -->
+		<script type="&#105;mportmap">
+			{ "imports": { "dependency": "/reframed-import-map/dependency.js" } }
+		</script>
+		<link vite-ignore rel="modulepreload" href="/reframed-import-map/module.js" />
+		<script vite-ignore type="module" src="/reframed-import-map/module.js"></script>
+		<script vite-ignore src="/reframed-import-map/last.js"></script>
+	</body>
+</html>

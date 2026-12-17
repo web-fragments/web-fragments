@@ -39,9 +39,10 @@ export const EXPORT_NAMED_IFRAMES_HEADER = 'x-web-fragment-export-named-iframes'
  *
  * @param reframedSrc source url of the reframed context
  * @param options options to configure the reframed context
- * @returns the iframe, a promise that resolves when the fragment is ready, a promise that settles once the fragment
- * finished loading or failed to load, and a function that removes all listeners the fragment registered on the host
- * window and document
+ * @returns the iframe, a promise that resolves when the fragment is ready (a pierced fragment can be portaled from then
+ * on, even if some of its scripts still wait for a parser-blocking script to load), a promise that settles once the
+ * fragment finished loading or failed to load, and a function that removes all listeners the fragment registered on the
+ * host window and document
  */
 export function reframed(
 	reframedSrc: string,
@@ -182,14 +183,20 @@ export function reframed(
 	});
 
 	let reframingDone: Promise<void>;
+	let ready: Promise<void>;
 
 	if (options.pierced) {
-		reframingDone = reframeFromTarget(reframedShadowRoot, iframeReady);
+		const reframing = reframeFromTarget(reframedShadowRoot, iframeReady);
+		reframingDone = reframing.then(({ scriptsRun }) => scriptsRun);
+		// Don't make portaling wait for parser-blocking scripts, which can take long to load.
+		ready = reframing.then(() => {});
+		ready.catch(() => {}); // reported via reframingDone
 	} else {
 		reframingDone = reframeWithFetch(reframedSrc, options, iframeReady, rejectLoaded);
+		ready = reframingDone;
 	}
 
-	const ready = reframingDone.then(() => {
+	const parsed = reframingDone.then(() => {
 		// The fragment's html has been parsed.
 		reframedShadowRoot[reframedMetadataSymbol].iframeDocumentReadyState = 'interactive';
 		wfDocumentElement.dispatchEvent(
@@ -200,7 +207,7 @@ export function reframed(
 		);
 	});
 
-	ready
+	parsed
 		.then(async () => {
 			// Like the browser, run the module and defer scripts of the fragment's html, and only then fire DOMContentLoaded.
 			await executeDeferredScripts(iframe.contentDocument!);
@@ -243,7 +250,6 @@ export function reframed(
 			});
 		})
 		.catch(rejectLoaded);
-	ready.catch(rejectLoaded);
 
 	return {
 		iframe,
@@ -348,22 +354,23 @@ async function reframeWithFetch(
 	return promise;
 }
 
-async function reframeFromTarget(source: ShadowRoot, iframeReady: Promise<HTMLIFrameElement>): Promise<void> {
-	const { promise, resolve } = Promise.withResolvers<void>();
-
-	iframeReady.then(async (iframe) => {
-		const root = source as ReframedShadowRoot;
-		if (root[reframedMetadataSymbol].exportNamedIframes) {
-			// Named iframes in the pierced html need to be in the document tree before the fragment's scripts run.
-			// (When the html is streamed in, they are handled as they are inserted.)
-			await enableNestedIframes(root);
-			root[reframedMetadataSymbol].nestedIframes!.projectExisting();
-		}
-		executeScriptsInPiercedFragment(source, iframe);
-		resolve();
-	});
-
-	return promise;
+/**
+ * @returns a promise that resolves once the scripts before the first parser-blocking script ran, to an object with a
+ * promise that resolves once the scripts after it ran too (wrapped, so that awaiting the first doesn't await the second)
+ */
+async function reframeFromTarget(
+	source: ShadowRoot,
+	iframeReady: Promise<HTMLIFrameElement>,
+): Promise<{ scriptsRun: Promise<void> }> {
+	const iframe = await iframeReady;
+	const root = source as ReframedShadowRoot;
+	if (root[reframedMetadataSymbol].exportNamedIframes) {
+		// Named iframes in the pierced html need to be in the document tree before the fragment's scripts run.
+		// (When the html is streamed in, they are handled as they are inserted.)
+		await enableNestedIframes(root);
+		root[reframedMetadataSymbol].nestedIframes!.projectExisting();
+	}
+	return { scriptsRun: executeScriptsInPiercedFragment(source, iframe) };
 }
 
 /**

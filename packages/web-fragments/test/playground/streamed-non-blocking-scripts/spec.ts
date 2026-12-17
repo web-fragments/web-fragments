@@ -33,15 +33,8 @@ test('scripts that do not block the html parser do not stop the rest of the frag
 		const fragmentContext = await getFragmentContext(fragment);
 		await expect
 			.poll(() => fragmentContext.evaluate(() => window.__order))
-			.toEqual(expect.arrayContaining(['blocking', 'inline', 'module', 'DOMContentLoaded']));
+			.toEqual(['blocking', 'inline', 'module', 'DOMContentLoaded']);
 
-		const order = await fragmentContext.evaluate(() => window.__order!);
-		if (process.env.PIERCING === 'false') {
-			expect(order).toEqual(['blocking', 'inline', 'module', 'DOMContentLoaded']);
-		} else {
-			// In a pierced fragment, inline scripts don't wait for the external scripts before them yet, see PR #425.
-			expect(order.filter((entry) => entry !== 'inline')).toEqual(['blocking', 'module', 'DOMContentLoaded']);
-		}
 		expect(await fragmentContext.evaluate(() => window.__dataBlockNoModule)).toBe(false);
 	});
 
