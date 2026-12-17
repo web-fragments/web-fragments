@@ -1,3 +1,4 @@
+load("@bazel_skylib//rules:build_test.bzl", "build_test")
 load("@npm//:defs.bzl", "npm_link_all_packages")
 load("@npm//docs:astro/package_json.bzl", astro_bin = "bin")
 
@@ -13,4 +14,10 @@ astro_bin.astro(
     chdir = package_name(),
     env = {"ASTRO_TELEMETRY_DISABLED": "1"},
     out_dirs = ["dist"],
+)
+
+# The site has no tests of its own. This makes `bazel test` check that it builds.
+build_test(
+    name = "site_builds",
+    targets = [":site"],
 )

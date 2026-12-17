@@ -39,7 +39,12 @@ WORKERS = 2
             "PIERCING": "true" if piercing else "false",
             "PLAYWRIGHT_BROWSERS_PATH": "../../../../$(rootpath %s)/.." % BROWSERS[browser],
             "WF_WORKERS": str(WORKERS),
-        },
+        } | select({
+            # Some specs expect different focus events from WebKit on Linux than on macOS, and tell the two apart by CI.
+            # Bazel doesn't pass the machine's environment to tests, so say it here.
+            "@platforms//os:linux": {"CI": "true"},
+            "//conditions:default": {},
+        }),
         tags = ["cpu:%d" % WORKERS] + (["no-sandbox"] if browser == "firefox" else []),
     )
     for browser in BROWSERS.keys()

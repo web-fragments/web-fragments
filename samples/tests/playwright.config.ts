@@ -112,7 +112,9 @@ const browsers = [
 export default defineConfig({
 	testDir: '.',
 	testMatch: '*.spec.ts',
-	outputDir: BAZEL ? `${process.env.TEST_UNDECLARED_OUTPUTS_DIR}/test-results` : 'node_modules/.samples-tests/test-results',
+	outputDir: BAZEL
+		? `${process.env.TEST_UNDECLARED_OUTPUTS_DIR}/test-results`
+		: 'node_modules/.samples-tests/test-results',
 
 	fullyParallel: true,
 	forbidOnly: !!process.env.CI,
@@ -141,19 +143,21 @@ export default defineConfig({
 
 	globalSetup: './global-setup.ts',
 
-	webServer: BAZEL ? bazelWebServer() : [
-		...fragments.map((fragment) => ({
-			name: fragment.filter,
-			command: `pnpm --filter ${fragment.filter} ${fragment.command}`,
-			wait: waitForUrl(fragment.urlVariable),
-			timeout: 60_000,
-		})),
-		...hosts.map((host) => ({
-			name: host.name,
-			command: host.command,
-			wait: waitForUrl(host.urlVariable),
-			env: { PORT: '0' },
-			timeout: 60_000,
-		})),
-	],
+	webServer: BAZEL
+		? bazelWebServer()
+		: [
+				...fragments.map((fragment) => ({
+					name: fragment.filter,
+					command: `pnpm --filter ${fragment.filter} ${fragment.command}`,
+					wait: waitForUrl(fragment.urlVariable),
+					timeout: 60_000,
+				})),
+				...hosts.map((host) => ({
+					name: host.name,
+					command: host.command,
+					wait: waitForUrl(host.urlVariable),
+					env: { PORT: '0' },
+					timeout: 60_000,
+				})),
+			],
 });

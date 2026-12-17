@@ -27,3 +27,6 @@ dist-ssr
 
 # Angular CLI cache
 .angular
+
+# Bazel output symlinks
+/bazel-*

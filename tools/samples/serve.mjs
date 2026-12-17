@@ -29,9 +29,21 @@ const fragments = 'samples/pierced-react/fragments';
 
 const servers = {
 	// fragments, and the variables that tell the hosts' gateways where they run
-	'react-router': { dir: `${fragments}/react-router`, endpoint: 'REACT_ROUTER_ENDPOINT', args: () => [vite, 'preview', '--port', '0'] },
-	'qwik-v1': { dir: `${fragments}/qwik-v1`, endpoint: 'QWIK_V1_ENDPOINT', args: () => [wrangler, 'dev', '--port', '0', '--inspector-port', '0'] },
-	'qwik-v2': { dir: `${fragments}/qwik-v2`, endpoint: 'QWIK_V2_ENDPOINT', args: () => [wrangler, 'dev', '--port', '0', '--inspector-port', '0'] },
+	'react-router': {
+		dir: `${fragments}/react-router`,
+		endpoint: 'REACT_ROUTER_ENDPOINT',
+		args: () => [vite, 'preview', '--port', '0'],
+	},
+	'qwik-v1': {
+		dir: `${fragments}/qwik-v1`,
+		endpoint: 'QWIK_V1_ENDPOINT',
+		args: () => [wrangler, 'dev', '--port', '0', '--inspector-port', '0'],
+	},
+	'qwik-v2': {
+		dir: `${fragments}/qwik-v2`,
+		endpoint: 'QWIK_V2_ENDPOINT',
+		args: () => [wrangler, 'dev', '--port', '0', '--inspector-port', '0'],
+	},
 	// hosts; the Node.js servers read their port from PORT
 	express: { dir: 'samples/node-servers', port: 3005, args: () => [tsx, 'app/server/src/express.ts'] },
 	connect: { dir: 'samples/node-servers', port: 3006, args: () => [tsx, 'app/server/src/connect.ts'] },
