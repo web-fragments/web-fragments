@@ -49,6 +49,10 @@ gateway.registerFragment({
 });
 ```
 
+The sample registers each fragment a second time under another id, with `piercing: false`, to compare a fragment that is
+pierced into the page with one that the browser fetches. The pierced one is registered first: the request for a page
+doesn't name a fragment, so the gateway takes the first one that matches.
+
 [`src/main.ts`](./src/main.ts) calls `initializeWebFragments()` before Angular bootstraps, so that the fragments that the
 gateway pierced into the page are claimed by their `<web-fragment>` elements before Angular hydrates it. The page
 component ([`src/app/pages/fragment-page.ts`](./src/app/pages/fragment-page.ts)) uses `<web-fragment>` with

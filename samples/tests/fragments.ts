@@ -30,7 +30,7 @@ export type Fragment = {
 
 export const reactRouter: Fragment = {
 	id: 'react-router',
-	fetchedId: 'react-router2',
+	fetchedId: 'react-router-no-piercing',
 	path: '/rr-page',
 	detailsPath: '/rr-page/details',
 	detailsLink: /Go to \/rr-page\/details/,
@@ -44,7 +44,7 @@ export const reactRouter: Fragment = {
 
 export const qwikV1: Fragment = {
 	id: 'qwik-v1',
-	fetchedId: 'qwik-v1-2',
+	fetchedId: 'qwik-v1-no-piercing',
 	path: '/qwik-v1-page',
 	detailsPath: '/qwik-v1-page/details',
 	detailsLink: /Go to details/,
@@ -59,7 +59,7 @@ export const qwikV1: Fragment = {
 export const qwikV2: Fragment = {
 	...qwikV1,
 	id: 'qwik-v2',
-	fetchedId: 'qwik-v2-2',
+	fetchedId: 'qwik-v2-no-piercing',
 	path: '/qwik-v2-page',
 	detailsPath: '/qwik-v2-page/details',
 	expectMainPage: (fragment) => expect(fragment.getByText('Qwik 2 Counter', { exact: true })).toBeVisible(),
@@ -67,7 +67,7 @@ export const qwikV2: Fragment = {
 
 export const angularV21: Fragment = {
 	id: 'angular-v21',
-	fetchedId: 'angular-v21-2',
+	fetchedId: 'angular-v21-no-piercing',
 	path: '/angular-v21-page',
 	detailsPath: '/angular-v21-page/details',
 	detailsLink: /Go to details/,
@@ -81,7 +81,7 @@ export const angularV21: Fragment = {
 export const angularV20: Fragment = {
 	...angularV21,
 	id: 'angular-v20',
-	fetchedId: 'angular-v20-2',
+	fetchedId: 'angular-v20-no-piercing',
 	path: '/angular-v20-page',
 	detailsPath: '/angular-v20-page/details',
 	expectMainPage: (fragment) => expect(fragment.getByText('Angular 20 Counter', { exact: true })).toBeVisible(),
@@ -103,6 +103,18 @@ export async function expectInteractive(fragmentElement: Locator, fragment: Frag
 	await expect(value).toHaveText(String(fragment.initialCount));
 	await counter.getByRole('button', { name: '+', exact: true }).click();
 	await expect(value).toHaveText(String(fragment.initialCount + 1));
+}
+
+/**
+ * Clicks "Toggle host", and asserts that the gateway serves the second instance by its own registration.
+ */
+export async function loadFetchedFragment(page: Page, fragment: Fragment) {
+	const [response] = await Promise.all([
+		page.waitForResponse((response) => response.request().headers()['x-web-fragment-id'] === fragment.fetchedId),
+		page.getByRole('button', { name: 'Toggle host' }).click(),
+	]);
+	expect(await response.headerValue('x-web-fragment-id')).toBe(fragment.fetchedId);
+	return fragmentLocator(page, fragment.fetchedId);
 }
 
 /**

@@ -38,9 +38,10 @@ const gateway = new FragmentGateway({
     `,
 });
 
-// Register fragments
-gateway.registerFragment({
-    fragmentId: 'react-router',
+// Each fragment is registered twice with the same config, to compare the two ways to load it: the gateway pierces the
+// first one into the page, and the browser fetches the second one when "Toggle host" is clicked. The pierced one has to
+// be registered first: the request for a page doesn't name a fragment, so the gateway takes the first one that matches.
+const reactRouter = {
     piercingClassNames: ['react-router'],
     routePatterns: ['/rr-page/:_*', '/_fragment/react-router/:_*'],
     endpoint: process.env.REACT_ROUTER_ENDPOINT!,
@@ -49,10 +50,11 @@ gateway.registerFragment({
             headers: { 'content-type': 'text/html' },
         }),
     }),
-});
+};
+gateway.registerFragment({ fragmentId: 'react-router', ...reactRouter });
+gateway.registerFragment({ fragmentId: 'react-router-no-piercing', ...reactRouter, piercing: false });
 
-gateway.registerFragment({
-    fragmentId: 'qwik-v1',
+const qwikV1 = {
     piercingClassNames: ['qwik-v1'],
     routePatterns: ['/qwik-v1-page/:_*', '/_fragment/qwik-v1/:_*'],
     endpoint: process.env.QWIK_V1_ENDPOINT!,
@@ -62,7 +64,9 @@ gateway.registerFragment({
             headers: { 'content-type': 'text/html' },
         }),
     }),
-});
+};
+gateway.registerFragment({ fragmentId: 'qwik-v1', ...qwikV1 });
+gateway.registerFragment({ fragmentId: 'qwik-v1-no-piercing', ...qwikV1, piercing: false });
 
 // A tiny fragment deployed on its own origin, embedded on the home page via <web-fragment src>
 gateway.registerFragment({

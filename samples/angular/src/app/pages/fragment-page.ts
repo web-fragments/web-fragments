@@ -36,10 +36,10 @@ import { Component, CUSTOM_ELEMENTS_SCHEMA, input, signal } from '@angular/core'
 				@if (showSecond()) {
 					@switch (fragmentId()) {
 						@case ('angular-v21') {
-							<web-fragment fragment-id="angular-v21-2" />
+							<web-fragment fragment-id="angular-v21-no-piercing" />
 						}
 						@case ('angular-v20') {
-							<web-fragment fragment-id="angular-v20-2" />
+							<web-fragment fragment-id="angular-v20-no-piercing" />
 						}
 					}
 				}
