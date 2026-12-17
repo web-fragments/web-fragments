@@ -58,3 +58,6 @@ requestfinished
 dgram
 lmdb
 msgpackr
+jscript
+livescript
+scriptless
