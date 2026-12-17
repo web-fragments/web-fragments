@@ -62,6 +62,18 @@ A fragment's listener object without a prototype, such as `Object.assign(Object.
 <web-fragment fragment-id="some-id"></web-fragment>
 ```
 
+Like an `<iframe>`'s `src`, `fragment-id` can be set after the element is inserted into the document, as frameworks do with bound attributes such as Angular's `[attr.fragment-id]`: the element waits for it.
+If you set `fragment-id` after inserting the element, set `src` in the same task. If the element already has its `fragment-id` when you insert it, set `src` before inserting it.
+Once the element is in the document with a `fragment-id`, changing its `fragment-id` is ignored, with a warning in the console: insert a new `<web-fragment>` to show another fragment.
+
+Many frameworks reuse the same element when a route changes and only update its attributes. To show another fragment, give the element a key, so that the framework creates a new element. For example, in React:
+
+```jsx
+<web-fragment key={id} fragment-id={id} />
+```
+
+Vue has `:key` and Svelte has `{#key id}` for the same purpose.
+
 By default, `<web-fragment>` will create a bound fragment, which shares (binds) `window.location` and navigation history with the existing application that contains the fragment.
 The `window.location` in a bound fragment is initialized to the current `window.location` of the top level application.
 Navigation initialized from the existing application or a web fragment will be reflected in both contexts.
