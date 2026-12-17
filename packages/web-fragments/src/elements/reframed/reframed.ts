@@ -1,4 +1,4 @@
-import WritableDOMStream from 'writable-dom';
+import writableDOM from 'writable-dom';
 import { initializeIFrameContext } from './iframe-patches';
 import { initializeMainContext, unpatchedNodeProto } from './main-patches';
 import {
@@ -385,6 +385,8 @@ async function reframeFromTarget(
  * creates as part of the fragment's html, which tells them apart from scripts that the fragment's code inserts.
  */
 function createWritableDOMStream(target: HTMLElement): WritableStream<string> {
+	let aborted = false;
+
 	const owner = new Proxy(document, {
 		get(document, property) {
 			if (property === 'importNode') {
@@ -392,7 +394,11 @@ function createWritableDOMStream(target: HTMLElement): WritableStream<string> {
 					const importedNode = document.importNode(node, deep);
 					if (importedNode instanceof HTMLScriptElement) {
 						markParserInserted(importedNode);
-						if (!isParserBlockingScript(importedNode)) continueStreamAfter(importedNode);
+						if (isParserBlockingScript(importedNode)) {
+							continueStreamAfterRemoved(importedNode, () => aborted);
+						} else {
+							continueStreamAfter(importedNode);
+						}
 					}
 					return importedNode;
 				};
@@ -402,11 +408,21 @@ function createWritableDOMStream(target: HTMLElement): WritableStream<string> {
 		},
 	});
 	Object.defineProperty(target, 'ownerDocument', { value: owner, configurable: true });
+	let writer: ReturnType<typeof writableDOM>;
 	try {
-		return new WritableDOMStream(target);
+		writer = writableDOM(target);
 	} finally {
 		Reflect.deleteProperty(target, 'ownerDocument');
 	}
+
+	return new WritableStream({
+		write: (chunk) => writer.write(chunk),
+		close: () => writer.close(),
+		abort(reason) {
+			aborted = true;
+			writer.abort(reason);
+		},
+	});
 }
 
 /**
@@ -433,6 +449,34 @@ function continueStreamAfter(script: HTMLScriptElement) {
 			return true;
 		},
 	});
+}
+
+/**
+ * Makes writable-dom go on with the html after a parser-blocking script that isn't in the DOM anymore once it has loaded
+ * or failed to load, for example because it ran `document.currentScript.remove()`. The browser's html parser goes on too.
+ *
+ * writable-dom goes on only if the script still has a parent, because it removes the script itself to stop when the
+ * stream is aborted. It reads `parentNode` once, in its own load and error handlers. Our listeners run right before
+ * those, because we add them before writable-dom gets the script. So unless the stream was aborted, we answer that one
+ * read with a node, after which the script has its native `parentNode` again.
+ *
+ * Drop this override when updating to a writable-dom release that includes
+ * https://github.com/marko-js/writable-dom/pull/23. It goes on after removed scripts, and no longer reads `parentNode`,
+ * so the fragment's code would get our answer instead.
+ */
+function continueStreamAfterRemoved(script: HTMLScriptElement, isAborted: () => boolean) {
+	const answerParentNodeOnce = () => {
+		if (script.parentNode || isAborted()) return;
+		Object.defineProperty(script, 'parentNode', {
+			configurable: true,
+			get() {
+				Reflect.deleteProperty(script, 'parentNode');
+				return document;
+			},
+		});
+	};
+	script.addEventListener('load', answerParentNodeOnce, { once: true });
+	script.addEventListener('error', answerParentNodeOnce, { once: true });
 }
 
 /**

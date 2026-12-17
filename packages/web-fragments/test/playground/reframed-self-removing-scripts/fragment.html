@@ -1,0 +1,27 @@
+<!doctype html>
+<html>
+	<head>
+		<meta charset="UTF-8" />
+		<title>reframed-self-removing-scripts fragment</title>
+		<script>
+			window.executionOrder = [];
+			document.addEventListener('DOMContentLoaded', () => executionOrder.push('DOMContentLoaded'));
+			window.addEventListener('load', () => executionOrder.push('load'));
+			// removes a script that fails to load
+			document.addEventListener('error', ({ target }) => target.localName === 'script' && target.remove(), true);
+		</script>
+	</head>
+	<body>
+		<!-- each of these scripts removes itself from the DOM -->
+		<script vite-ignore src="/reframed-self-removing-scripts/first.js"></script>
+		<h2>reframed-self-removing-scripts fragment</h2>
+		<script vite-ignore src="/reframed-self-removing-scripts/second.js"></script>
+		<script>
+			executionOrder.push('inline script');
+			document.currentScript.remove();
+		</script>
+		<!-- this script fails to load, and is removed by the error listener above -->
+		<script vite-ignore src="/reframed-self-removing-scripts/missing.js"></script>
+		<p id="last-element">The last element of the fragment.</p>
+	</body>
+</html>
