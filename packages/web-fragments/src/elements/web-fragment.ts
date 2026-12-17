@@ -16,23 +16,50 @@ import { isBoundFragment } from '../is-bound-fragment';
  * A bound fragment shares the page's location, so it can be on a page only once. An element whose `fragment-id` is
  * taken by another bound `<web-fragment>` fails to load: it logs the error, fires `error`, and never loads afterwards.
  * Unbound fragments (with a `src`) can be on a page any number of times.
+ *
+ * Like `<iframe src>`, `fragment-id` can be set after the element is inserted, as frameworks do with bound attributes:
+ * the element waits for it. Changing `fragment-id` once the fragment has initialized is ignored, with a warning.
  */
 export class WebFragment extends HTMLElement {
 	/** The element that shows the bound fragment, for each fragment id. It can be on a page only once. */
 	static #active = new Map<string, WebFragment>();
+	static observedAttributes = ['fragment-id'];
 
 	#loadEventsObserved = false;
 	/** Set once this element failed as a duplicate. Like any element that failed to load, it never loads afterwards. */
 	#failed = false;
 	#activeAs: string | undefined;
 	#duplicateCheck: ReturnType<typeof setTimeout> | undefined;
+	/** The fragment-id this element initialized with */
+	#fragmentId: string | null = null;
+
+	attributeChangedCallback(_name: string, _oldValue: string | null, newValue: string | null) {
+		if (this.#fragmentId) {
+			if (newValue !== this.#fragmentId) {
+				console.warn(
+					`<web-fragment> ignores the change of its fragment-id from "${this.#fragmentId}" to "${newValue}": ` +
+						'the fragment-id can only be set once. Insert a new <web-fragment> to show another fragment.',
+				);
+			}
+			return;
+		}
+
+		// Initialize in a microtask, so that a src set right after fragment-id, as frameworks set one attribute after
+		// another, is applied too. An element with fragment-id at insertion initializes in connectedCallback() first.
+		if (this.isConnected && newValue) {
+			queueMicrotask(() => {
+				if (this.isConnected && !this.#fragmentId) this.connectedCallback();
+			});
+		}
+	}
 
 	async connectedCallback() {
-		const fragmentId = this.getAttribute('fragment-id');
+		// a moved element keeps the fragment-id it initialized with
+		const fragmentId = this.#fragmentId ?? this.getAttribute('fragment-id');
 
-		if (!fragmentId) {
-			throw new Error('The <web-fragment> is missing fragment-id attribute!');
-		}
+		// wait for fragment-id, see attributeChangedCallback()
+		if (!fragmentId) return;
+		this.#fragmentId = fragmentId;
 
 		if (this.#failed) return;
 
