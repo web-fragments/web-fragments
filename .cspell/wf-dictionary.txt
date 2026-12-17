@@ -57,3 +57,6 @@ fetchpriority
 requestfinished
 lmdb
 msgpackr
+jscript
+livescript
+scriptless
