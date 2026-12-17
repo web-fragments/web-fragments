@@ -32,19 +32,30 @@ Please notice that different frameworks may require additional utilities to work
 <web-fragment fragment-id="some-id"></web-fragment>
 ```
 
-A fragment can be on a page only once. If a page contains a second `<web-fragment>` with the same `fragment-id`, only the first element shows the fragment. The second one stays empty and waits:
-
-- When the first element is removed, the second one takes over: it loads the fragment and fires `load`. So an app can insert a new element before it removes the old one, for example while the old one's exit animation runs.
-- If both elements are still in the page after two seconds, the second one fires an [`error` event](#load-and-error-events) and logs an error that names the fragment. It still takes over if the first element is removed later.
-
-The gateway also logs an error if it finds a second element in the app shell's HTML. Showing a fragment more than once on a page isn't supported yet. Follow [issue #413](https://github.com/web-fragments/web-fragments/issues/413) for progress.
-
 By default, `<web-fragment>` will create a bound fragment, which shares (binds) `window.location` and navigation history with the existing application that contains the fragment.
 The `window.location` in a bound fragment is initialized to the current `window.location` of the top level application.
 Navigation initialized from the existing application or a web fragment will be reflected in both contexts.
 
 Optionally, a fragment can be created with the `src` attribute, which specifies the url from which the fragment should be initialized.
 This will cause a creation of an "unbound" fragments, which has its own `window.location` and history, both of which are independent of that of the rest of the application or other fragments.
+
+### Showing a fragment more than once
+
+A page can contain any number of unbound copies of a fragment, next to a bound one or without it. Each copy has its own `src`, location and history:
+
+```html
+<web-fragment fragment-id="product-card" src="/product-card?sku=1"></web-fragment>
+<web-fragment fragment-id="product-card" src="/product-card?sku=2"></web-fragment>
+```
+
+The browser loads these copies. The gateway pierces only the bound fragment into the page.
+
+A bound fragment can be on a page only once, because it shares the page's location, and a second copy would show the same content. If a page contains a second bound `<web-fragment>` with the same `fragment-id`, only the first element shows the fragment. The second one stays empty and waits:
+
+- When the first element is removed, the second one takes over: it loads the fragment and fires `load`. So an app can insert a new element before it removes the old one, for example while the old one's exit animation runs.
+- If both elements are still in the page after two seconds, the second one fires an [`error` event](#load-and-error-events) and logs an error that names the fragment. It still takes over if the first element is removed later.
+
+The gateway also logs an error if it finds a second bound element in the app shell's HTML.
 
 Both bound and unbound fragments run in a dedicated JavaScript context through [reframing](/documentation/reframing) — a virtualization technique unique to Web Fragments.
 
@@ -58,7 +69,7 @@ Like `<img>` and `<iframe>`, `<web-fragment>` tells the application when its fra
 Each `<web-fragment>` dispatches one of the two events, once, after it's connected to the document, so a listener added right after inserting the element won't miss it.
 The events don't bubble, so add the listeners to the `<web-fragment>` element itself.
 
-There is one more case for `error`: a `<web-fragment>` also dispatches it, at most once, when another element in the page has had the same `fragment-id` for two seconds. This is in addition to the event above, so `load` still fires if the element gets to show the fragment later on.
+There is one more case for `error`: a `<web-fragment>` also dispatches it, at most once, when another bound `<web-fragment>` in the page has had the same `fragment-id` for two seconds. This is in addition to the event above, so `load` still fires if the element gets to show the fragment later on.
 
 Use them, for example, to show a loading indicator, a fallback with a retry button, or to report errors to your error monitoring service:
 
