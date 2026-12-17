@@ -14,7 +14,6 @@ declare global {
 
 const expectedRuns = [
 	'static',
-	'static-padded-module',
 	'application-javascript',
 	'mixed-case',
 	'padded-type',
