@@ -196,7 +196,14 @@ const execCopies = new WeakMap<HTMLScriptElement, HTMLScriptElement>();
  * (by moving the `<web-fragment>`), runs in the main JS context, as it would outside of a fragment.
  */
 function prepareScript(script: HTMLScriptElement, iframeDocument: Document) {
-	if (alreadyExecutedScriptsAndLinks.has(script) || execCopies.has(script) || getScriptKind(script) === null) {
+	if (alreadyExecutedScriptsAndLinks.has(script) || execCopies.has(script)) {
+		return;
+	}
+
+	if (getScriptKind(script) === null) {
+		// Browsers that don't implement https://github.com/whatwg/html/pull/13031 yet (Firefox) run scripts with whitespace
+		// around a type such as `module`, so keep these from running in the main JS context.
+		if (/^(module|importmap|speculationrules)$/i.test(stripAsciiWhitespace(script.type))) markScriptAsStarted(script);
 		return;
 	}
 
@@ -289,14 +296,25 @@ export function getScriptKind(
 		return 'classic';
 	}
 
-	// the type attribute is stripped of leading and trailing ASCII whitespace, the legacy language attribute isn't
-	const typeString = (
-		type !== null ? type.replace(/^[\t\n\f\r ]+|[\t\n\f\r ]+$/g, '') : `text/${language}`
-	).toLowerCase();
+	const typeString = (type ?? `text/${language}`).toLowerCase();
 
-	if (JAVASCRIPT_MIME_TYPES.has(typeString)) return 'classic';
+	// whitespace around the type attribute is ignored for JavaScript MIME types only
+	if (
+		JAVASCRIPT_MIME_TYPES.has(typeString) ||
+		(type !== null && JAVASCRIPT_MIME_TYPES.has(stripAsciiWhitespace(typeString)))
+	) {
+		return 'classic';
+	}
 	if (typeString === 'module' || typeString === 'importmap' || typeString === 'speculationrules') return typeString;
 	return null;
+}
+
+/**
+ * Strips the whitespace that the HTML spec ignores around a script's type, which is less than `trim()` strips:
+ * https://infra.spec.whatwg.org/#strip-leading-and-trailing-ascii-whitespace
+ */
+function stripAsciiWhitespace(value: string): string {
+	return value.replace(/^[\t\n\f\r ]+|[\t\n\f\r ]+$/g, '');
 }
 
 export function executeScriptsInPiercedFragment(shadowRoot: ShadowRoot, iframe: HTMLIFrameElement) {
@@ -682,12 +700,6 @@ function createExecScript(inertScript: HTMLScriptElement): HTMLScriptElement {
 	const execScript = execCopies.get(inertScript);
 	assert(execScript !== undefined, 'The script has not been prepared, or has already run!');
 	execCopies.delete(inertScript);
-
-	// Chromium and WebKit don't strip whitespace around `module`, so they would never run such a script, and we'd wait
-	// for it forever.
-	const kind = getScriptKind(execScript);
-	if (kind !== null && kind !== 'classic') execScript.type = kind;
-
 	connectExecScript(inertScript, execScript);
 	return execScript;
 }
