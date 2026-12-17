@@ -7,6 +7,7 @@ import { HTMLRewriter } from '@web-fragments/html-rewriter';
 import { WF_DOCUMENT_STYLES, WF_HOST_STYLES } from '../default-styles';
 import { FragmentRequestType, identifyRequestType, isServiceWorker } from '../request-type';
 import { isBoundFragment } from '../../is-bound-fragment';
+import { urlPatternLoader } from '../url-pattern';
 
 // workerd re-encodes outgoing bodies to match their Content-Encoding header; Node.js sends the body as is.
 // navigator.userAgent needs the global_navigator compat flag (default since 2022-03-21); without it
@@ -72,6 +73,8 @@ export function getWebMiddleware(
 		console.error(message);
 	}
 
+	urlPatternLoader.preload();
+
 	return async (request: Request, next: (request?: Request) => Promise<Response>): Promise<Response> => {
 		const { origin, pathname, search = '' } = new URL(request.url);
 
@@ -80,6 +83,11 @@ export function getWebMiddleware(
 		if (inServiceWorker && origin !== (globalThis as { location?: { origin: string } }).location?.origin) {
 			return next();
 		}
+
+		// On Node.js 22, wait for the URLPattern polyfill that route patterns are matched with.
+		// If it isn't installed, this rejects, and the server or framework answers the request with an error.
+		const urlPatternLoading = urlPatternLoader.load();
+		if (urlPatternLoading) await urlPatternLoading;
 
 		const requestFragmentId = request.headers.get('x-web-fragment-id') ?? undefined;
 		const matchedFragment = gateway.matchRequestToFragment(`${pathname}${search}`, requestFragmentId);
