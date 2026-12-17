@@ -61,3 +61,4 @@ msgpackr
 jscript
 livescript
 scriptless
+urlpattern
