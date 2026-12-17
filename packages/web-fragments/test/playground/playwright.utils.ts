@@ -34,8 +34,8 @@ export function failOnBrowserErrors({ page }: { page: Page }) {
 			case 'WF Playground: fragment-x-frame-options-deny':
 				return;
 			case 'WF Playground: fragment-load-events':
-				// the test aborts requests for this fragment on purpose to simulate network failures
-				if (request.url().endsWith('/fragment-load-events/fragment?widget=recommendations')) return;
+				// the tests abort requests for this fragment, or cut their responses off, to simulate network failures
+				if (/\/fragment-load-events\/fragment\?widget=(recommendations|cut-off)$/.test(request.url())) return;
 				break;
 			case 'WF Playground: reframed-deferred-scripts-errors':
 				// these scripts don't exist on purpose

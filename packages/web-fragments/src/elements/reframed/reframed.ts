@@ -334,6 +334,11 @@ async function reframeWithFetch(
 		reframedHtmlStream
 			.pipeThrough(new TextDecoderStream())
 			.pipeTo(createWritableDOMStream(options.wfDocumentElement))
+			.catch((error) => {
+				// The response can fail after it started, for example when the connection is lost, or when the browser
+				// cancels it because the page is navigating away. What was streamed so far stays in the fragment.
+				reportLoadError(new WebFragmentError(`Failed to stream fragment from ${reframedSrc}`, { cause: error }));
+			})
 			.finally(() => {
 				resolve();
 			});
