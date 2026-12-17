@@ -13,6 +13,7 @@ End-to-end [Playwright](https://playwright.dev) tests for the sample apps. They 
 | ----------------------- | ------------------------------------------------------------------------ |
 | `pierced-react-dev`     | [pierced-react](../pierced-react) with `vite dev`                        |
 | `pierced-react-preview` | [pierced-react](../pierced-react)'s production build with `vite preview` |
+| `netlify`               | [Netlify host](../netlify) with Netlify Dev                              |
 | `express`               | [node-servers](../node-servers)' Express server                          |
 | `connect`               | [node-servers](../node-servers)' Connect server                          |
 | `angular-dev`           | [angular](../angular) with `ng serve`                                    |
@@ -27,11 +28,11 @@ pnpm exec playwright install   # once
 pnpm test                      # builds the samples, then runs every project
 ```
 
-Once the samples are built, run one project or test without building them again:
+Once the samples are built, run one project or test with Playwright. Only the Netlify host is rebuilt at startup, because its gateway bundles the fragment's URL.
 
 ```sh
 pnpm exec playwright test --project='express:chromium'
 pnpm exec playwright test -g 'soft navigation'
 ```
 
-Playwright always starts its own fragments and hosts. Each listens on port 0, so the operating system gives it a free port, and the tests of several checkouts can run at the same time. Playwright reads each server's URL from its output: `playwright.config.ts` explains how. The hosts' URLs are printed when the tests start.
+Playwright always starts its own fragments and hosts. Netlify Dev chooses an available port. The other servers listen on port 0, so the operating system gives each a free port. Playwright reads each server's URL from its output: `playwright.config.ts` explains how. The hosts' URLs are printed when the tests start.

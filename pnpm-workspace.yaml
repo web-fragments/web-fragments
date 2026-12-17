@@ -12,6 +12,8 @@ catalog:
   wrangler: 4.172.1
   '@cloudflare/vite-plugin': 2.0.1
   cf: 1.0.0
+  '@netlify/edge-functions': 5.0.0
+  netlify-cli: 27.29.0
   '@playwright/test': 1.65.2
   '@cloudflare/workers-types': 4.20250224.0
   react: ^19.3.1
@@ -80,7 +82,9 @@ engineStrict: true
 # with a build script isn't listed here (set it to false to skip its script instead).
 allowBuilds:
   esbuild: true
+  netlify-cli: false
   sharp: true
+  unix-dgram: false
   workerd: true
   # The Angular CLI's optional native helpers ship prebuilt binaries, so their install scripts aren't needed.
   '@parcel/watcher': false

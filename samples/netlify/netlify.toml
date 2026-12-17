@@ -1,0 +1,19 @@
+[build]
+command = "pnpm --filter netlify-host build"
+publish = "samples/netlify/dist"
+edge_functions = "samples/netlify/dist-ssr"
+
+[dev]
+framework = "#static"
+autoLaunch = false
+
+[[redirects]]
+from = "/"
+to = "/rr-page"
+status = 302
+force = true
+
+[[redirects]]
+from = "/rr-page/*"
+to = "/index.html"
+status = 200

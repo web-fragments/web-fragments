@@ -3,6 +3,7 @@ export default function globalSetup() {
 	for (const variable of [
 		'PIERCED_REACT_DEV_URL',
 		'PIERCED_REACT_PREVIEW_URL',
+		'NETLIFY_URL',
 		'EXPRESS_URL',
 		'CONNECT_URL',
 		'ANGULAR_DEV_URL',
