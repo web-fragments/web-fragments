@@ -2,7 +2,7 @@ import { match } from 'path-to-regexp';
 import { URLPattern as URLPatternPolyfill } from 'urlpattern-polyfill/urlpattern';
 import { beforeAll, describe, expect, test, vi } from 'vitest';
 import { FragmentGateway } from './fragment-gateway';
-import { assertSafePattern } from './route-pattern';
+import { getLiteralPrefix, toComparablePathname, assertSafePattern } from './route-pattern';
 import { urlPatternLoader, type URLPatternConstructor } from './url-pattern';
 
 // On Node.js 22, which has no URLPattern, load the polyfill the way the gateway middleware does.
@@ -90,6 +90,48 @@ describe('assertSafePattern()', () => {
 		['/foo/.:a', 'just dots'],
 	])('rejects %s', (pattern, message) => {
 		expect(() => assertSafePattern(pattern)).toThrow(message);
+	});
+});
+
+describe('getLiteralPrefix()', () => {
+	test.each([
+		['/foo', '/foo'],
+		['/Foo/:id', '/foo'],
+		['/foo/:_*', '/foo'],
+		['/foo/bar-:id', '/foo/bar-'],
+		['/foo{/bar}*/x', '/foo'],
+		['/foo.*', '/foo.'],
+		['/é/:id', ''],
+		['/a/../b', ''],
+		['/\\:a', ''],
+		['/:a', ''],
+		['{/foo}+', ''],
+		['(.*)', ''],
+	])('of %s is %s', (pattern, expected) => {
+		expect(getLiteralPrefix(pattern)).toBe(expected);
+	});
+});
+
+describe('toComparablePathname()', () => {
+	test.each([
+		['/Foo/app.js', '/foo/app.js'],
+		['/%C3%A9', '/%c3%a9'],
+		['/a/../foo', undefined],
+		['/a/%2E%2e/foo', undefined],
+		['/é', undefined],
+		['//a/foo', undefined],
+		['foo', undefined],
+		['http://', undefined],
+	])('of %s is %s', (pathname, expected) => {
+		expect(toComparablePathname(pathname)).toBe(expected);
+	});
+
+	test('keeps the prefix check from rejecting paths that are not normalized', () => {
+		const gateway = new FragmentGateway();
+		gateway.registerFragment({ fragmentId: 'f', routePatterns: ['/foo/:id'], endpoint: 'https://f.example' });
+		for (const path of ['/a/../foo/b', '/a/%2e%2e/foo/b', '/./foo/b', '/FOO/b']) {
+			expect(gateway.matchRequestToFragment(path)?.fragmentId, path).toBe('f');
+		}
 	});
 });
 
