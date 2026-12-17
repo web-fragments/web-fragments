@@ -169,12 +169,17 @@ function prepareElement(element: HTMLScriptElement | HTMLLinkElement, iframeDocu
 	}
 }
 
-function executeElement(element: HTMLScriptElement | HTMLLinkElement, iframeDocument: Document) {
+/**
+ * @returns a promise if the element is a parser-blocking script, see `executeInertScript()`
+ */
+function executeElement(
+	element: HTMLScriptElement | HTMLLinkElement,
+	iframeDocument: Document,
+): Promise<void> | undefined {
 	if (element instanceof HTMLScriptElement) {
-		executeInertScript(element, iframeDocument);
-	} else {
-		executeInertPreloadLink(element, iframeDocument);
+		return executeInertScript(element, iframeDocument);
 	}
+	executeInertPreloadLink(element, iframeDocument);
 }
 
 /**
@@ -310,14 +315,26 @@ export function getScriptKind(
 }
 
 /**
- * Strips the whitespace that the HTML spec ignores around a script's type, which is less than `trim()` strips:
+ * Strips the whitespace that the HTML spec ignores around some attributes of a script, which is less than `trim()` strips:
  * https://infra.spec.whatwg.org/#strip-leading-and-trailing-ascii-whitespace
  */
 function stripAsciiWhitespace(value: string): string {
 	return value.replace(/^[\t\n\f\r ]+|[\t\n\f\r ]+$/g, '');
 }
 
-export function executeScriptsInPiercedFragment(shadowRoot: ShadowRoot, iframe: HTMLIFrameElement) {
+/**
+ * Runs the scripts of a pierced fragment in the order in which the browser's html parser would run them.
+ *
+ * Like the parser, it waits for each parser-blocking script (`<script src>` without `async` or `defer`) before it runs
+ * the scripts after it, because they can depend on it. Everything before the first such script runs synchronously.
+ *
+ * @returns a promise that resolves once all scripts ran, except for those that run after parsing (see
+ * `executeDeferredScripts()`) or whenever they are loaded (`async` scripts)
+ */
+export async function executeScriptsInPiercedFragment(
+	shadowRoot: ShadowRoot,
+	iframe: HTMLIFrameElement,
+): Promise<void> {
 	const iframeDocument = iframe.contentDocument;
 	assert(iframeDocument !== null, 'iframe.contentDocument is not defined');
 
@@ -333,7 +350,8 @@ export function executeScriptsInPiercedFragment(shadowRoot: ShadowRoot, iframe: 
 		),
 	] as (HTMLLinkElement | HTMLScriptElement)[];
 
-	// Prepare all the scripts before the first one runs, so that the fragment's code can't observe it.
+	// Prepare all the scripts before the first one runs, so that the fragment's code can't observe it. This also keeps
+	// the scripts that wait for their turn from running in the main JS context when the fragment is portaled meanwhile.
 	scriptsAndLinks.forEach((inertElement) => {
 		if (inertElement instanceof HTMLScriptElement) {
 			restoreScriptType(inertElement);
@@ -342,7 +360,38 @@ export function executeScriptsInPiercedFragment(shadowRoot: ShadowRoot, iframe: 
 		}
 	});
 
-	scriptsAndLinks.forEach((inertElement) => executeElement(inertElement, iframeDocument));
+	for (const [index, inertElement] of scriptsAndLinks.entries()) {
+		// does nothing if the fragment's code moved the element while it waited for its turn, because that runs it
+		const parserBlockingScriptRun = executeElement(inertElement, iframeDocument);
+
+		if (parserBlockingScriptRun) {
+			preloadScriptsAndLinks(scriptsAndLinks.slice(index + 1), iframeDocument);
+			await parserBlockingScriptRun;
+		}
+	}
+}
+
+/**
+ * Starts the downloads of elements that wait for a parser-blocking script, like the browser's preload scanner does.
+ */
+function preloadScriptsAndLinks(elements: (HTMLScriptElement | HTMLLinkElement)[], iframeDocument: Document) {
+	let importMapPending = false;
+
+	for (const element of elements) {
+		if (element instanceof HTMLLinkElement) {
+			// Some browsers ignore an import map that is added after the first module started to load.
+			if (importMapPending && element.rel === 'inert-modulepreload') continue;
+			executeInertPreloadLink(element, iframeDocument);
+			continue;
+		}
+
+		const kind = getScriptKind(element);
+		if (kind === 'importmap') {
+			importMapPending = true;
+		} else if ((kind === 'module' && !importMapPending) || (kind === 'classic' && !element.noModule)) {
+			preloadScript(element, iframeDocument);
+		}
+	}
 }
 
 /**
@@ -383,7 +432,7 @@ export function startParsing(iframeDocument: Document) {
  * Runs the module and `defer` scripts of the fragment's html once all of its html has been parsed, like the browser does
  * at the end of parsing a document:
  * - after the parser-blocking scripts have run,
- * - one at a time in document order, while external scripts are fetched in parallel (see `preloadDeferredScript()`),
+ * - one at a time in document order, while external scripts are fetched in parallel (see `preloadScript()`),
  * - and the returned promise settles once they all ran (or failed to load), which is when DOMContentLoaded fires.
  */
 export async function executeDeferredScripts(iframeDocument: Document): Promise<void> {
@@ -414,16 +463,23 @@ export async function executeDeferredScripts(iframeDocument: Document): Promise<
 }
 
 /**
- * Starts downloading an external module or `defer` script of the fragment's html right away, even though it runs later.
+ * Scripts whose download was started by `preloadScript()`.
+ */
+const preloadedScripts = new WeakSet<HTMLScriptElement>();
+
+/**
+ * Starts downloading an external script of the fragment's html right away, even though it runs later.
  *
- * Browsers download these scripts while they parse the html. We insert them into the iframe only when it's their turn to
- * run, so without the preload their download would wait for the rest of the html and for the inline modules before them.
+ * Browsers download scripts while they parse the html. We insert them into the iframe only when it's their turn to run,
+ * so without the preload their download would wait for the scripts before them, and for module and `defer` scripts also
+ * for the rest of the html.
  *
  * The imports of inline modules aren't preloaded, because we'd have to parse the scripts to find them. Fragments can
  * preload those with `<link rel="modulepreload">`.
  */
-function preloadDeferredScript(inertScript: HTMLScriptElement, iframeDocument: Document) {
-	if (!inertScript.src) return;
+function preloadScript(inertScript: HTMLScriptElement, iframeDocument: Document) {
+	if (!inertScript.src || preloadedScripts.has(inertScript)) return;
+	preloadedScripts.add(inertScript);
 
 	const link = document.createElement('link');
 	if (getScriptKind(inertScript) === 'module') {
@@ -440,8 +496,9 @@ function preloadDeferredScript(inertScript: HTMLScriptElement, iframeDocument: D
 	}
 	// Browsers hide the nonce attribute of connected elements, so read the property.
 	if (inertScript.nonce) link.nonce = inertScript.nonce;
-	// Browsers download module and defer scripts with a low priority by default, but preloads with a high one.
-	link.setAttribute('fetchpriority', inertScript.getAttribute('fetchpriority') ?? 'low');
+	// Browsers download module, defer and async scripts with a low priority by default, but preloads with a high one.
+	const defaultPriority = isParserBlockingScript(inertScript) ? 'auto' : 'low';
+	link.setAttribute('fetchpriority', inertScript.getAttribute('fetchpriority') ?? defaultPriority);
 	// Like the src of the script that runs in the iframe, the url is resolved against the iframe document.
 	link.setAttribute('href', inertScript.getAttribute('src')!);
 
@@ -457,7 +514,7 @@ function isDeferredScript(script: HTMLScriptElement): boolean {
 
 	if (getScriptKind(script) === 'module') return true;
 
-	return !!script.src && script.hasAttribute('defer') && !script.noModule;
+	return !!script.src && script.hasAttribute('defer') && !script.noModule && !isLegacyEventHandlerScript(script);
 }
 
 /**
@@ -469,8 +526,24 @@ export function isParserBlockingScript(script: HTMLScriptElement): boolean {
 		getScriptKind(script) === 'classic' &&
 		!script.hasAttribute('async') &&
 		!script.hasAttribute('defer') &&
-		!script.noModule
+		!script.noModule &&
+		!isLegacyEventHandlerScript(script)
 	);
+}
+
+/**
+ * Checks for a classic `<script for="..." event="...">`, which browsers neither run nor fire any events for, so waiting
+ * for it would never end: https://html.spec.whatwg.org/#prepare-the-script-element
+ */
+function isLegacyEventHandlerScript(script: HTMLScriptElement): boolean {
+	const forAttribute = script.getAttribute('for');
+	const eventAttribute = script.getAttribute('event');
+	if (forAttribute === null || eventAttribute === null) return false;
+
+	const target = stripAsciiWhitespace(forAttribute).toLowerCase();
+	const event = stripAsciiWhitespace(eventAttribute).toLowerCase();
+	// browsers only run those that are meant for the window's load event, and run them like any other script
+	return target !== 'window' || (event !== 'onload' && event !== 'onload()');
 }
 
 /**
@@ -618,25 +691,28 @@ function insertIntoEmptyInlineScript(
  * Executes a script in a reframed JS context.
  * @param inertScript inert script already appended to a document within reframed DOM
  * @param iframeDocument iframe document in which the script should execute.
- * @returns true if the script executed, false if it was ignored
+ * @returns a promise that settles once the script ran if it blocks the parsing of the fragment's html, else undefined
  */
-export function executeInertScript(inertScript: HTMLScriptElement, iframeDocument: Document): boolean {
+export function executeInertScript(
+	inertScript: HTMLScriptElement,
+	iframeDocument: Document,
+): Promise<void> | undefined {
 	// If the inert script has already been evaluated but later re-added to the DOM via any DOM insertion method
 	// (i.e insertBefore() and appendChild()), do not evaluate the script again
 	if (alreadyExecutedScriptsAndLinks.has(inertScript)) {
-		return false;
+		return;
 	}
 
 	// Data blocks have no copy, and never run. They only live in the reframed DOM.
 	if (!execCopies.has(inertScript)) {
-		return false;
+		return;
 	}
 
 	// Like browsers, don't run an inline script without any content yet. It runs once content is inserted into it,
 	// for example when its text arrives in a later chunk of a streamed fragment response.
 	if (isEmptyInlineScript(inertScript)) {
 		emptyInlineScripts.add(inertScript);
-		return false;
+		return;
 	}
 
 	const parsingState = parserInsertedScripts.has(inertScript) ? documentsBeingParsed.get(iframeDocument) : undefined;
@@ -645,8 +721,8 @@ export function executeInertScript(inertScript: HTMLScriptElement, iframeDocumen
 		// Like the browser, run module and defer scripts of the fragment's html once all of the html has been parsed.
 		parsingState.deferredScripts.push(inertScript);
 		alreadyExecutedScriptsAndLinks.add(inertScript);
-		preloadDeferredScript(inertScript, iframeDocument);
-		return true;
+		preloadScript(inertScript, iframeDocument);
+		return;
 	}
 
 	// - inline scripts (script with textContent) will be executed synchronously when attached
@@ -655,10 +731,10 @@ export function executeInertScript(inertScript: HTMLScriptElement, iframeDocumen
 	appendExecScript(inertScript, execScript, iframeDocument);
 
 	if (parsingState && isParserBlockingScript(inertScript)) {
-		parsingState.parserBlockingScripts.push(scriptSettled(execScript));
+		const settled = scriptSettled(execScript);
+		parsingState.parserBlockingScripts.push(settled);
+		return settled;
 	}
-
-	return true;
 }
 
 export function executeInertPreloadLink(inertLink: HTMLLinkElement, iframeDocument: Document): boolean {

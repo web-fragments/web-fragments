@@ -121,7 +121,7 @@ export class WebFragmentHost extends HTMLElement {
 		// Preserve the existing stylesheets to avoid a FOUC when reinserting this element into the DOM
 		const cleanupStyleSheetsAfterPortaling = this.#preserveStylesheets();
 
-		// The fragment's scripts have already been executed in the iframe by reframed, and reframed marked the original
+		// The fragment's scripts run in the iframe, some of them possibly only later, and reframed marked the original
 		// script elements in the shadow root as already started, so the browser doesn't run them when they are inserted
 		// again. Keep them inert while moving <web-fragment-host> into <web-fragment> anyway, as a second line of defense
 		// for scripts that couldn't be marked: replaceChildren() re-inserts them, and Firefox (144+) runs such scripts

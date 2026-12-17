@@ -1,0 +1,28 @@
+<!doctype html>
+<html>
+	<head>
+		<meta charset="UTF-8" />
+		<title>reframed-legacy-event-scripts fragment</title>
+		<script>
+			window.executionOrder = [];
+			document.addEventListener('DOMContentLoaded', () => executionOrder.push('DOMContentLoaded'));
+		</script>
+	</head>
+	<body>
+		<h2>reframed-legacy-event-scripts fragment</h2>
+		<!-- browsers never run these scripts, and don't fire any events for them -->
+		<script vite-ignore for="button" event="onclick" src="/reframed-legacy-event-scripts/never-runs.js"></script>
+		<script vite-ignore defer for="button" event="onclick" src="/reframed-legacy-event-scripts/never-runs.js"></script>
+		<!-- only ASCII whitespace around the attributes is ignored, so this isn't the window -->
+		<script vite-ignore for="&nbsp;window" event="onload" src="/reframed-legacy-event-scripts/never-runs.js"></script>
+
+		<!-- browsers run these like any other script -->
+		<script vite-ignore for="window" event="onload" src="/reframed-legacy-event-scripts/window-onload.js"></script>
+		<script vite-ignore for=" WINDOW " event=" OnLoad() " src="/reframed-legacy-event-scripts/variant.js"></script>
+		<script vite-ignore for="button" src="/reframed-legacy-event-scripts/for-without-event.js"></script>
+		<script vite-ignore defer for="window" event="onload" src="/reframed-legacy-event-scripts/deferred.js"></script>
+		<script>
+			executionOrder.push('inline script');
+		</script>
+	</body>
+</html>
