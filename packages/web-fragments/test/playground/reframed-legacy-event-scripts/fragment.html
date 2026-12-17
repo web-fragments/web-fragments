@@ -1,0 +1,21 @@
+<!doctype html>
+<html>
+	<head>
+		<meta charset="UTF-8" />
+		<title>reframed-legacy-event-scripts fragment</title>
+		<script>
+			window.executionOrder = [];
+			document.addEventListener('DOMContentLoaded', () => executionOrder.push('DOMContentLoaded'));
+		</script>
+	</head>
+	<body>
+		<h2>reframed-legacy-event-scripts fragment</h2>
+		<!-- browsers never run this script, and don't fire any events for it -->
+		<script vite-ignore for="button" event="onclick" src="/reframed-legacy-event-scripts/button-click.js"></script>
+		<!-- browsers run this one like any other script -->
+		<script vite-ignore for="window" event="onload" src="/reframed-legacy-event-scripts/window-load.js"></script>
+		<script>
+			executionOrder.push('inline script');
+		</script>
+	</body>
+</html>
