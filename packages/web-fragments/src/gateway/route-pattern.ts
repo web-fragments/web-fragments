@@ -149,6 +149,28 @@ function canMatch(group: string, text: string): boolean {
 	}
 }
 
+/**
+ * Returns literal text that all pathnames matched by a pattern start with, in lower case, for example `/foo` for
+ * `/foo/:_*`. It may be shorter than it could be, or empty.
+ */
+export function getLiteralPrefix(pattern: string): string {
+	// URLPattern resolves `.` and `..` segments
+	if (/\/(\.|%2e){1,2}(\/|$)/i.test(pattern)) return '';
+	const [text] = /^(?:[\w~.-]|\/(?!\.))*/.exec(pattern)!;
+	// the slash before a group is a part of it, so it's optional if the group is
+	return (text === pattern ? text : text.replace(/\/$/, '')).toLowerCase();
+}
+
+/**
+ * Returns a pathname in lower case, to compare with literal prefixes, or undefined if it isn't normalized (for example
+ * because it has `..` segments or unencoded characters), in which case URLPattern would match another pathname.
+ */
+export function toComparablePathname(pathname: string): string | undefined {
+	const isNormalized =
+		URL.canParse(pathname, 'http://localhost') && new URL(pathname, 'http://localhost').pathname === pathname;
+	return isNormalized ? pathname.toLowerCase() : undefined;
+}
+
 /** Prepares a request's pathname, or the value of one of its search params, for `URLPattern.test({ pathname })`. */
 export function toURLPatternInput(value: string): string {
 	// URLPattern would drop a `?` or `#` in the value of a search param, and what follows it
