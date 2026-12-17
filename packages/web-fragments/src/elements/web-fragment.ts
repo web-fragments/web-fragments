@@ -2,13 +2,22 @@ import { assert } from './reframed/utils/assert';
 import { fragmentLoaded, type WebFragmentHost } from './web-fragment-host';
 
 /**
- * How long a second `<web-fragment>` with the same `fragment-id` may wait for the first one before it's reported.
+ * How long a second bound `<web-fragment>` with the same `fragment-id` may wait for the first one before it's reported.
  *
  * Frameworks can keep the element they replace in the page while its exit animation runs (Vue and Svelte transitions,
  * Angular animations). Nothing tells such a replacement apart from a mistake except that the old element leaves, and
  * exit animations rarely take longer than a second.
  */
 const DUPLICATE_GRACE_PERIOD_MS = 2000;
+
+/**
+ * Whether a `<web-fragment>` is bound: it shares the page's location, and is loaded from the page's URL.
+ *
+ * Keep in sync with the gateway's isBound().
+ */
+function isBound(element: Element): boolean {
+	return !element.getAttribute('src');
+}
 
 /**
  * The web component that is used to render a web fragment.
@@ -21,12 +30,13 @@ const DUPLICATE_GRACE_PERIOD_MS = 2000;
  * - `error` fires if the fragment's html can't be fetched (network error or a non-200 response) or if its reframed
  *   context can't be initialized (for example because the gateway is missing a fragment registration for its url).
  *
- * A fragment can be on a page only once. An element whose `fragment-id` another `<web-fragment>` in the page already
- * has stays empty until that one is removed, and then shows the fragment and fires `load` as usual. If both are still in
- * the page after two seconds, the waiting element also fires an `error` event that reports the duplicate.
+ * A bound fragment shares the page's location, so it can be on a page only once. If another bound `<web-fragment>` in the
+ * page already has the same `fragment-id`, the element stays empty until that one is removed, and then shows the fragment
+ * and fires `load` as usual. If both are still in the page after two seconds, the waiting element also fires an `error`
+ * event that reports the duplicate. Unbound fragments (with a `src`) can be on a page any number of times.
  */
 export class WebFragment extends HTMLElement {
-	/** The element that shows the fragment, for each fragment id. A fragment can be on a page only once. */
+	/** The element that shows the bound fragment, for each fragment id. It can be on a page only once. */
 	static #active = new Map<string, WebFragment>();
 	/** The connected elements that wait for the active one to leave, for each fragment id, in connection order. */
 	static #waiting = new Map<string, Set<WebFragment>>();
@@ -42,6 +52,12 @@ export class WebFragment extends HTMLElement {
 
 		if (!fragmentId) {
 			throw new Error('The <web-fragment> is missing fragment-id attribute!');
+		}
+
+		if (!isBound(this)) {
+			// An unbound fragment has a location of its own, so it doesn't get in the way of other copies.
+			this.#load(fragmentId);
+			return;
 		}
 
 		const active = WebFragment.#active.get(fragmentId);
@@ -98,7 +114,10 @@ export class WebFragment extends HTMLElement {
 	#show(fragmentId: string) {
 		WebFragment.#active.set(fragmentId, this);
 		this.#activeAs = fragmentId;
+		this.#load(fragmentId);
+	}
 
+	#load(fragmentId: string) {
 		const fragmentSrc = this.getAttribute('src');
 		let settledFragmentHost = null;
 
@@ -150,18 +169,19 @@ export class WebFragment extends HTMLElement {
 	}
 
 	/**
-	 * Reports that another <web-fragment> in the page already shows this fragment. Fragments are told apart by their
-	 * id, in the gateway and in the browser, so a second element can't show the fragment a second time.
+	 * Reports that another <web-fragment> in the page already shows this bound fragment. Both would show the same thing,
+	 * because a bound fragment is loaded from the page's URL, and both would control the page's location.
 	 *
 	 * This doesn't count as the element's `load` or `error` event: the element still fires one if it shows the fragment
 	 * later on.
 	 */
 	#reportDuplicate(fragmentId: string) {
 		const error = new Error(
-			`Web Fragments: this page contains more than one <web-fragment fragment-id="${fragmentId}">. ` +
-				'A fragment can be on a page only once, so only the first element shows it. ' +
+			`Web Fragments: this page contains more than one bound <web-fragment fragment-id="${fragmentId}">. ` +
+				"A bound fragment shares the page's location, so only the first element shows it. " +
 				'This element will show the fragment once the first one is removed. ' +
-				"Showing a fragment more than once isn't supported yet: https://github.com/web-fragments/web-fragments/issues/413",
+				'To show a fragment more than once, make the other elements unbound with a src attribute: ' +
+				'https://web-fragments.dev/documentation/glossary/#unbound-fragment',
 		);
 		this.#duplicateReported = true;
 		console.error(error.message);

@@ -16,10 +16,11 @@ declare global {
 const GRACE_PERIOD_MS = 2000;
 
 const browserMessage =
-	'Web Fragments: this page contains more than one <web-fragment fragment-id="duplicate-fragment-ids">. ' +
-	'A fragment can be on a page only once, so only the first element shows it. ' +
+	'Web Fragments: this page contains more than one bound <web-fragment fragment-id="duplicate-fragment-ids">. ' +
+	"A bound fragment shares the page's location, so only the first element shows it. " +
 	'This element will show the fragment once the first one is removed. ' +
-	"Showing a fragment more than once isn't supported yet: https://github.com/web-fragments/web-fragments/issues/413";
+	'To show a fragment more than once, make the other elements unbound with a src attribute: ' +
+	'https://web-fragments.dev/documentation/glossary/#unbound-fragment';
 
 const load = (section: string) => ({ section, type: 'load' });
 const duplicateError = (section: string) => ({ section, type: 'error', message: browserMessage });
@@ -45,7 +46,7 @@ function collectDuplicateErrors(page: Page) {
 const waitForGracePeriod = (page: Page) =>
 	page.evaluate((ms) => new Promise((resolve) => setTimeout(resolve, ms)), GRACE_PERIOD_MS + 200);
 
-test('a second <web-fragment> with the same fragment-id stays empty and reports an error', async ({ page }) => {
+test('a second bound <web-fragment> with the same fragment-id stays empty and reports an error', async ({ page }) => {
 	const duplicateErrors = collectDuplicateErrors(page);
 	await page.goto('/duplicate-fragment-ids/');
 	const { first, second, added } = sections(page);
@@ -133,6 +134,6 @@ process.env.PIERCING !== 'false' &&
 		await page.goto('/duplicate-fragment-ids/');
 
 		await expect(page.getByRole('region', { name: 'Second' }).locator('web-fragment')).toContainText(
-			'the app shell for /duplicate-fragment-ids/ contains more than one <web-fragment fragment-id="duplicate-fragment-ids">',
+			'the app shell for /duplicate-fragment-ids/ contains more than one bound <web-fragment fragment-id="duplicate-fragment-ids">',
 		);
 	});
