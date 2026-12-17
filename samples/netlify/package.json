@@ -1,0 +1,19 @@
+{
+	"name": "netlify-host",
+	"private": true,
+	"type": "module",
+	"scripts": {
+		"dev": "netlify dev --offline --skip-gitignore --filter netlify-host",
+		"build": "vite build && vite build --config vite.edge.config.ts",
+		"types:check": "tsc"
+	},
+	"dependencies": {
+		"web-fragments": "workspace:*"
+	},
+	"devDependencies": {
+		"@netlify/edge-functions": "catalog:",
+		"netlify-cli": "catalog:",
+		"typescript": "catalog:",
+		"vite": "catalog:"
+	}
+}

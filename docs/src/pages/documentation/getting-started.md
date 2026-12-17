@@ -108,12 +108,28 @@ const middleware = getWebMiddleware(myGateway);
 // Now follow a platform / router specific guide:
 //
 // - Cloudflare Pages: https://developers.cloudflare.com/pages/functions/middleware/
-// - Netlify: https://docs.netlify.com/edge-functions/api/#modify-a-response
 // - Vercel: https://vercel.com/docs/edge-middleware
 // - Hono: https://hono.dev/docs/guides/middleware
 ```
 
 See also: [Cloudflare Workers example](https://github.com/web-fragments/web-fragments/blob/main/samples/pierced-react/worker/index.ts)
+
+#### Netlify Edge Functions
+
+On Netlify, pass the app shell request to [`context.next()`](https://docs.netlify.com/build/edge-functions/api/#nextrequest-options).
+Use the middleware from above in your Edge Function:
+
+```js
+export default function (request, context) {
+	return middleware(request, (shellRequest = request) => context.next(shellRequest));
+}
+
+export const config = { path: '/*' };
+```
+
+The [Netlify sample](https://github.com/web-fragments/web-fragments/tree/main/samples/netlify) shows how to bundle the gateway with Vite to include the HTML rewriter's WebAssembly and pierce a React Router fragment into a static page.
+
+#### Node.js
 
 For Node.js-based middleware systems like `express` or `connect` obtain a Node-compatible middleware function and integrate it into
 

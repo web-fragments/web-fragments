@@ -6,7 +6,7 @@ import { defineConfig, devices } from '@playwright/test';
  * `pnpm test` builds the samples, and Playwright then starts the fragments once and every host next to each other.
  * The hosts share these fragments instead of starting their own, because their endpoint variables are set.
  *
- * Every server listens on port 0, so the operating system gives each of them a free port, and any number of test runs
+ * Netlify Dev chooses its own available port. The other servers listen on port 0, so several test runs
  * can run at once. Playwright starts the servers one by one in the order below, waits until each has printed its URL,
  * and stores the URL in an environment variable. The servers started later, this config in Playwright's workers, and
  * globalSetup read the URLs from there.
@@ -36,6 +36,13 @@ const hosts = [
 		command: 'pnpm -C ../pierced-react exec vite preview --port 0',
 	},
 	{
+		name: 'netlify',
+		spec: 'netlify',
+		urlVariable: 'NETLIFY_URL',
+		// Netlify Dev doesn't forward shell variables to Edge Functions. Bundle the fragment URL once it's known.
+		command: 'pnpm -C ../netlify build && pnpm -C ../netlify dev',
+	},
+	{
 		name: 'express',
 		spec: 'node-servers',
 		urlVariable: 'EXPRESS_URL',
@@ -61,9 +68,9 @@ const hosts = [
 	},
 ];
 
-// Matches the line in which Vite, wrangler or a Node.js host prints its URL, and stores the URL in the variable
+// Matches the line in which a server prints its URL, and stores the URL in the variable
 const waitForUrl = (variable: string) => ({
-	stdout: new RegExp(`(?:Local:|Ready on|running at)\\s+(?<${variable}>http://localhost:\\d+)\\s*[/\\n]`),
+	stdout: new RegExp(`(?:Local:|Ready on|server ready:|running at)\\s+(?<${variable}>http://localhost:\\d+)(?:/|\\s)`),
 });
 
 const browsers = [

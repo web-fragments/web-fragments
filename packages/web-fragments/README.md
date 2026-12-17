@@ -167,7 +167,7 @@ Sharing dependencies makes downloads smaller, but couples the apps' versions and
 
 ## Compatibility and known limitations
 
-- **Gateway:** Node.js 22 or newer (Express, Connect) and Cloudflare Workers. Other platforms with fetch-style middleware can use `getWebMiddleware()`, but aren't tested yet.
+- **Gateway:** Node.js 22 or newer (Express, Connect), Cloudflare Workers and Netlify Edge Functions. Other platforms with fetch-style middleware can use `getWebMiddleware()`, but aren't tested yet.
 - **Browsers:** every change is tested in Chromium, Firefox and WebKit.
 - **Frameworks:** Web Fragments is framework-agnostic. We've built demos with React, React Router, [Solid](https://github.com/web-fragments/solid-sierpinski-triangle-fragment), [Vue](https://github.com/anfibiacreativa/web-fragments-react-migration-path), Qwik 1 and 2, Angular and others.
 - **Not supported yet:** Next.js fragments ([#290](https://github.com/web-fragments/web-fragments/issues/290)), fragments inside fragments ([#238](https://github.com/web-fragments/web-fragments/issues/238)), and WebSockets through the gateway ([#201](https://github.com/web-fragments/web-fragments/issues/201)).
@@ -175,7 +175,7 @@ Sharing dependencies makes downloads smaller, but couples the apps' versions and
 ## Learn more
 
 - **Docs:** [web-fragments.dev](https://web-fragments.dev/), with a [glossary](https://web-fragments.dev/documentation/glossary/) and [troubleshooting](https://web-fragments.dev/documentation/troubleshooting/)
-- **Samples:** [React app on Cloudflare Workers](https://github.com/web-fragments/web-fragments/tree/main/samples/pierced-react) and [Express and Connect servers](https://github.com/web-fragments/web-fragments/tree/main/samples/node-servers)
+- **Samples:** [React app on Cloudflare Workers](https://github.com/web-fragments/web-fragments/tree/main/samples/pierced-react), [Netlify Edge Function](https://github.com/web-fragments/web-fragments/tree/main/samples/netlify) and [Express and Connect servers](https://github.com/web-fragments/web-fragments/tree/main/samples/node-servers)
 - **Videos:** [Web Fragments at Scale](https://www.youtube.com/watch?v=JY2Yjy2020I) and [more talks and interviews](https://web-fragments.dev/blog/web-fragments-resources)
 - **Background:** [fate-sharing and micro-frontends](https://igor.dev/posts/fate-sharing-and-micro-frontends/), and the early research on [better micro-frontends](https://blog.cloudflare.com/better-micro-frontends) and [fragment piercing](https://blog.cloudflare.com/fragment-piercing)
 - **New to micro-frontends?** Start at [microfrontend.dev](https://microfrontend.dev)
