@@ -33,6 +33,10 @@ export function failOnBrowserErrors({ page }: { page: Page }) {
 		switch (await getPageTitle()) {
 			case 'WF Playground: fragment-x-frame-options-deny':
 				return;
+			case 'WF Playground: reframed-self-removing-scripts':
+				// this script doesn't exist on purpose
+				if (request.url().endsWith('/missing.js')) return;
+				break;
 			case 'WF Playground: fragment-load-events':
 				// the test aborts requests for this fragment on purpose to simulate network failures
 				if (request.url().endsWith('/fragment-load-events/fragment?widget=recommendations')) return;

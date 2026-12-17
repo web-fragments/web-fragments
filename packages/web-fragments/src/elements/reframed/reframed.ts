@@ -1,4 +1,4 @@
-import WritableDOMStream from 'writable-dom';
+import writableDOM from 'writable-dom';
 import { initializeIFrameContext } from './iframe-patches';
 import { initializeMainContext, unpatchedNodeProto } from './main-patches';
 import {
@@ -370,8 +370,25 @@ async function reframeFromTarget(source: ShadowRoot, iframeReady: Promise<HTMLIF
  *
  * writable-dom creates every node of the streamed html with `ownerDocument.importNode()`, so we also mark the scripts it
  * creates as part of the fragment's html, which tells them apart from scripts that the fragment's code inserts.
+ *
+ * writable-dom stops at every parser-blocking script until it has loaded, but doesn't continue if the script isn't in
+ * the DOM anymore, for example because it ran `document.currentScript.remove()`. We make it continue, like the browser's
+ * html parser does.
  */
 function createWritableDOMStream(target: HTMLElement): WritableStream<string> {
+	let aborted = false;
+	const resumeAfterRemovedScript = (script: HTMLScriptElement) => {
+		const resume = () => {
+			// wait for writable-dom's own load and error handlers to run first
+			queueMicrotask(() => {
+				// when the stream is aborted, writable-dom removes the script itself, so that it doesn't continue
+				if (!aborted && !script.parentNode) writer.write('');
+			});
+		};
+		script.addEventListener('load', resume, { once: true });
+		script.addEventListener('error', resume, { once: true });
+	};
+
 	const owner = new Proxy(document, {
 		get(document, property) {
 			if (property === 'importNode') {
@@ -379,6 +396,7 @@ function createWritableDOMStream(target: HTMLElement): WritableStream<string> {
 					const importedNode = document.importNode(node, deep);
 					if (importedNode instanceof HTMLScriptElement) {
 						markParserInserted(importedNode);
+						if (importedNode.src) resumeAfterRemovedScript(importedNode);
 					}
 					return importedNode;
 				};
@@ -388,11 +406,21 @@ function createWritableDOMStream(target: HTMLElement): WritableStream<string> {
 		},
 	});
 	Object.defineProperty(target, 'ownerDocument', { value: owner, configurable: true });
+	let writer: ReturnType<typeof writableDOM>;
 	try {
-		return new WritableDOMStream(target);
+		writer = writableDOM(target);
 	} finally {
 		Reflect.deleteProperty(target, 'ownerDocument');
 	}
+
+	return new WritableStream({
+		write: (chunk) => writer.write(chunk),
+		close: () => writer.close(),
+		abort(reason) {
+			aborted = true;
+			writer.abort(reason);
+		},
+	});
 }
 
 /**
