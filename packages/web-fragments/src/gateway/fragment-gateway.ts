@@ -1,4 +1,10 @@
-import { assertSafePattern, ROUTE_PATTERN_DOCS, toURLPatternInput } from './route-pattern';
+import {
+	assertSafePattern,
+	getLiteralPrefix,
+	ROUTE_PATTERN_DOCS,
+	toComparablePathname,
+	toURLPatternInput,
+} from './route-pattern';
 import { urlPatternLoader } from './url-pattern';
 
 /**
@@ -52,9 +58,17 @@ function quote(value: string): string {
 	return JSON.stringify(value.length > 100 ? `${value.slice(0, 100)}…` : value);
 }
 
+/** The parts of a request's URL that route patterns are matched with. */
+interface RequestUrl {
+	pathname: string;
+	/** The pathname to compare with literal prefixes of route patterns, if that's possible. */
+	comparablePathname?: string;
+	search: string;
+}
+
 export class FragmentGateway {
 	private fragmentConfigs: Map<string, FragmentConfig> = new Map();
-	private routeMap: Map<(url: string) => boolean, FragmentConfig> = new Map();
+	private routeMap: Map<(url: RequestUrl) => boolean, FragmentConfig> = new Map();
 	#piercingStyles?: string;
 	#routingWarnings = new Set<string>();
 	// The last lookup. The Node middleware matches a request before handing it to the web middleware, which matches it
@@ -135,6 +149,7 @@ export class FragmentGateway {
 			const source = { fragmentId: fragmentConfig.fragmentId, routePattern };
 
 			const pathMatcher = compilePattern(pathnamePattern, source);
+			const literalPrefix = getLiteralPrefix(pathnamePattern);
 
 			// The search params that a request must have, and the patterns that their decoded values must match
 			const searchParamMatchers = [...new URLSearchParams(searchPattern)].map(
@@ -150,9 +165,9 @@ export class FragmentGateway {
 				return searchParamMatchers.every(([key, matches]) => matches(searchParams.get(key) || ''));
 			};
 
-			// The url parameter is only the pathname and search param (i.e /foo?search=value)
-			const matcher = (url: string) => {
-				const [pathname, search = ''] = url.split('?');
+			const matcher = ({ pathname, comparablePathname, search }: RequestUrl) => {
+				// Most patterns don't match a request, and comparing text is many times faster than URLPattern
+				if (comparablePathname !== undefined && !comparablePathname.startsWith(literalPrefix)) return false;
 				return pathMatcher(pathname) && searchMatcher(search);
 			};
 
@@ -185,7 +200,9 @@ export class FragmentGateway {
 		// such that more specific patterns are matched before less specific ones
 		//   e.g. given route patterns `['/:accountId', '/:accountId/workers']` and a request path of `/abc123/workers/foo`,
 		//   the matched pattern should be `/:accountId/workers` since it is the more specific pattern.
-		const matches = [...this.routeMap.keys()].filter((matcher) => matcher(urlPath));
+		const [pathname, search = ''] = urlPath.split('?');
+		const url = { pathname, comparablePathname: toComparablePathname(pathname), search };
+		const matches = [...this.routeMap.keys()].filter((matcher) => matcher(url));
 		const matchedFragments = [...new Set(matches.map((matcher) => this.routeMap.get(matcher)!))];
 
 		if (!matchedFragments.length) return null;
