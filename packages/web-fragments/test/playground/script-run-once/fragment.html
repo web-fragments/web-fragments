@@ -17,7 +17,7 @@
 			window.__runs.push('static-data-block');
 		</script>
 
-		<!-- not every browser strips the whitespace around "module", but the fragment must finish loading in all of them -->
+		<!-- a data block, because whitespace is ignored only around JavaScript MIME types; the fragment must still finish loading -->
 		<script type=" module ">
 			window.__runs.push('static-padded-module');
 		</script>
@@ -34,7 +34,8 @@
 				return s;
 			};
 
-			// script types are classified as the HTML spec does: trimmed, case-insensitive, every JavaScript MIME type
+			// script types are classified as the HTML spec does: case-insensitive, every JavaScript MIME type, and whitespace
+			// is ignored only around those
 			target().appendChild(script('application-javascript', 'application/javascript'));
 			target().appendChild(script('mixed-case', 'Text/JavaScript'));
 			target().appendChild(script('padded-type', ' text/javascript '));
