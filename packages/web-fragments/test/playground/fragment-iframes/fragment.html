@@ -1,0 +1,38 @@
+<!doctype html>
+<html>
+	<head>
+		<meta charset="UTF-8" />
+		<title>fragment-iframes fragment</title>
+	</head>
+	<body>
+		<h2>fragment with iframes</h2>
+		<p>fragment location.search: <span id="fragmentSearch"></span></p>
+
+		<!-- an iframe of the fragment that loads a page from the fragment's own routes -->
+		<iframe id="staticIframe" src="/fragment-iframes/embedded.html?from=static"></iframe>
+
+		<button id="addIframe">add iframe</button>
+		<button id="reload">location.reload()</button>
+
+		<script>
+			// count how often the fragment's scripts run, including in the hidden reframed iframe if it ever gets this page
+			sessionStorage.setItem(
+				'fragmentScriptRuns',
+				String(Number(sessionStorage.getItem('fragmentScriptRuns') ?? 0) + 1),
+			);
+
+			document.getElementById('fragmentSearch').textContent = location.search;
+
+			document.getElementById('addIframe').addEventListener('click', () => {
+				const iframe = document.createElement('iframe');
+				iframe.id = 'dynamicIframe';
+				iframe.src = '/fragment-iframes/embedded.html?from=dynamic';
+				document.body.appendChild(iframe);
+			});
+
+			document.getElementById('reload').addEventListener('click', () => {
+				location.reload();
+			});
+		</script>
+	</body>
+</html>

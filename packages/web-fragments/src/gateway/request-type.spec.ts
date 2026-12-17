@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, test, vi } from 'vitest';
-import { identifyRequestType } from './request-type';
+import { identifyRequestType, isReframedIframeRequest, removeReframedIframeMarker } from './request-type';
+import * as elementsMarker from '../elements/reframed/utils/reframed-iframe-url';
 
 function request(headers: Record<string, string> = {}, destination?: RequestDestination) {
 	const request = new Request('http://localhost/foo', { headers });
@@ -60,5 +61,38 @@ describe('identifyRequestType()', () => {
 			stubServiceWorkerGlobalScope();
 			expect(identifyRequestType(request({ 'sec-fetch-dest': 'document' }, ''))).toBe('navigation');
 		});
+	});
+});
+
+describe('isReframedIframeRequest()', () => {
+	test.each([
+		['iframe', '?__wf=reframed', true],
+		['iframe', '?a=1&__wf=reframed&b=2', true],
+		['iframe', '', false],
+		['iframe', '?a=1', false],
+		['iframe', '?__wf=other', false],
+		['iframe', '?x__wf=reframed', false],
+		['navigation', '?__wf=reframed', false],
+		['data', '?__wf=reframed', false],
+	] as const)('should tell %s request with query %o apart (%s)', (requestType, search, expected) => {
+		expect(isReframedIframeRequest(requestType, search)).toBe(expected);
+	});
+
+	test('should use the same marker as reframed', () => {
+		expect(elementsMarker.REFRAMED_IFRAME_PARAM).toBe('__wf');
+		expect(elementsMarker.REFRAMED_IFRAME_PARAM_VALUE).toBe('reframed');
+	});
+});
+
+describe('removeReframedIframeMarker()', () => {
+	test.each([
+		['', ''],
+		['?__wf=reframed', ''],
+		['?a=1&__wf=reframed', '?a=1'],
+		['?__wf=reframed&a=1', '?a=1'],
+		['?a=b%20c&__wf=reframed&d=e+f', '?a=b%20c&d=e+f'],
+		['?a=1', '?a=1'],
+	])('should turn %o into %o', (search, expected) => {
+		expect(removeReframedIframeMarker(search)).toBe(expected);
 	});
 });
