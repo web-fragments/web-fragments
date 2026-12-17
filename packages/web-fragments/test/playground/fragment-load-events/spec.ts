@@ -115,6 +115,34 @@ test('error event reports network failures with the original error as the cause'
 	]);
 });
 
+test('error event reports a response that fails midway', async ({ page }) => {
+	// The server cuts the response to the recommendations fragment's fetch off after the first chunk,
+	// as when the connection is lost. See vite.config.ts.
+	await page.route(recommendationsUrl, (route) => {
+		if (route.request().resourceType() !== 'fetch') return route.fallback();
+		return route.continue({ url: route.request().url().replace('widget=recommendations', 'widget=cut-off') });
+	});
+
+	await page.goto('/fragment-load-events/');
+
+	const recommendations = page.getByRole('region', { name: 'Recommendations' });
+
+	await expect(recommendations.getByRole('alert')).toContainText(
+		'Failed to stream fragment from /fragment-load-events/fragment?widget=recommendations',
+	);
+	await expect(recommendations).toHaveAttribute('aria-busy', 'false');
+	await expect(page.getByRole('region', { name: 'Product' }).getByRole('heading')).toHaveText('Product details');
+
+	// the reason is the error the browser failed the response's stream with, and nothing else reports it:
+	// failOnBrowserErrors fails this test if it surfaces as an unhandled rejection
+	expect(
+		await page.evaluate(() =>
+			window.fragmentEvents.filter((event) => event.fragmentId === 'recommendations').map((event) => event.type),
+		),
+	).toEqual(['error']);
+	expect(await page.evaluate(() => window.reportedErrors.map((error) => error.cause instanceof Error))).toEqual([true]);
+});
+
 /**
  * Test instrumentation, not part of the usage example: records the state of each fragment when its load event fires.
  */
