@@ -1,4 +1,4 @@
-load("@aspect_rules_js//js:defs.bzl", "js_library")
+load("@aspect_rules_js//js:defs.bzl", "js_library", "js_test")
 load("@npm//:defs.bzl", "npm_link_all_packages")
 load("@npm//samples/node-servers/app/client:vite/package_json.bzl", vite_bin = "bin")
 
@@ -41,3 +41,13 @@ js_library(
 alias(name = "dev_express", actual = "//tools/samples:dev_express")
 
 alias(name = "dev_connect", actual = "//tools/samples:dev_connect")
+
+# The launcher behind `pnpm dev:express` and `pnpm dev:connect`, tested with a fake pnpm
+js_test(
+    name = "launcher_test",
+    data = [
+        "scripts/dev-with-fragments.mjs",
+        "//samples/pierced-react:fragment_launcher",
+    ],
+    entry_point = "scripts/dev-with-fragments.test.mjs",
+)

@@ -39,3 +39,10 @@ alias(name = "dev", actual = "//tools/samples:dev_pierced_react")
 
 # `bazel run //samples/pierced-react:preview` serves the built host and the fragments
 alias(name = "preview", actual = "//tools/samples:preview_pierced_react")
+
+# Starts a fragment and reports its URL; the node-servers sample's launcher imports it too
+js_library(
+    name = "fragment_launcher",
+    srcs = ["fragments/start.ts"],
+    visibility = ["//samples:__subpackages__"],
+)
