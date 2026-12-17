@@ -17,6 +17,7 @@
 		"connect": "^3.7.0",
 		"express": "^5.3.0",
 		"serve-static": "^2.2.1",
+		"urlpattern-polyfill": "^10.1.0",
 		"web-fragments": "workspace:*"
 	},
 	"devDependencies": {
