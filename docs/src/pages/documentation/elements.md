@@ -32,6 +32,10 @@ Please notice that different frameworks may require additional utilities to work
 <web-fragment fragment-id="some-id"></web-fragment>
 ```
 
+Like an `<iframe>`'s `src`, `fragment-id` can be set after the element is inserted into the document, as frameworks do with bound attributes such as Angular's `[attr.fragment-id]`: the element waits for it.
+Set `src` in the same task as `fragment-id` for it to apply.
+Once the element is in the document with a `fragment-id`, changing its `fragment-id` is ignored, with a warning in the console: insert a new `<web-fragment>` to show another fragment.
+
 By default, `<web-fragment>` will create a bound fragment, which shares (binds) `window.location` and navigation history with the existing application that contains the fragment.
 The `window.location` in a bound fragment is initialized to the current `window.location` of the top level application.
 Navigation initialized from the existing application or a web fragment will be reflected in both contexts.

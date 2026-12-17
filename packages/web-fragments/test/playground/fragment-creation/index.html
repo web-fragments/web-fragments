@@ -44,5 +44,20 @@
 			fragment4.setAttribute('fragment-id', 'fragment-creation4');
 			document.body.appendChild(fragment4);
 		</script>
+
+		<script type="module">
+			// frameworks insert an element first and set its bound attributes afterwards
+			const fragment5 = document.createElement('web-fragment');
+			fragment5.id = 'fragment5';
+			document.body.appendChild(fragment5);
+			fragment5.setAttribute('fragment-id', 'fragment-creation5');
+
+			// one attribute after another: src must still apply
+			const fragment6 = document.createElement('web-fragment');
+			fragment6.id = 'fragment6';
+			document.body.appendChild(fragment6);
+			fragment6.setAttribute('fragment-id', 'fragment-creation6');
+			fragment6.setAttribute('src', '/fragment-creation/fragment?name=Igor');
+		</script>
 	</body>
 </html>
