@@ -1,0 +1,30 @@
+<!doctype html>
+<html>
+	<head>
+		<meta charset="UTF-8" />
+		<title>streamed-non-blocking-scripts fragment</title>
+	</head>
+	<body>
+		<h2>streamed-non-blocking-scripts fragment</h2>
+		<script>
+			window.__order = [];
+			document.addEventListener('DOMContentLoaded', () => window.__order.push('DOMContentLoaded'));
+		</script>
+
+		<!-- a data block: consent managers use these for scripts that may only load after the user agreed -->
+		<script id="data-block" type="text/plain" src="/streamed-non-blocking-scripts/data-block.js"></script>
+		<p id="after-data-block">after the data block</p>
+
+		<!-- module scripts run after the html is parsed, however their type is written -->
+		<script type="MODULE" src="/streamed-non-blocking-scripts/module.js"></script>
+		<p id="after-module">after the module script</p>
+
+		<!-- the scripts after a parser-blocking script still wait for it -->
+		<script type="application/javascript" src="/streamed-non-blocking-scripts/blocking.js"></script>
+		<script>
+			window.__order.push('inline');
+			window.__dataBlockNoModule = document.getElementById('data-block').noModule;
+		</script>
+		<p id="end">end</p>
+	</body>
+</html>

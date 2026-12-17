@@ -445,10 +445,10 @@ function isDeferredScript(script: HTMLScriptElement): boolean {
 /**
  * Returns true if the browser would stop parsing the html until the script has run, if it were part of the html.
  */
-function isParserBlockingScript(script: HTMLScriptElement): boolean {
+export function isParserBlockingScript(script: HTMLScriptElement): boolean {
 	return (
 		!!script.src &&
-		getScriptKind(script) !== 'module' &&
+		getScriptKind(script) === 'classic' &&
 		!script.hasAttribute('async') &&
 		!script.hasAttribute('defer') &&
 		!script.noModule
