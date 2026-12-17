@@ -476,9 +476,9 @@ export function getWebMiddleware(
 		const { fragmentId, piercingClassNames = [] } = fragmentConfig;
 
 		/**
-		 * A fragment can be on a page only once: its response can be read only once, and the browser tells fragments
-		 * apart by their id. An app shell with a second <web-fragment> for the fragment is a mistake in the app, so say
-		 * so. The page has already started, so it can't fail anymore: only the first element is pierced.
+		 * A bound fragment can be on a page only once: its response can be read only once, and it shares the page's
+		 * location. An app shell with a second bound <web-fragment> for the fragment is a mistake in the app, so say so.
+		 * The page has already started, so it can't fail anymore: only the first element is pierced.
 		 */
 		let duplicateReported = false;
 		const reportDuplicate = (element: { append(content: string, options: { html: boolean }): unknown }) => {
@@ -519,7 +519,7 @@ export function getWebMiddleware(
 				})
 				.on('web-fragment', {
 					element(element) {
-						if (element.getAttribute('fragment-id') !== fragmentId) return;
+						if (element.getAttribute('fragment-id') !== fragmentId || !isBound(element)) return;
 						if (fragmentPierced) return reportDuplicate(element);
 						element.append('<template shadowrootmode="open">', { html: true });
 
@@ -561,7 +561,7 @@ export function getWebMiddleware(
 				})
 				.on('web-fragment', {
 					element(element) {
-						if (element.getAttribute('fragment-id') !== fragmentId) return;
+						if (element.getAttribute('fragment-id') !== fragmentId || !isBound(element)) return;
 						if (fragmentPierced) return reportDuplicate(element);
 
 						element.append(
@@ -589,13 +589,24 @@ export function getWebMiddleware(
 }
 
 /**
- * The error for an app shell that contains more than one <web-fragment> element for a fragment.
+ * Whether a <web-fragment> in the app shell is bound. The fragment's response is for the page's URL, so it doesn't belong
+ * in an unbound element, which the browser loads from the element's `src`.
+ *
+ * Keep in sync with <web-fragment>'s isBound().
+ */
+function isBound(element: { getAttribute(name: string): string | null }): boolean {
+	return !element.getAttribute('src');
+}
+
+/**
+ * The error for an app shell that contains more than one bound <web-fragment> element for a fragment.
  */
 function duplicateFragmentMessage(fragmentId: string, pathname: string): string {
 	return (
-		`Web Fragments: the app shell for ${pathname} contains more than one <web-fragment fragment-id="${fragmentId}">. ` +
-		'A fragment can be on a page only once, so only the first element shows it. ' +
-		"Showing a fragment more than once isn't supported yet: https://github.com/web-fragments/web-fragments/issues/413"
+		`Web Fragments: the app shell for ${pathname} contains more than one bound <web-fragment fragment-id="${fragmentId}">. ` +
+		"A bound fragment shares the page's location, so only the first element shows it. " +
+		'To show a fragment more than once, make the other elements unbound with a src attribute: ' +
+		'https://web-fragments.dev/documentation/glossary/#unbound-fragment'
 	);
 }
 

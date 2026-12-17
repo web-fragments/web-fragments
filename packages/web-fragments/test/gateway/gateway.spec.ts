@@ -362,14 +362,15 @@ for (const environment of environments) {
 				);
 			});
 
-			describe('an app shell with more than one <web-fragment> for the fragment', () => {
+			describe('an app shell with more than one bound <web-fragment> for the fragment', () => {
 				const shell =
 					'<html><body>shell content<web-fragment fragment-id="fragmentFoo"></web-fragment>between<web-fragment fragment-id="fragmentFoo"></web-fragment><web-fragment fragment-id="fragmentFoo"></web-fragment></body></html>';
 				const piercedElement = `<web-fragment fragment-id="fragmentFoo"><template shadowrootmode="open"><web-fragment-host class="foo" fragment-id="fragmentFoo" data-piercing="true"><template shadowrootmode="open"><style>${WF_DOCUMENT_STYLES}</style><wf-document><p>foo fragment</p></wf-document></template></web-fragment-host></template></web-fragment>`;
 				const message =
-					'Web Fragments: the app shell for /foo contains more than one <web-fragment fragment-id="fragmentFoo">. ' +
-					'A fragment can be on a page only once, so only the first element shows it. ' +
-					"Showing a fragment more than once isn't supported yet: https://github.com/web-fragments/web-fragments/issues/413";
+					'Web Fragments: the app shell for /foo contains more than one bound <web-fragment fragment-id="fragmentFoo">. ' +
+					"A bound fragment shares the page's location, so only the first element shows it. " +
+					'To show a fragment more than once, make the other elements unbound with a src attribute: ' +
+					'https://web-fragments.dev/documentation/glossary/#unbound-fragment';
 
 				it(`should pierce the fragment into the first one only, and report the others`, async () => {
 					const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
@@ -397,6 +398,32 @@ for (const environment of environments) {
 						consoleError.mockRestore();
 					}
 				});
+			});
+
+			it(`should pierce the fragment into its bound <web-fragment> only, not into the unbound ones`, async () => {
+				const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+				try {
+					const unbound = (sku: number) =>
+						`<web-fragment fragment-id="fragmentFoo" src="/foo/card?sku=${sku}"></web-fragment>`;
+					mockShellAppResponse(
+						new Response(
+							`<html><body>${unbound(1)}<web-fragment fragment-id="fragmentFoo"></web-fragment>${unbound(2)}</body></html>`,
+							{ headers: { 'content-type': 'text/html' } },
+						),
+					);
+					mockFragmentFooResponse('/foo', new Response('<p>foo fragment</p>'));
+
+					const response = await testRequest(
+						new Request('http://localhost/foo', { headers: { 'sec-fetch-dest': 'document' } }),
+					);
+
+					expect(await response.text()).toBe(
+						`<html><body>${unbound(1)}<web-fragment fragment-id="fragmentFoo"><template shadowrootmode="open"><web-fragment-host class="foo" fragment-id="fragmentFoo" data-piercing="true"><template shadowrootmode="open"><style>${WF_DOCUMENT_STYLES}</style><wf-document><p>foo fragment</p></wf-document></template></web-fragment-host></template></web-fragment>${unbound(2)}</body></html>`,
+					);
+					expect(consoleError).not.toHaveBeenCalled();
+				} finally {
+					consoleError.mockRestore();
+				}
 			});
 
 			describe('validators of pierced pages', () => {
