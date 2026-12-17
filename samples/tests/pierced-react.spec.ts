@@ -5,6 +5,7 @@ import {
 	expectSameDocument,
 	failOnPageErrors,
 	fragmentLocator,
+	loadFetchedFragment,
 	markDocument,
 	qwikV1,
 	qwikV2,
@@ -71,8 +72,7 @@ for (const fragment of fragments) {
 			await page.goto(fragment.path);
 			await fragment.expectMainPage(fragmentLocator(page, fragment.id));
 
-			await page.getByRole('button', { name: 'Toggle host' }).click();
-			const fetched = fragmentLocator(page, fragment.fetchedId);
+			const fetched = await loadFetchedFragment(page, fragment);
 			await fragment.expectMainPage(fetched);
 			await expectInteractive(fetched, fragment);
 

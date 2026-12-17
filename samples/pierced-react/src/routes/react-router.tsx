@@ -100,7 +100,7 @@ function App() {
 								Toggle host
 							</button>
 						</div>
-						{showHost && <web-fragment fragment-id="react-router2" />}
+						{showHost && <web-fragment fragment-id="react-router-no-piercing" />}
 					</div>
 				</section>
 			</div>

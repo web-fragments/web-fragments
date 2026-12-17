@@ -25,7 +25,7 @@ type FragmentMeta = {
 const fragmentMeta: Record<string, FragmentMeta> = {
 	'qwik-v1': {
 		fragmentId: 'qwik-v1',
-		secondFragmentId: 'qwik-v1-2',
+		secondFragmentId: 'qwik-v1-no-piercing',
 		heading: 'Web Fragments + Qwik',
 		note: 'Interactive state updates here are isolated from the Qwik fragment, showcasing safe composition inside the Node.js host.',
 		logos: [
@@ -35,7 +35,7 @@ const fragmentMeta: Record<string, FragmentMeta> = {
 	},
 	'react-router': {
 		fragmentId: 'react-router',
-		secondFragmentId: 'react-router2',
+		secondFragmentId: 'react-router-no-piercing',
 		heading: 'Web Fragments + React Router',
 		note: 'Navigate around the React Router fragment while the Node.js shell stays live—perfect for multi-framework SPA scenarios.',
 		logos: [

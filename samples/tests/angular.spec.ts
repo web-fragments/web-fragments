@@ -6,6 +6,7 @@ import {
 	expectSameDocument,
 	failOnPageErrors,
 	fragmentLocator,
+	loadFetchedFragment,
 	markDocument,
 	type Fragment,
 } from './fragments';
@@ -231,8 +232,7 @@ for (const fragment of fragments) {
 			await page.goto(fragment.path);
 			await fragment.expectMainPage(fragmentLocator(page, fragment.id));
 
-			await page.getByRole('button', { name: 'Toggle host' }).click();
-			const fetched = fragmentLocator(page, fragment.fetchedId);
+			const fetched = await loadFetchedFragment(page, fragment);
 			await fragment.expectMainPage(fetched);
 			await fragment.expectReady(fetched);
 

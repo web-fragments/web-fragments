@@ -48,7 +48,7 @@ function App() {
 								Toggle host
 							</button>
 						</div>
-						{showHost && <web-fragment fragment-id="qwik-v2-2" />}
+						{showHost && <web-fragment fragment-id="qwik-v2-no-piercing" />}
 					</div>
 				</section>
 			</div>

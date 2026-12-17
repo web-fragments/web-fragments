@@ -15,9 +15,12 @@ const browserDistFolder = join(import.meta.dirname, '../browser');
 // scripts/with-fragments.mjs starts the fragments and sets the endpoint variables to their URLs
 const gateway = new FragmentGateway();
 
+// Each fragment is registered twice with the same config, to compare the two ways to load it: the gateway pierces the
+// first one into the page, and the browser fetches the second one when "Toggle host" is clicked. The pierced one has to
+// be registered first: the request for a page doesn't name a fragment, so the gateway takes the first one that matches.
+
 // Angular 21 with Zone.js: rendered on the server, hydrated in the browser
-gateway.registerFragment({
-	fragmentId: 'angular-v21',
+const angularV21 = {
 	routePatterns: ['/angular-v21-page/:_*', '/__wf/dev.web-fragments.samples.angular-v21/:_*'],
 	endpoint: process.env['ANGULAR_V21_ENDPOINT']!,
 	onSsrFetchError: () => ({
@@ -25,11 +28,12 @@ gateway.registerFragment({
 			headers: { 'content-type': 'text/html' },
 		}),
 	}),
-});
+};
+gateway.registerFragment({ fragmentId: 'angular-v21', ...angularV21 });
+gateway.registerFragment({ fragmentId: 'angular-v21-no-piercing', ...angularV21, piercing: false });
 
 // Angular 20: Zone.js, rendered in the browser
-gateway.registerFragment({
-	fragmentId: 'angular-v20',
+const angularV20 = {
 	routePatterns: ['/angular-v20-page/:_*', '/__wf/dev.web-fragments.samples.angular-v20/:_*'],
 	endpoint: process.env['ANGULAR_V20_ENDPOINT']!,
 	onSsrFetchError: () => ({
@@ -37,7 +41,9 @@ gateway.registerFragment({
 			headers: { 'content-type': 'text/html' },
 		}),
 	}),
-});
+};
+gateway.registerFragment({ fragmentId: 'angular-v20', ...angularV20 });
+gateway.registerFragment({ fragmentId: 'angular-v20-no-piercing', ...angularV20, piercing: false });
 
 const app = express();
 const angularApp = new AngularNodeAppEngine();
