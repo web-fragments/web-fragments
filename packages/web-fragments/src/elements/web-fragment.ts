@@ -11,18 +11,46 @@ import { fragmentLoaded, type WebFragmentHost } from './web-fragment-host';
  * - `load` fires after the fragment's own `window` `load` event, once the fragment is displayed in this element.
  * - `error` fires if the fragment's html can't be fetched (network error or a non-200 response) or if its reframed
  *   context can't be initialized (for example because the gateway is missing a fragment registration for its url).
+ *
+ * Like `<iframe src>`, `fragment-id` can be set after the element is inserted, as frameworks do with bound attributes:
+ * the element waits for it. Changing `fragment-id` once the fragment has initialized is ignored, with a warning.
  */
 export class WebFragment extends HTMLElement {
+	static observedAttributes = ['fragment-id'];
+
 	#loadEventsObserved = false;
+	/** The fragment-id this element initialized with */
+	#fragmentId: string | null = null;
+
+	attributeChangedCallback(_name: string, _oldValue: string | null, newValue: string | null) {
+		if (this.#fragmentId) {
+			if (newValue !== this.#fragmentId) {
+				console.warn(
+					`<web-fragment> ignores the change of its fragment-id from "${this.#fragmentId}" to "${newValue}": ` +
+						'the fragment-id can only be set once. Insert a new <web-fragment> to show another fragment.',
+				);
+			}
+			return;
+		}
+
+		// Initialize in a microtask, so that a src set right after fragment-id, as frameworks set one attribute after
+		// another, is applied too. An element with fragment-id at insertion initializes in connectedCallback() first.
+		if (this.isConnected && newValue) {
+			queueMicrotask(() => {
+				if (this.isConnected && !this.#fragmentId) this.connectedCallback();
+			});
+		}
+	}
 
 	async connectedCallback() {
-		const fragmentId = this.getAttribute('fragment-id');
+		// a moved element keeps the fragment-id it initialized with
+		const fragmentId = this.#fragmentId ?? this.getAttribute('fragment-id');
 		const fragmentSrc = this.getAttribute('src');
 		let settledFragmentHost = null;
 
-		if (!fragmentId) {
-			throw new Error('The <web-fragment> is missing fragment-id attribute!');
-		}
+		// wait for fragment-id, see attributeChangedCallback()
+		if (!fragmentId) return;
+		this.#fragmentId = fragmentId;
 
 		if (this.shadowRoot) {
 			assert(this.shadowRoot.firstElementChild !== null, `<web-fragment> contains a shadowroot but no children!`);
