@@ -362,6 +362,70 @@ for (const environment of environments) {
 				);
 			});
 
+			describe('an app shell with more than one bound <web-fragment> for the fragment', () => {
+				const shell =
+					'<html><body>shell content<web-fragment fragment-id="fragmentFoo"></web-fragment>between<web-fragment fragment-id="fragmentFoo"></web-fragment><web-fragment fragment-id="fragmentFoo"></web-fragment></body></html>';
+				const piercedElement = `<web-fragment fragment-id="fragmentFoo"><template shadowrootmode="open"><web-fragment-host class="foo" fragment-id="fragmentFoo" data-piercing="true"><template shadowrootmode="open"><style>${WF_DOCUMENT_STYLES}</style><wf-document><p>foo fragment</p></wf-document></template></web-fragment-host></template></web-fragment>`;
+				const message =
+					'Web Fragments: the app shell for /foo contains more than one bound <web-fragment fragment-id="fragmentFoo">. ' +
+					"A bound fragment shares the page's location, so only the first element shows it. " +
+					'To show it a second time, register it again under another fragmentId, and give the second element that id: ' +
+					'https://web-fragments.dev/documentation/elements/#showing-a-fragment-more-than-once';
+
+				it(`should pierce the fragment into the first one only, and report the others`, async () => {
+					const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+					try {
+						mockShellAppResponse(new Response(shell, { headers: { 'content-type': 'text/html' } }));
+						mockFragmentFooResponse('/foo', new Response('<p>foo fragment</p>'));
+
+						const response = await testRequest(
+							new Request('http://localhost/foo', { headers: { 'sec-fetch-dest': 'document' } }),
+						);
+
+						expect(response.status).toBe(200);
+						const html = await response.text();
+						expect(html.split('<p>foo fragment</p>').length - 1).toBe(1);
+						expect(html.startsWith(`<html><body>shell content${piercedElement}between<web-fragment`)).toBe(true);
+
+						// the error is logged once for the page, and in development each extra element shows it
+						expect(consoleError.mock.calls).toEqual([[message]]);
+						const shownMessage = message.replace(/[<>"']/g, (char) => `&#${char.charCodeAt(0)};`);
+						const duplicateElement = `<web-fragment fragment-id="fragmentFoo"><template shadowrootmode="open"><p data-wf-duplicate style="color: #b00020; font: 14px/1.4 sans-serif;">${shownMessage}</p></template></web-fragment>`;
+						expect(html).toBe(
+							`<html><body>shell content${piercedElement}between${duplicateElement}${duplicateElement}</body></html>`,
+						);
+					} finally {
+						consoleError.mockRestore();
+					}
+				});
+			});
+
+			it(`should pierce the fragment into its bound <web-fragment> only, not into the unbound ones`, async () => {
+				const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+				try {
+					const unbound = (sku: number) =>
+						`<web-fragment fragment-id="fragmentFoo" src="/foo/card?sku=${sku}"></web-fragment>`;
+					mockShellAppResponse(
+						new Response(
+							`<html><body>${unbound(1)}<web-fragment fragment-id="fragmentFoo"></web-fragment>${unbound(2)}</body></html>`,
+							{ headers: { 'content-type': 'text/html' } },
+						),
+					);
+					mockFragmentFooResponse('/foo', new Response('<p>foo fragment</p>'));
+
+					const response = await testRequest(
+						new Request('http://localhost/foo', { headers: { 'sec-fetch-dest': 'document' } }),
+					);
+
+					expect(await response.text()).toBe(
+						`<html><body>${unbound(1)}<web-fragment fragment-id="fragmentFoo"><template shadowrootmode="open"><web-fragment-host class="foo" fragment-id="fragmentFoo" data-piercing="true"><template shadowrootmode="open"><style>${WF_DOCUMENT_STYLES}</style><wf-document><p>foo fragment</p></wf-document></template></web-fragment-host></template></web-fragment>${unbound(2)}</body></html>`,
+					);
+					expect(consoleError).not.toHaveBeenCalled();
+				} finally {
+					consoleError.mockRestore();
+				}
+			});
+
 			describe('validators of pierced pages', () => {
 				const pierced = `<html><body>legacy host content<web-fragment-host class="foo" fragment-id="fragmentFoo" data-piercing="true"><template shadowrootmode="open"><style>${WF_DOCUMENT_STYLES}</style><wf-document><p>foo fragment v2</p></wf-document></template></web-fragment-host></body></html>`;
 				const shellWithValidators = () =>

@@ -2,6 +2,24 @@ import { assert } from './reframed/utils/assert';
 import { fragmentLoaded, type WebFragmentHost } from './web-fragment-host';
 
 /**
+ * How long a second bound `<web-fragment>` with the same `fragment-id` may wait for the first one before it's reported.
+ *
+ * Frameworks can keep the element they replace in the page while its exit animation runs (Vue and Svelte transitions,
+ * Angular animations). Nothing tells such a replacement apart from a mistake except that the old element leaves, and
+ * exit animations rarely take longer than a second.
+ */
+const DUPLICATE_GRACE_PERIOD_MS = 2000;
+
+/**
+ * Whether a `<web-fragment>` is bound: it shares the page's location, and is loaded from the page's URL.
+ *
+ * Keep in sync with the gateway's isBound().
+ */
+function isBound(element: Element): boolean {
+	return !element.getAttribute('src');
+}
+
+/**
  * The web component that is used to render a web fragment.
  *
  * Like `<img>` and `<iframe>`, it dispatches a `load` event once the fragment has loaded, or an `error` event (an
@@ -11,20 +29,103 @@ import { fragmentLoaded, type WebFragmentHost } from './web-fragment-host';
  * - `load` fires after the fragment's own `window` `load` event, once the fragment is displayed in this element.
  * - `error` fires if the fragment's html can't be fetched (network error or a non-200 response) or if its reframed
  *   context can't be initialized (for example because the gateway is missing a fragment registration for its url).
+ *
+ * A bound fragment shares the page's location, so it can be on a page only once. If another bound `<web-fragment>` in the
+ * page already has the same `fragment-id`, the element stays empty until that one is removed, and then shows the fragment
+ * and fires `load` as usual. If both are still in the page after two seconds, the waiting element also fires an `error`
+ * event that reports the duplicate. Unbound fragments (with a `src`) can be on a page any number of times.
  */
 export class WebFragment extends HTMLElement {
+	/** The element that shows the bound fragment, for each fragment id. It can be on a page only once. */
+	static #active = new Map<string, WebFragment>();
+	/** The connected elements that wait for the active one to leave, for each fragment id, in connection order. */
+	static #waiting = new Map<string, Set<WebFragment>>();
+
 	#loadEventsObserved = false;
+	#duplicateReported = false;
+	#activeAs: string | undefined;
+	#waitingAs: string | undefined;
+	#duplicateTimer: ReturnType<typeof setTimeout> | undefined;
 
 	async connectedCallback() {
 		const fragmentId = this.getAttribute('fragment-id');
-		const fragmentSrc = this.getAttribute('src');
-		let settledFragmentHost = null;
 
 		if (!fragmentId) {
 			throw new Error('The <web-fragment> is missing fragment-id attribute!');
 		}
 
-		if (this.shadowRoot) {
+		if (!isBound(this)) {
+			// An unbound fragment has a location of its own, so it doesn't get in the way of other copies.
+			this.#load(fragmentId);
+			return;
+		}
+
+		const active = WebFragment.#active.get(fragmentId);
+		if (active !== this && (active?.isConnected || WebFragment.#waiting.has(fragmentId))) {
+			this.#wait(fragmentId);
+		} else {
+			this.#show(fragmentId);
+		}
+	}
+
+	disconnectedCallback() {
+		this.#stopWaiting();
+
+		const fragmentId = this.#activeAs;
+		if (fragmentId === undefined) return;
+		this.#activeAs = undefined;
+
+		// This callback also runs when the element is moved, and an app may remove several elements one by one. Hand over
+		// once the app's task is done, and only if this element really left. By then its iframe is gone too.
+		queueMicrotask(() => {
+			if (WebFragment.#active.get(fragmentId) !== this) return;
+			if (this.#activeAs === fragmentId) return;
+			WebFragment.#active.delete(fragmentId);
+
+			const [next] = WebFragment.#waiting.get(fragmentId) ?? [];
+			if (next) {
+				next.#stopWaiting();
+				next.#show(fragmentId);
+			}
+		});
+	}
+
+	/** Waits for the element that shows the fragment to leave, and reports a duplicate if it stays. */
+	#wait(fragmentId: string) {
+		const waiting = WebFragment.#waiting.get(fragmentId) ?? new Set();
+		WebFragment.#waiting.set(fragmentId, waiting.add(this));
+		this.#waitingAs = fragmentId;
+
+		if (!this.#duplicateReported) {
+			this.#duplicateTimer = setTimeout(() => this.#reportDuplicate(fragmentId), DUPLICATE_GRACE_PERIOD_MS);
+		}
+	}
+
+	#stopWaiting() {
+		clearTimeout(this.#duplicateTimer);
+		if (this.#waitingAs === undefined) return;
+
+		const waiting = WebFragment.#waiting.get(this.#waitingAs);
+		waiting?.delete(this);
+		if (waiting?.size === 0) WebFragment.#waiting.delete(this.#waitingAs);
+		this.#waitingAs = undefined;
+	}
+
+	#show(fragmentId: string) {
+		WebFragment.#active.set(fragmentId, this);
+		this.#activeAs = fragmentId;
+		this.#load(fragmentId);
+	}
+
+	#load(fragmentId: string) {
+		const fragmentSrc = this.getAttribute('src');
+		let settledFragmentHost = null;
+
+		if (this.shadowRoot?.querySelector('[data-wf-duplicate]')) {
+			// In development mode the gateway renders its duplicate error into the extra elements. This one isn't a
+			// duplicate anymore, so it starts over as an element that wasn't pierced.
+			this.shadowRoot.replaceChildren();
+		} else if (this.shadowRoot) {
 			assert(this.shadowRoot.firstElementChild !== null, `<web-fragment> contains a shadowroot but no children!`);
 			assert(
 				this.shadowRoot.firstElementChild.getAttribute('fragment-id') === fragmentId,
@@ -65,6 +166,26 @@ export class WebFragment extends HTMLElement {
 			this.shadowRoot?.appendChild(fragmentHost);
 			this.#dispatchLoadEvents(fragmentHost as WebFragmentHost, Promise.resolve());
 		}
+	}
+
+	/**
+	 * Reports that another <web-fragment> in the page already shows this bound fragment. Both would show the same thing,
+	 * because a bound fragment is loaded from the page's URL, and both would control the page's location.
+	 *
+	 * This doesn't count as the element's `load` or `error` event: the element still fires one if it shows the fragment
+	 * later on.
+	 */
+	#reportDuplicate(fragmentId: string) {
+		const error = new Error(
+			`Web Fragments: this page contains more than one bound <web-fragment fragment-id="${fragmentId}">. ` +
+				"A bound fragment shares the page's location, so only the first element shows it. " +
+				'This element will show the fragment once the first one is removed. ' +
+				'To show it a second time, register it again under another fragmentId, and give the second element that id: ' +
+				'https://web-fragments.dev/documentation/elements/#showing-a-fragment-more-than-once',
+		);
+		this.#duplicateReported = true;
+		console.error(error.message);
+		this.dispatchEvent(new ErrorEvent('error', { error, message: error.message }));
 	}
 
 	async #dispatchLoadEvents(fragmentHost: WebFragmentHost, portaled: Promise<void>) {
