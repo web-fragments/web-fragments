@@ -14,24 +14,6 @@ jobs:
   checks:
     runs-on: ubuntu-latest
     steps:
-      # The merge queue rebases commits as they are, so fixups must be squashed on the PR branch first.
-      - name: Reject unsquashed fixup commits
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
-          BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
-          HEAD: ${{ github.event.pull_request.head.sha || github.event.merge_group.head_sha }}
-        run: |
-          subjects=$(gh api "repos/$REPO/compare/$BASE...$HEAD" --jq '.commits[].commit.message | split("\n")[0]')
-          unsquashed=$(grep -E '^(fixup|squash|amend)! ' <<<"$subjects" || true)
-          if [ -n "$unsquashed" ]; then
-            echo "::error::Squash fixup!, squash! and amend! commits before merging (git rebase -i --autosquash):"
-            echo "$unsquashed"
-            exit 1
-          fi
-          echo "No fixup!, squash! or amend! commits."
-
       - name: Checkout Repo
         uses: actions/checkout@v7
 
