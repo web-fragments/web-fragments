@@ -223,10 +223,10 @@ export function getWebMiddleware(
 		 * Handle SSR request from a soft navigation
 		 * ----------------------------
 		 *
-		 * Simply pass through the fragment response but append the vary header to prevent BFCache issues.
+		 * Pass through the fragment response with its <html>, <head> and <body> tags prefixed, and append the vary
+		 * header to prevent BFCache issues.
 		 */
-		// Data requests are handled like soft navigations, as they were before request types were told apart.
-		if (requestType === 'soft-navigation' || requestType === 'data') {
+		if (requestType === 'soft-navigation') {
 			let softNavResponse = fragmentResponse;
 			let rewriteHtml = true;
 
@@ -247,6 +247,10 @@ export function getWebMiddleware(
 
 			const fragmentSoftNavResponse = new Response(softNavResponse.body, softNavResponse);
 			fragmentSoftNavResponse.headers.append('vary', 'sec-fetch-dest');
+			// a data request for the same url has the same Sec-Fetch-Dest, but gets the fragment's response unchanged
+			fragmentSoftNavResponse.headers.append('vary', 'x-fragment-mode');
+			// the gateway picks one of several fragments that match the same url by this header
+			fragmentSoftNavResponse.headers.append('vary', 'x-web-fragment-id');
 			fragmentSoftNavResponse.headers.append('x-web-fragment-id', matchedFragment.fragmentId);
 			// Tells the browser the fragment's exportNamedIframes config, see FragmentConfig. Only the gateway config decides,
 			// so drop a header that the fragment sent itself.
@@ -266,10 +270,19 @@ export function getWebMiddleware(
 		 * Handle Asset or Data request
 		 * ----------------------------
 		 *
-		 * Simply pass through the fragment response.
+		 * Simply pass through the fragment response. The body of a data request's response, such as JSON, a
+		 * Server-Sent Events stream or html that the fragment fetches itself, isn't rewritten, whatever its type.
+		 * See https://github.com/web-fragments/web-fragments/issues/405
 		 */
 		const fragmentAssetResponse = new Response(fragmentResponse.body, fragmentResponse);
 		fragmentAssetResponse.headers.append('x-web-fragment-id', matchedFragment.fragmentId);
+		if (requestType === 'data') {
+			// Keep the browser from reusing a data response for a navigation or a soft navigation to the same url, or
+			// for a request to the same url that names another fragment in its X-Web-Fragment-Id header.
+			fragmentAssetResponse.headers.append('vary', 'sec-fetch-dest');
+			fragmentAssetResponse.headers.append('vary', 'x-fragment-mode');
+			fragmentAssetResponse.headers.append('vary', 'x-web-fragment-id');
+		}
 
 		if (
 			mode === 'development' &&
@@ -441,7 +454,7 @@ export function getWebMiddleware(
 		}
 
 		// the gateway rewrites the html of pierced fragments and of soft navigations
-		const mayRewriteHtml = fetchingToPierce || requestType === 'soft-navigation' || requestType === 'data';
+		const mayRewriteHtml = fetchingToPierce || requestType === 'soft-navigation';
 		if (typeof endpoint === 'function' && mayRewriteHtml && !runtimeReEncodesResponseBodies()) {
 			// A fetcher may return a body that is still encoded, which the gateway must decode before rewriting its
 			// html (see decodeFragmentBody). Only ask for codings that it can decode.
