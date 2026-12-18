@@ -206,6 +206,12 @@ we use the git commit messages to **generate the Contoso Real Estate project cha
 We have very precise rules over how our Git commit messages must be formatted.
 This format leads to **easier to read commit history**.
 
+CI checks the header of every commit in a pull request with [commitlint](https://commitlint.js.org). To check your commits before you push, run:
+
+```shell
+pnpm commitlint --from upstream/main
+```
+
 Each commit message consists of a **header**, a **body**, and a **footer**.
 
 ```
