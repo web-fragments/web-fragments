@@ -6,6 +6,7 @@ import { FragmentGateway, FragmentMiddlewareOptions, FragmentConfig, FragmentGat
 import { HTMLRewriter } from 'htmlrewriter';
 import { WF_DOCUMENT_STYLES, WF_HOST_STYLES } from '../default-styles';
 import { FragmentRequestType, identifyRequestType } from '../request-type';
+import { urlPatternLoader } from '../url-pattern';
 
 const isNativeHtmlRewriter = HTMLRewriter.toString().endsWith('{ [native code] }');
 
@@ -56,7 +57,14 @@ export function getWebMiddleware(
 ): (request: Request, next: (request?: Request) => Promise<Response>) => Promise<Response> {
 	const { additionalHeaders = {}, mode = 'development' }: FragmentMiddlewareOptions = options;
 
+	urlPatternLoader.preload();
+
 	return async (request: Request, next: (request?: Request) => Promise<Response>): Promise<Response> => {
+		// On Node.js 22, wait for the URLPattern polyfill that route patterns are matched with.
+		// If it isn't installed, this rejects, and the server or framework answers the request with an error.
+		const urlPatternLoading = urlPatternLoader.load();
+		if (urlPatternLoading) await urlPatternLoading;
+
 		const { pathname, search = '' } = new URL(request.url);
 		const requestFragmentId = request.headers.get('x-web-fragment-id') ?? undefined;
 		const matchedFragment = gateway.matchRequestToFragment(`${pathname}${search}`, requestFragmentId);

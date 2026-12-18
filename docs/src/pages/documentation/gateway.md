@@ -60,6 +60,47 @@ A typical fragment has two kinds of url patterns which you need to configure in 
 - The routable url pattern — navigating to a url matching this pattern with the browser should invoke a fragment
 - The asset url pattern — a pattern which uniquely identifies static assets of a fragment belonging to a particular fragment. We recommend using `/_fragment/<fragment-id>/` prefix to ensure uniqueness.
 
+### Route patterns
+
+Each entry of `routePatterns` is a pattern for the path, optionally followed by `?` and search params whose values are patterns too. Patterns match case-insensitively, and a path matches with or without a trailing slash.
+
+| Pattern                     | Matches                                          |
+| --------------------------- | ------------------------------------------------ |
+| `/cart`                     | `/cart`                                          |
+| `/cart/:_*`                 | `/cart` and everything below it                  |
+| `/cart/:_+`                 | everything below `/cart`                         |
+| `/products/:id`             | `/products/42`, but not `/products/42/reviews`   |
+| `/products/:id(\\d+)-:slug` | `/products/42-blue-shoes`                        |
+| `/search?q=:term`           | `/search?q=shoes`, also with other search params |
+
+The syntax is the one of the built-in [`URLPattern`](https://developer.mozilla.org/en-US/docs/Web/API/URL_Pattern_API#pattern_syntax) API, which the gateway uses to match patterns. The names of parameters don't matter, since the gateway doesn't pass their values on. The `?` modifier (`/:id?`) isn't available, since the first `?` starts the search params: use two patterns instead.
+
+#### Patterns that require special care
+
+Some less common patterns need to be written slightly differently. `registerFragment()` throws an error for them that says what to change.
+
+Most of them need it to keep your gateway fast and available. `URLPattern` can try very many ways to split a path between the parts of such a pattern, so matching a single long, crafted path can take from a fraction of a second to practically forever. The gateway can't handle other requests on that thread in the meantime, so a few such requests could slow it down or stall it, which is a denial-of-service (DoS) attack, like [CVE-2024-45296](https://github.com/advisories/GHSA-9wv6-86v2-598j) in path-to-regexp. These patterns are marked as slow below.
+
+The others aren't about performance: `URLPattern` either throws an error for them, or would match more paths than you might expect.
+
+Here's how to write each of them (the backslashes are doubled, like in a JavaScript string):
+
+| <div style="min-width: 12rem">Requires special care</div>                        | Example                                            | Write it as                                                                          |
+| -------------------------------------------------------------------------------- | -------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| **Several parameters in a path segment that can match any text**<br>Slow         | `/:from-:to`<br>`/:name.:ext`                      | `/:from([^\\/\\-]+)-:to`<br>`/:name([^\\/.]+).:ext`                                  |
+| **Several parts that match any number of path segments**<br>Slow                 | `/:_*/cart/:_*`<br>`/(.*)/cart/(.*)`<br>`/:a+/:b*` | `/cart/:_*` and `/:path(.+\\/cart\|.+\\/cart\\/.+)`<br>`/(.*\\/cart\\/.*)`<br>`/:a+` |
+| **Parameters without text between them**<br>Slow                                 | `/:year{:month}`                                   | one parameter: `/:date`                                                              |
+| **Repeating only a part of a path segment**<br>Slow                              | `/cart{-:id}*`                                     | two patterns: `/cart` and `/cart-:id`                                                |
+| **Repeating a custom regular expression**<br>Can be slow                         | `/:tab(all\|new)*`                                 | one pattern per depth, like `/` and `/:tab(all\|new)`                                |
+| **A parameter name that's used twice**<br>Throws an error                        | `/:id/to/:id`                                      | `/:id/to/:id2`                                                                       |
+| **`/` or `-` that isn't escaped in `[...]`**<br>Throws an error                  | `/:name([^/]+)`<br>`/:name([a-z-]+)`               | `/:name([^\\/]+)`<br>`/:name([a-z\\-]+)`                                             |
+| **Just dots before a parameter**<br>Matches more paths                           | `/.:name`                                          | `/:name(\\.[^\\/]+)`                                                                 |
+| **`$` or an accented letter right after a parameter name**<br>Matches more paths | `/:price$`                                         | `/:price\\$`                                                                         |
+
+With `/:from([^\\/\\-]+)-:to`, the first value can't contain a `-`, so `/a-b-c` matches as `a` and `b-c`, and a path segment that starts with `-` doesn't match. If that's too strict, for example because the text between the parameters is longer (`/:from-to-:to`) and the first value can contain its first character, match the whole path segment with one parameter (`/:trip`).
+
+If you write such a regular expression yourself, it also has to exclude the text next to the other parameter: write `/:id([a-z]+)-:slug` rather than `/:id([a-z\\-]+)-:slug`. Otherwise, the paths could be slow to match again. Other than that, custom regular expressions aren't checked, so avoid ones that can match the same text in several ways, such as `(a+)+`, for the same reason. For search params, they're matched with the percent-encoded value: to allow spaces, use `/search?q=:term([\\w%]*)`.
+
 ### How requests are matched to fragments
 
 The gateway serves a request from the first registered fragment whose `routePatterns` match the request's path and search params. A request that matches no fragment is served by the app shell.
