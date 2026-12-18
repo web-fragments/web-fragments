@@ -19,8 +19,8 @@ const browserMessage =
 	'Web Fragments: this page contains more than one bound <web-fragment fragment-id="duplicate-fragment-ids">. ' +
 	"A bound fragment shares the page's location, so only the first element shows it. " +
 	'This element will show the fragment once the first one is removed. ' +
-	'To show a fragment more than once, make the other elements unbound with a src attribute: ' +
-	'https://web-fragments.dev/documentation/glossary/#unbound-fragment';
+	'To show it a second time, register it again under another fragmentId, and give the second element that id: ' +
+	'https://web-fragments.dev/documentation/elements/#showing-a-fragment-more-than-once';
 
 const load = (section: string) => ({ section, type: 'load' });
 const duplicateError = (section: string) => ({ section, type: 'error', message: browserMessage });
