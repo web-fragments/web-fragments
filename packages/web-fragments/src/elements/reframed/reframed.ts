@@ -4,6 +4,7 @@ import { initializeMainContext, unpatchedNodeProto } from './main-patches';
 import {
 	executeDeferredScripts,
 	executeScriptsInPiercedFragment,
+	isParserBlockingScript,
 	markParserInserted,
 	startParsing,
 } from './script-execution';
@@ -379,6 +380,7 @@ function createWritableDOMStream(target: HTMLElement): WritableStream<string> {
 					const importedNode = document.importNode(node, deep);
 					if (importedNode instanceof HTMLScriptElement) {
 						markParserInserted(importedNode);
+						if (!isParserBlockingScript(importedNode)) continueStreamAfter(importedNode);
 					}
 					return importedNode;
 				};
@@ -393,6 +395,28 @@ function createWritableDOMStream(target: HTMLElement): WritableStream<string> {
 	} finally {
 		Reflect.deleteProperty(target, 'ownerDocument');
 	}
+}
+
+/**
+ * Makes writable-dom go on with the html after a script, instead of waiting for the script to load.
+ *
+ * writable-dom waits for every `<script src>` without `async`, `defer`, `nomodule` or an exact `type="module"`. That
+ * includes scripts that the browser's parser doesn't wait for: data blocks such as `type="text/plain"`, which never
+ * load, and module scripts whose type is written differently, which run only once all the html has been parsed. Waiting
+ * for those would stop the stream forever.
+ *
+ * writable-dom reads `noModule` of every external script once, right after it created it, to decide whether to wait.
+ * So we answer `true` to that one read, after which the script has its native `noModule` again.
+ */
+function continueStreamAfter(script: HTMLScriptElement) {
+	if (!script.src) return;
+	Object.defineProperty(script, 'noModule', {
+		configurable: true,
+		get() {
+			Reflect.deleteProperty(script, 'noModule');
+			return true;
+		},
+	});
 }
 
 /**
