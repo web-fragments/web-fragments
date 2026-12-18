@@ -35,7 +35,18 @@ piercing the html for the page's URL into them too:
 ```
 
 **Migration:** this is a breaking change only for pages that keep two bound elements with the same `fragment-id` at the
-same time. Keep one of them and remove the others, or give the others a `src`, which makes them unbound:
+same time. Keep one of them and remove the others, or register the fragment a second time under another id, with the
+same config, and give the second element that id. Register it after the first one, so that the gateway still pierces
+the first one into the page:
+
+```js
+// before
+gateway.registerFragment({ fragmentId: 'cart', ...cart });
+
+// after
+gateway.registerFragment({ fragmentId: 'cart', ...cart });
+gateway.registerFragment({ fragmentId: 'cart-sidebar', ...cart, piercing: false });
+```
 
 ```html
 <!-- before -->
@@ -44,5 +55,5 @@ same time. Keep one of them and remove the others, or give the others a `src`, w
 
 <!-- after -->
 <web-fragment fragment-id="cart"></web-fragment>
-<web-fragment fragment-id="cart" src="/cart"></web-fragment>
+<web-fragment fragment-id="cart-sidebar"></web-fragment>
 ```

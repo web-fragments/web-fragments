@@ -57,6 +57,21 @@ A bound fragment can be on a page only once, because it shares the page's locati
 
 The gateway also logs an error if it finds a second bound element in the app shell's HTML.
 
+To show a bound fragment a second time, register it with the gateway again, with the same config and under another `fragmentId`, and give the second element that id. Register it after the first one: the request for a page doesn't name a fragment, so the gateway pierces the first registered fragment that matches. Set `piercing: false` if the second copy should always load in the browser:
+
+```js
+const cart = { endpoint: 'https://cart.example.com', routePatterns: ['/cart/:_*'] };
+
+gateway.registerFragment({ fragmentId: 'cart', ...cart });
+gateway.registerFragment({ fragmentId: 'cart-sidebar', ...cart, piercing: false });
+```
+
+```html
+<web-fragment fragment-id="cart"></web-fragment> <web-fragment fragment-id="cart-sidebar"></web-fragment>
+```
+
+Both elements are bound, so both follow the page's location.
+
 Both bound and unbound fragments run in a dedicated JavaScript context through [reframing](/documentation/reframing) — a virtualization technique unique to Web Fragments.
 
 ## Load and error events
