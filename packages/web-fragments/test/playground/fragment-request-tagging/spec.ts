@@ -1,0 +1,122 @@
+import { test, expect, Frame, Locator } from '@playwright/test';
+const { beforeEach, describe } = test;
+import { failOnBrowserErrors, getFragmentContext } from '../playwright.utils';
+
+beforeEach(failOnBrowserErrors);
+
+// The fragment endpoint at this path responds with the request headers it received, as JSON.
+const ECHO_PATH = '/fragment-request-tagging/echo';
+const THIRD_PARTY_URL = 'https://third-party.test/api';
+
+describe('fragment request tagging', () => {
+	let fragment: Locator;
+	let fragmentContext: Frame;
+
+	beforeEach(async ({ page }) => {
+		await page.goto('/fragment-request-tagging/');
+		fragment = page.locator('web-fragment[fragment-id="fragment-request-tagging"]');
+		await expect(fragment.locator('h2')).toHaveText('fragment-request-tagging fragment');
+		fragmentContext = await getFragmentContext(fragment);
+	});
+
+	test('tags same-origin fetch() calls with X-Web-Fragment-Id', async () => {
+		const headers = await fragmentContext.evaluate(async (path) => (await fetch(path)).json(), ECHO_PATH);
+
+		expect(headers['x-web-fragment-id']).toBe('fragment-request-tagging');
+	});
+
+	test('keeps the headers of a Request object and of the init object', async () => {
+		const headers = await fragmentContext.evaluate(async (path) => {
+			const request = new Request(path, { headers: { 'X-From-Request': 'request' } });
+			return (await fetch(request, { headers: { 'X-From-Init': 'init' } })).json();
+		}, ECHO_PATH);
+
+		// like fetch() itself, the init headers replace the request's headers
+		expect(headers['x-from-init']).toBe('init');
+		expect(headers['x-from-request']).toBeUndefined();
+		expect(headers['x-web-fragment-id']).toBe('fragment-request-tagging');
+
+		const requestHeaders = await fragmentContext.evaluate(async (path) => {
+			const request = new Request(path, { method: 'POST', body: 'hi', headers: { 'X-From-Request': 'request' } });
+			return (await fetch(request)).json();
+		}, ECHO_PATH);
+
+		expect(requestHeaders['x-from-request']).toBe('request');
+		expect(requestHeaders['x-web-fragment-id']).toBe('fragment-request-tagging');
+	});
+
+	test('replaces an X-Web-Fragment-Id header that the fragment set itself', async () => {
+		const headers = await fragmentContext.evaluate(
+			async (path) => (await fetch(path, { headers: { 'X-Web-Fragment-Id': 'custom' } })).json(),
+			ECHO_PATH,
+		);
+
+		expect(headers['x-web-fragment-id']).toBe('fragment-request-tagging');
+	});
+
+	test('tags same-origin XMLHttpRequest calls with X-Web-Fragment-Id', async () => {
+		const headers = await fragmentContext.evaluate(
+			(path) =>
+				new Promise<Record<string, string>>((resolve, reject) => {
+					const xhr = new XMLHttpRequest();
+					xhr.open('GET', path);
+					xhr.setRequestHeader('X-Custom', 'custom');
+					xhr.onload = () => resolve(JSON.parse(xhr.responseText));
+					xhr.onerror = reject;
+					xhr.send();
+				}),
+			ECHO_PATH,
+		);
+
+		expect(headers['x-web-fragment-id']).toBe('fragment-request-tagging');
+		expect(headers['x-custom']).toBe('custom');
+	});
+
+	test('replaces an X-Web-Fragment-Id header that the fragment set itself on an XMLHttpRequest', async () => {
+		const headers = await fragmentContext.evaluate(
+			(path) =>
+				new Promise<Record<string, string>>((resolve, reject) => {
+					const xhr = new XMLHttpRequest();
+					xhr.open('GET', path);
+					xhr.setRequestHeader('X-Web-Fragment-Id', 'custom');
+					xhr.onload = () => resolve(JSON.parse(xhr.responseText));
+					xhr.onerror = reject;
+					xhr.send();
+				}),
+			ECHO_PATH,
+		);
+
+		expect(headers['x-web-fragment-id']).toBe('fragment-request-tagging');
+	});
+
+	test("doesn't tag cross-origin calls, so they need no CORS preflight", async ({ page }) => {
+		const thirdPartyRequests: { method: string; headers: Record<string, string> }[] = [];
+		await page.route(`${THIRD_PARTY_URL}*`, async (route) => {
+			const request = route.request();
+			thirdPartyRequests.push({ method: request.method(), headers: request.headers() });
+			await route.fulfill({
+				status: 200,
+				headers: { 'Access-Control-Allow-Origin': '*', 'Content-Type': 'application/json' },
+				body: '{"ok":true}',
+			});
+		});
+
+		const results = await fragmentContext.evaluate(async (url) => {
+			const fetchResult = await (await fetch(url)).json();
+			const xhrResult = await new Promise((resolve, reject) => {
+				const xhr = new XMLHttpRequest();
+				xhr.open('GET', `${url}?xhr`);
+				xhr.onload = () => resolve(JSON.parse(xhr.responseText));
+				xhr.onerror = reject;
+				xhr.send();
+			});
+			return [fetchResult, xhrResult];
+		}, THIRD_PARTY_URL);
+
+		expect(results).toEqual([{ ok: true }, { ok: true }]);
+		expect(thirdPartyRequests.map(({ method }) => method)).toEqual(['GET', 'GET']);
+		for (const { headers } of thirdPartyRequests) {
+			expect(headers['x-web-fragment-id']).toBeUndefined();
+		}
+	});
+});
