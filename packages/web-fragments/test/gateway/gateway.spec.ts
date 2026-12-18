@@ -369,8 +369,8 @@ for (const environment of environments) {
 				const message =
 					'Web Fragments: the app shell for /foo contains more than one bound <web-fragment fragment-id="fragmentFoo">. ' +
 					"A bound fragment shares the page's location, so only the first element shows it. " +
-					'To show a fragment more than once, make the other elements unbound with a src attribute: ' +
-					'https://web-fragments.dev/documentation/glossary/#unbound-fragment';
+					'To show it a second time, register it again under another fragmentId, and give the second element that id: ' +
+					'https://web-fragments.dev/documentation/elements/#showing-a-fragment-more-than-once';
 
 				it(`should pierce the fragment into the first one only, and report the others`, async () => {
 					const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});

@@ -605,8 +605,8 @@ function duplicateFragmentMessage(fragmentId: string, pathname: string): string 
 	return (
 		`Web Fragments: the app shell for ${pathname} contains more than one bound <web-fragment fragment-id="${fragmentId}">. ` +
 		"A bound fragment shares the page's location, so only the first element shows it. " +
-		'To show a fragment more than once, make the other elements unbound with a src attribute: ' +
-		'https://web-fragments.dev/documentation/glossary/#unbound-fragment'
+		'To show it a second time, register it again under another fragmentId, and give the second element that id: ' +
+		'https://web-fragments.dev/documentation/elements/#showing-a-fragment-more-than-once'
 	);
 }
 
