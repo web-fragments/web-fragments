@@ -1,0 +1,47 @@
+<!doctype html>
+<html>
+	<head>
+		<meta charset="UTF-8" />
+		<title>zone-js-host fragment</title>
+	</head>
+	<body>
+		<h2>zone.js fragment in a zone.js host</h2>
+		<button id="early-button">early button</button>
+		<button id="parsed-button">parsed button</button>
+		<script type="module">
+			import 'zone.js';
+
+			const appZone = Zone.current.fork({ name: 'app' });
+			const listeners = [];
+			const listen = (target, label = target.id) => {
+				const listener = () => window.zoneLog.push(`${label}: ${Zone.current.name}`);
+				appZone.run(() => target.addEventListener('click', listener));
+				listeners.push(() => target.removeEventListener('click', listener));
+			};
+			window.removeListeners = () => listeners.forEach((removeListener) => removeListener());
+
+			// the test calls this once the host's zone.js is loaded too
+			window.addListeners = () => {
+				const parsedButton = document.getElementById('parsed-button');
+				listen(parsedButton);
+
+				const clonedButton = parsedButton.cloneNode(true);
+				clonedButton.id = 'cloned-button';
+				listen(clonedButton);
+
+				const createdButton = document.createElement('button');
+				createdButton.id = 'created-button';
+				createdButton.textContent = 'created button';
+				listen(createdButton);
+
+				document.body.append(clonedButton, createdButton);
+
+				listen(document, 'document');
+				listen(window, 'window');
+			};
+
+			listen(document.getElementById('early-button'));
+			window.zoneLog = [];
+		</script>
+	</body>
+</html>

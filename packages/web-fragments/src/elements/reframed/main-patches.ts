@@ -223,54 +223,80 @@ function monkeyPatchMiscNodeMethods() {
 }
 
 /**
- * Registers listeners on nodes of a fragment's DOM through the fragment's iframe realm.
+ * The fragments' iframe windows, by the Object.prototype of their realm.
+ */
+const fragmentWindows = new WeakMap<object, Window & typeof globalThis>();
+
+/**
+ * Makes the main window's addEventListener() and removeEventListener() recognize listeners that a fragment created.
+ */
+export function registerFragmentRealm(iframeWindow: Window & typeof globalThis) {
+	fragmentWindows.set(iframeWindow.Object.prototype, iframeWindow);
+}
+
+/**
+ * Returns the iframe window of the fragment whose code created the listener, or undefined for the host page's listeners.
+ *
+ * The prototype chain of a function, or of an object with a handleEvent() method, ends with the Object.prototype of the
+ * realm it was created in.
+ */
+function getListenerFragmentWindow(listener: unknown) {
+	if (typeof listener !== 'function' && (typeof listener !== 'object' || listener === null)) return undefined;
+	let lastPrototype: object = listener;
+	let prototype: object | null;
+	while ((prototype = Object.getPrototypeOf(lastPrototype))) lastPrototype = prototype;
+	return fragmentWindows.get(lastPrototype);
+}
+
+/**
+ * Registers the listeners that fragments add to main-realm objects through the fragment's iframe realm.
  *
  * A fragment's DOM lives in the main document, so most of its nodes are main-realm objects whose addEventListener and
  * removeEventListener come from the main realm's EventTarget.prototype. But the fragment's zone.js patches the iframe
  * realm's EventTarget.prototype, so listeners registered through the main realm's methods run outside the fragment's
  * zones, and Angular doesn't run change detection after them (issue #272).
  *
- * The fragment's createElement() and createElementNS() give the elements they create own methods that use the iframe
- * realm (see iframe-patches.ts), which also works while those elements aren't attached to the fragment yet. This patch
- * covers every other node once it's in a fragment's DOM, such as the nodes of the fragment's server-rendered HTML that
- * Angular hydrates, and nodes created with innerHTML or cloneNode(). Listeners on nodes outside of fragments are
- * registered as before.
+ * What decides is where the listener comes from, and not where its target is. So this covers any target, such as a node
+ * that isn't attached to the fragment yet or is inside a nested shadow root, and the host page's own listeners are
+ * registered as before, also on nodes inside a fragment. A listener's realm never changes, so it's removed the same way
+ * it was added. That matters, because zone.js can only remove the listeners it added.
+ *
+ * The host page's scripts can replace these methods after this patch is installed. A host's zone.js that loads shortly
+ * after the first fragment does, and registers a callback of its own instead of the listener. So the methods are
+ * accessors: a replacement becomes the method that the host page's listeners go through, and the fragments' listeners
+ * are still recognized first.
  */
 function monkeyPatchEventListenerMethods() {
-	const unpatchedAddEventListener = EventTarget.prototype.addEventListener;
-	const unpatchedRemoveEventListener = EventTarget.prototype.removeEventListener;
+	for (const methodName of ['addEventListener', 'removeEventListener'] as const) {
+		type EventListenerMethod = EventTarget[typeof methodName];
 
-	// The iframe window whose methods registered listeners on a target, so that they are removed the same way even if
-	// the target moves in or out of a fragment in between. zone.js can only remove the listeners it added.
-	const listenerRealms = new WeakMap<EventTarget, Window & typeof globalThis>();
+		const routeFragmentListeners = (hostMethod: EventListenerMethod): EventListenerMethod =>
+			function (this: EventTarget, ...args: Parameters<EventListenerMethod>) {
+				const fragmentWindow = getListenerFragmentWindow(args[1]);
+				return fragmentWindow
+					? // without a target, the iframe realm's method would use the iframe window
+						fragmentWindow.EventTarget.prototype[methodName].apply(this ?? window, args)
+					: hostMethod.apply(this, args);
+			};
 
-	const getFragmentWindow = (target: EventTarget) =>
-		target instanceof Node
-			? (getIframeDocumentIfWithinReframedDom(target, false)?.defaultView as (Window & typeof globalThis) | null)
-			: undefined;
+		// A script that wraps the method reads it first, and gets a function that keeps calling the host method from
+		// before the replacement. So a wrapper never ends up calling itself.
+		let method = routeFragmentListeners(EventTarget.prototype[methodName]);
 
-	EventTarget.prototype.addEventListener = function addEventListener(
-		this: EventTarget,
-		...args: Parameters<EventTarget['addEventListener']>
-	) {
-		const fragmentWindow = getFragmentWindow(this);
-		if (!fragmentWindow) {
-			return unpatchedAddEventListener.apply(this, args);
-		}
-		listenerRealms.set(this, fragmentWindow);
-		return fragmentWindow.EventTarget.prototype.addEventListener.apply(this, args);
-	};
-
-	EventTarget.prototype.removeEventListener = function removeEventListener(
-		this: EventTarget,
-		...args: Parameters<EventTarget['removeEventListener']>
-	) {
-		const fragmentWindow = listenerRealms.get(this) ?? getFragmentWindow(this);
-		if (!fragmentWindow) {
-			return unpatchedRemoveEventListener.apply(this, args);
-		}
-		return fragmentWindow.EventTarget.prototype.removeEventListener.apply(this, args);
-	};
+		Object.defineProperty(EventTarget.prototype, methodName, {
+			configurable: true,
+			enumerable: true,
+			get: () => method,
+			set(this: EventTarget, value: EventListenerMethod) {
+				if (this === EventTarget.prototype) {
+					method = routeFragmentListeners(value);
+				} else {
+					// assigning to an object that inherits the method gives that object its own, like for a plain method
+					Object.defineProperty(this, methodName, { configurable: true, enumerable: true, writable: true, value });
+				}
+			},
+		});
+	}
 }
 
 function monkeyPatchHistoryAPI() {

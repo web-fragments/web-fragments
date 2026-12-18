@@ -7,8 +7,20 @@ beforeEach(failOnBrowserErrors);
 declare global {
 	interface Window {
 		zoneLog: string[];
+		mediaQueryList: MediaQueryList;
 	}
 }
+
+// buttons that get their listener before they're attached to the fragment
+const listenBeforeAttachButtons = [
+	'cloned-button',
+	'detached-inner-html-button',
+	'template-clone-button',
+	'imported-button',
+	'range-button',
+	'dom-parser-button',
+	'reattached-button',
+];
 
 const getZoneLog = (fragmentContext: Frame) => fragmentContext.evaluate(() => window.zoneLog);
 const clearZoneLog = (fragmentContext: Frame) => fragmentContext.evaluate(() => (window.zoneLog.length = 0));
@@ -49,6 +61,32 @@ test('fragment event listeners run in the zone that registered them (zone.js)', 
 		expect(await getZoneLog(fragmentContext)).toEqual(['innerHTML button: app', 'document: app', 'window: app']);
 	});
 
+	await step('listeners on parsed elements in a nested shadow root', async () => {
+		await clearZoneLog(fragmentContext);
+		await fragment.locator('#nested-shadow-button').click();
+		expect(await getZoneLog(fragmentContext)).toEqual(['nested shadow button: app', 'document: app', 'window: app']);
+	});
+
+	for (const id of listenBeforeAttachButtons) {
+		await step(`listeners added before the element is attached: ${id}`, async () => {
+			await clearZoneLog(fragmentContext);
+			await fragment.locator(`#${id}`).click();
+			expect(await getZoneLog(fragmentContext)).toEqual([`${id}: app`, 'document: app', 'window: app']);
+		});
+	}
+
+	await step('listener objects', async () => {
+		await clearZoneLog(fragmentContext);
+		await fragment.locator('#listener-object-button').click();
+		expect(await getZoneLog(fragmentContext)).toEqual(['listener object: app', 'document: app', 'window: app']);
+	});
+
+	await step('listeners on a MediaQueryList', async () => {
+		await clearZoneLog(fragmentContext);
+		await fragmentContext.evaluate(() => window.mediaQueryList.dispatchEvent(new Event('change')));
+		expect(await getZoneLog(fragmentContext)).toEqual(['media query: app']);
+	});
+
 	await step('listeners on the window and document', async () => {
 		await clearZoneLog(fragmentContext);
 		// a keydown on the main <body> is retargeted to the fragment's window and document
@@ -62,6 +100,10 @@ test('fragment event listeners run in the zone that registered them (zone.js)', 
 
 		await fragment.locator('#created-button').click();
 		await fragment.locator('#parsed-button').click();
+		await fragment.locator('#nested-shadow-button').click();
+		for (const id of listenBeforeAttachButtons) await fragment.locator(`#${id}`).click();
+		await fragment.locator('#listener-object-button').click();
+		await fragmentContext.evaluate(() => window.mediaQueryList.dispatchEvent(new Event('change')));
 		await page.keyboard.press('x');
 		expect(await getZoneLog(fragmentContext)).toEqual([]);
 	});
