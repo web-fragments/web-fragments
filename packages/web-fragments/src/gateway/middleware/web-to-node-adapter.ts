@@ -168,11 +168,33 @@ function interceptNodeResponse(
 	callNodeNextPromise: Promise<void>,
 ): { originResponse: OriginResponse; serverResponse: http.ServerResponse } {
 	let streamController: ReadableStreamDefaultController<any>;
-	const readableStream = new ReadableStream<Uint8Array>({
-		start(controller) {
-			streamController = controller;
+	// whether the origin's write() returned false, so that it waits for a 'drain' event before it writes more
+	let originNeedsDrain = false;
+	// whether the body is still wanted: it isn't once the web middleware cancels it, or once it has ended or failed
+	let originBodyOpen = true;
+	const readableStream = new ReadableStream<Uint8Array>(
+		{
+			start(controller) {
+				streamController = controller;
+			},
+			pull() {
+				// The web middleware has read what was buffered, so the origin can write more.
+				// The outbound response shares this event emitter, which is harmless: a writer that gets a 'drain' it
+				// didn't wait for writes one more chunk, and is told to wait again if there is still no room for it.
+				if (originNeedsDrain) {
+					originNeedsDrain = false;
+					response.emit('drain');
+				}
+			},
+			cancel() {
+				// The web middleware no longer wants the body, typically because the client went away. The origin learns
+				// about that from the 'close' event of its response. Whatever it still writes is dropped.
+				originBodyOpen = false;
+			},
 		},
-	});
+		// Buffer as much of the origin response as a node stream would, and then apply backpressure to the origin.
+		new ByteLengthQueuingStrategy({ highWaterMark: stream.getDefaultHighWaterMark(false) }),
+	);
 
 	// patch response
 	const orig = {
@@ -245,10 +267,17 @@ function interceptNodeResponse(
 				: undefined;
 		const callback = arguments[1] instanceof Function ? arguments[1] : arguments[2];
 
+		if (!originBodyOpen) {
+			if (callback) callback(null);
+			return true;
+		}
+
 		const buffer = Buffer.from(chunk, encoding);
 		streamController.enqueue(buffer);
 		if (callback) callback(null);
-		return true;
+		// like a node stream, accept the chunk either way, and ask the origin to wait for 'drain' once the buffer is full
+		originNeedsDrain = (streamController.desiredSize ?? 0) <= 0;
+		return !originNeedsDrain;
 	} satisfies typeof http.ServerResponse.prototype.write;
 
 	response.end = function interceptingEnd() {
@@ -263,17 +292,23 @@ function interceptNodeResponse(
 		const callback =
 			arguments[0] instanceof Function ? arguments[0] : arguments[1] instanceof Function ? arguments[1] : arguments[2];
 
-		if (chunk) {
-			const buffer = Buffer.from(chunk, encoding);
-			streamController.enqueue(buffer);
+		if (originBodyOpen) {
+			originBodyOpen = false;
+			if (chunk) {
+				const buffer = Buffer.from(chunk, encoding);
+				streamController.enqueue(buffer);
+			}
+			streamController.close();
 		}
-		streamController.close();
 		if (callback) callback(null);
 		return response;
 	} satisfies typeof http.ServerResponse.prototype.end;
 
 	response.destroy = function interceptingDestroy(error?: Error) {
-		streamController.error(error);
+		if (originBodyOpen) {
+			originBodyOpen = false;
+			streamController.error(error ?? new Error('The origin response was destroyed before it ended.'));
+		}
 		return response;
 	} satisfies typeof http.ServerResponse.prototype.destroy;
 
@@ -346,18 +381,23 @@ function nodeToWebResponse(
 		outboundServerResponse.writeHead(response.status, response.statusText);
 
 		if (response.body) {
-			// pipeline() (unlike .pipe()) handles errors from the body: it destroys the outbound response so the
-			// client sees an aborted response, instead of an unhandled 'error' event that terminates the process.
-			stream.pipeline(
-				stream.Readable.fromWeb(response.body as streamWeb.ReadableStream<any>),
-				outboundServerResponse,
-				(error) => {
-					// a client that disconnects early is routine, anything else is worth knowing about
-					if (error && (error as NodeJS.ErrnoException).code !== 'ERR_STREAM_PREMATURE_CLOSE') {
-						console.error('WF Gateway: response body failed, aborted the response', error);
-					}
-				},
-			);
+			const body = stream.Readable.fromWeb(response.body as streamWeb.ReadableStream<any>);
+
+			// pipeline() (unlike .pipe()) applies backpressure from the client to the body, and stops reading the body when
+			// the client goes away.
+			stream.pipeline(body, outboundServerResponse, () => {});
+
+			// When the body fails, abort the response, so that the client sees an aborted response instead of one that
+			// never ends. pipeline() can't be relied on for this: an origin that sent its own response with pipeline()
+			// and failed has had its response marked as destroyed by node, although we intercepted that destroy() call,
+			// and pipeline() leaves a stream alone that is marked that way.
+			body.once('error', (error) => {
+				// a client that disconnects early is routine, anything else is worth knowing about
+				if ((error as NodeJS.ErrnoException).code !== 'ERR_STREAM_PREMATURE_CLOSE') {
+					console.error('WF Gateway: response body failed, aborted the response', error);
+				}
+				if (!nodeResponse.destroyed) outboundServerResponse.destroy(error);
+			});
 		} else {
 			outboundServerResponse.end();
 		}
