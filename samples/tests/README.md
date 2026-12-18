@@ -8,6 +8,7 @@ End-to-end [Playwright](https://playwright.dev) tests for the sample apps. They 
 - navigating inside a fragment updates the fragment and the URL without reloading the page
 - the fragments are interactive
 - an Angular fragment that's rendered on the server hydrates the pierced DOM instead of rendering it again (angular)
+- the home page's party button, a fragment deployed on another origin, throws confetti (this test needs internet access)
 
 | Project                 | Host                                                                     |
 | ----------------------- | ------------------------------------------------------------------------ |
