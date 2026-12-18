@@ -248,11 +248,8 @@ export function getWebMiddleware(
 			const fragmentSoftNavResponse = new Response(softNavResponse.body, softNavResponse);
 			fragmentSoftNavResponse.headers.append('vary', 'sec-fetch-dest');
 			fragmentSoftNavResponse.headers.append('x-web-fragment-id', matchedFragment.fragmentId);
-			// Tells the browser the fragment's exportNamedIframes config, see FragmentConfig. Only the gateway config decides,
-			// so drop a header that the fragment sent itself.
-			if (matchedFragment.exportNamedIframes === undefined) {
-				fragmentSoftNavResponse.headers.delete('x-web-fragment-export-named-iframes');
-			} else {
+			if (matchedFragment.exportNamedIframes !== undefined) {
+				// tells the browser the fragment's exportNamedIframes config, see FragmentConfig
 				fragmentSoftNavResponse.headers.set(
 					'x-web-fragment-export-named-iframes',
 					String(matchedFragment.exportNamedIframes),
@@ -314,7 +311,9 @@ export function getWebMiddleware(
 				console.error('onSsrFetchError failed! Using defaultOnSsrFetchError handler instead', { cause: error });
 				onSsrFetchErrorResponse = await defaultOnSsrFetchError(request, fragmentResponseOrError);
 			}
-			const { response, overrideResponse } = onSsrFetchErrorResponse;
+			const { overrideResponse } = onSsrFetchErrorResponse;
+			// the app may have built this response from a fragment endpoint's response
+			const response = dropReservedHeaders(onSsrFetchErrorResponse.response);
 
 			if (overrideResponse) throw response;
 			return response;
@@ -451,7 +450,7 @@ export function getWebMiddleware(
 		// make the request and ensure we don't follow redirects
 		// redirects should be sent all the way to the client, which can then decide to follow them or not
 		// this ensures that window.location is updated in the reframed iframe if the fragment returns a redirect
-		const fragmentResponse = await fragmentFetch(fragmentReq, { redirect: 'manual' });
+		const fragmentResponse = dropReservedHeaders(await fragmentFetch(fragmentReq, { redirect: 'manual' }));
 
 		// Only our own fetch() is known to decode the body. A fetcher endpoint may return a body that is
 		// still encoded (e.g. an app with compression middleware), so its headers stay unless the body is decoded.
@@ -578,6 +577,23 @@ export function getWebMiddleware(
 				.transform(appShellResponse);
 		}
 	}
+}
+
+/**
+ * The `x-web-fragment` and `x-web-fragment-*` response headers are reserved for the gateway, which uses them to tell the
+ * browser about a fragment. Drops the ones that a fragment endpoint sent, so that only the gateway can set them.
+ */
+function dropReservedHeaders(response: Response): Response {
+	// Headers iterates over lowercase names
+	const reserved = [...response.headers.keys()].filter(
+		(name) => name === 'x-web-fragment' || name.startsWith('x-web-fragment-'),
+	);
+	if (!reserved.length) return response;
+
+	// the headers of a fetch() response are immutable, so copy the response
+	const copy = new Response(response.body, response);
+	for (const name of reserved) copy.headers.delete(name);
+	return copy;
 }
 
 /**
