@@ -1,0 +1,32 @@
+load("@aspect_rules_js//js:defs.bzl", "js_binary", "js_library")
+
+js_library(
+    name = "serve",
+    srcs = ["serve.mjs"],
+    visibility = ["//samples:__subpackages__"],
+)
+
+FRAGMENTS = [
+    "//samples/pierced-react/fragments/qwik-v1:app",
+    "//samples/pierced-react/fragments/qwik-v2:app",
+    "//samples/pierced-react/fragments/react-router:app",
+]
+
+# name: (the host to start after the fragments, what it needs built)
+DEV_SERVERS = {
+    "dev_express": ("express", ["//samples/node-servers:app"]),
+    "dev_connect": ("connect", ["//samples/node-servers:app"]),
+    "dev_pierced_react": ("pierced-react-dev@source", []),
+    "preview_pierced_react": ("pierced-react-preview", ["//samples/pierced-react:app"]),
+}
+
+[
+    js_binary(
+        name = name,
+        data = FRAGMENTS + DEV_SERVERS[name][1],
+        entry_point = "serve.mjs",
+        fixed_args = ["react-router", "qwik-v1", "qwik-v2", DEV_SERVERS[name][0]],
+        visibility = ["//samples:__subpackages__"],
+    )
+    for name in DEV_SERVERS.keys()
+]

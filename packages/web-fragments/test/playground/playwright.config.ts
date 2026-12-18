@@ -9,9 +9,16 @@ import { fileURLToPath } from 'node:url';
  */
 const VSCODE_MODE = !!process.env.VSCODE_CWD;
 const PIERCING = process.env.PIERCING || true;
-const WEBSERVER_COMMAND = VSCODE_MODE
-	? `PIERCING=${PIERCING} pnpm dev --port 0`
-	: `PIERCING=${PIERCING} pnpm preview --port 0`;
+// Under Bazel the test runs from a read-only tree without pnpm, and writes its outputs to the directories Bazel provides
+const BAZEL = !!process.env.BAZEL_TEST;
+const BAZEL_VITE = `PIERCING=${PIERCING} ${process.execPath} node_modules/vite/bin/vite.js`;
+const BAZEL_DIST = `${process.env.TEST_TMPDIR}/dist`;
+const OUTPUT_ROOT = BAZEL ? `${process.env.TEST_UNDECLARED_OUTPUTS_DIR}` : 'node_modules/.wf-playground-tests';
+const WEBSERVER_COMMAND = BAZEL
+	? `${BAZEL_VITE} build --outDir ${BAZEL_DIST} && ${BAZEL_VITE} preview --outDir ${BAZEL_DIST} --port 0`
+	: VSCODE_MODE
+		? `PIERCING=${PIERCING} pnpm dev --port 0`
+		: `PIERCING=${PIERCING} pnpm preview --port 0`;
 
 /**
  * On macOS 27, Playwright's Firefox exits with "Could not find profile folder." when the app that runs the tests
@@ -23,7 +30,9 @@ const FIREFOX_LAUNCH_OPTIONS =
 	process.platform === 'darwin' ? { env: { ...process.env, MOZ_APP_DATA: firefoxAppData() } } : {};
 
 function firefoxAppData() {
-	const dir = fileURLToPath(new URL('node_modules/.wf-playground-tests/firefox-app-data/', import.meta.url));
+	const dir = BAZEL
+		? `${process.env.TEST_TMPDIR}/firefox-app-data/`
+		: fileURLToPath(new URL('node_modules/.wf-playground-tests/firefox-app-data/', import.meta.url));
 	mkdirSync(dir, { recursive: true });
 	return dir;
 }
@@ -34,7 +43,7 @@ export default defineConfig({
 	testMatch: '**/spec.ts',
 	testIgnore: 'dist/**',
 
-	outputDir: `node_modules/.wf-playground-tests/test-results-piercing-${PIERCING}`,
+	outputDir: `${OUTPUT_ROOT}/test-results-piercing-${PIERCING}`,
 
 	// Run all tests in parallel.
 	fullyParallel: true,
@@ -47,10 +56,11 @@ export default defineConfig({
 
 	// GitHub's runners have 4 vCPUs. 2 workers cut the test time by about a third on CI;
 	// 4 workers saturate the CPU and are no faster. Locally, Playwright's default (half the CPU cores) is used.
-	workers: process.env.CI ? 2 : undefined,
+	// Under Bazel several test targets run at once, and each target declares how many cores it uses (WF_WORKERS)
+	workers: process.env.WF_WORKERS ? Number(process.env.WF_WORKERS) : process.env.CI ? 2 : undefined,
 
 	// Reporter to use
-	reporter: [['html', { outputFolder: `node_modules/.wf-playground-tests/playwright-report-piercing-${PIERCING}` }]],
+	reporter: [['html', { outputFolder: `${OUTPUT_ROOT}/playwright-report-piercing-${PIERCING}`, open: 'never' }]],
 
 	use: {
 		// Base URL to use in actions like `await page.goto('/')`.

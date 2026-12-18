@@ -1,0 +1,91 @@
+load("@aspect_rules_js//js:defs.bzl", "js_library")
+load("@aspect_rules_js//npm:defs.bzl", "npm_package")
+load("@jq.bzl//jq:jq.bzl", "jq")
+load("@npm//:defs.bzl", "npm_link_all_packages")
+load("@npm//packages/web-fragments:typescript/package_json.bzl", tsc_bin = "bin")
+load("@npm//packages/web-fragments:vite/package_json.bzl", vite_bin = "bin")
+load("@npm//packages/web-fragments:vitest/package_json.bzl", vitest_bin = "bin")
+
+package(default_visibility = ["//visibility:public"])
+
+npm_link_all_packages(name = "node_modules")
+
+js_library(
+    name = "sources",
+    srcs = glob(
+        ["src/**"],
+        exclude = ["src/**/*.spec.ts"],
+    ) + [
+        "package.json",
+        "tsconfig.base.json",
+        "tsconfig.json",
+        "vite.config.ts",
+    ],
+    deps = [":node_modules"],
+)
+
+js_library(
+    name = "specs",
+    srcs = glob(["src/**/*.spec.ts"]),
+    deps = [":sources"],
+)
+
+[
+    tsc_bin.tsc(
+        name = "types_" + project,
+        srcs = [":sources", ":specs"],
+        args = ["-p", "src/" + project, "--outDir", "types"],
+        chdir = package_name(),
+        out_dirs = ["types/" + project],
+    )
+    for project in ["elements", "gateway"]
+]
+
+[
+    tsc_bin.tsc_test(
+        name = "types_check_" + name,
+        args = ["-p", path, "--noEmit", "--emitDeclarationOnly", "false"],
+        chdir = package_name(),
+        data = [":sources", ":specs"],
+    )
+    for name, path in {"elements": "src/elements", "gateway": "src/gateway", "root": "."}.items()
+]
+
+vite_bin.vite(
+    name = "bundle",
+    srcs = [":sources"],
+    args = ["build", "--outDir", "bundle"],
+    chdir = package_name(),
+    out_dirs = ["bundle"],
+)
+
+vitest_bin.vitest_test(
+    name = "unit_tests",
+    args = ["run", "src"],
+    chdir = package_name(),
+    data = [":sources", ":specs"],
+)
+
+# The package as it is published: package.json with publishConfig applied, and dist/ with the bundle and the types.
+# Workspace packages that depend on "web-fragments" (the samples) get this, as users do.
+jq(
+    name = "published_package_json",
+    srcs = ["package.json"],
+    out = "published/package.json",
+    filter = ".exports = .publishConfig.exports | del(.publishConfig, .scripts, .devDependencies)",
+)
+
+npm_package(
+    name = "pkg",
+    srcs = [
+        ":bundle",
+        ":published_package_json",
+        ":types_elements",
+        ":types_gateway",
+    ],
+    replace_prefixes = {
+        "bundle": "dist",
+        "published": "",
+        "types": "dist",
+    },
+)

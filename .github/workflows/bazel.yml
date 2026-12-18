@@ -1,0 +1,98 @@
+name: Bazel (spike)
+
+# Spike: builds and tests the whole repo with Bazel, next to the existing jobs. It is not a required check.
+on:
+  pull_request:
+
+concurrency:
+  group: '${{ github.workflow }} @ ${{ github.event.pull_request.head.label || github.head_ref || github.ref }}'
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  bazel:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      # Stands in for a remote cache: the newest cache of this pull request, or of the base branch.
+      - name: Restore the Bazel cache
+        id: cache
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            ~/.cache/wf-bazel-disk-cache
+            ~/.cache/wf-bazel-repository-cache
+          key: bazel-v3-${{ runner.os }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            bazel-v3-${{ runner.os }}-
+
+      # Ubuntu 24.04 blocks unprivileged user namespaces, which Bazel's sandbox needs.
+      - name: Allow the Bazel sandbox
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+
+      # The browsers come from Bazel, but they link against system libraries that the runner image lacks.
+      # Playwright knows which packages those are. Keep the downloaded packages, so later runs install them
+      # without npx, a package index update or a download.
+      - name: Runner image version
+        id: image
+        run: echo "version=$ImageOS-$ImageVersion" >> "$GITHUB_OUTPUT"
+
+      - name: Restore the browsers' system packages
+        id: system-packages
+        uses: actions/cache@v6
+        with:
+          path: ~/system-packages
+          key: system-packages-v2-${{ steps.image.outputs.version }}-playwright-1.65.2
+
+      # On a hit, install from the kept packages: no npx, and nothing to download.
+      - name: Install the browsers' system packages
+        if: steps.system-packages.outputs.cache-hit == 'true'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends -o Dir::Cache::archives="$HOME/system-packages" $(cat ~/system-packages/packages.txt) > /dev/null
+
+      - name: Download and install the browsers' system packages
+        if: steps.system-packages.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p ~/system-packages/partial
+          npx --yes playwright@1.65.2 install-deps --dry-run chromium firefox webkit | grep -E '^\s+[a-z0-9]' | tr -d ' ' > ~/system-packages/packages.txt || true
+          wc -l ~/system-packages/packages.txt
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends -o Dir::Cache::archives="$HOME/system-packages" -o APT::Keep-Downloaded-Packages=true $(cat ~/system-packages/packages.txt) > /dev/null
+          sudo chown -R "$USER" ~/system-packages
+          rm -rf ~/system-packages/partial ~/system-packages/lock
+          ls ~/system-packages | wc -l
+
+      - name: Bazel version
+        run: |
+          command -v bazel || sudo npm install --global @bazel/bazelisk
+          bazel --version
+          nproc
+
+      # Runs every test, and builds only what the tests need. Results that are in the cache are not downloaded.
+      - name: Test everything
+        run: bazel test --config=ci --build_tests_only //...
+
+      - name: Upload test logs
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: bazel-testlogs
+          path: bazel-testlogs/**/test.log
+          retention-days: 7
+
+      - name: Save the Bazel cache
+        if: always()
+        uses: actions/cache/save@v6
+        with:
+          path: |
+            ~/.cache/wf-bazel-disk-cache
+            ~/.cache/wf-bazel-repository-cache
+          key: bazel-v3-${{ runner.os }}-${{ github.run_id }}-${{ github.run_attempt }}

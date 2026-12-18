@@ -1,0 +1,31 @@
+load("@aspect_rules_js//js:defs.bzl", "js_library", "js_run_binary")
+load("@npm//:defs.bzl", "npm_link_all_packages")
+
+
+npm_link_all_packages(name = "node_modules")
+
+js_library(
+    name = "sources",
+    srcs = glob(
+        ["**"],
+        exclude = ["node_modules/**", "dist/**", "build/**", "server/**", "tmp/**", ".wrangler/**", ".cloudflare/**", ".react-router/**", "BUILD.bazel"],
+    ),
+    deps = [":node_modules"],
+)
+
+js_run_binary(
+    name = "build",
+    srcs = [":sources"],
+    chdir = package_name(),
+    out_dirs = ["dist", "server"],
+    tags = ["no-sandbox"],
+    tool = "//tools/qwik:build",
+)
+
+# The sources and the build output: what it takes to serve the fragment
+js_library(
+    name = "app",
+    srcs = [":build"],
+    visibility = ["//samples:__subpackages__", "//tools/samples:__pkg__"],
+    deps = [":sources"],
+)
