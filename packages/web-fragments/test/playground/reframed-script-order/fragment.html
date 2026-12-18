@@ -1,0 +1,45 @@
+<!doctype html>
+<html>
+	<head>
+		<meta charset="UTF-8" />
+		<title>reframed-script-order fragment</title>
+		<script vite-ignore>
+			window.executionOrder = [];
+			window.log = (entry) => {
+				window.executionOrder.push(entry);
+				const output = document.querySelector('#execution-order');
+				if (output) output.textContent = window.executionOrder.join(', ');
+			};
+			document.addEventListener('DOMContentLoaded', () => log('DOMContentLoaded'));
+			log('first inline script');
+		</script>
+		<script vite-ignore type="module" src="/reframed-script-order/module.js"></script>
+	</head>
+	<body>
+		<h2>reframed-script-order fragment</h2>
+		<p>Execution order: <output id="execution-order"></output></p>
+
+		<!-- sets window.library, which the scripts after it depend on -->
+		<script vite-ignore src="/reframed-script-order/library.js"></script>
+		<script>
+			log(`inline script (library: ${window.library}; readyState: ${document.readyState})`);
+		</script>
+		<script vite-ignore async src="/reframed-script-order/async-script.js"></script>
+		<script vite-ignore src="/reframed-script-order/plugin.js"></script>
+		<!-- a script that fails to load doesn't stop the scripts after it -->
+		<script vite-ignore src="/reframed-script-order/missing.js"></script>
+		<!-- the fragment's own type="inert" makes this a data block, so it never runs -->
+		<script type="inert">
+			log('data block with type inert');
+		</script>
+		<script id="movable-script">
+			log('movable script');
+		</script>
+		<script>
+			log(`last inline script (plugin: ${window.plugin})`);
+		</script>
+		<script type="application/json" id="data">
+			{ "kept": true }
+		</script>
+	</body>
+</html>

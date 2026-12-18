@@ -41,6 +41,10 @@ export function failOnBrowserErrors({ page }: { page: Page }) {
 				// these scripts don't exist on purpose
 				if (/\/missing-(import|module)\.js$/.test(request.url())) return;
 				break;
+			case 'WF Playground: reframed-script-order':
+				// this script doesn't exist on purpose
+				if (request.url().endsWith('/missing.js')) return;
+				break;
 		}
 
 		throw new Error(`Network request failed for: ${request.url()}` + `\n    error: ${request.failure()?.errorText})`);
