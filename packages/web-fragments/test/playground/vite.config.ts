@@ -205,6 +205,17 @@ async function getFragmentGatewayMiddleware(getServerUrl: () => string) {
 		// Otherwise http request hang and no responses are ever sent in spite of the adapter flushing them to Node.
 		delete req.headers['accept-encoding'];
 
+		// fragment-load-events: a response to the fragment's own fetch that the server cuts off midway, as when the
+		// connection is lost
+		if (req.url === '/fragment-load-events/fragment?widget=cut-off' && !req.headers['x-forwarded-host']) {
+			if (req.headers['x-fragment-mode'] === 'embedded') {
+				res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
+				res.write('<!doctype html><title>cut off</title><h2>Recommended for you</h2><p>The first of many');
+				setTimeout(() => res.destroy(), 100);
+				return;
+			}
+		}
+
 		// If the request is from the gateway middleware then bypass the gateway middleware and serve the request from Vite directly.
 		// There isn't conclusive way to identify requests from the gateway, but this combo should do for now.
 
