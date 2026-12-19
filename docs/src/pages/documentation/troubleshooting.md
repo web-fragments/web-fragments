@@ -8,7 +8,7 @@ updateDate: 2026-12-09
 
 | Error domain       | Probable cause                                                                          | Link                                                                                           |
 | ------------------ | --------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| elements errors    | Custom elements are not registered, or are registered too late or more than once        | <a href="/documentation/elements">Elements registration</a>                                    |
+| elements errors    | Custom elements are not registered, are registered too late, or two copies are loaded   | <a href="/documentation/elements">Elements registration</a>                                    |
 | fragment errors    | Fragment not found. The fragment endpoint is down, or the fragment registration is off. | <a href="/documentation/gateway#requirements-and-conventions">Requirements and conventions</a> |
 | JavaScript context | Scripts from a fragment seem to interfere with the application or other fragments       | <a href="/documentation/reframing">Reframing</a>                                               |
 | browser history    | Navigation within a fragment does or doesn't update the address bar and history         | <a href="/documentation/location-and-history">Shared Location API and History API</a>          |
@@ -19,11 +19,12 @@ updateDate: 2026-12-09
 
 **Symptom**: `<web-fragment>` elements stay empty or don't behave as expected.
 
-**Probable cause**: `initializeWebFragments()` wasn't called, was called too late during the application bootstrap, or was called more than once.
+**Probable cause**: `initializeWebFragments()` wasn't called, or was called too late during the application bootstrap. If the console warns that `<web-fragment>` is already defined by another copy of web-fragments, the application loads two copies of the library and only the first one is used.
 
 **Solution**:
 
-- Call `initializeWebFragments()` exactly once, as early as possible in the client-side code of the application.
+- Call `initializeWebFragments()` as early as possible in the client-side code of the application. Calling it again is harmless.
+- Make sure the application bundles a single copy of `web-fragments`.
 - See [Elements registration](/documentation/elements) for details.
 
 ### Fragment requests aren't routed correctly
