@@ -1,5 +1,6 @@
 import http from 'node:http';
 import stream from 'node:stream';
+import zlib from 'node:zlib';
 import type { AddressInfo } from 'node:net';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { webToNodeMiddleware } from './web-to-node-adapter';
@@ -159,6 +160,114 @@ describe('webToNodeMiddleware()', () => {
 			} finally {
 				consoleError.mockRestore();
 			}
+		});
+	});
+
+	describe('next to compression middleware', () => {
+		/**
+		 * Compresses text responses with gzip the way the common compression middleware for node servers does
+		 * (`compression`, `@polka/compression`, which Vite's preview server uses): it patches the response, decides on the
+		 * first write, holds the head back until then, and keeps the response's event listeners to itself until then, to move them to its gzip stream.
+		 */
+		function compression(): (req: http.IncomingMessage, res: http.ServerResponse, next: () => void) => void {
+			return (_req, res, next) => {
+				const { write, end, on, writeHead } = res;
+				let gzip: zlib.Gzip | undefined;
+				let pendingListeners: Parameters<typeof on>[] | null = [];
+				let started = false;
+				const start = () => {
+					if (started) return;
+					started = true;
+					const listeners = pendingListeners!;
+					if (String(res.getHeader('content-type')).startsWith('text/') && !res.getHeader('content-encoding')) {
+						res.setHeader('content-encoding', 'gzip');
+						res.removeHeader('content-length');
+						const compress = (gzip = zlib.createGzip());
+						compress.on('data', (chunk) => write.call(res, chunk, 'binary') || compress.pause());
+						on.call(res, 'drain', () => compress.resume());
+						compress.on('end', () => (end as () => void).call(res));
+						listeners.forEach((listener) => compress.on(...listener));
+					} else {
+						pendingListeners = null;
+						listeners.forEach((listener) => on.apply(res, listener));
+					}
+					writeHead.call(res, res.statusCode);
+				};
+				res.writeHead = function (status: number, headers?: http.OutgoingHttpHeaders) {
+					res.statusCode = status;
+					for (const [name, value] of Object.entries(headers ?? {})) res.setHeader(name, value!);
+					return res;
+				} as typeof res.writeHead;
+				res.write = function (...args: any[]) {
+					start();
+					return gzip ? gzip.write(args[0]) : (write as Function).apply(res, args);
+				} as typeof res.write;
+				res.end = function (...args: any[]) {
+					start();
+					if (gzip) gzip.end(...(args as [any]));
+					else (end as Function).apply(res, args);
+					return res;
+				} as typeof res.end;
+				res.on = function (...listener: Parameters<typeof on>) {
+					if (!pendingListeners) on.apply(res, listener);
+					else if (gzip) gzip.on(...listener);
+					else pendingListeners.push(listener);
+					return res;
+				} as typeof res.on;
+				next();
+			};
+		}
+
+		/** Starts a server that runs the middlewares in order. */
+		async function listenWith(...middlewares: ReturnType<typeof compression>[]) {
+			const server = http.createServer((req, res) => {
+				const run = (index: number) => middlewares[index](req, res, () => run(index + 1));
+				run(0);
+			});
+			servers.push(server);
+			await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+			return `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+		}
+
+		const passThrough = webToNodeMiddleware((_request, next) => next());
+		const megabytes = Buffer.alloc(4 * 1024 * 1024, 'x');
+		/** Sends the body in chunks with pipe(), which waits for the response's 'drain' events. */
+		const pipeBody = (contentType: string) => (_req: http.IncomingMessage, res: http.ServerResponse) => {
+			res.writeHead(200, { 'content-type': contentType });
+			const chunks = Array.from({ length: 64 }, (_, i) => megabytes.subarray(i * 65536, (i + 1) * 65536));
+			stream.Readable.from(chunks).pipe(res);
+		};
+
+		test('sends a response that compression middleware behind it compressed', async () => {
+			const base = await listenWith(passThrough, compression(), pipeBody('text/plain'));
+
+			const response = await fetch(base, { headers: { 'accept-encoding': 'gzip' } });
+
+			expect(response.headers.get('content-encoding')).toBe('gzip');
+			expect((await response.arrayBuffer()).byteLength).toBe(megabytes.length);
+		});
+
+		test('sends a big response through compression middleware in front of it', async () => {
+			const base = await listenWith(compression(), passThrough, pipeBody('text/plain'));
+
+			const response = await fetch(base, { headers: { 'accept-encoding': 'gzip' } });
+
+			expect(response.headers.get('content-encoding')).toBe('gzip');
+			expect((await response.arrayBuffer()).byteLength).toBe(megabytes.length);
+		});
+
+		test('reads a big origin response behind compression middleware before it has written anything', async () => {
+			// like a rewrite that holds its output back, for which the origin has to keep writing
+			const measure = webToNodeMiddleware(async (_request, next) => {
+				let length = 0;
+				for await (const chunk of (await next()).body!) length += chunk.length;
+				return new Response(`read ${length} bytes`);
+			});
+			const base = await listenWith(compression(), measure, pipeBody('text/plain'));
+
+			const response = await fetch(base, { headers: { 'accept-encoding': 'gzip' } });
+
+			expect(await response.text()).toBe(`read ${megabytes.length} bytes`);
 		});
 	});
 });

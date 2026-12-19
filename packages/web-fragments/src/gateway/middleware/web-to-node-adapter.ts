@@ -3,6 +3,17 @@ import stream from 'node:stream';
 import streamWeb from 'node:stream/web';
 import http from 'node:http';
 
+/** The methods of a response that add and remove event listeners. */
+const LISTENER_METHODS = [
+	'on',
+	'addListener',
+	'once',
+	'prependListener',
+	'prependOnceListener',
+	'off',
+	'removeListener',
+] as const;
+
 /** Set by the web middleware on an error that it has logged, see web.ts. */
 const LOGGED = Symbol.for('web-fragments:logged-error');
 
@@ -183,11 +194,9 @@ function interceptNodeResponse(
 			},
 			pull() {
 				// The web middleware has read what was buffered, so the origin can write more.
-				// The outbound response shares this event emitter, which is harmless: a writer that gets a 'drain' it
-				// didn't wait for writes one more chunk, and is told to wait again if there is still no room for it.
 				if (originNeedsDrain) {
 					originNeedsDrain = false;
-					response.emit('drain');
+					originDrain.emit('drain');
 				}
 			},
 			cancel() {
@@ -215,6 +224,23 @@ function interceptNodeResponse(
 		end: response.end.bind(response),
 		destroy: response.destroy.bind(response),
 	};
+
+	// The methods that add and remove event listeners, as they were when the request reached this middleware.
+	const origListenerMethods = Object.fromEntries(LISTENER_METHODS.map((method) => [method, response[method]]));
+
+	// The origin writes into the buffer above, not to the socket, so the 'drain' events it waits for are about that
+	// buffer. They get an emitter of their own: on the response they would reach the writer of the outbound response
+	// too, and wouldn't reach the origin at all behind compression middleware, which keeps the listeners of a response
+	// to itself until the first write.
+	const originDrain = new EventEmitter();
+	for (const method of LISTENER_METHODS) {
+		response[method] = function interceptingListenerMethod(this: http.ServerResponse, type: string | symbol) {
+			const target = type === 'drain' ? originDrain : this;
+			const fn = type === 'drain' ? originDrain[method] : origListenerMethods[method];
+			(fn as Function).apply(target, arguments);
+			return this;
+		};
+	}
 
 	let originHead: ResponseInit;
 
@@ -338,6 +364,11 @@ function interceptNodeResponse(
 	restoredResponse.write = orig.write;
 	restoredResponse.end = orig.end;
 	restoredResponse.destroy = orig.destroy;
+
+	// The listeners of the outbound response belong on the response itself. That also keeps them away from compression
+	// middleware that follows the gateway, which patches on() to move the listeners of what it takes for the app's
+	// response over to its own stream.
+	for (const method of LISTENER_METHODS) restoredResponse[method] = origListenerMethods[method];
 
 	return {
 		originResponse: { head: originHeadPromise, body: readableStream },
