@@ -51,7 +51,109 @@ describe('webToNodeMiddleware()', () => {
 		expect(await fetch(base).then((res) => res.text())).toBe('ok');
 	});
 
+	test('answers with a 500 and a logged error when the web middleware rejects', async () => {
+		const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+		try {
+			const base = await listen(webToNodeMiddleware(() => Promise.reject(new Error('unexpected'))));
+
+			const response = await fetch(`${base}/page`);
+
+			expect(response.status).toBe(500);
+			expect(await response.text()).toBe('WF Gateway Internal Server Error');
+			expect(consoleError).toHaveBeenCalledWith('WF Gateway: failed to handle GET /page', new Error('unexpected'));
+		} finally {
+			consoleError.mockRestore();
+		}
+	});
+
+	test('aborts the web request when the client leaves, and not when it got its response', async () => {
+		const signals: AbortSignal[] = [];
+		const base = await listen(
+			webToNodeMiddleware((request) => {
+				signals.push(request.signal);
+				return request.url.endsWith('/slow') ? new Promise(() => {}) : Promise.resolve(new Response('ok'));
+			}),
+		);
+
+		await fetch(base).then((response) => response.text());
+		const client = new AbortController();
+		const slow = fetch(`${base}/slow`, { signal: client.signal });
+		await vi.waitFor(() => expect(signals.length).toBe(2));
+		client.abort();
+		await expect(slow).rejects.toThrow();
+
+		await vi.waitFor(() => expect(signals[1].aborted).toBe(true));
+		expect(signals[0].aborted).toBe(false);
+	});
+
+	test('gives a request a body only if it has one', async () => {
+		const bodies: (string | null)[] = [];
+		const base = await listen(
+			webToNodeMiddleware(async (request) => {
+				bodies.push(request.body && (await request.text()));
+				return new Response('ok');
+			}),
+		);
+
+		await fetch(base, { method: 'DELETE' });
+		await fetch(base, { method: 'OPTIONS' });
+		await fetch(base, { method: 'DELETE', body: 'with a length' });
+		await fetch(base, {
+			method: 'DELETE',
+			body: new Blob(['chunked']).stream(),
+			duplex: 'half',
+		} as RequestInit);
+
+		expect(bodies).toEqual([null, null, 'with a length', 'chunked']);
+	});
+
 	describe('an origin response that the web middleware passes on', () => {
+		test.each([
+			['an object', { 'x-a': '1', 'set-cookie': ['a=1', 'b=2'] }],
+			['a flat array', ['x-a', '1', 'set-cookie', 'a=1', 'set-cookie', 'b=2']],
+		])('keeps the headers that writeHead() gets as %s, with a status message', async (_kind, headers) => {
+			const base = await listen(passThrough, (_req, res) => {
+				res.setHeader('x-set', 'yes');
+				res.writeHead(201, 'Made', headers as http.OutgoingHttpHeaders).end('body');
+			});
+
+			const response = await fetch(base);
+
+			expect(response.status).toBe(201);
+			expect(response.statusText).toBe('Made');
+			expect(response.headers.get('x-set')).toBe('yes');
+			expect(response.headers.get('x-a')).toBe('1');
+			expect(response.headers.getSetCookie()).toEqual(['a=1', 'b=2']);
+			expect(await response.text()).toBe('body');
+		});
+
+		test('decodes strings in the encoding that write() and end() are given', async () => {
+			const base = await listen(passThrough, (_req, res) => {
+				res.write('aGVsbG8g', 'base64');
+				res.end('776f726c64', 'hex');
+			});
+
+			expect(await fetch(base).then((response) => response.text())).toBe('hello world');
+		});
+
+		test('closes the connection when the origin destroys its response before it sent anything', async () => {
+			const base = await listen(passThrough, (_req, res) => void res.destroy());
+
+			await expect(fetch(base, { signal: AbortSignal.timeout(2000) })).rejects.toThrow('fetch failed');
+		});
+
+		test('does not let the origin set the internal header', async () => {
+			const base = await listen(passThrough, (_req, res) => {
+				res.writeHead(200, { 'x-wf-decoded-encoding': 'gzip' }).end('plain');
+			});
+
+			const response = await fetch(base, { headers: { 'accept-encoding': 'gzip' } });
+
+			expect(response.headers.get('content-encoding')).toBeNull();
+			expect(response.headers.get('x-wf-decoded-encoding')).toBeNull();
+			expect(await response.text()).toBe('plain');
+		});
+
 		const passThrough = webToNodeMiddleware((_request, next) => next());
 		const megabyte = 1024 * 1024;
 

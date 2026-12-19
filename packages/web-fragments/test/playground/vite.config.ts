@@ -243,10 +243,6 @@ async function getFragmentGatewayMiddleware(getServerUrl: () => string) {
 	 * Middleware to handle requests for fragments in Vite.
 	 */
 	return function fragmentViteMiddleware(req: http.IncomingMessage, res: http.ServerResponse, next: () => void) {
-		// TODO: Disable compression for now as the web-to-node adapter seems to have an issue with it.
-		// Otherwise http request hang and no responses are ever sent in spite of the adapter flushing them to Node.
-		delete req.headers['accept-encoding'];
-
 		// fragment-load-events: a response to the fragment's own fetch that the server cuts off midway, as when the
 		// connection is lost
 		if (req.url === '/fragment-load-events/fragment?widget=cut-off' && !req.headers['x-forwarded-host']) {

@@ -10,7 +10,9 @@ catalog:
   vite: 8.4.1
   vitest: ^5.1.2
   wrangler: 4.172.1
-  '@cloudflare/vite-plugin': 2.0.1
+  '@cloudflare/vite-plugin': 2.2.3
+  # the version that @cloudflare/vite-plugin depends on
+  miniflare: 5.20261217.1
   cf: 1.0.0
   '@netlify/edge-functions': 5.0.0
   netlify-cli: 27.29.0

@@ -1,0 +1,177 @@
+/**
+ * Content encoding (compression) in the gateway on workerd, the runtime of Cloudflare Workers.
+ *
+ * The gateway has no compression code there: workerd decodes the bodies that the gateway reads, and encodes the ones it
+ * sends to match their headers.
+ */
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { convertV4MiniflareOptions, Miniflare } from 'miniflare';
+import { build, type Rollup } from 'vite';
+import http from 'node:http';
+import type { AddressInfo } from 'node:net';
+import zlib from 'node:zlib';
+
+const FRAGMENT_HTML = `<html><head></head><body><p>${'fragment '.repeat(200)}</p></body></html>`;
+const REWRITTEN_FRAGMENT_HTML = FRAGMENT_HTML.replace(/(<\/?)(html|head|body)>/g, '$1wf-$2>');
+const SHELL_HTML = `<html><head></head><body><h1>${'shell '.repeat(200)}</h1></body></html>`;
+const SCRIPT = `globalThis.asset = '${'z'.repeat(2000)}';`;
+
+const ASSET = { 'sec-fetch-dest': 'script' };
+const SOFT_NAVIGATION = { 'sec-fetch-dest': 'empty', 'x-fragment-mode': 'embedded' };
+const NAVIGATION = { 'sec-fetch-dest': 'document' };
+
+const codecs = {
+	gzip: { encode: zlib.gzipSync, decode: zlib.gunzipSync, encoder: zlib.createGzip, decoder: zlib.createGunzip },
+	br: {
+		encode: zlib.brotliCompressSync,
+		decode: zlib.brotliDecompressSync,
+		encoder: zlib.createBrotliCompress,
+		decoder: zlib.createBrotliDecompress,
+	},
+};
+
+describe('web middleware on workerd: content encoding', () => {
+	let origin: http.Server;
+	let worker: Miniflare;
+	let workerUrl: URL;
+	let encoding: keyof typeof codecs | null;
+	/** takes over a request to the origin when it returns true */
+	let originOverride: ((req: http.IncomingMessage, res: http.ServerResponse) => boolean) | undefined;
+
+	beforeAll(async () => {
+		origin = http.createServer((req, res) => {
+			if (originOverride?.(req, res)) return;
+			const [content, type] = req.url!.endsWith('.js')
+				? [SCRIPT, 'text/javascript']
+				: [req.url === '/app-shell' ? SHELL_HTML : FRAGMENT_HTML, 'text/html'];
+			const body = encoding ? codecs[encoding].encode(content) : Buffer.from(content);
+			res.writeHead(200, {
+				'content-type': type,
+				'content-length': body.length,
+				...(encoding && { 'content-encoding': encoding }),
+			});
+			res.end(req.method === 'HEAD' ? undefined : body);
+		});
+		await new Promise<void>((resolve) => origin.listen(0, '127.0.0.1', resolve));
+
+		const [{ output }] = (await build({
+			configFile: false,
+			logLevel: 'error',
+			resolve: { conditions: ['workerd', 'worker', 'module'] },
+			build: {
+				write: false,
+				lib: { entry: new URL('./workerd-gateway.ts', import.meta.url).pathname, formats: ['es'] },
+				rollupOptions: { output: { codeSplitting: false } },
+			},
+		})) as Rollup.RollupOutput[];
+
+		worker = new Miniflare(
+			convertV4MiniflareOptions({
+				host: '127.0.0.1',
+				modules: true,
+				script: output[0].code,
+				compatibilityDate: '2026-12-01',
+				bindings: { ORIGIN: `http://127.0.0.1:${(origin.address() as AddressInfo).port}` },
+			}),
+		);
+		workerUrl = await worker.ready;
+	}, 30_000);
+
+	afterAll(async () => {
+		await worker?.dispose();
+		origin.close();
+		origin.closeAllConnections();
+	});
+
+	beforeEach(() => {
+		encoding = null;
+		originOverride = undefined;
+	});
+
+	/** Sends a request without decoding the response. */
+	const request = (path: string, headers: Record<string, string>, method = 'GET') =>
+		new Promise<http.IncomingMessage>((resolve, reject) => {
+			http.request(new URL(path, workerUrl), { method, headers, agent: false }, resolve).on('error', reject).end();
+		});
+
+	async function send(path: string, headers: Record<string, string>, method?: string) {
+		const response = await request(path, headers, method);
+		const chunks: Buffer[] = [];
+		for await (const chunk of response) chunks.push(chunk);
+		const body = Buffer.concat(chunks);
+		const contentEncoding = response.headers['content-encoding'] as keyof typeof codecs | undefined;
+		return {
+			status: response.statusCode,
+			contentEncoding,
+			text: (contentEncoding && body.length ? codecs[contentEncoding].decode(body) : body).toString(),
+		};
+	}
+
+	for (const endpointKind of ['url', 'function']) {
+		for (const contentEncoding of [null, 'gzip', 'br'] as const) {
+			// Miniflare encodes in the first encoding that the client accepts, whatever the Worker's response says
+			const accept = { 'accept-encoding': contentEncoding ?? 'gzip, br' };
+
+			it(`should pass a ${contentEncoding ?? 'plain'} asset of a fragment with a ${endpointKind} endpoint through`, async () => {
+				encoding = contentEncoding;
+				const response = await send(`/${endpointKind}/app.js`, { ...ASSET, ...accept });
+				expect(response.status).toBe(200);
+				expect(response.text).toBe(SCRIPT);
+				if (contentEncoding) expect(response.contentEncoding).toBe(contentEncoding);
+			});
+
+			it(`should rewrite ${contentEncoding ?? 'plain'} html of a fragment with a ${endpointKind} endpoint`, async () => {
+				encoding = contentEncoding;
+				const softNavigation = await send(`/${endpointKind}/page`, { ...SOFT_NAVIGATION, ...accept });
+				expect(softNavigation.text).toBe(REWRITTEN_FRAGMENT_HTML);
+
+				const pierced = await send(`/${endpointKind}/page`, { ...NAVIGATION, ...accept });
+				expect(pierced.text).toContain('<h1>shell');
+				expect(pierced.text).toContain(`<wf-document>${REWRITTEN_FRAGMENT_HTML}</wf-document>`);
+			});
+		}
+	}
+
+	it('should serve a client that accepts no encoding', async () => {
+		encoding = 'gzip';
+		const response = await send('/url/app.js', { ...ASSET, 'accept-encoding': 'identity' });
+		expect(response.contentEncoding).toBeUndefined();
+		expect(response.text).toBe(SCRIPT);
+	});
+
+	it('should answer a HEAD request without a body', async () => {
+		encoding = 'gzip';
+		const response = await send('/url/app.js', { ...ASSET, 'accept-encoding': 'gzip' }, 'HEAD');
+		expect(response).toEqual({ status: 200, contentEncoding: 'gzip', text: '' });
+	});
+
+	for (const contentEncoding of ['gzip', 'br'] as const) {
+		it(`should stream a ${contentEncoding} asset chunk by chunk`, async () => {
+			let sendRest!: () => void;
+			let restSent = false;
+			originOverride = (_req, res) => {
+				res.writeHead(200, { 'content-type': 'text/javascript', 'content-encoding': contentEncoding });
+				const encoder = codecs[contentEncoding].encoder();
+				encoder.pipe(res);
+				encoder.write('first;');
+				encoder.flush();
+				sendRest = () => {
+					restSent = true;
+					encoder.end('second;');
+				};
+				return true;
+			};
+
+			const response = await request('/url/app.js', { ...ASSET, 'accept-encoding': contentEncoding });
+			let text = '';
+			for await (const chunk of response.pipe(codecs[contentEncoding].decoder())) {
+				text += chunk;
+				if (!restSent) {
+					expect(text).toBe('first;');
+					sendRest();
+				}
+			}
+			expect(text).toBe('first;second;');
+		}, 3000);
+	}
+});

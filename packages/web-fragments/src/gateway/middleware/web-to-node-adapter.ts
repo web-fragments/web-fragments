@@ -3,6 +3,16 @@ import stream from 'node:stream';
 import streamWeb from 'node:stream/web';
 import http from 'node:http';
 
+import { canBePierced, type DecodeIntent } from './web';
+import {
+	DECODED_ENCODING_HEADER,
+	acceptsEncoding,
+	addVaryAcceptEncoding,
+	createEncoder,
+	narrowAcceptEncoding,
+	receiveResponse,
+} from './node-encoding';
+
 /** The methods of a response that add and remove event listeners. */
 const LISTENER_METHODS = [
 	'on',
@@ -17,6 +27,12 @@ const LISTENER_METHODS = [
 /** Set by the web middleware on an error that it has logged, see web.ts. */
 const LOGGED = Symbol.for('web-fragments:logged-error');
 
+/** An app shell answered a request for html the gateway rewrites in an encoding that can't be decoded. */
+class UndecodableAppShellError extends Error {}
+
+/** The app shell destroyed its response before it sent the headers. */
+class AppShellDestroyedError extends Error {}
+
 /**
  * Converts a web-style middleware to a node-style middleware.
  *
@@ -27,35 +43,119 @@ const LOGGED = Symbol.for('web-fragments:logged-error');
  * See `./web-to-node-adapter.png` for a visual representation of the data flow.
  * The original drawing is at https://www.tldraw.com/f/-759LrWk9uMRXIQYg9Nth?d=v-539.-420.4188.2805.page
  *
+ * The web middleware's `next()` takes the gateway's intent: with `wfDecode: true` the app shell is asked only for
+ * encodings that can be decoded here, and its response is decoded. On the way out, a response that was decoded for the
+ * gateway to rewrite is encoded again, unless `reEncodeHtml` is false.
+ *
  * @param webMiddleware The middleware to adapt.
  * @returns The resulting node-style middleware.
  */
 export function webToNodeMiddleware(
-	webMiddleware: (req: Request, next: (request?: Request) => Promise<Response>) => Promise<Response>,
+	webMiddleware: (
+		req: Request,
+		next: (request?: Request, intent?: DecodeIntent) => Promise<Response>,
+	) => Promise<Response>,
+	{ reEncodeHtml = true }: { reEncodeHtml?: boolean } = {},
 ) {
 	return async function nodeMiddleware(
 		nodeRequest: http.IncomingMessage,
 		nodeResponse: http.ServerResponse,
 		nodeNext: () => void,
 	) {
-		const webRequest = nodeRequestToWebRequest(nodeRequest);
+		// aborts the request to the fragment endpoint when the client leaves before it got all of its response
+		const clientGone = new AbortController();
+		nodeResponse.once('close', () => {
+			if (!nodeResponse.writableFinished) clientGone.abort();
+		});
+
+		const webRequest = nodeRequestToWebRequest(nodeRequest, clientGone.signal);
+		// what the client accepts, before the header is narrowed for the app shell
+		const clientAcceptEncoding = webRequest.headers.get('accept-encoding');
 
 		let callNodeNextResolve: () => void;
 		const callNodeNextPromise = new Promise<void>((res) => {
 			callNodeNextResolve = res;
 		});
 
-		const { originResponsePromise, sendResponse } = nodeToWebResponse(nodeResponse, nodeNext, callNodeNextPromise);
-		const webNext = function webNodeCompatNext(request?: Request): Promise<Response> {
-			// the node middlewares that follow read the node request, so give it the headers of the request we were passed
-			if (request) applyRequestHeaderChanges(nodeRequest, webRequest.headers, request.headers);
+		const { originResponsePromise, sendResponse } = nodeToWebResponse(
+			nodeResponse,
+			nodeNext,
+			callNodeNextPromise,
+			nodeRequest.method === 'HEAD',
+		);
+		const webNext = function webNodeCompatNext(request?: Request, intent?: DecodeIntent): Promise<Response> {
+			const appShellHeaders = new Headers(request?.headers ?? webRequest.headers);
+			// The gateway is going to rewrite the app shell's html, so ask the app shell only for encodings that can be
+			// decoded here.
+			const narrowedAcceptEncoding = narrowAcceptEncoding(clientAcceptEncoding);
+			if (intent?.wfDecode && narrowedAcceptEncoding !== null) {
+				appShellHeaders.set('accept-encoding', narrowedAcceptEncoding);
+			}
+			// The app shell runs in this process, so there is no request to send: the node middlewares that follow read the
+			// node request. Give it the headers of the request for the app shell.
+			applyRequestHeaderChanges(nodeRequest, webRequest.headers, appShellHeaders);
+
 			// send a signal that we want the nodeNext fn to be called
 			callNodeNextResolve();
-			return originResponsePromise;
+
+			if (!intent?.wfDecode) return originResponsePromise;
+
+			return originResponsePromise.then((appShellResponse) => {
+				// The app shell has decided on its response by now. Middleware mounted in front of the gateway shares the node
+				// request, and looks at it only when the response is sent (compression middleware does), so give it back
+				// what the client sent.
+				const clientHeaders = new Headers(appShellHeaders);
+				if (clientAcceptEncoding === null) clientHeaders.delete('accept-encoding');
+				else clientHeaders.set('accept-encoding', clientAcceptEncoding);
+				applyRequestHeaderChanges(nodeRequest, appShellHeaders, clientHeaders);
+
+				// it was sent the narrowed header, so its response depends on that
+				addVaryAcceptEncoding(appShellResponse.headers);
+				// The gateway passes on what it can't pierce, such as a redirect or an error page.
+				if (!canBePierced(appShellResponse)) return appShellResponse;
+
+				// what the app shell wrote is what its headers say
+				return receiveResponse(appShellResponse, true, 'encoded').catch((error) => {
+					throw new UndecodableAppShellError(error.message, { cause: error });
+				});
+			});
 		};
 
-		const processedWebResponse = await webMiddleware(webRequest, webNext);
-		sendResponse(processedWebResponse);
+		let processedWebResponse: Response;
+		try {
+			processedWebResponse = await webMiddleware(webRequest, webNext);
+		} catch (error) {
+			if (clientGone.signal.aborted) return;
+			if (error instanceof AppShellDestroyedError) {
+				// do what the app shell asked for, as if the gateway wasn't there
+				sendResponse(null);
+				return;
+			}
+			if (error instanceof UndecodableAppShellError) {
+				// The app shell ignored the Accept-Encoding it was sent. Passing its page through unpierced would move the
+				// failure to the client, where it is certain and harder to diagnose.
+				console.error(
+					`WF Gateway: can't pierce a fragment into the app shell's response to ${nodeRequest.method} ${nodeRequest.url}: ` +
+						`${error.message}. ` +
+						(clientAcceptEncoding === null
+							? 'The app shell was sent no Accept-Encoding.'
+							: `The app shell was asked for "${narrowAcceptEncoding(clientAcceptEncoding)}".`),
+				);
+				processedWebResponse = new Response('WF Gateway: Bad Gateway', {
+					status: 502,
+					headers: { 'content-type': 'text/plain' },
+				});
+			} else {
+				// Express 4 and connect don't handle rejected promises, so a rejection would terminate the process. Their
+				// next(error) doesn't help either: an error handler would write to the response that is intercepted here.
+				console.error(`WF Gateway: failed to handle ${nodeRequest.method} ${nodeRequest.url}`, error);
+				processedWebResponse = new Response('WF Gateway Internal Server Error', {
+					status: 500,
+					headers: { 'content-type': 'text/plain' },
+				});
+			}
+		}
+		sendResponse(processedWebResponse, reEncodeHtml ? clientAcceptEncoding : undefined);
 	};
 }
 
@@ -128,7 +228,7 @@ function lazyWebBody(nodeReq: http.IncomingMessage): ReadableStream<Uint8Array> 
 	);
 }
 
-function nodeRequestToWebRequest(nodeReq: http.IncomingMessage): Request {
+function nodeRequestToWebRequest(nodeReq: http.IncomingMessage, signal: AbortSignal): Request {
 	const headers = new Headers();
 
 	for (const [key, value] of Object.entries(nodeReq.headers)) {
@@ -139,16 +239,16 @@ function nodeRequestToWebRequest(nodeReq: http.IncomingMessage): Request {
 		}
 	}
 
-	let body;
-	if (nodeReq.method !== 'GET' && nodeReq.method !== 'HEAD') {
-		body = lazyWebBody(nodeReq);
-	}
+	// One of these two headers says that a request has a body. DELETE and OPTIONS requests usually have none.
+	const hasBody = 'transfer-encoding' in nodeReq.headers || Number(nodeReq.headers['content-length'] ?? 0) > 0;
+	const body = hasBody && nodeReq.method !== 'GET' && nodeReq.method !== 'HEAD' ? lazyWebBody(nodeReq) : undefined;
 
 	const requestInit: RequestInitWithDuplex = {
 		method: nodeReq.method,
 		headers,
 		body,
 		duplex: body ? 'half' : undefined,
+		signal,
 	};
 
 	return new Request(nodeRequestToUrl(nodeReq), requestInit);
@@ -175,18 +275,20 @@ interface OriginResponse {
  * @param response
  * @param next
  * @param callNodeNextPromise
+ * @param isHead whether this is the response to a HEAD request, which has no body, whatever the origin writes
  * @returns
  */
 function interceptNodeResponse(
 	response: http.ServerResponse,
 	next: () => void,
 	callNodeNextPromise: Promise<void>,
+	isHead: boolean,
 ): { originResponse: OriginResponse; serverResponse: http.ServerResponse } {
 	let streamController: ReadableStreamDefaultController<any>;
 	// whether the origin's write() returned false, so that it waits for a 'drain' event before it writes more
 	let originNeedsDrain = false;
 	// whether the body is still wanted: it isn't once the web middleware cancels it, or once it has ended or failed
-	let originBodyOpen = true;
+	let originBodyOpen = !isHead;
 	const readableStream = new ReadableStream<Uint8Array>(
 		{
 			start(controller) {
@@ -224,7 +326,6 @@ function interceptNodeResponse(
 		end: response.end.bind(response),
 		destroy: response.destroy.bind(response),
 	};
-
 	// The methods that add and remove event listeners, as they were when the request reached this middleware.
 	const origListenerMethods = Object.fromEntries(LISTENER_METHODS.map((method) => [method, response[method]]));
 
@@ -245,8 +346,10 @@ function interceptNodeResponse(
 	let originHead: ResponseInit;
 
 	let originHeadResolve: (response: ResponseInit) => void;
-	const originHeadPromise = new Promise<ResponseInit>((resolve) => {
+	let originHeadReject: (error: Error) => void;
+	const originHeadPromise = new Promise<ResponseInit>((resolve, reject) => {
 		originHeadResolve = resolve;
+		originHeadReject = reject;
 	});
 
 	/**
@@ -267,12 +370,12 @@ function interceptNodeResponse(
 		originHead = {
 			status: statusCode ?? response.statusCode,
 			statusText: statusMessage ?? response.statusMessage,
-			headers: { ...(response.getHeaders() as Record<string, string>), ...(headers as Record<string, string>) },
+			headers: toWebHeaders(response.getHeaders(), headers),
 		};
 
 		// Remove any already set headers, we'll write all headers when actually sending the response.
 		// This allows the middleware to remove headers that were set by the node code.
-		Object.keys(originHead.headers!).forEach((name) => {
+		response.getHeaderNames().forEach((name) => {
 			response.removeHeader(name);
 		});
 
@@ -284,9 +387,9 @@ function interceptNodeResponse(
 	} satisfies typeof http.ServerResponse.prototype.flushHeaders;
 
 	response.writeHead = function interceptingWriteHead(statusCode: number): http.ServerResponse {
-		const statusMessage: string = arguments[1] instanceof String ? (arguments[1] as string) : '';
-		const headers: http.OutgoingHttpHeaders =
-			arguments[1] instanceof Object ? (arguments[1] as http.OutgoingHttpHeaders) : arguments[2];
+		const statusMessage: string | undefined = typeof arguments[1] === 'string' ? arguments[1] : undefined;
+		const headers: http.OutgoingHttpHeaders | http.OutgoingHttpHeader[] | undefined =
+			typeof arguments[1] === 'object' && arguments[1] ? arguments[1] : arguments[2];
 
 		retrieveAndSendOriginHead(statusCode, statusMessage, headers);
 
@@ -295,12 +398,7 @@ function interceptNodeResponse(
 
 	response.write = function interceptingWrite(chunk: any) {
 		retrieveAndSendOriginHead();
-		const encoding =
-			chunk instanceof String
-				? arguments[1] instanceof String
-					? (arguments[1] as BufferEncoding)
-					: 'utf8'
-				: undefined;
+		const encoding: BufferEncoding = typeof arguments[1] === 'string' ? (arguments[1] as BufferEncoding) : 'utf8';
 		const callback = arguments[1] instanceof Function ? arguments[1] : arguments[2];
 
 		if (!originBodyOpen) {
@@ -319,12 +417,7 @@ function interceptNodeResponse(
 	response.end = function interceptingEnd() {
 		retrieveAndSendOriginHead();
 		const chunk = arguments[0] instanceof Function ? null : arguments[0];
-		const encoding =
-			chunk instanceof String
-				? arguments[1] instanceof String
-					? (arguments[1] as BufferEncoding)
-					: 'utf8'
-				: undefined;
+		const encoding: BufferEncoding = typeof arguments[1] === 'string' ? (arguments[1] as BufferEncoding) : 'utf8';
 		const callback =
 			arguments[0] instanceof Function ? arguments[0] : arguments[1] instanceof Function ? arguments[1] : arguments[2];
 
@@ -341,6 +434,13 @@ function interceptNodeResponse(
 	} satisfies typeof http.ServerResponse.prototype.end;
 
 	response.destroy = function interceptingDestroy(error?: Error) {
+		if (!originHead) {
+			originHeadReject(
+				new AppShellDestroyedError('The app shell destroyed its response before it sent the headers.', {
+					cause: error,
+				}),
+			);
+		}
 		if (originBodyOpen) {
 			originBodyOpen = false;
 			streamController.error(error ?? new Error('The origin response was destroyed before it ended.'));
@@ -364,7 +464,6 @@ function interceptNodeResponse(
 	restoredResponse.write = orig.write;
 	restoredResponse.end = orig.end;
 	restoredResponse.destroy = orig.destroy;
-
 	// The listeners of the outbound response belong on the response itself. That also keeps them away from compression
 	// middleware that follows the gateway, which patches on() to move the listeners of what it takes for the app's
 	// response over to its own stream.
@@ -377,38 +476,93 @@ function interceptNodeResponse(
 }
 
 /**
+ * Converts the headers that a node app set on its response, and the ones it passed to `writeHead()`, which replace those
+ * with the same name. `writeHead()` also takes a flat array of names and values, or an array of pairs.
+ */
+function toWebHeaders(
+	setHeaders: http.OutgoingHttpHeaders,
+	writeHeadHeaders: http.OutgoingHttpHeaders | http.OutgoingHttpHeader[] = {},
+): Headers {
+	const headers = new Headers();
+	const append = ([name, value]: [string, http.OutgoingHttpHeader | undefined]) => {
+		// each value on its own, since Set-Cookie headers can't be combined
+		for (const item of Array.isArray(value) ? value : [value]) {
+			if (item !== undefined) headers.append(name, String(item));
+		}
+	};
+
+	Object.entries(setHeaders).forEach(append);
+
+	let entries: [string, http.OutgoingHttpHeader | undefined][];
+	if (!Array.isArray(writeHeadHeaders)) {
+		entries = Object.entries(writeHeadHeaders);
+	} else if (Array.isArray(writeHeadHeaders[0])) {
+		entries = writeHeadHeaders as unknown as [string, http.OutgoingHttpHeader][];
+	} else {
+		entries = [];
+		for (let i = 0; i < writeHeadHeaders.length; i += 2) {
+			entries.push([String(writeHeadHeaders[i]), writeHeadHeaders[i + 1]]);
+		}
+	}
+	entries.forEach(([name]) => headers.delete(name));
+	entries.forEach(append);
+	return headers;
+}
+
+/**
  * Converts an existing node response to a web response.
  *
  * @param nodeResponse the node response object that holds the socket to the original client
  * @param nodeNext node middleware next() function
  * @param callNodeNextPromise a promise that will resolve when/if the next middleware's nodeNext should be called
+ * @param isHead whether this is the response to a HEAD request
  * @returns an object with the originResponse promise and a function that can be used to send a response to the original client
  */
 function nodeToWebResponse(
 	nodeResponse: http.ServerResponse,
 	nodeNext: () => void,
 	callNodeNextPromise: Promise<void>,
+	isHead: boolean,
 ): {
 	originResponsePromise: Promise<Response>;
-	sendResponse: (response: Response) => void;
+	sendResponse: (response: Response | null, clientAcceptEncoding?: string | null) => void;
 } {
 	const { originResponse, serverResponse: outboundServerResponse } = interceptNodeResponse(
 		nodeResponse,
 		nodeNext,
 		callNodeNextPromise,
+		isHead,
 	);
 
-	let originResponsePromise = originResponse.head.then((head) => {
+	const originResponsePromise = originResponse.head.then((head) => {
 		const originStatus = head.status;
 		const body =
-			(originStatus && originStatus < 200) || originStatus === 204 || originStatus === 205 || originStatus === 304
+			isHead ||
+			(originStatus && originStatus < 200) ||
+			originStatus === 204 ||
+			originStatus === 205 ||
+			originStatus === 304
 				? null
 				: originResponse.body;
 
-		return new Response(body, head);
+		const response = new Response(body, head);
+		// an app shell doesn't get to set the adapter's internal header
+		response.headers.delete(DECODED_ENCODING_HEADER);
+		return response;
 	});
+	// it's up to the web middleware to handle a failure, if it still wants the response
+	originResponsePromise.catch(() => {});
 
-	const sendResponse = (response: Response) => {
+	/**
+	 * @param response the response to send, or null to close the connection without one
+	 * @param clientAcceptEncoding the client's Accept-Encoding (null if it sent none), to encode a response again that
+	 *   was decoded for the gateway to rewrite. Left out, such a response is sent uncompressed.
+	 */
+	const sendResponse = (response: Response | null, clientAcceptEncoding?: string | null) => {
+		if (!response) {
+			outboundServerResponse.destroy();
+			return;
+		}
 		// The client may have disconnected while the response was being prepared. There's nobody to send it to then, and
 		// pipeline() throws for a destination that is already closed (Node.js 24+), so release the body instead.
 		if (nodeResponse.destroyed || nodeResponse.closed) {
@@ -416,7 +570,23 @@ function nodeToWebResponse(
 			return;
 		}
 
-		response.headers.forEach((value, name) => {
+		// The gateway decoded this response in order to rewrite it. Send it in the encoding it had, which is one the
+		// client accepts, so that it doesn't reach the client uncompressed. See createEncoder() for why it can still come
+		// out somewhat bigger than it arrived.
+		const headers = new Headers(response.headers);
+		const decodedEncoding = headers.get(DECODED_ENCODING_HEADER);
+		headers.delete(DECODED_ENCODING_HEADER);
+		// created for a response without a body (HEAD, 304) too, because it has the headers of the response to a GET
+		const encoder =
+			decodedEncoding && clientAcceptEncoding !== undefined
+				? acceptsEncoding(clientAcceptEncoding, decodedEncoding) && createEncoder(decodedEncoding)
+				: undefined;
+		if (encoder) {
+			headers.set('content-encoding', decodedEncoding!);
+			headers.delete('content-length');
+		}
+
+		headers.forEach((value, name) => {
 			nodeResponse.appendHeader(name, value);
 		});
 		outboundServerResponse.writeHead(response.status, response.statusText);
@@ -426,7 +596,7 @@ function nodeToWebResponse(
 
 			// pipeline() (unlike .pipe()) applies backpressure from the client to the body, and stops reading the body when
 			// the client goes away.
-			stream.pipeline(body, outboundServerResponse, () => {});
+			stream.pipeline(encoder ? [body, encoder, outboundServerResponse] : [body, outboundServerResponse], () => {});
 
 			// When the body fails, abort the response, so that the client sees an aborted response instead of one that
 			// never ends. pipeline() can't be relied on for this: an origin that sent its own response with pipeline()
@@ -442,6 +612,7 @@ function nodeToWebResponse(
 				if (!nodeResponse.destroyed) outboundServerResponse.destroy(error);
 			});
 		} else {
+			if (encoder) encoder.destroy();
 			outboundServerResponse.end();
 		}
 	};

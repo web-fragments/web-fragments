@@ -11,6 +11,8 @@
 		"@types/node": "^22.20.7",
 		"connect": "^3.7.0",
 		"express": "^4.21.2",
+		"miniflare": "catalog:",
+		"vite": "catalog:",
 		"vitest": "catalog:",
 		"vitest-fetch-mock": "^0.4.5"
 	}
