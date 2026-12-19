@@ -18,7 +18,7 @@ Piercing embeds fragment HTML into the app shell response server-side, eliminati
 
 ## 2. Streaming
 
-- [ ] Is the gateway running on Cloudflare Workers with native HTMLRewriter? Native HTMLRewriter streams the combined response before the fragment fetch completes. The WASM HTMLRewriter (Node.js) must buffer the entire fragment first — flag this as a latency limitation.
+- [ ] Is the page streamed? The gateway sends the app shell as soon as the fragment's response headers arrive, and the fragment's html as it arrives, on every runtime. A proxy or a compression middleware in front of the gateway that buffers the response undoes this — flag it as a latency limitation.
 - [ ] Does the fragment endpoint stream its response? Frameworks like Remix and Qwik City support streaming SSR. Confirm the fragment is not buffering before sending.
 
 ## 3. Caching

@@ -19,4 +19,4 @@ gateway.registerFragment({
 
 The gateway now drops those headers from a fetcher's `gzip` or `deflate` response whose body doesn't start with the signature of its coding, and weakens a strong `ETag`. A body that is still encoded, e.g. from an app with compression middleware, keeps its headers. So do responses without a body (`HEAD`, `304`), `206 Partial Content` responses, and responses in `br` or another coding, since nothing tells whether those are still encoded.
 
-The `Accept-Encoding` the gateway sends to a fetcher is unchanged. A `br` response from a fetcher that wraps `fetch()` is not covered yet: until it is, such a fetcher can drop `content-encoding` and `content-length` itself. See [Compressed responses from an `endpoint` function](https://web-fragments.dev/documentation/gateway/#compressed-responses-from-an-endpoint-function).
+The `Accept-Encoding` the gateway sends to a fetcher is unchanged. A `br` response from a fetcher that wraps `fetch()` is not covered yet: until it is, such a fetcher can drop `content-encoding` and `content-length` itself. See [Compression](https://web-fragments.dev/documentation/gateway/#compression).

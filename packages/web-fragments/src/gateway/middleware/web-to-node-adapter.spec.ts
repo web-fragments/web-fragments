@@ -1,6 +1,8 @@
 import http from 'node:http';
+import stream from 'node:stream';
+import zlib from 'node:zlib';
 import type { AddressInfo } from 'node:net';
-import { afterEach, describe, expect, test } from 'vitest';
+import { afterEach, describe, expect, test, vi } from 'vitest';
 import { webToNodeMiddleware } from './web-to-node-adapter';
 
 describe('webToNodeMiddleware()', () => {
@@ -10,8 +12,16 @@ describe('webToNodeMiddleware()', () => {
 		await Promise.all(servers.splice(0).map((server) => new Promise((resolve) => server.close(resolve))));
 	});
 
-	async function listen(middleware: ReturnType<typeof webToNodeMiddleware>) {
-		const server = http.createServer((req, res) => middleware(req, res, () => res.end('next')));
+	/**
+	 * Starts a server with the middleware.
+	 *
+	 * @param origin what follows the middleware: the app that sends the origin response
+	 */
+	async function listen(
+		middleware: ReturnType<typeof webToNodeMiddleware>,
+		origin: http.RequestListener = (_req, res) => res.end('next'),
+	) {
+		const server = http.createServer((req, res) => middleware(req, res, () => origin(req, res)));
 		servers.push(server);
 		await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
 		return `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
@@ -39,5 +49,205 @@ describe('webToNodeMiddleware()', () => {
 
 		// the same gateway still serves the next request
 		expect(await fetch(base).then((res) => res.text())).toBe('ok');
+	});
+
+	describe('an origin response that the web middleware passes on', () => {
+		const passThrough = webToNodeMiddleware((_request, next) => next());
+		const megabyte = 1024 * 1024;
+
+		/** An endless body, which records how much of it was read and whether it was destroyed. */
+		function endlessBody() {
+			const state = { bytes: 0, destroyed: false };
+			const body = new stream.Readable({
+				read() {
+					state.bytes += 64 * 1024;
+					// leave the event loop some room between the chunks
+					setImmediate(() => this.push(Buffer.alloc(64 * 1024, 'x')));
+				},
+				destroy(error, callback) {
+					state.destroyed = true;
+					callback(error);
+				},
+			});
+			return { body, state };
+		}
+
+		/** Resolves with the number of bytes read once the origin has stopped reading its body. */
+		async function bytesReadWhenStalled(state: { bytes: number }) {
+			let bytes = -1;
+			await vi.waitFor(
+				async () => {
+					const before = state.bytes;
+					await new Promise((resolve) => setTimeout(resolve, 300));
+					bytes = state.bytes;
+					expect(bytes, 'the origin keeps reading its body').toBe(before);
+				},
+				{ timeout: 10_000, interval: 0 },
+			);
+			return bytes;
+		}
+
+		test('is read only as fast as the client reads it', async () => {
+			const origin = endlessBody();
+			const base = await listen(passThrough, (_req, res) => stream.pipeline(origin.body, res, () => {}));
+
+			const response = await fetch(base);
+			const reader = response.body!.getReader();
+			await reader.read();
+
+			// The client stalls. The buffers of the sockets and of the client fill up, and the origin is told to wait:
+			// without backpressure it would have read gigabytes by now.
+			expect(await bytesReadWhenStalled(origin.state)).toBeLessThan(64 * megabyte);
+
+			await reader.cancel();
+		});
+
+		test('is no longer read once the client goes away, and what the origin still writes is dropped', async () => {
+			const origin = endlessBody();
+			let writeAfterClose: Promise<boolean> | undefined;
+			const base = await listen(passThrough, (_req, res) => {
+				stream.pipeline(origin.body, res, () => {});
+				writeAfterClose = new Promise((resolve) => {
+					// an origin that doesn't watch for 'close' and writes some more
+					res.once('close', () => setTimeout(() => resolve(res.write('late chunk') && res.end() === res), 20));
+				});
+			});
+
+			const response = await fetch(base);
+			const reader = response.body!.getReader();
+			await reader.read();
+			await reader.cancel();
+
+			await vi.waitFor(() => expect(origin.state.destroyed).toBe(true));
+			expect(await writeAfterClose).toBe(true);
+		});
+
+		test('aborts the response when the origin destroys it midway', async () => {
+			const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+			try {
+				const base = await listen(passThrough, (_req, res) => {
+					const body = new stream.Readable({ read() {} });
+					body.push('partial');
+					setTimeout(() => body.destroy(new Error('database connection dropped')), 20);
+					// pipeline() destroys the response when its body fails
+					stream.pipeline(body, res, () => {});
+				});
+
+				// the client sees an aborted response, not one that never ends
+				const text = fetch(base).then((res) => res.text());
+				const timeout = new Promise((_, reject) => setTimeout(() => reject(new Error('never ended')), 3000));
+				await expect(Promise.race([text, timeout])).rejects.not.toThrow('never ended');
+			} finally {
+				consoleError.mockRestore();
+			}
+		});
+	});
+
+	describe('next to compression middleware', () => {
+		/**
+		 * Compresses text responses with gzip the way the common compression middleware for node servers does
+		 * (`compression`, `@polka/compression`, which Vite's preview server uses): it patches the response, decides on the
+		 * first write, holds the head back until then, and keeps the response's event listeners to itself until then, to move them to its gzip stream.
+		 */
+		function compression(): (req: http.IncomingMessage, res: http.ServerResponse, next: () => void) => void {
+			return (_req, res, next) => {
+				const { write, end, on, writeHead } = res;
+				let gzip: zlib.Gzip | undefined;
+				let pendingListeners: Parameters<typeof on>[] | null = [];
+				let started = false;
+				const start = () => {
+					if (started) return;
+					started = true;
+					const listeners = pendingListeners!;
+					if (String(res.getHeader('content-type')).startsWith('text/') && !res.getHeader('content-encoding')) {
+						res.setHeader('content-encoding', 'gzip');
+						res.removeHeader('content-length');
+						const compress = (gzip = zlib.createGzip());
+						compress.on('data', (chunk) => write.call(res, chunk, 'binary') || compress.pause());
+						on.call(res, 'drain', () => compress.resume());
+						compress.on('end', () => (end as () => void).call(res));
+						listeners.forEach((listener) => compress.on(...listener));
+					} else {
+						pendingListeners = null;
+						listeners.forEach((listener) => on.apply(res, listener));
+					}
+					writeHead.call(res, res.statusCode);
+				};
+				res.writeHead = function (status: number, headers?: http.OutgoingHttpHeaders) {
+					res.statusCode = status;
+					for (const [name, value] of Object.entries(headers ?? {})) res.setHeader(name, value!);
+					return res;
+				} as typeof res.writeHead;
+				res.write = function (...args: any[]) {
+					start();
+					return gzip ? gzip.write(args[0]) : (write as Function).apply(res, args);
+				} as typeof res.write;
+				res.end = function (...args: any[]) {
+					start();
+					if (gzip) gzip.end(...(args as [any]));
+					else (end as Function).apply(res, args);
+					return res;
+				} as typeof res.end;
+				res.on = function (...listener: Parameters<typeof on>) {
+					if (!pendingListeners) on.apply(res, listener);
+					else if (gzip) gzip.on(...listener);
+					else pendingListeners.push(listener);
+					return res;
+				} as typeof res.on;
+				next();
+			};
+		}
+
+		/** Starts a server that runs the middlewares in order. */
+		async function listenWith(...middlewares: ReturnType<typeof compression>[]) {
+			const server = http.createServer((req, res) => {
+				const run = (index: number) => middlewares[index](req, res, () => run(index + 1));
+				run(0);
+			});
+			servers.push(server);
+			await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+			return `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+		}
+
+		const passThrough = webToNodeMiddleware((_request, next) => next());
+		const megabytes = Buffer.alloc(4 * 1024 * 1024, 'x');
+		/** Sends the body in chunks with pipe(), which waits for the response's 'drain' events. */
+		const pipeBody = (contentType: string) => (_req: http.IncomingMessage, res: http.ServerResponse) => {
+			res.writeHead(200, { 'content-type': contentType });
+			const chunks = Array.from({ length: 64 }, (_, i) => megabytes.subarray(i * 65536, (i + 1) * 65536));
+			stream.Readable.from(chunks).pipe(res);
+		};
+
+		test('sends a response that compression middleware behind it compressed', async () => {
+			const base = await listenWith(passThrough, compression(), pipeBody('text/plain'));
+
+			const response = await fetch(base, { headers: { 'accept-encoding': 'gzip' } });
+
+			expect(response.headers.get('content-encoding')).toBe('gzip');
+			expect((await response.arrayBuffer()).byteLength).toBe(megabytes.length);
+		});
+
+		test('sends a big response through compression middleware in front of it', async () => {
+			const base = await listenWith(compression(), passThrough, pipeBody('text/plain'));
+
+			const response = await fetch(base, { headers: { 'accept-encoding': 'gzip' } });
+
+			expect(response.headers.get('content-encoding')).toBe('gzip');
+			expect((await response.arrayBuffer()).byteLength).toBe(megabytes.length);
+		});
+
+		test('reads a big origin response behind compression middleware before it has written anything', async () => {
+			// like a rewrite that holds its output back, for which the origin has to keep writing
+			const measure = webToNodeMiddleware(async (_request, next) => {
+				let length = 0;
+				for await (const chunk of (await next()).body!) length += chunk.length;
+				return new Response(`read ${length} bytes`);
+			});
+			const base = await listenWith(compression(), measure, pipeBody('text/plain'));
+
+			const response = await fetch(base, { headers: { 'accept-encoding': 'gzip' } });
+
+			expect(await response.text()).toBe(`read ${megabytes.length} bytes`);
+		});
 	});
 });

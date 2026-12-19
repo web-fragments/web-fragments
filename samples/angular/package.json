@@ -17,8 +17,8 @@
 		"@angular/platform-server": "catalog:",
 		"@angular/router": "catalog:",
 		"@angular/ssr": "catalog:",
+		"@web-fragments/html-rewriter": "0.2.1",
 		"express": "^5.3.0",
-		"htmlrewriter": "npm:wf-htmlrewriter@0.0.13",
 		"rxjs": "catalog:",
 		"tslib": "^2.8.1",
 		"web-fragments": "workspace:*"

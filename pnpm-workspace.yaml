@@ -90,3 +90,8 @@ allowBuilds:
   '@parcel/watcher': false
   lmdb: false
   msgpackr-extract: false
+
+# pnpm doesn't install versions that were published less than a day ago. This one is our own package, published
+# on 2026-12-18. Remove this exclusion once the version is older than that.
+minimumReleaseAgeExclude:
+  - '@web-fragments/html-rewriter@0.2.1'

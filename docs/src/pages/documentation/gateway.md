@@ -87,6 +87,18 @@ A fragment that submits its own forms should do it from its JavaScript with `fet
 
 If apps need fragment forms that work without JavaScript, the gateway could support them with a POST-redirect-GET to a fragment: the form posts to a URL that the gateway sends only to the fragment endpoint, the fragment handles the submission and answers with a `303` redirect back to the page, and the browser's `GET` of the page pierces the fragment as usual. This isn't planned yet. If your app needs it, or you have another use case for navigations with a request body, please tell us about it in [issue #368](https://github.com/web-fragments/web-fragments/issues/368).
 
+### Requests that a fragment makes with `fetch()`
+
+Requests that a fragment's JavaScript makes with `fetch()`, `XMLHttpRequest` or `EventSource` are data requests. The gateway sends them to the fragment endpoint whose `routePatterns` match, and passes the response back unchanged, whatever its `Content-Type`: JSON, a stream of Server-Sent Events, or html.
+
+```js
+// in the fragment, with '/_fragment/products/:_*' in the fragment's routePatterns
+const response = await fetch('/_fragment/products/api/list');
+const products = await response.json(); // exactly what the fragment endpoint sent
+```
+
+Only the soft navigations of `<web-fragment>`, which send the `X-Fragment-Mode: embedded` header, get the `<html>`, `<head>` and `<body>` tags of their html rewritten into `<wf-html>`, `<wf-head>` and `<wf-body>`. A data request and a soft navigation to the same URL can get different responses, so the gateway adds `Vary: Sec-Fetch-Dest, X-Fragment-Mode` to both.
+
 ### Caching and revalidation of pierced pages
 
 A page with a pierced fragment combines the app shell's html with the fragment's, so the app shell's `ETag` and `Last-Modified` don't describe it. The gateway doesn't send them with the page, and it sends the app shell request without the `If-None-Match`, `If-Modified-Since`, `Range` and `If-Range` headers, so that it always gets the app shell's full html to pierce the fragment into. Browsers then load the page again instead of revalidating it, and always get the current version of the fragment. Responses that the gateway doesn't pierce keep their validators.
@@ -103,25 +115,64 @@ export default {
 };
 ```
 
-### Compressed responses from an `endpoint` function
+### Compression
 
-A fragment's `endpoint` can be a function with the signature of `fetch()`, for example one that wraps `fetch()` to rewrite the url or add headers. `fetch()` decodes a compressed response, but keeps its `Content-Encoding` and `Content-Length` headers. Outside of Cloudflare Workers, the gateway drops those headers from a `gzip` or `deflate` response when the body is already decoded.
+The gateway stays out of the way of compression. It passes the client's `Accept-Encoding` on to fragment endpoints and to the app shell, and every response that it doesn't change (assets, responses to a fragment's `fetch()` requests, pages without a pierced fragment) reaches the client byte for byte, in whatever encoding it was sent in.
 
-The gateway can't tell yet whether a `br` body is still encoded. If your `endpoint` function wraps `fetch()` and the fragment's server answers with `br`, drop the headers yourself:
+The gateway changes two kinds of responses: the app shell's html when it pierces a fragment into it, and a fragment's html for the soft navigations of `<web-fragment>`. To rewrite html it has to be decoded, and how that happens depends on the runtime.
+
+#### Cloudflare Workers
+
+Nothing to do. The runtime decodes a compressed response when the gateway reads its body, and compresses the response again on its way to the client.
+
+#### Node.js
+
+On Node.js the gateway does that work itself, for html it rewrites only:
+
+- It asks the app shell and the fragment endpoint only for encodings it can decode: `gzip`, `deflate`, `br`, and `zstd` on Node.js 22.15 and later. The client's preferences are kept, minus the encodings the gateway can't decode. For example, a client's `br, dcb;q=0.9, gzip;q=0.5` becomes `br, gzip;q=0.5`.
+- It decodes the html, rewrites it, and sends it in the encoding it arrived in, streaming all the way. Html that arrives uncompressed leaves uncompressed.
+- It adds `Vary: Accept-Encoding` to the response.
+
+If the app shell answers in an encoding it wasn't asked for and the gateway can't decode, the gateway logs an error and responds with `502 Bad Gateway`. A fragment endpoint that does so is treated as an endpoint that failed, see `onSsrFetchError`.
+
+The gateway never compresses a response that arrived uncompressed. To compress those, mount compression middleware in front of the gateway, or leave it to a reverse proxy or CDN. Such a layer doesn't compress a response that has a `Content-Encoding` already, so it works side by side with the gateway. Make sure it streams the response instead of buffering it, or pierced pages lose their streaming.
 
 ```js
-async function cartEndpoint(request, init) {
+import compression from 'compression';
+
+app.use(compression());
+app.use(getNodeMiddleware(gateway));
+```
+
+If that layer does a better job than the gateway, for example with a higher compression level, turn the gateway's encoding of rewritten html off with `reEncodeHtml: false`. Rewritten html then leaves the gateway uncompressed, for the layer in front to compress:
+
+```js
+app.use(compression());
+app.use(getNodeMiddleware(gateway, { reEncodeHtml: false }));
+```
+
+#### Function endpoints on Node.js
+
+When a fragment's `endpoint` is a URL, the gateway requests it without decoding the response. An `endpoint` function that calls `fetch()` is less efficient: `fetch()` on Node.js decodes every compressed response, so assets and data reach the client uncompressed, unless something in front of the gateway compresses them again. Prefer a URL `endpoint` where you can.
+
+`fetch()` also keeps the `Content-Encoding` and `Content-Length` headers of the compressed payload on the response it decoded. The gateway drops them when the function returns the response of `fetch()` itself, and when the body doesn't start with the signature of its `gzip`, `deflate` or `zstd` encoding. One case is left: a function that builds a new response from a `br` response, since nothing tells whether a `br` body is still encoded. Drop the headers yourself there:
+
+```js
+async function cartEndpoint(request) {
 	const { pathname, search } = new URL(request.url);
-	const response = await fetch(new URL(pathname + search, 'https://mycart.example.com'), {
-		...init,
-		headers: request.headers,
-	});
-	const decoded = new Response(response.body, response);
-	decoded.headers.delete('content-encoding');
-	decoded.headers.delete('content-length');
-	return decoded;
+	const response = await fetch(new URL(pathname + search, 'https://mycart.example.com'), { headers: request.headers });
+	// a response rebuilt from the one fetch() decoded: say that its body isn't encoded anymore
+	const html = (await response.text()).replaceAll('http://localhost', 'https://example.com');
+	const headers = new Headers(response.headers);
+	headers.delete('content-encoding');
+	headers.delete('content-length');
+	return new Response(html, { status: response.status, headers });
 }
 ```
+
+#### HTTP proxies on Node.js
+
+The gateway requests URL endpoints with `node:http` and `node:https`. They honor the `HTTP_PROXY`, `HTTPS_PROXY` and `NO_PROXY` environment variables when Node.js is started with `NODE_USE_ENV_PROXY=1`, as `fetch()` does. A proxy that is wired into `fetch()` by hand, for example with undici's `setGlobalDispatcher()`, doesn't apply to them. Use an `endpoint` function that calls `fetch()` for a fragment that needs one.
 
 ---
 
