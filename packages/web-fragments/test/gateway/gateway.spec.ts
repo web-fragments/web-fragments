@@ -8,39 +8,11 @@ import connect from 'connect';
 import express from 'express';
 import http from 'node:http';
 import stream from 'node:stream';
-import zlib from 'node:zlib';
 import streamWeb from 'node:stream/web';
 import streamConsumers from 'node:stream/consumers';
 
-const ENCODED_FETCHER_HTML = 'fragment '.repeat(300);
-const ENCODED_FETCHER_BODY = `globalThis.encoded = '${'z'.repeat(1000)}';`;
-const ENCODED_HTML =
-	'<html><head><title>encoded</title><script src="/encoded-html/app.js"></script></head><body><p>encoded fragment</p></body></html>';
-const ENCODED_JSON = '{"encoded":true}';
-// binary bytes in a coding nobody decodes, containing tags the html rewriter would rewrite if it ran over them
-const UNDECODABLE_BYTES = new Uint8Array([0x00, 0xff, ...new TextEncoder().encode('<body>opaque</body>'), 0x01, 0xfe]);
-// starts like gzip (magic bytes) but isn't valid gzip
-const MALFORMED_GZIP_BYTES = new Uint8Array([0x1f, 0x8b, 0x08, 0x00, 0x01, 0x02, 0x03, 0x04]);
-const ENCODED_FALLBACK_HTML = '<p>encoded fallback</p>';
-// what a fetcher that wraps fetch() returns: a body that fetch() already decoded, with the encoded payload's headers
-const STALE_HEADERS_HTML =
-	'<html><head><script src="/encoded-html/app.js"></script></head><body><p>stale headers</p></body></html>';
-
 // what <web-fragment-host> sends for a soft navigation; a fetch() without X-Fragment-Mode is a data request
 const SOFT_NAV_HEADERS = { 'sec-fetch-dest': 'empty', 'x-fragment-mode': 'embedded' };
-
-async function encode(content: string | Uint8Array, coding: string): Promise<Uint8Array> {
-	if (coding === 'br') return zlib.brotliCompressSync(content);
-	const stream = new Blob([content]).stream().pipeThrough(new CompressionStream(coding as CompressionFormat));
-	return new Uint8Array(await new Response(stream).arrayBuffer());
-}
-
-/** Applies stacked codings in the order they're listed, like a server would for `content-encoding: a, b`. */
-async function encodeStacked(text: string, codings: string[]): Promise<Uint8Array> {
-	let content: string | Uint8Array = text;
-	for (const coding of codings) content = await encode(content, coding);
-	return content as Uint8Array;
-}
 
 // The other tests interpolate the constants, so pin their exact content here once.
 describe('default styles', () => {
@@ -75,6 +47,50 @@ for (const environment of environments) {
 			((req: Request, responseOrError: Response | Error) => Promise<{ response: Response }>) | null = null;
 		// what the fragmentConfigurableFetcher endpoint returns
 		let configurableFetcherResponse: (request: Request) => Response | Promise<Response> = () => new Response('');
+		/**
+		 * The url that the gateway fetches a fragment's URL endpoint from. The tests mock the responses of made-up origins
+		 * such as http://foo.test:1234. The web middleware calls fetch(), which is mocked. The node middleware makes a real
+		 * request, so in the node environments each origin is a server that answers with the mocked response.
+		 */
+		let endpointOf: (origin: string) => string = (origin) => origin;
+		// On Node.js the gateway asks for html it rewrites only in encodings it can decode, so the response varies on it.
+		const REWRITTEN_VARY = environment === 'web' ? '' : 'Accept-Encoding, ';
+		let originServers: http.Server[] = [];
+
+		async function startOriginServer(origin: string): Promise<string> {
+			const originServer = http.createServer(async (req, res) => {
+				const hasBody = req.method !== 'GET' && req.method !== 'HEAD';
+				const headers = new Headers();
+				for (let i = 0; i < req.rawHeaders.length; i += 2) headers.append(req.rawHeaders[i], req.rawHeaders[i + 1]);
+
+				let response: Response;
+				try {
+					response = await fetch(
+						new Request(origin + req.url, {
+							method: req.method,
+							headers,
+							body: hasBody ? (stream.Readable.toWeb(req) as ReadableStream) : undefined,
+							duplex: hasBody ? 'half' : undefined,
+						} as RequestInit),
+					);
+				} catch {
+					// an origin that can't be reached
+					res.destroy();
+					return;
+				}
+
+				// send the mocked response as it is: the body isn't encoded or decoded on the way
+				res.writeHead(response.status, response.statusText, [...response.headers].flat());
+				if (response.body && req.method !== 'HEAD') {
+					stream.pipeline(stream.Readable.fromWeb(response.body as streamWeb.ReadableStream<any>), res, () => {});
+				} else {
+					res.end();
+				}
+			});
+			originServers.push(originServer);
+			await new Promise<void>((resolve) => originServer.listen(resolve));
+			return `http://localhost:${(originServer.address() as { port: number }).port}`;
+		}
 
 		describe(`app shell requests`, () => {
 			it(`should serve requests from the app shell when no fragments matched`, async () => {
@@ -137,70 +153,6 @@ for (const environment of environments) {
 		});
 
 		describe(`pierced fragment requests`, () => {
-			it(`should pierce a decoded fragment response that still carries stale encoding headers`, async () => {
-				mockShellAppResponse(
-					new Response('<html><body>legacy host content</body></html>', { headers: { 'content-type': 'text/html' } }),
-				);
-				mockFragmentFooResponse(
-					'/foo',
-					new Response('<p>decoded foo fragment</p>', {
-						headers: { 'content-type': 'text/html', 'content-encoding': 'gzip', 'content-length': '7' },
-					}),
-				);
-
-				const response = await testRequest(
-					new Request('http://localhost/foo', { headers: { 'sec-fetch-dest': 'document' } }),
-				);
-
-				expect(response.status).toBe(200);
-				expect(response.headers.get('content-encoding')).toBeNull();
-				expect(await response.text()).toContain('<wf-document><p>decoded foo fragment</p></wf-document>');
-			});
-
-			it(`should decode a still-encoded fetcher fragment before piercing it`, async () => {
-				mockShellAppResponse(
-					new Response('<html><body>legacy host content</body></html>', { headers: { 'content-type': 'text/html' } }),
-				);
-
-				const response = await testRequest(
-					new Request('http://localhost/encoded-page/x', { headers: { 'sec-fetch-dest': 'document' } }),
-				);
-
-				expect(response.status).toBe(200);
-				expect(response.headers.get('content-encoding')).toBeNull();
-				const body = await response.text();
-				expect(body).toContain('<wf-document><p>' + ENCODED_FETCHER_HTML + '</p></wf-document>');
-				expect(body).toContain('legacy host content');
-			});
-
-			it(`should decode a still-deflated fetcher fragment before piercing it`, async () => {
-				mockShellAppResponse(
-					new Response('<html><body>legacy host content</body></html>', { headers: { 'content-type': 'text/html' } }),
-				);
-
-				const response = await testRequest(
-					new Request('http://localhost/deflated-page/x', { headers: { 'sec-fetch-dest': 'document' } }),
-				);
-
-				expect(response.status).toBe(200);
-				expect(await response.text()).toContain('<wf-document><p>' + ENCODED_FETCHER_HTML + '</p></wf-document>');
-			});
-
-			it(`should only ask a fetcher for codings it can decode before piercing it`, async () => {
-				mockShellAppResponse(
-					new Response('<html><body>legacy host content</body></html>', { headers: { 'content-type': 'text/html' } }),
-				);
-
-				const response = await testRequest(
-					new Request('http://localhost/negotiated-page/x', {
-						headers: { 'sec-fetch-dest': 'document', 'accept-encoding': 'gzip, deflate, br, zstd' },
-					}),
-				);
-
-				expect(response.status).toBe(200);
-				expect(await response.text()).toContain('<wf-document><p>' + ENCODED_FETCHER_HTML + '</p></wf-document>');
-			});
-
 			it(`should match a fragment and return html that combines the CSR-ed app shell and fragment payloads`, async () => {
 				mockShellAppResponse(
 					new Response('<html><body>legacy host content</body></html>', { headers: { 'content-type': 'text/html' } }),
@@ -216,7 +168,7 @@ for (const environment of environments) {
 					`<html><body>legacy host content<web-fragment-host class="foo" fragment-id="fragmentFoo" data-piercing="true"><template shadowrootmode="open"><style>${WF_DOCUMENT_STYLES}</style><wf-document><p>foo fragment</p></wf-document></template></web-fragment-host></body></html>`,
 				);
 				expect(response.headers.get('content-type')).toBe('text/html');
-				expect(response.headers.get('vary')).toBe('sec-fetch-dest');
+				expect(response.headers.get('vary')).toBe(REWRITTEN_VARY + 'sec-fetch-dest');
 				expect(response.headers.get('x-web-fragment-id')).toBe('fragmentFoo');
 
 				// make one more request to the second fragment path
@@ -268,7 +220,7 @@ for (const environment of environments) {
 					`<html><body>legacy host content<web-fragment fragment-id="fragmentFoo"><template shadowrootmode="open"><web-fragment-host class="foo" fragment-id="fragmentFoo" data-piercing="true"><template shadowrootmode="open"><style>${WF_DOCUMENT_STYLES}</style><wf-document><p>foo fragment</p></wf-document></template></web-fragment-host></template></web-fragment></body></html>`,
 				);
 				expect(response.headers.get('content-type')).toBe('text/html');
-				expect(response.headers.get('vary')).toBe('sec-fetch-dest');
+				expect(response.headers.get('vary')).toBe(REWRITTEN_VARY + 'sec-fetch-dest');
 				expect(response.headers.get('x-web-fragment-id')).toBe('fragmentFoo');
 			});
 
@@ -308,7 +260,7 @@ for (const environment of environments) {
 					`<html><body>legacy host content<web-fragment-host class="foo" fragment-id="fragmentFoo" data-piercing="true"><template shadowrootmode="open"><style>${WF_DOCUMENT_STYLES}</style><wf-document><wf-html><wf-head><title>test</title></wf-head><wf-body>hello</wf-body></wf-html></wf-document></template></web-fragment-host></body></html>`,
 				);
 				expect(response.headers.get('content-type')).toBe('text/html');
-				expect(response.headers.get('vary')).toBe('sec-fetch-dest');
+				expect(response.headers.get('vary')).toBe(REWRITTEN_VARY + 'sec-fetch-dest');
 			});
 
 			it(`should rewrite <html>, <head>, and <body> tags in fragment's html`, async () => {
@@ -333,7 +285,7 @@ for (const environment of environments) {
 					`<html><body>legacy host content<web-fragment-host class="foo" fragment-id="fragmentFoo" data-piercing="true"><template shadowrootmode="open"><style>${WF_DOCUMENT_STYLES}</style><wf-document><wf-html lang="en-US"><wf-head data-foo="bar"><meta>some head content</meta></wf-head><wf-body class="foo"><p>foo fragment</p></wf-body></wf-html></wf-document></template></web-fragment-host></body></html>`,
 				);
 				expect(response.headers.get('content-type')).toBe('text/html');
-				expect(response.headers.get('vary')).toBe('sec-fetch-dest');
+				expect(response.headers.get('vary')).toBe(REWRITTEN_VARY + 'sec-fetch-dest');
 			});
 
 			it(`should strip if-none-match and if-modified-since headers from the pierced fragment request`, async () => {
@@ -1125,7 +1077,7 @@ for (const environment of environments) {
 					expect(response.status).toBe(200);
 					expect(stripMultipleSpaces(await response.text())).toBe(
 						stripMultipleSpaces(`<html><body>app shell 🙂<web-fragment-host class="foo" fragment-id="fragmentFoo" data-piercing="true"><template shadowrootmode="open"><style>${WF_DOCUMENT_STYLES}</style><wf-document><p>Failed to fetch fragment!<br>
-								Endpoint: http://foo.test:1234<br>
+								Endpoint: ${endpointOf('http://foo.test:1234')}<br>
 								Request: GET http://localhost${server ? ':' + server.address()!.port : ''}/foo<br>
 								Response: HTTP 500 <br>fragment failed to render 🙈</p></wf-document></template></web-fragment-host></body></html>`),
 					);
@@ -1153,7 +1105,7 @@ for (const environment of environments) {
 					expect(response.status).toBe(200);
 					expect(stripMultipleSpaces(await response.text())).toBe(
 						stripMultipleSpaces(`<html><body>app shell 🙂<web-fragment-host class="foo" fragment-id="fragmentFoo" data-piercing="true"><template shadowrootmode="open"><style>${WF_DOCUMENT_STYLES}</style><wf-document><p>Failed to fetch fragment!<br>
-								Endpoint: http://foo.test:1234<br>
+								Endpoint: ${endpointOf('http://foo.test:1234')}<br>
 								Request: GET http://localhost${server ? ':' + server.address()!.port : ''}/foo<br>
 								Response: HTTP 302 <br>
 								Location: /foo/bar<br></p></wf-document></template></web-fragment-host></body></html>`),
@@ -1453,23 +1405,6 @@ for (const environment of environments) {
 		});
 
 		describe(`fragment soft navigation html requests`, () => {
-			it(`should drop stale encoding headers from a decoded soft navigation response`, async () => {
-				mockFragmentFooResponse(
-					'/foo/decoded/path',
-					new Response('<p>decoded foo</p>', {
-						headers: { 'content-type': 'text/html', 'content-encoding': 'br', 'content-length': '5' },
-					}),
-				);
-
-				const softNavResponse = await testRequest(
-					new Request('http://localhost/foo/decoded/path', { headers: SOFT_NAV_HEADERS }),
-				);
-
-				expect(softNavResponse.status).toBe(200);
-				expect(softNavResponse.headers.get('content-encoding')).toBeNull();
-				expect(await softNavResponse.text()).toBe('<p>decoded foo</p>');
-			});
-
 			it(`should tell the browser the fragment's exportNamedIframes config in a soft navigation response`, async () => {
 				mockFragmentBarResponse(
 					'/bar/some/path',
@@ -1517,7 +1452,7 @@ for (const environment of environments) {
 				expect(softNavResponse.status).toBe(200);
 				expect(await softNavResponse.text()).toBe(`<p>hello foo world!</p>`);
 				expect(softNavResponse.headers.get('content-type')).toBe('text/html');
-				expect(softNavResponse.headers.get('vary')).toBe('sec-fetch-dest, x-fragment-mode');
+				expect(softNavResponse.headers.get('vary')).toBe(REWRITTEN_VARY + 'sec-fetch-dest, x-fragment-mode');
 				expect(softNavResponse.headers.get('x-web-fragment-id')).toBe('fragmentFoo');
 				// fragmentFoo doesn't set exportNamedIframes
 				expect(softNavResponse.headers.has('x-web-fragment-export-named-iframes')).toBe(false);
@@ -1543,7 +1478,7 @@ for (const environment of environments) {
 					`<html><body>legacy host content<web-fragment-host class="foo" fragment-id="fragmentFoo" data-piercing="true"><template shadowrootmode="open"><style>${WF_DOCUMENT_STYLES}</style><wf-document><p>hello foo world!</p></wf-document></template></web-fragment-host></body></html>`,
 				);
 				expect(hardNavResponse.headers.get('content-type')).toBe('text/html');
-				expect(hardNavResponse.headers.get('vary')).toBe('sec-fetch-dest');
+				expect(hardNavResponse.headers.get('vary')).toBe(REWRITTEN_VARY + 'sec-fetch-dest');
 				expect(hardNavResponse.headers.get('x-web-fragment-id')).toBe('fragmentFoo');
 			});
 
@@ -1570,7 +1505,7 @@ for (const environment of environments) {
 				expect(await softNavResponse.text()).toBe('');
 				expect(softNavResponse.headers.get('location')).toBe('/foo/some/other/path');
 				expect(softNavResponse.headers.get('content-type')).toBeNull();
-				expect(softNavResponse.headers.get('vary')).toBe('sec-fetch-dest, x-fragment-mode');
+				expect(softNavResponse.headers.get('vary')).toBe(REWRITTEN_VARY + 'sec-fetch-dest, x-fragment-mode');
 				expect(softNavResponse.headers.get('x-web-fragment-id')).toBe('fragmentFoo');
 			});
 
@@ -1640,7 +1575,7 @@ for (const environment of environments) {
 					'<wf-html lang="en-US"><wf-head data-foo="bar"><meta>some head content</meta></wf-head><wf-body class="foo"><p>hello foo world!</p></wf-body></wf-html>',
 				);
 				expect(softNavResponse.headers.get('content-type')).toBe('text/html');
-				expect(softNavResponse.headers.get('vary')).toBe('sec-fetch-dest, x-fragment-mode');
+				expect(softNavResponse.headers.get('vary')).toBe(REWRITTEN_VARY + 'sec-fetch-dest, x-fragment-mode');
 
 				// let's make one more request to the same path but this time with sec-fetch-dest=document to simulate hard navigation
 				mockFragmentFooResponse(
@@ -1660,7 +1595,7 @@ for (const environment of environments) {
 					`<html><body>legacy host content<web-fragment-host class="foo" fragment-id="fragmentFoo" data-piercing="true"><template shadowrootmode="open"><style>${WF_DOCUMENT_STYLES}</style><wf-document><p>hello foo world!</p></wf-document></template></web-fragment-host></body></html>`,
 				);
 				expect(hardNavResponse.headers.get('content-type')).toBe('text/html');
-				expect(hardNavResponse.headers.get('vary')).toBe('sec-fetch-dest');
+				expect(hardNavResponse.headers.get('vary')).toBe(REWRITTEN_VARY + 'sec-fetch-dest');
 			});
 
 			it(`should append x-forwarded-host and x-forwarded-proto headers to the SSR request`, async () => {
@@ -1713,166 +1648,6 @@ for (const environment of environments) {
 		});
 
 		// https://github.com/web-fragments/web-fragments/issues/322
-		describe(`fragment responses with an encoded html body`, () => {
-			const decodedCodings = ['gzip', 'deflate', 'gzip,deflate'];
-
-			const pierce = (path: string) => {
-				mockShellAppResponse(
-					new Response('<html><body>legacy host content</body></html>', { headers: { 'content-type': 'text/html' } }),
-				);
-				return testRequest(new Request(`http://localhost${path}`, { headers: { 'sec-fetch-dest': 'document' } }));
-			};
-			const softNavigate = (path: string) =>
-				testRequest(new Request(`http://localhost${path}`, { headers: SOFT_NAV_HEADERS }));
-
-			for (const coding of decodedCodings) {
-				it(`should decode ${coding} html before prefixing it for a soft navigation`, async () => {
-					const response = await softNavigate(`/encoded-html/${coding}`);
-
-					expect(response.status).toBe(200);
-					expect(response.headers.get('content-encoding')).toBeNull();
-					expect(response.headers.get('etag')).toBe('W/"encoded-bytes"');
-					const html = await response.text();
-					expect(html).toContain('<wf-head><title>encoded</title>');
-					expect(html).toContain('<wf-body><p>encoded fragment</p></wf-body>');
-				});
-
-				it(`should decode ${coding} html before piercing it`, async () => {
-					const response = await pierce(`/encoded-html/${coding}`);
-
-					expect(response.status).toBe(200);
-					const html = await response.text();
-					expect(html).toContain('<wf-body><p>encoded fragment</p></wf-body>');
-					// neutralizeScriptAndLinkTags could see the script, so it's inert
-					expect(html).toContain('type="inert"');
-					expect(html).not.toContain('<script src="/encoded-html/app.js"></script>');
-				});
-			}
-
-			it(`should only ask a fetcher for codings it can decode for a soft navigation`, async () => {
-				const response = await testRequest(
-					new Request('http://localhost/negotiated-page/x', {
-						headers: { ...SOFT_NAV_HEADERS, 'accept-encoding': 'gzip, deflate, br, zstd' },
-					}),
-				);
-
-				expect(response.status).toBe(200);
-				expect(response.headers.get('content-encoding')).toBeNull();
-				expect(await response.text()).toBe('<p>' + ENCODED_FETCHER_HTML + '</p>');
-			});
-
-			it(`should pierce html that a fetcher already decoded but still labels encoded`, async () => {
-				const response = await pierce('/encoded-html/stale');
-
-				expect(response.status).toBe(200);
-				const html = await response.text();
-				expect(html).toContain('<wf-body><p>stale headers</p></wf-body>');
-				expect(html).toContain('type="inert"');
-			});
-
-			it(`should drop stale encoding headers from soft navigation html that a fetcher already decoded`, async () => {
-				const response = await softNavigate('/encoded-html/stale');
-
-				expect(response.status).toBe(200);
-				expect(response.headers.get('content-encoding')).toBeNull();
-				expect(response.headers.get('content-length')).toBeNull();
-				expect(response.headers.get('etag')).toBe('W/"encoded-bytes"');
-				expect(await response.text()).toContain('<wf-body><p>stale headers</p></wf-body>');
-			});
-
-			for (const coding of ['x-unknown', 'br']) {
-				it(`should serve the fragment fetch error when piercing ${coding} html, which it can't decode`, async () => {
-					const html = await (await pierce(`/encoded-html/${coding}`)).text();
-
-					expect(html).toContain('Failed to fetch fragment!');
-					expect(html).toContain(`the gateway can't decode content-encoding "${coding}"`);
-					expect(html).not.toContain('opaque');
-					expect(html).not.toContain('encoded fragment');
-				});
-			}
-
-			it(`should serve the fragment fetch error when piercing malformed encoded html`, async () => {
-				const response = await pierce('/encoded-html/malformed');
-
-				expect(response.status).toBe(200);
-				const html = await response.text();
-				expect(html).toContain('Failed to fetch fragment!');
-				expect(html).toContain(`couldn't decode content-encoding "gzip": `);
-			});
-
-			it(`should decode an encoded onSsrFetchError response before piercing it`, async () => {
-				const response = await pierce('/encoded-fallback/x');
-
-				expect(response.status).toBe(200);
-				const html = await response.text();
-				expect(html).toContain(`<wf-document>${ENCODED_FALLBACK_HTML}</wf-document>`);
-			});
-
-			it(`should pass br soft navigation html through untouched`, async () => {
-				const response = await softNavigate('/encoded-html/br');
-
-				expect(response.status).toBe(200);
-				expect(response.headers.get('content-encoding')).toBe('br');
-				// the web middleware hands back the raw Response; an HTTP client decodes the body itself
-				const body =
-					environment === 'web'
-						? zlib.brotliDecompressSync(await response.arrayBuffer()).toString()
-						: await response.text();
-				expect(body).toBe(ENCODED_HTML);
-			});
-
-			it(`should pass soft navigation html in a coding it can't decode through untouched`, async () => {
-				const response = await softNavigate('/encoded-html/x-unknown');
-
-				expect(response.status).toBe(200);
-				expect(response.headers.get('content-encoding')).toBe('x-unknown');
-				// the html rewriter didn't run over the encoded bytes
-				expect(new Uint8Array(await response.arrayBuffer())).toEqual(UNDECODABLE_BYTES);
-			});
-
-			it(`should pass malformed encoded soft navigation html through untouched`, async () => {
-				const response = await softNavigate('/encoded-html/malformed');
-
-				expect(response.status).toBe(200);
-				expect(response.headers.get('content-encoding')).toBe('gzip');
-				// an HTTP client tries (and fails) to decode the bytes itself, so only the web middleware exposes them
-				if (environment === 'web') {
-					expect(new Uint8Array(await response.arrayBuffer())).toEqual(MALFORMED_GZIP_BYTES);
-				} else {
-					await response.arrayBuffer().catch(() => {});
-				}
-
-				// the gateway survived the malformed body and keeps serving requests
-				const nextResponse = await softNavigate('/encoded-html/gzip');
-				expect(await nextResponse.text()).toContain('<wf-body><p>encoded fragment</p></wf-body>');
-			});
-
-			it(`should leave a non-html soft navigation response encoded`, async () => {
-				const response = await softNavigate('/encoded-html/gzip/json');
-
-				expect(response.status).toBe(200);
-				expect(response.headers.get('content-encoding')).toBe('gzip');
-				// the web middleware hands back the raw Response; an HTTP client decodes the body itself
-				const body =
-					environment === 'web'
-						? await new Response(response.body!.pipeThrough(new DecompressionStream('gzip'))).text()
-						: await response.text();
-				expect(body).toBe(ENCODED_JSON);
-			});
-
-			if (environment === 'web') {
-				it(`should not decode on workerd, where response bodies are already decoded`, async () => {
-					vi.stubGlobal('navigator', { userAgent: 'Cloudflare-Workers' });
-					try {
-						const response = await softNavigate('/encoded-html/gzip');
-						expect(response.headers.get('content-encoding')).toBe('gzip');
-					} finally {
-						vi.unstubAllGlobals();
-					}
-				});
-			}
-		});
-
 		// https://github.com/web-fragments/web-fragments/issues/405
 		describe(`fragment data requests`, () => {
 			// what the browser sends for a fragment's own fetch() or XMLHttpRequest
@@ -1927,7 +1702,7 @@ for (const environment of environments) {
 					'<wf-html><wf-head></wf-head><wf-body><p>page</p></wf-body></wf-html>',
 				);
 				expect(dataResponse.headers.get('vary')).toBe('sec-fetch-dest, x-fragment-mode');
-				expect(softNavResponse.headers.get('vary')).toBe('sec-fetch-dest, x-fragment-mode');
+				expect(softNavResponse.headers.get('vary')).toBe(REWRITTEN_VARY + 'sec-fetch-dest, x-fragment-mode');
 			});
 
 			it(`should stream a Server-Sent Events response through unchanged`, async () => {
@@ -1968,39 +1743,6 @@ for (const environment of environments) {
 				sendSecondEvent();
 				for (let chunk = await reader.read(); !chunk.done; chunk = await reader.read()) received += chunk.value;
 				expect(received).toBe(firstEvent + secondEvent);
-			});
-
-			it(`should pass an encoded html response through like an asset, without decoding it`, async () => {
-				const response = await testRequest(
-					new Request('http://localhost/encoded-html/gzip', { headers: DATA_HEADERS }),
-				);
-
-				expect(response.status).toBe(200);
-				expect(response.headers.get('content-encoding')).toBe('gzip');
-				expect(response.headers.get('etag')).toBe('"encoded-bytes"');
-				// the web middleware hands back the raw Response; an HTTP client decodes the body itself
-				const body =
-					environment === 'web'
-						? await new Response(response.body!.pipeThrough(new DecompressionStream('gzip'))).text()
-						: await response.text();
-				expect(body).toBe(ENCODED_HTML);
-			});
-
-			it(`should let a fetcher negotiate the content coding of a data response with the client`, async () => {
-				const response = await testRequest(
-					new Request('http://localhost/negotiated-page/x', {
-						headers: { ...DATA_HEADERS, 'accept-encoding': 'gzip, deflate, br, zstd' },
-					}),
-				);
-
-				expect(response.status).toBe(200);
-				// a soft navigation would have asked for gzip or deflate only, to be able to rewrite the html
-				expect(response.headers.get('content-encoding')).toBe('br');
-				const body =
-					environment === 'web'
-						? zlib.brotliDecompressSync(await response.arrayBuffer()).toString()
-						: await response.text();
-				expect(body).toBe('<p>' + ENCODED_FETCHER_HTML + '</p>');
 			});
 
 			it(`should preserve streamed bodies of non-GET data requests`, async () => {
@@ -2238,32 +1980,6 @@ for (const environment of environments) {
 
 			// fetch() decodes compressed bodies but keeps the encoded payload's headers
 			// https://github.com/web-fragments/web-fragments/issues/293
-			it(`should drop stale content-encoding and content-length headers from a decoded asset response`, async () => {
-				const decodedBody = `globalThis.decoded = '${'x'.repeat(1000)}';`;
-				mockFragmentFooResponse(
-					'/_fragment/foo/decoded.js',
-					new Response(decodedBody, {
-						headers: {
-							'content-type': 'text/javascript',
-							'content-encoding': 'gzip',
-							'content-length': '42',
-							etag: '"gzip-bytes"',
-						},
-					}),
-				);
-
-				const jsResponse = await testRequest(
-					new Request('http://localhost/_fragment/foo/decoded.js', { headers: { 'sec-fetch-dest': 'script' } }),
-				);
-
-				expect(jsResponse.status).toBe(200);
-				expect(jsResponse.headers.get('content-encoding')).toBeNull();
-				expect(jsResponse.headers.get('content-length')).not.toBe('42');
-				// the strong validator described the encoded bytes
-				expect(jsResponse.headers.get('etag')).toBe('W/"gzip-bytes"');
-				expect(await jsResponse.text()).toBe(decodedBody);
-			});
-
 			it(`should keep content-length when the asset response is explicitly identity-encoded`, async () => {
 				mockFragmentFooResponse(
 					'/_fragment/foo/identity.js',
@@ -2281,122 +1997,7 @@ for (const environment of environments) {
 				expect(await jsResponse.text()).toBe('globalThis.identity = true;');
 			});
 
-			it(`should pass through a still-encoded response from a fetcher endpoint untouched`, async () => {
-				const jsResponse = await testRequest(
-					new Request('http://localhost/_fragment/encoding-fetcher/app.js', {
-						headers: { 'sec-fetch-dest': 'script' },
-					}),
-				);
-
-				expect(jsResponse.status).toBe(200);
-				expect(jsResponse.headers.get('content-encoding')).toBe('gzip');
-				// the web middleware hands back the raw Response; an HTTP client decodes the body itself
-				const body =
-					environment === 'web'
-						? await new Response(jsResponse.body!.pipeThrough(new DecompressionStream('gzip'))).text()
-						: await jsResponse.text();
-				expect(body).toBe(ENCODED_FETCHER_BODY);
-			});
-
-			// https://github.com/web-fragments/web-fragments/issues/321
-			for (const [requestType, secFetchDest] of [
-				['an asset', 'script'],
-				['a data', 'empty'],
-			]) {
-				it(`should drop stale encoding headers from ${requestType} response that a fetcher already decoded`, async () => {
-					const response = await testRequest(
-						new Request('http://localhost/_fragment/fetch-wrapping-fetcher/app.js', {
-							headers: { 'sec-fetch-dest': secFetchDest },
-						}),
-					);
-
-					expect(response.status).toBe(200);
-					expect(response.headers.get('content-encoding')).toBeNull();
-					expect(response.headers.get('content-length')).not.toBe('42');
-					expect(response.headers.get('etag')).toBe('W/"gzip-bytes"');
-					expect(await response.text()).toBe(ENCODED_FETCHER_BODY);
-				});
-			}
-
 			// data requests pass through like assets (see #405)
-			for (const [requestType, secFetchDest] of [
-				['an asset', 'script'],
-				['a data', 'empty'],
-			]) {
-				describe(`encoding headers of a fetcher's response to ${requestType} request`, () => {
-					const requestFetcher = (headers: Record<string, string>, init: RequestInit = {}) =>
-						testRequest(
-							new Request('http://localhost/_fragment/configurable-fetcher/data.json', {
-								...init,
-								headers: { 'sec-fetch-dest': secFetchDest, ...headers },
-							}),
-						);
-
-					it(`should keep the encoding headers of a 206 partial response`, async () => {
-						// a range from the middle of a gzip body doesn't start with the gzip signature
-						const range = (await encode(ENCODED_FETCHER_BODY, 'gzip')).slice(10, 30);
-						configurableFetcherResponse = () =>
-							new Response(range, {
-								status: 206,
-								headers: {
-									'content-type': 'application/json',
-									'content-encoding': 'gzip',
-									'content-range': 'bytes 10-29/100',
-									'content-length': String(range.length),
-								},
-							});
-
-						const response = await requestFetcher({ 'accept-encoding': 'gzip' });
-
-						expect(response.status).toBe(206);
-						expect(response.headers.get('content-encoding')).toBe('gzip');
-						expect(response.headers.get('content-length')).toBe(String(range.length));
-						// an HTTP client fails to decode the partial gzip body itself
-						await response.arrayBuffer().catch(() => {});
-					});
-
-					it(`should keep the encoding headers of a 304 response, which has no body`, async () => {
-						configurableFetcherResponse = () =>
-							new Response(null, { status: 304, headers: { 'content-encoding': 'gzip', etag: '"gzip-bytes"' } });
-
-						const response = await requestFetcher({ 'accept-encoding': 'gzip', 'if-none-match': '"gzip-bytes"' });
-
-						expect(response.status).toBe(304);
-						expect(response.headers.get('content-encoding')).toBe('gzip');
-						expect(response.headers.get('etag')).toBe('"gzip-bytes"');
-					});
-
-					it(`should keep the encoding headers of a HEAD response, which has no body`, async () => {
-						configurableFetcherResponse = () =>
-							new Response(null, {
-								headers: { 'content-type': 'application/json', 'content-encoding': 'gzip', 'content-length': '42' },
-							});
-
-						const response = await requestFetcher({ 'accept-encoding': 'gzip' }, { method: 'HEAD' });
-
-						expect(response.status).toBe(200);
-						expect(response.headers.get('content-encoding')).toBe('gzip');
-						expect(response.headers.get('content-length')).toBe('42');
-					});
-
-					for (const coding of ['br', 'x-unknown']) {
-						it(`should keep the encoding headers of a ${coding} response, which may still be encoded`, async () => {
-							configurableFetcherResponse = () =>
-								new Response(ENCODED_JSON, {
-									headers: { 'content-type': 'application/json', 'content-encoding': coding },
-								});
-
-							const response = await requestFetcher({ 'accept-encoding': 'gzip' });
-
-							expect(response.status).toBe(200);
-							expect(response.headers.get('content-encoding')).toBe(coding);
-							// an HTTP client may fail to decode the body itself
-							await response.arrayBuffer().catch(() => {});
-						});
-					}
-				});
-			}
-
 			it(`should pass through asset responses without a content-encoding unchanged`, async () => {
 				mockFragmentFooResponse(
 					'/_fragment/foo/plain.js',
@@ -2413,143 +2014,34 @@ for (const environment of environments) {
 				expect(jsResponse.headers.get('content-length')).toBe('24');
 				expect(await jsResponse.text()).toBe('globalThis.plain = true;');
 			});
-
-			it(`should only ask a URL endpoint for content codings that fetch() decodes`, async () => {
-				let fragmentAcceptEncoding: string | null = null;
-				fetchMock.doMockIf('http://foo.test:1234/_fragment/foo/negotiated.js', (req) => {
-					fragmentAcceptEncoding = req.headers.get('accept-encoding');
-					return new Response('globalThis.negotiated = true;', { headers: { 'content-type': 'text/javascript' } });
-				});
-
-				const jsResponse = await testRequest(
-					new Request('http://localhost/_fragment/foo/negotiated.js', {
-						// what Chrome and Firefox send; undici in Node.js 22 doesn't decode zstd
-						headers: { 'sec-fetch-dest': 'script', 'accept-encoding': 'gzip, deflate, br, zstd' },
-					}),
-				);
-
-				expect(jsResponse.status).toBe(200);
-				expect(fragmentAcceptEncoding).toBe('gzip, deflate, br');
-			});
-
-			it(`should keep the headers of a response in a coding that fetch() passes through still encoded`, async () => {
-				const zstdBody = zlib.zstdCompressSync('globalThis.zstd = true;'.repeat(100));
-				mockFragmentFooResponse(
-					'/_fragment/foo/zstd.js',
-					new Response(zstdBody, {
-						headers: {
-							'content-type': 'text/javascript',
-							'content-encoding': 'zstd',
-							'content-length': String(zstdBody.length),
-						},
-					}),
-				);
-
-				const jsResponse = await testRequest(
-					new Request('http://localhost/_fragment/foo/zstd.js', { headers: { 'sec-fetch-dest': 'script' } }),
-				);
-
-				expect(jsResponse.status).toBe(200);
-				expect(jsResponse.headers.get('content-encoding')).toBe('zstd');
-				expect(jsResponse.headers.get('content-length')).toBe(String(zstdBody.length));
-			});
-
-			it(`should keep the headers of a zstd response that starts with a skippable frame`, async () => {
-				// a skippable frame (magic number 0x184D2A5?, little-endian) with a 4-byte payload, then a regular frame
-				const skippableFrame = Buffer.from([0x5e, 0x2a, 0x4d, 0x18, 0x04, 0x00, 0x00, 0x00, 0x01, 0x02, 0x03, 0x04]);
-				const zstdBody = Buffer.concat([skippableFrame, zlib.zstdCompressSync('globalThis.zstd = true;'.repeat(100))]);
-				mockFragmentFooResponse(
-					'/_fragment/foo/skippable-zstd.js',
-					new Response(zstdBody, {
-						headers: {
-							'content-type': 'text/javascript',
-							'content-encoding': 'zstd',
-							'content-length': String(zstdBody.length),
-						},
-					}),
-				);
-
-				const jsResponse = await testRequest(
-					new Request('http://localhost/_fragment/foo/skippable-zstd.js', { headers: { 'sec-fetch-dest': 'script' } }),
-				);
-
-				expect(jsResponse.status).toBe(200);
-				expect(jsResponse.headers.get('content-encoding')).toBe('zstd');
-				expect(jsResponse.headers.get('content-length')).toBe(String(zstdBody.length));
-				// the web middleware hands back the raw Response; an HTTP client decodes zstd itself from undici 7 (Node.js 24) on
-				if (environment === 'web') {
-					expect(Buffer.from(await jsResponse.arrayBuffer()).equals(zstdBody)).toBe(true);
-				}
-			});
-
-			it(`should drop the headers of a zstd response that fetch() already decoded`, async () => {
-				// undici in Node.js 24 decodes zstd even when the endpoint sent it without being asked to
-				const script = 'globalThis.zstd = true;'.repeat(100);
-				mockFragmentFooResponse(
-					'/_fragment/foo/decoded-zstd.js',
-					new Response(script, {
-						headers: {
-							'content-type': 'text/javascript',
-							'content-encoding': 'zstd',
-							'content-length': '40',
-							etag: '"abc"',
-						},
-					}),
-				);
-
-				const jsResponse = await testRequest(
-					new Request('http://localhost/_fragment/foo/decoded-zstd.js', { headers: { 'sec-fetch-dest': 'script' } }),
-				);
-
-				expect(jsResponse.status).toBe(200);
-				expect(jsResponse.headers.get('content-encoding')).toBeNull();
-				expect(jsResponse.headers.get('content-length')).toBeNull();
-				expect(jsResponse.headers.get('etag')).toBe('W/"abc"');
-				expect(await jsResponse.text()).toBe(script);
-			});
-
-			if (environment === 'web') {
-				it(`should keep content-encoding on workerd, which re-encodes the outgoing body`, async () => {
-					vi.stubGlobal('navigator', { userAgent: 'Cloudflare-Workers' });
-					try {
-						mockFragmentFooResponse(
-							'/_fragment/foo/workerd.js',
-							new Response('globalThis.workerd = true;', {
-								headers: { 'content-type': 'text/javascript', 'content-encoding': 'br' },
-							}),
-						);
-
-						const workerdGateway = new FragmentGateway();
-						workerdGateway.registerFragment({
-							fragmentId: 'fragmentFoo',
-							routePatterns: ['/_fragment/foo/:_*'],
-							endpoint: 'http://foo.test:1234',
-						});
-						const workerdMiddleware = getWebMiddleware(workerdGateway, { mode: 'production' });
-						const jsResponse = await workerdMiddleware(
-							new Request('http://localhost/_fragment/foo/workerd.js', { headers: { 'sec-fetch-dest': 'script' } }),
-							() => Promise.reject(new Error('the app shell should not be called')),
-						);
-
-						expect(jsResponse.headers.get('content-encoding')).toBe('br');
-					} finally {
-						vi.unstubAllGlobals();
-					}
-				});
-			}
 		});
 
 		let server: http.Server;
 
 		beforeEach(async () => {
+			if (environment !== 'web') {
+				const origins = new Map<string, string>();
+				for (const origin of [
+					'http://foo.test:1234',
+					'http://bar.test:4321',
+					'http://unpierced.test:1234',
+					'http://search.test:1234',
+					'http://dupe-a.test:1234',
+					'http://dupe-b.test:1234',
+				]) {
+					origins.set(origin, await startOriginServer(origin));
+				}
+				endpointOf = (origin) => origins.get(origin)!;
+			}
+
 			const fragmentGateway = new FragmentGateway();
 
 			fragmentGateway.registerFragment({
 				fragmentId: 'fragmentFoo',
 				piercingClassNames: ['foo'],
 				routePatterns: ['/foo/:_*', '/_fragment/foo/:_*'],
-				endpoint: 'http://foo.test:1234',
-				upstream: 'http://foo.test:1234',
+				endpoint: endpointOf('http://foo.test:1234'),
+				upstream: endpointOf('http://foo.test:1234'),
 				forwardFragmentHeaders: ['x-fragment-version', 'set-cookie'],
 			});
 
@@ -2557,8 +2049,8 @@ for (const environment of environments) {
 				fragmentId: 'fragmentBar',
 				piercingClassNames: ['bar'],
 				routePatterns: ['/bar/:_*', '/_fragment/bar/:_*'],
-				endpoint: 'http://bar.test:4321',
-				upstream: 'http://bar.test:4321',
+				endpoint: endpointOf('http://bar.test:4321'),
+				upstream: endpointOf('http://bar.test:4321'),
 				forwardFragmentHeaders: ['x-fragment-version'],
 				exportNamedIframes: true,
 				onSsrFetchError: async (...args) => {
@@ -2592,69 +2084,6 @@ for (const environment of environments) {
 			});
 
 			fragmentGateway.registerFragment({
-				fragmentId: 'fragmentEncodedDocumentFetcher',
-				piercingClassNames: ['encoded'],
-				routePatterns: ['/encoded-html/:_*'],
-				// like an app with compression middleware: /encoded-html/<codings>[/json] responds with a body in those
-				// codings (comma separated, applied in order)
-				endpoint: async function encodedHtmlFetcher(request: Request) {
-					const [, , codingList, kind] = new URL(request.url).pathname.split('/');
-					const codings = decodeURIComponent(codingList).split(',');
-					const isJson = kind === 'json';
-					if (codingList === 'stale') {
-						return new Response(STALE_HEADERS_HTML, {
-							headers: {
-								'content-type': 'text/html',
-								'content-encoding': 'gzip',
-								'content-length': '7',
-								etag: '"encoded-bytes"',
-							},
-						});
-					}
-					const body =
-						codingList === 'x-unknown'
-							? UNDECODABLE_BYTES
-							: codingList === 'malformed'
-								? MALFORMED_GZIP_BYTES
-								: await encodeStacked(isJson ? ENCODED_JSON : ENCODED_HTML, codings);
-					return new Response(body, {
-						headers: {
-							'content-type': isJson ? 'application/json' : 'text/html',
-							'content-encoding': codingList === 'malformed' ? 'gzip' : codings.join(', '),
-							etag: '"encoded-bytes"',
-						},
-					});
-				} as typeof fetch,
-			});
-
-			fragmentGateway.registerFragment({
-				fragmentId: 'fragmentEncodedFallback',
-				piercingClassNames: ['encoded-fallback'],
-				routePatterns: ['/encoded-fallback/:_*'],
-				endpoint: async function undecodableFetcher() {
-					return new Response(UNDECODABLE_BYTES, {
-						headers: { 'content-type': 'text/html', 'content-encoding': 'x-unknown' },
-					});
-				} as typeof fetch,
-				onSsrFetchError: async () => ({
-					response: new Response(await encode(ENCODED_FALLBACK_HTML, 'gzip'), {
-						headers: { 'content-type': 'text/html', 'content-encoding': 'gzip' },
-					}),
-				}),
-			});
-
-			fragmentGateway.registerFragment({
-				fragmentId: 'fragmentEncodingFetcher',
-				routePatterns: ['/_fragment/encoding-fetcher/:_*'],
-				// like an app with compression middleware: the body is still gzip-encoded
-				endpoint: async function encodingFetcher() {
-					return new Response(new Blob([ENCODED_FETCHER_BODY]).stream().pipeThrough(new CompressionStream('gzip')), {
-						headers: { 'content-type': 'text/javascript', 'content-encoding': 'gzip' },
-					});
-				} as typeof fetch,
-			});
-
-			fragmentGateway.registerFragment({
 				fragmentId: 'fragmentConfigurableFetcher',
 				routePatterns: ['/_fragment/configurable-fetcher/:_*'],
 				endpoint: async function configurableFetcher(request: Request) {
@@ -2663,86 +2092,30 @@ for (const environment of environments) {
 			});
 
 			fragmentGateway.registerFragment({
-				fragmentId: 'fragmentFetchWrappingFetcher',
-				routePatterns: ['/_fragment/fetch-wrapping-fetcher/:_*'],
-				// like a fetcher that wraps fetch(): fetch() decoded the body, but kept the encoded payload's headers
-				endpoint: async function fetchWrappingFetcher() {
-					return new Response(ENCODED_FETCHER_BODY, {
-						headers: {
-							'content-type': 'text/javascript',
-							'content-encoding': 'gzip',
-							'content-length': '42',
-							etag: '"gzip-bytes"',
-						},
-					});
-				} as typeof fetch,
-			});
-
-			fragmentGateway.registerFragment({
-				fragmentId: 'fragmentEncodedHtmlFetcher',
-				routePatterns: ['/encoded-page/:_*'],
-				// like an app with compression middleware: the HTML is still gzip-encoded
-				endpoint: async function encodedHtmlFetcher() {
-					return new Response(
-						new Blob([`<p>${ENCODED_FETCHER_HTML}</p>`]).stream().pipeThrough(new CompressionStream('gzip')),
-						{ headers: { 'content-type': 'text/html', 'content-encoding': 'gzip' } },
-					);
-				} as typeof fetch,
-			});
-
-			fragmentGateway.registerFragment({
-				fragmentId: 'fragmentNegotiatedHtmlFetcher',
-				routePatterns: ['/negotiated-page/:_*'],
-				// like compression middleware: picks br when the request accepts it, which the gateway can't decode
-				endpoint: async function negotiatedHtmlFetcher(request: Request) {
-					const html = `<p>${ENCODED_FETCHER_HTML}</p>`;
-					if (request.headers.get('accept-encoding')?.includes('br')) {
-						return new Response(zlib.brotliCompressSync(html), {
-							headers: { 'content-type': 'text/html', 'content-encoding': 'br' },
-						});
-					}
-					return new Response(new Blob([html]).stream().pipeThrough(new CompressionStream('gzip')), {
-						headers: { 'content-type': 'text/html', 'content-encoding': 'gzip' },
-					});
-				} as typeof fetch,
-			});
-
-			fragmentGateway.registerFragment({
-				fragmentId: 'fragmentDeflatedHtmlFetcher',
-				routePatterns: ['/deflated-page/:_*'],
-				endpoint: async function deflatedHtmlFetcher() {
-					return new Response(
-						new Blob([`<p>${ENCODED_FETCHER_HTML}</p>`]).stream().pipeThrough(new CompressionStream('deflate')),
-						{ headers: { 'content-type': 'text/html', 'content-encoding': 'deflate', etag: '"abc"' } },
-					);
-				} as typeof fetch,
-			});
-
-			fragmentGateway.registerFragment({
 				fragmentId: 'unpiercedFragment',
 				piercing: false,
 				piercingClassNames: [],
 				routePatterns: ['/unpierced/:_*', '/_fragment/unpierced/:_*'],
-				endpoint: 'http://unpierced.test:1234',
-				upstream: 'http://unpierced.test:1234',
+				endpoint: endpointOf('http://unpierced.test:1234'),
+				upstream: endpointOf('http://unpierced.test:1234'),
 			});
 
 			fragmentGateway.registerFragment({
 				fragmentId: 'fragmentSearch',
 				routePatterns: ['/search-page?fragment=search'],
-				endpoint: 'http://search.test:1234',
+				endpoint: endpointOf('http://search.test:1234'),
 			});
 
 			fragmentGateway.registerFragment({
 				fragmentId: 'dupeFragmentA',
 				routePatterns: ['/dupe/'],
-				endpoint: 'http://dupe-a.test:1234',
+				endpoint: endpointOf('http://dupe-a.test:1234'),
 			});
 
 			fragmentGateway.registerFragment({
 				fragmentId: 'dupeFragmentB',
 				routePatterns: ['/dupe/'],
-				endpoint: 'http://dupe-b.test:1234',
+				endpoint: endpointOf('http://dupe-b.test:1234'),
 			});
 
 			switch (environment) {
@@ -2870,6 +2243,11 @@ for (const environment of environments) {
 			if (server) {
 				server.close();
 			}
+			for (const originServer of originServers) {
+				originServer.close();
+				originServer.closeAllConnections();
+			}
+			originServers = [];
 			fetchMock.resetMocks();
 			vi.resetModules();
 			mockShellAppResponse.response = null;

@@ -201,10 +201,6 @@ async function getFragmentGatewayMiddleware(getServerUrl: () => string) {
 	 * Middleware to handle requests for fragments in Vite.
 	 */
 	return function fragmentViteMiddleware(req: http.IncomingMessage, res: http.ServerResponse, next: () => void) {
-		// TODO: Disable compression for now as the web-to-node adapter seems to have an issue with it.
-		// Otherwise http request hang and no responses are ever sent in spite of the adapter flushing them to Node.
-		delete req.headers['accept-encoding'];
-
 		// If the request is from the gateway middleware then bypass the gateway middleware and serve the request from Vite directly.
 		// There isn't conclusive way to identify requests from the gateway, but this combo should do for now.
 
