@@ -44,6 +44,9 @@ frontends
 webp
 resumability
 anfibiacreativa
+nemanjamijonic
+ofri
+peretz
 Astrowind
 Contentful
 partytown
