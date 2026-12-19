@@ -17,5 +17,4 @@ Only the soft navigations of `<web-fragment>`, which send `X-Fragment-Mode: embe
 The headers of these responses are handled like those of a fragment's assets, with these changes:
 
 - Data and soft navigation responses carry `Vary: Sec-Fetch-Dest, X-Fragment-Mode, X-Web-Fragment-Id` (before: `Vary: Sec-Fetch-Dest`), so that the browser's HTTP cache doesn't serve a data response to a soft navigation of the same URL, or the reverse, or a response of one fragment to a request that names another fragment of the same route in its `X-Web-Fragment-Id` header.
-- A fetcher (function) `endpoint` gets the client's `Accept-Encoding`, instead of `gzip, deflate` only, and a response it returns still encoded is passed through encoded, with its `Content-Encoding`. In development mode on a runtime that re-encodes response bodies, such as Miniflare, a `gzip` or `br` response gets `Content-Encoding: identity`, as assets already did.
-- As before, with a URL `endpoint` the gateway's own `fetch()` decodes the body, so the response comes back without `Content-Encoding` and `Content-Length`, with a weak `ETag`, and with `X-Web-Fragment-Id` added.
+- A fetcher (function) `endpoint` gets the client's `Accept-Encoding`, instead of `gzip, deflate` only, and a response it returns still encoded is passed through encoded, with its `Content-Encoding`.
