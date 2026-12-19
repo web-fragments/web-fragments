@@ -1,5 +1,6 @@
+import { randomBytes } from 'node:crypto';
 import zlib from 'node:zlib';
-import { describe, expect, test } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 import {
 	DECODED_ENCODING_HEADER,
 	acceptsEncoding,
@@ -15,7 +16,8 @@ const all = zstd ? 'gzip, deflate, br, zstd' : 'gzip, deflate, br';
 describe('narrowAcceptEncoding()', () => {
 	test.each([
 		// the client's header, what the upstream is asked for
-		[null, all],
+		// a client that sent none gets uncompressed html, so the upstream is sent none either
+		[null, null],
 		['gzip, deflate, br', 'gzip, deflate, br'],
 		['gzip, deflate, br, zstd', all],
 		['GZIP, x-gzip', 'GZIP, x-gzip'],
@@ -36,7 +38,7 @@ describe('narrowAcceptEncoding()', () => {
 
 describe('acceptsEncoding()', () => {
 	test.each([
-		[null, 'br', true],
+		[null, 'br', false],
 		['gzip, br', 'br', true],
 		['gzip, BR;q=0.5', 'br', true],
 		['gzip', 'br', false],
@@ -122,10 +124,10 @@ describe('receiveResponse()', () => {
 	});
 
 	test(`drops a copy of the internal header that an upstream sent`, async () => {
-		for (const wfDecode of [true, false]) {
+		for (const wfDecompress of [true, false]) {
 			const response = await receiveResponse(
 				new Response(html, { headers: { [DECODED_ENCODING_HEADER]: 'gzip' } }),
-				wfDecode,
+				wfDecompress,
 				'encoded',
 			);
 
@@ -144,7 +146,115 @@ describe('receiveResponse()', () => {
 	});
 });
 
+describe('receiveResponse() with unusual bodies', () => {
+	const html = '<p>' + 'some html '.repeat(500) + '</p>';
+	const respond = (body: BodyInit | null, encoding: string, init: ResponseInit = {}) =>
+		new Response(body, { ...init, headers: { 'content-type': 'text/html', 'content-encoding': encoding } });
+
+	test.each(['none', 'identity', 'utf-8', 'UTF8', 'binary'])(
+		'takes "%s" for a body that is not encoded',
+		async (value) => {
+			const response = await receiveResponse(respond(html, value), true, 'encoded');
+			expect(await response.text()).toBe(html);
+		},
+	);
+
+	test.each(zstd ? ['gzip', 'deflate', 'br', 'zstd'] : ['gzip', 'deflate', 'br'])(
+		'takes a %s body without a single byte for an empty one',
+		async (encoding) => {
+			const response = await receiveResponse(respond(new Uint8Array(0), encoding), true, 'encoded');
+			expect(await response.text()).toBe('');
+		},
+	);
+
+	test.each([
+		['zlib', zlib.deflateSync],
+		['raw', zlib.deflateRawSync],
+	])('decodes a %s deflate body that is followed by other bytes', async (_format, deflate) => {
+		const body = new Uint8Array(Buffer.concat([deflate(html), Buffer.from('trailing bytes')]));
+		const response = await receiveResponse(respond(body, 'deflate'), true, 'encoded');
+		expect(await response.text()).toBe(html);
+	});
+
+	test("cancels a body once the encoded data has ended, or if it can't decode the encoding", async () => {
+		for (const [encoding, bytes] of [
+			['deflate', zlib.deflateSync(html)],
+			['x-unknown', Buffer.from('unknown')],
+		] as const) {
+			let cancelled = false;
+			// a body that never ends holds on to its connection until it is cancelled
+			const body = new ReadableStream<Uint8Array>({
+				start(controller) {
+					controller.enqueue(new Uint8Array(Buffer.concat([bytes, Buffer.from('trailing bytes')])));
+				},
+				cancel() {
+					cancelled = true;
+				},
+			});
+
+			const received = receiveResponse(respond(body, encoding), true, 'encoded');
+			if (encoding === 'deflate') expect(await (await received).text()).toBe(html);
+			else await expect(received).rejects.toThrow(`can't decode content-encoding "x-unknown"`);
+
+			await vi.waitFor(() => expect(cancelled).toBe(true));
+		}
+	});
+
+	test('reads an encoded body only as fast as the decoded one is read', async () => {
+		// more than the buffers along the way hold
+		const encoded = zlib.deflateSync(randomBytes(4 * 1024 * 1024));
+		let bytesRead = 0;
+		const body = new ReadableStream<Uint8Array>(
+			{
+				pull(controller) {
+					if (bytesRead >= encoded.length) return controller.close();
+					const chunk = new Uint8Array(encoded.subarray(bytesRead, bytesRead + 1024));
+					bytesRead += chunk.length;
+					controller.enqueue(chunk);
+				},
+			},
+			{ highWaterMark: 0 },
+		);
+
+		const response = await receiveResponse(respond(body, 'deflate'), true, 'encoded');
+		const reader = response.body!.getReader();
+		await reader.read();
+		await new Promise((resolve) => setTimeout(resolve, 50));
+
+		expect(bytesRead).toBeLessThan(encoded.length / 2);
+		await reader.cancel();
+	});
+
+	test('rejects a part of the html that is going to be rewritten', async () => {
+		await expect(receiveResponse(respond('<p>', 'identity', { status: 206 }), true, 'encoded')).rejects.toThrow(
+			'206 Partial Content',
+		);
+	});
+});
+
 describe('createEncoder()', () => {
+	test.each(['gzip', 'deflate'])('does not make %s html that trickles in much bigger', async (encoding) => {
+		const rows = Array.from(
+			{ length: 40 },
+			(_, i) => `<tr class="row"><td>product ${i}</td><td>price ${i * 7}</td></tr>`,
+		);
+		const encoder = createEncoder(encoding)!;
+		const chunks: Buffer[] = [];
+		encoder.on('data', (chunk) => chunks.push(chunk));
+		const ended = new Promise((resolve) => encoder.on('end', resolve));
+		for (const row of rows) {
+			encoder.write(row);
+			await new Promise((resolve) => setTimeout(resolve, 15));
+		}
+		encoder.end();
+		await ended;
+
+		const encoded = Buffer.concat(chunks);
+		expect((encoding === 'gzip' ? zlib.gunzipSync(encoded) : zlib.inflateSync(encoded)).toString()).toBe(rows.join(''));
+		// a full flush after each row forgets the rows before it, and more than doubles this
+		expect(encoded.length).toBeLessThan(rows.join('').length / 2);
+	});
+
 	test.each(['gzip', 'x-gzip', 'deflate', 'br', ...(zstd ? ['zstd'] : [])])(
 		'encodes %s, and flushes what it has without waiting for the end',
 		async (encoding) => {
@@ -165,6 +275,45 @@ describe('createEncoder()', () => {
 			encoder.end('second');
 			const [second] = await new Promise<Buffer[]>((resolve) => decoder.once('data', (...args) => resolve(args)));
 			expect(second.toString()).toBe('second');
+		},
+	);
+
+	test.each(['gzip', 'deflate', 'br', ...(zstd ? ['zstd'] : [])])(
+		'stops reading html that trickles in when nobody reads the %s output',
+		async (encoding) => {
+			const encoder = createEncoder(encoding)!;
+			const chunk = randomBytes(64 * 1024);
+			let accepted = 0;
+			let stop = false;
+			const writing = (async () => {
+				while (!stop) {
+					// longer than the flush interval, so the timer produces the output and not the write
+					await new Promise((resolve) => setTimeout(resolve, 12));
+					await new Promise<void>((resolve) => encoder.write(chunk, () => resolve()));
+					accepted++;
+				}
+			})();
+
+			await new Promise((resolve) => setTimeout(resolve, 500));
+			const acceptedBefore = accepted;
+			await new Promise((resolve) => setTimeout(resolve, 200));
+			expect(accepted).toBe(acceptedBefore);
+			expect(encoder.readableLength).toBeLessThan(4 * chunk.length);
+
+			// it goes on once somebody reads, and nothing is lost
+			stop = true;
+			const output: Buffer[] = [];
+			encoder.on('data', (data) => output.push(data));
+			await writing;
+			encoder.end();
+			await new Promise((resolve) => encoder.once('end', resolve));
+			const decode = {
+				gzip: zlib.gunzipSync,
+				deflate: zlib.inflateSync,
+				br: zlib.brotliDecompressSync,
+				zstd: zlib.zstdDecompressSync,
+			}[encoding]!;
+			expect(decode(Buffer.concat(output)).equals(Buffer.concat(Array(accepted).fill(chunk)))).toBe(true);
 		},
 	);
 

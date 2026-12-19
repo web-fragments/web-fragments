@@ -91,3 +91,8 @@ webappapis
 webidl
 currententrychange
 tsgolint
+unpierced
+charsets
+repr
+backpressure
+undecoded

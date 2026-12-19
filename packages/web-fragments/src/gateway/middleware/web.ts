@@ -22,21 +22,114 @@ import {
 } from '../request-type';
 import { isBoundFragment } from '../../is-bound-fragment';
 import { urlPatternLoader } from '../url-pattern';
+import { SIGNATURES, peek } from './body-encoding';
 
-// workerd re-encodes outgoing bodies to match their Content-Encoding header; Node.js sends the body as is.
-// navigator.userAgent needs the global_navigator compat flag (default since 2022-03-21); without it
-// the headers get dropped on workerd too, which only costs compression.
-const runtimeReEncodesResponseBodies = () => globalThis.navigator?.userAgent === 'Cloudflare-Workers';
+/**
+ * What the gateway needs from whoever fetches a response for it. Internal, not public API.
+ */
+export interface DecompressIntent {
+	/**
+	 * `true`: the gateway will rewrite the response, so its body has to arrive decoded (pierced and soft navigations).
+	 * Left out: the gateway passes the response through (assets, data requests, an app shell that isn't pierced).
+	 */
+	wfDecompress?: boolean;
+}
 
-// Content codings that every fetch() implementation we support decodes transparently (undici in Node.js 20+,
-// Deno, Bun). zstd is left out on purpose: undici only decodes it since v7 (Node.js 24), on Node.js 22 a zstd
-// body comes back still encoded. workerd itself narrows outgoing requests to "br, gzip" in the same way.
-const FETCH_DECODED_CODINGS = ['gzip', 'x-gzip', 'deflate', 'br'];
+/**
+ * What a runtime's middleware supplies to the gateway. The gateway itself has no compression code. It follows one
+ * rule: a body it asked to rewrite (`wfDecompress: true`) arrives decoded. On workerd and in a service worker the runtime
+ * sees to that, so the defaults here ignore the intent. On Node.js, `getNodeMiddleware()` supplies functions that act
+ * on it. Internal, not public API.
+ */
+export interface GatewayRuntime {
+	/** Changes the headers of a request for a fragment to ask only for responses that this runtime can receive. */
+	prepareRequest(request: Request, intent: DecompressIntent): void;
+	/**
+	 * Sends a request to a fragment's server.
+	 *
+	 * @param init.clientSignal aborted once the client leaves. The request's own signal follows it only if the request was
+	 *   made from the client's, and on Node.js only until one of the requests in between is garbage collected.
+	 */
+	sendRequest(
+		request: Request,
+		init: DecompressIntent & { redirect: RequestRedirect; clientSignal: AbortSignal },
+	): Promise<Response>;
+	/**
+	 * Receives a response that the app built, in an endpoint function or in a fragment's `onEndpointFetchError`. It can be
+	 * encoded too, or come from `fetch()` and still have the headers of the encoded payload.
+	 */
+	receiveAppResponse(response: Response, intent: DecompressIntent): Response | Promise<Response>;
+}
 
-// Content codings the gateway decodes itself, mapped to their DecompressionStream format. Each has a signature, so
-// an encoded body can be told apart from a decoded one that still carries the headers of the encoded payload. br has
-// no signature, so fetchFragment() doesn't ask a fetcher for it when the gateway may have to rewrite the html.
-const SELF_DECODED_CODINGS: Record<string, CompressionFormat> = { gzip: 'gzip', 'x-gzip': 'gzip', deflate: 'deflate' };
+/** The middleware that `createGatewayMiddleware()` returns: its `next()` takes the gateway's intent as well. */
+export type GatewayMiddleware = (
+	request: Request,
+	next: (request?: Request, intent?: DecompressIntent) => Promise<Response>,
+) => Promise<Response>;
+
+const webRuntime: GatewayRuntime = {
+	prepareRequest: () => {},
+	sendRequest: (request, { redirect }) => globalThis.fetch(request, { redirect }),
+	receiveAppResponse: (response) => response,
+};
+
+// The only thing the gateway still checks the runtime for: two workarounds for local development with Miniflare.
+// navigator.userAgent needs the global_navigator compat flag (default since 2022-03-21).
+const isWorkerd = () => globalThis.navigator?.userAgent === 'Cloudflare-Workers';
+
+/**
+ * The encodings whose headers `fetch()` keeps although it has decoded the body. On Deno (Netlify Edge Functions) and on
+ * Node.js (Vercel Routing Middleware, for example) it does that, and the decoded body would then be sent with these
+ * headers. Elsewhere there are none: workerd keeps the encoded bytes, and a browser hides what it decoded.
+ */
+function getStaleEncodings(): string[] {
+	if ('Deno' in globalThis) return ['gzip', 'br'];
+
+	if (!globalThis.navigator?.userAgent?.startsWith('Node.js/')) return [];
+
+	// fetch() on Node.js comes from undici, which decodes zstd since 7.11. Early versions of Node.js 24 have an older one.
+	const { versions } = (globalThis as { process?: { versions?: { undici?: string } } }).process ?? {};
+	const [major, minor] = (versions?.undici ?? '0.0').split('.').map(Number);
+	const decodesZstd = major > 7 || (major === 7 && minor >= 11);
+	return ['gzip', 'x-gzip', 'deflate', 'br', ...(decodesZstd ? ['zstd'] : [])];
+}
+
+/** The runtime of the web middleware where `fetch()` decodes a body but keeps the headers of the encoded payload. */
+function createDecodingFetchRuntime(staleEncodings: string[]): GatewayRuntime {
+	const dropStaleEncodingHeaders = async (response: Response): Promise<Response> => {
+		const encoding = response.headers.get('content-encoding')?.toLowerCase();
+		if (!response.body || !encoding || !staleEncodings.includes(encoding)) return response;
+
+		let body: ReadableStream = response.body;
+		// Only a response that comes from fetch() has a url. One that an app built can be encoded, or be rebuilt from a
+		// decoded one: its first bytes tell, except for br.
+		if (!response.url) {
+			const isEncoded = SIGNATURES[encoding];
+			if (!isEncoded || response.status === 206) return response;
+			const peeked = await peek(body, 4);
+			if (isEncoded(peeked.head)) return new Response(peeked.body, response);
+			body = peeked.body;
+		}
+
+		const decodedResponse = new Response(body, response);
+		dropOriginalBodyHeaders(decodedResponse.headers);
+		return decodedResponse;
+	};
+
+	return {
+		prepareRequest(request, { wfDecompress }) {
+			// The app may answer this request itself, and then nothing decodes html that it compressed. So ask it for
+			// uncompressed html.
+			if (wfDecompress) request.headers.set('accept-encoding', 'identity');
+		},
+		async sendRequest(request, init) {
+			// fetch() decodes these, whatever the client accepts
+			if (init.wfDecompress) request.headers.set('accept-encoding', 'gzip, br');
+			return dropStaleEncodingHeaders(await webRuntime.sendRequest(request, init));
+		},
+		receiveAppResponse: dropStaleEncodingHeaders,
+	};
+}
 
 /** True for the request methods that carry no body. */
 function isBodilessMethod(method: string): boolean {
@@ -58,11 +151,24 @@ const APP_SHELL_VALIDATOR_HEADERS = ['etag', 'last-modified'];
 
 let warnedAboutAppShell304 = false;
 
+/**
+ * What the gateway made from a client's request, by that request. On Node.js, a `Request` that was made from another one
+ * follows its signal through a weak reference. So a function that gave its work to `request.signal` only learns that the
+ * client left if the requests in between are still in memory.
+ *
+ * The Node.js adapter adds an entry for each request, and deletes it once the response is closed. Without that, Node.js
+ * never releases them: it holds on to the client's signal until every request that follows it is garbage collected.
+ */
+export const requestsInUse = new WeakMap<Request, unknown[]>();
+
 const MAX_DUPLICATE_ERRORS = 100;
 
 /**
- * Creates middleware for handling web-based fragment rendering, for runtimes with the fetch API, such as Cloudflare
- * Workers, Deno, Bun or a Service Worker.
+ * Creates middleware for handling web-based fragment rendering, for runtimes with the fetch API: Cloudflare Workers,
+ * Netlify Edge Functions and Service Workers.
+ *
+ * On a Node.js server, use `getNodeMiddleware()` from `web-fragments/gateway/node` instead. `fetch()` on Node.js decodes
+ * every compressed response, so what passes through this middleware reaches the client uncompressed.
  *
  * In a Service Worker, the middleware adapts to the browser: it sees requests before the browser adds the Fetch
  * Metadata headers, so it identifies them by `Request.destination`, and it fetches fragments as a browser does (as CORS
@@ -76,6 +182,31 @@ export function getWebMiddleware(
 	gateway: FragmentGateway,
 	options: FragmentMiddlewareOptions = {},
 ): (request: Request, next: (request?: Request) => Promise<Response>) => Promise<Response> {
+	const staleEncodings = getStaleEncodings();
+	const runtime = staleEncodings.length ? createDecodingFetchRuntime(staleEncodings) : webRuntime;
+	const middleware = createGatewayMiddleware(gateway, options, runtime);
+
+	return (request, next) =>
+		middleware(request, (shellRequest, intent = {}) => {
+			// A request with a body can't be copied, because its body can be read only once.
+			if (intent.wfDecompress && runtime !== webRuntime && isBodilessMethod(request.method)) {
+				shellRequest = new Request(shellRequest ?? request);
+				runtime.prepareRequest(shellRequest, intent);
+			}
+			// next() is the user's function, so it never gets the gateway's intent
+			return shellRequest ? next(shellRequest) : next();
+		});
+}
+
+/**
+ * Creates the gateway middleware for a runtime. `getWebMiddleware()` and `getNodeMiddleware()` are built on it.
+ * Internal, not public API.
+ */
+export function createGatewayMiddleware(
+	gateway: FragmentGateway,
+	options: FragmentMiddlewareOptions = {},
+	runtime: GatewayRuntime,
+): GatewayMiddleware {
 	const inServiceWorker = isServiceWorker();
 	const { additionalHeaders = {}, mode = 'development', stubAllIframes = false }: FragmentMiddlewareOptions = options;
 
@@ -97,7 +228,7 @@ export function getWebMiddleware(
 
 	urlPatternLoader.preload();
 
-	return async (request: Request, next: (request?: Request) => Promise<Response>): Promise<Response> => {
+	return async (request, next) => {
 		const { origin, pathname, search } = new URL(request.url);
 
 		// A Service Worker also intercepts requests to other origins, such as a CDN or a fragment endpoint. Fragment
@@ -162,12 +293,20 @@ export function getWebMiddleware(
 			});
 		}
 
+		// The gateway rewrites the html of pierced fragments and of soft navigations, so it has to arrive decoded. Every
+		// other fragment response is passed through.
+		const fragmentIntent: DecompressIntent =
+			requestType === 'navigation' || requestType === 'soft-navigation' ? { wfDecompress: true } : {};
+
 		// Forward the request to the fragment endpoint
 		const fragmentResponsePromise =
 			// but only if we are about to pierce, or are proxying the request to the fragment endpoint
 			matchedFragment.piercing || requestType !== 'navigation'
-				? fetchFragment(request, requestType, matchedFragment, additionalHeaders, mode)
+				? fetchFragment(request, requestType, matchedFragment, fragmentIntent, additionalHeaders)
 				: undefined; //Promise.reject('Unexpected fragment request');
+		// The fragment can fail while the gateway still waits for the app shell. The failure is handled once it's needed,
+		// so don't let it become an unhandled rejection until then, which can terminate the process.
+		fragmentResponsePromise?.catch(() => {});
 
 		/**
 		 * Handle SSR request from a hard navigation
@@ -176,14 +315,16 @@ export function getWebMiddleware(
 		 * For hard navigations we need to combine the appShell response with fragment response.
 		 */
 		if (requestType === 'navigation') {
-			// The fragment response isn't needed if the app shell fails or isn't pierced. Release it then, and don't let
-			// a failed fragment fetch become an unhandled rejection, which can terminate the process.
+			// The fragment response isn't needed if the app shell fails or isn't pierced. Release it then.
 			const discardFragmentResponse = () => {
 				fragmentResponsePromise?.then(
 					(response) => response.body?.cancel().catch(() => {}),
 					() => {},
 				);
 			};
+			// Nothing reads the fragment's response while the gateway waits for the app shell. Aborting the request may not
+			// end it: an endpoint function that calls fetch() can do so with a request that doesn't follow the client's signal.
+			request.signal.addEventListener('abort', discardFragmentResponse, { once: true });
 
 			// The gateway needs the app shell's full html to pierce the fragment into, so don't let the app shell answer a
 			// conditional or range request of a pierced page with a 304 or a 206. A request with a body keeps its headers:
@@ -202,7 +343,8 @@ export function getWebMiddleware(
 			// Fetch the app shell response from the origin and clone it so we can modify it
 			let originalNextResponse: Response;
 			try {
-				originalNextResponse = await (appShellRequest ? next(appShellRequest) : next());
+				// the gateway rewrites the app shell's html when it pierces a fragment into it, so it has to arrive decoded
+				originalNextResponse = await next(appShellRequest, matchedFragment.piercing ? { wfDecompress: true } : {});
 			} catch (error) {
 				discardFragmentResponse();
 				throw error;
@@ -212,8 +354,6 @@ export function getWebMiddleware(
 				return originalNextResponse;
 			}
 			const appShellResponse = new Response(originalNextResponse.body, originalNextResponse);
-
-			const isHTMLResponse = appShellResponse.headers.get('content-type')?.startsWith('text/html');
 
 			if (appShellResponse.status === 304 && appShellRequest && !warnedAboutAppShell304) {
 				warnedAboutAppShell304 = true;
@@ -226,7 +366,7 @@ export function getWebMiddleware(
 			}
 
 			// If the app shell response is an error or not HTML or we are not piercing, pass it through to the client
-			if (!appShellResponse.ok || !isHTMLResponse || !matchedFragment.piercing) {
+			if (!matchedFragment.piercing || !canBePierced(appShellResponse)) {
 				discardFragmentResponse();
 				appShellResponse.headers.append('vary', 'sec-fetch-dest');
 				appShellResponse.headers.append('x-web-fragment-id', '<app-shell>');
@@ -240,11 +380,7 @@ export function getWebMiddleware(
 					if (response.ok) return response;
 					throw response;
 				})
-				.then(decodeFragmentHtmlToPierce)
-				.catch(async function handleFetchErrorsAndDecode(error: Response | Error) {
-					// an onEndpointFetchError response is built by the app, so it may be encoded too
-					return decodeFragmentHtmlToPierce(await handleFetchErrors(error));
-				})
+				.catch(handleFetchErrors)
 				.then((piercedResponse) => {
 					// the headers to forward come from the response that is pierced: the fragment's, or its onEndpointFetchError fallback
 					piercedFragmentHeaders = piercedResponse.headers;
@@ -260,12 +396,14 @@ export function getWebMiddleware(
 						fragmentConfig: matchedFragment,
 						pathname,
 						gateway: gateway,
+						clientSignal: request.signal,
 					}),
 				)
 				.then((combinedResponse) => {
 					// The app shell's validators describe the app shell alone, not the page with the fragment pierced into it.
 					// A client that revalidated the page with them would get a 304 and keep a stale fragment.
 					APP_SHELL_VALIDATOR_HEADERS.forEach((name) => combinedResponse.headers.delete(name));
+					dropOriginalBodyHeaders(combinedResponse.headers);
 					// Append Vary header to prevent BFCache issues
 					combinedResponse.headers.append('vary', 'sec-fetch-dest');
 					// Append X-Web-Fragment-Id for debugging purposes
@@ -301,25 +439,8 @@ export function getWebMiddleware(
 		 * header to prevent BFCache issues.
 		 */
 		if (requestType === 'soft-navigation') {
-			let softNavResponse = fragmentResponse;
-			let rewriteHtml = true;
-
-			if (
-				!runtimeReEncodesResponseBodies() &&
-				fragmentResponse.headers.get('content-type')?.toLowerCase().startsWith('text/html')
-			) {
-				// prefixHtmlHeadBody() can't rewrite encoded bytes, and rewriting them would corrupt them. Html that the
-				// gateway can't decode goes to the client untouched, so that the client can still decode it.
-				const result = await decodeFragmentBody(fragmentResponse);
-				if ('response' in result) {
-					softNavResponse = result.response;
-				} else {
-					softNavResponse = result.undecoded;
-					rewriteHtml = false;
-				}
-			}
-
-			const fragmentSoftNavResponse = new Response(softNavResponse.body, softNavResponse);
+			const fragmentSoftNavResponse = new Response(fragmentResponse.body, fragmentResponse);
+			dropOriginalBodyHeaders(fragmentSoftNavResponse.headers);
 			fragmentSoftNavResponse.headers.append('vary', 'sec-fetch-dest');
 			// a data request for the same url has the same Sec-Fetch-Dest, but gets the fragment's response unchanged
 			fragmentSoftNavResponse.headers.append('vary', 'x-fragment-mode');
@@ -334,7 +455,7 @@ export function getWebMiddleware(
 				);
 			}
 
-			return rewriteHtml ? prefixHtmlHeadBody(fragmentSoftNavResponse) : fragmentSoftNavResponse;
+			return prefixHtmlHeadBody(fragmentSoftNavResponse);
 		}
 
 		/**
@@ -360,11 +481,10 @@ export function getWebMiddleware(
 
 		if (
 			mode === 'development' &&
-			runtimeReEncodesResponseBodies() &&
+			isWorkerd() &&
 			['gzip', 'br'].includes(fragmentAssetResponse.headers.get('content-encoding')!)
 		) {
-			// Miniflare only: elsewhere a still-encoded fetcher body must keep its Content-Encoding, and our
-			// own fetch() responses already had the stale headers dropped (see dropStaleEncodingHeaders).
+			// Miniflare only: elsewhere an encoded body must keep its Content-Encoding.
 			// Due to a bug in miniflare which doesn't pass through compressed responses correctly,
 			// we need to set the content-encoding to identity in development mode which somehow makes
 			// miniflare pass this responses via chunked encoding which prevents the content-length from being
@@ -378,21 +498,21 @@ export function getWebMiddleware(
 
 		return fragmentAssetResponse;
 
-		/**
-		 * Decodes a fragment response (or an onEndpointFetchError response) that is still encoded before piercing it.
-		 * The html transforms rewrite text, so they would rewrite the compressed bytes and produce garbage.
-		 * A response that can't be decoded throws, so that the fragment fetch error is served instead.
-		 */
-		async function decodeFragmentHtmlToPierce(response: Response): Promise<Response> {
-			// on workerd a response body is always the decoded representation
-			if (runtimeReEncodesResponseBodies()) return response;
-			const result = await decodeFragmentBody(response);
-			if ('response' in result) return result.response;
-			throw new Error(`Can't pierce the fragment response: ${result.error}`);
-		}
-
 		async function handleFetchErrors(fragmentResponseOrError: Response | Error) {
 			const { onEndpointFetchError = defaultOnEndpointFetchError } = matchedFragment!;
+
+			// the client is gone, and took the request to the fragment endpoint with it: there is nobody to show an error to
+			if (request.signal.aborted) {
+				if (fragmentResponseOrError instanceof Response) fragmentResponseOrError.body?.cancel().catch(() => {});
+				return new Response(null, { status: 499 });
+			}
+
+			if (!(fragmentResponseOrError instanceof Response)) {
+				console.error(
+					`WF Gateway: couldn't fetch fragment "${matchedFragment!.fragmentId}" for ${request.method} ${pathname}`,
+					fragmentResponseOrError,
+				);
+			}
 
 			let onEndpointFetchErrorResponse;
 			try {
@@ -404,8 +524,38 @@ export function getWebMiddleware(
 				onEndpointFetchErrorResponse = await defaultOnEndpointFetchError(request, fragmentResponseOrError);
 			}
 			const { overrideResponse } = onEndpointFetchErrorResponse;
-			// the app may have built this response from a fragment endpoint's response
-			const response = dropReservedHeaders(onEndpointFetchErrorResponse.response);
+
+			let response: Response;
+			try {
+				// The app built this response, so on some runtimes it can be encoded, or carry stale encoding headers. An
+				// overriding response is served as it is, and one that takes the fragment's place is rewritten like the fragment.
+				response =
+					onEndpointFetchErrorResponse.response === fragmentResponseOrError
+						? // the handler chose the fragment's own response, which was received already
+							fragmentResponseOrError
+						: await runtime.receiveAppResponse(
+								// the app may have built this response from a fragment endpoint's response
+								dropReservedHeaders(onEndpointFetchErrorResponse.response),
+								overrideResponse ? {} : fragmentIntent,
+							);
+			} catch (error) {
+				console.error(
+					`WF Gateway: can't use the onEndpointFetchError response of fragment "${matchedFragment!.fragmentId}". ` +
+						'Using the defaultOnEndpointFetchError handler instead',
+					error,
+				);
+				return (await defaultOnEndpointFetchError(request, fragmentResponseOrError)).response;
+			} finally {
+				// Release the fragment's error response unless the handler reads it or passes its body on. Otherwise an unread
+				// body holds on to its connection to the fragment endpoint.
+				if (
+					fragmentResponseOrError instanceof Response &&
+					fragmentResponseOrError.body !== onEndpointFetchErrorResponse.response.body &&
+					!fragmentResponseOrError.body?.locked
+				) {
+					fragmentResponseOrError.body?.cancel().catch(() => {});
+				}
+			}
 
 			if (overrideResponse) throw response;
 			return response;
@@ -453,15 +603,14 @@ export function getWebMiddleware(
 	 * @param {FragmentRequestType} requestType - The type of the original request.
 	 * @param {FragmentConfig} fragmentConfig - Configuration containing the fragment endpoint.
 	 * @param {Record<string, string>} additionalHeaders - Additional headers to include in the request.
-	 * @param {string} mode - The environment mode (e.g., 'development').
 	 * @returns {Promise<Response>} - The fetched fragment response.
 	 */
 	async function fetchFragment(
 		originalRequest: Request,
 		requestType: FragmentRequestType,
 		fragmentConfig: FragmentConfig,
+		intent: DecompressIntent,
 		additionalHeaders: HeadersInit = {},
-		mode: string = 'development',
 	): Promise<Response> {
 		const { endpoint } = fragmentConfig;
 		const requestUrl = new URL(originalRequest.url);
@@ -503,6 +652,12 @@ export function getWebMiddleware(
 			fragmentReq.headers.delete('transfer-encoding');
 		}
 
+		// The gateway needs all of the html it rewrites, so don't let the fragment answer with a part of it.
+		if (intent.wfDecompress) {
+			fragmentReq.headers.delete('range');
+			fragmentReq.headers.delete('if-range');
+		}
+
 		// TODO: add timeout handling
 		//const abortController = new AbortController();
 		//const timeoutTimer = abortIfSlow && setTimeout(() => abortController.abort(), 1_500);
@@ -527,20 +682,10 @@ export function getWebMiddleware(
 		// Add a header for signaling embedded mode
 		fragmentReq.headers.set('x-fragment-mode', 'embedded');
 
-		if (mode === 'development' && fragmentReq.headers.get('accept-encoding')?.includes('zstd')) {
-			// zstd is not currently supported during local development (with miniflare)
-			// https://github.com/cloudflare/workers-sdk/issues/9522
-			// so we set the accept-encoding to gzip and brotli
-			fragmentReq.headers.set('Accept-Encoding', 'gzip, br');
-		}
-
-		// the gateway rewrites the html of pierced fragments and of soft navigations
-		const mayRewriteHtml = fetchingToPierce || requestType === 'soft-navigation';
-		if (typeof endpoint === 'function' && mayRewriteHtml && !runtimeReEncodesResponseBodies()) {
-			// A function may return a Response with a body that is still encoded, which the gateway must decode before
-			// rewriting its html (see decodeFragmentBody). Only ask for codings that it can decode.
-			fragmentReq.headers.set('Accept-Encoding', 'gzip, deflate');
-		}
+		// The client's Accept-Encoding goes to the fragment as it is, unless the gateway is going to rewrite the response,
+		// and the runtime doesn't hand over a decoded body by itself.
+		runtime.prepareRequest(fragmentReq, intent);
+		const acceptEncoding = fragmentReq.headers.get('accept-encoding');
 
 		// make the request and ensure we don't follow redirects
 		// redirects should be sent all the way to the client, which can then decide to follow them or not
@@ -550,35 +695,32 @@ export function getWebMiddleware(
 		const redirect = inServiceWorker ? originalRequest.redirect : 'manual';
 
 		// an endpoint function either answers the request itself, or says which request the gateway should send
+		requestsInUse.get(originalRequest)?.push(fragmentReq);
+		const endpointResult = typeof endpoint === 'function' ? await endpoint(fragmentReq, { redirect }) : fragmentReq;
 		const requestOrResponse =
 			typeof endpoint === 'function'
-				? await resolveEndpointResult(await endpoint(fragmentReq, { redirect }), fragmentReq, fragmentConfig.fragmentId)
+				? await resolveEndpointResult(endpointResult, fragmentReq, fragmentConfig.fragmentId)
 				: fragmentReq;
+		requestsInUse.get(originalRequest)?.push(endpointResult, requestOrResponse);
 		const requestToSend = requestOrResponse instanceof Request ? requestOrResponse : undefined;
-		if (requestToSend && !runtimeReEncodesResponseBodies()) {
-			// Only ask for codings that fetch() is known to decode, so that dropStaleEncodingHeaders() can rely on it.
-			// The gateway sends the decoded body to the client, so the client's own Accept-Encoding doesn't apply here.
-			requestToSend.headers.set('Accept-Encoding', 'gzip, deflate, br');
+		if (requestToSend) {
+			// The response goes to the client in the encoding it arrives in, or the gateway decodes it. So what the function
+			// asks for doesn't apply: only what the client accepts, or what the gateway can decode.
+			if (acceptEncoding === null) requestToSend.headers.delete('accept-encoding');
+			else requestToSend.headers.set('accept-encoding', acceptEncoding);
 		}
 
 		const fetchedResponse =
 			requestOrResponse instanceof Request
-				? await globalThis.fetch(requestOrResponse, { redirect })
-				: requestOrResponse;
+				? await runtime.sendRequest(requestOrResponse, { ...intent, redirect, clientSignal: originalRequest.signal })
+				: await runtime.receiveAppResponse(requestOrResponse, intent);
 
 		if (inServiceWorker && fetchedResponse.redirected) {
 			const sentUrl = requestToSend ? new URL(requestToSend.url) : requestUrl;
 			return redirectThroughServiceWorker(fetchedResponse, sentUrl, requestUrl);
 		}
 
-		const fragmentResponse = dropReservedHeaders(fetchedResponse);
-		if (runtimeReEncodesResponseBodies()) return fragmentResponse;
-
-		// Only our own fetch() is known to decode the body. A function may return a Response with a body that is
-		// still encoded (e.g. an app with compression middleware), so its headers stay unless the body is decoded.
-		return requestToSend
-			? await dropStaleEncodingHeaders(fragmentResponse)
-			: await dropStaleFetcherEncodingHeaders(fragmentResponse);
+		return dropReservedHeaders(fetchedResponse);
 
 		// TODO: add timeout handling
 		// return fetch(fragmentReq, { signal: abortController.signal }).finally(
@@ -661,12 +803,15 @@ export function getWebMiddleware(
 		fragmentConfig,
 		gateway,
 		pathname,
+		clientSignal,
 	}: {
 		appShellResponse: Response;
 		fragmentResponse: Response;
 		fragmentConfig: FragmentConfig;
 		gateway: FragmentGatewayConfig;
 		pathname: string;
+		/** aborted once the client leaves */
+		clientSignal: AbortSignal;
 	}) {
 		const { fragmentId, piercingClassNames = [], exportNamedIframes } = fragmentConfig;
 		// tells <web-fragment-host> the fragment's exportNamedIframes config, see FragmentConfig
@@ -677,7 +822,9 @@ export function getWebMiddleware(
 		// starts with the app shell's first bytes, and the gateway never holds a whole response in memory.
 		// See https://github.com/web-fragments/web-fragments/pull/104 and https://github.com/web-fragments/web-fragments/issues/373
 		// A fragment that fails after its headers arrived aborts the page. Nothing else would say why: log it.
+		// A client that leaves aborts the request to the fragment too. That is routine, and not the fragment's failure.
 		const logFragmentError = (error: unknown) => {
+			if (clientSignal.aborted) return;
 			console.error(`WF Gateway: the response of fragment "${fragmentId}" failed, aborted the page`, error);
 			markAsLogged(error);
 		};
@@ -708,14 +855,15 @@ export function getWebMiddleware(
 		// The exception is declarative shadow DOM, which the browser attaches while it parses the page.
 		let inertTemplateDepth = 0;
 
-		// The fragment's response is of no use once the app shell fails, or the client goes away. Both reach the app
-		// shell's body: a failure comes out of it, and the rewriter cancels it when its own output is cancelled.
+		// The fragment's response is of no use once the app shell fails, or the client goes away. The first comes out of the
+		// app shell's body, and the second cancels the page. The rewriter alone would cancel neither while it waits for the
+		// fragment's next chunk, so a fragment that has gone quiet would keep its connection.
 		const appShellBody = appShellResponse.body && onSettled(appShellResponse.body, () => fragmentHost.discard());
 
 		// an app shell without a body has no place for the fragment either, and nothing for the rewriter to go through
 		if (!appShellBody) fragmentHost.discard();
 
-		return new HTMLRewriter()
+		const page = new HTMLRewriter()
 			.on('head', {
 				element(element) {
 					element.prepend(
@@ -764,6 +912,8 @@ export function getWebMiddleware(
 				},
 			})
 			.transform(new Response(appShellBody, appShellResponse));
+
+		return new Response(page.body && onSettled(page.body, () => fragmentHost.discard()), page);
 	}
 }
 
@@ -854,202 +1004,33 @@ function dropReservedHeaders(response: Response): Response {
 	return copy;
 }
 
-/**
- * fetch() always hands back a decoded body, but keeps the Content-Encoding and Content-Length
- * headers of the encoded payload. Forwarding those headers as is makes clients truncate the
- * body or try to decode it a second time, so drop them. A strong ETag described the encoded
- * bytes, so weaken it, as proxies do when they decode a response.
- *
- * A zstd body is the exception: fetch() decodes it on Node.js 24 but not on Node.js 22, so the headers are only
- * dropped when the body doesn't start with a zstd frame.
- *
- * @see https://github.com/web-fragments/web-fragments/issues/293
- * @see https://github.com/web-fragments/web-fragments/issues/320
- */
-async function dropStaleEncodingHeaders(response: Response): Promise<Response> {
-	const codings = getContentCodings(response);
-	if (!codings.length) return response;
-
-	if (codings.every((coding) => FETCH_DECODED_CODINGS.includes(coding))) {
-		return withDecodedBody(response, response.body);
-	}
-
-	// The gateway never asks for zstd, but an endpoint may send it anyway, and undici decodes it from v7 (Node.js 24)
-	// on. Tell the two cases apart by the zstd frame signature, which decoded text never starts with.
-	if (codings.length === 1 && codings[0] === 'zstd' && response.body) {
-		const peeked = await peekSignature(response.body, 4);
-		return isZstdFrame(peeked.signature) ? new Response(peeked.body, response) : withDecodedBody(response, peeked.body);
-	}
-
-	// fetch() passes a body with a coding it doesn't know through still encoded, and then the headers are right
-	return response;
+/** Whether a fragment can be pierced into an app shell response. An error page or a response that isn't html can't. */
+export function canBePierced(appShellResponse: Response): boolean {
+	return appShellResponse.ok && Boolean(appShellResponse.headers.get('content-type')?.startsWith('text/html'));
 }
+
+/** Headers that describe the exact bytes of a body, or offer parts of it. */
+const ORIGINAL_BODY_HEADERS = [
+	// A rewritten body is decoded. With this header, workerd would encode it again without flushing, and hold the html
+	// back until the end. Without it, Cloudflare's edge compresses the html, and streams.
+	'content-encoding',
+	'content-length',
+	'content-digest',
+	'repr-digest',
+	'digest',
+	'content-md5',
+	'accept-ranges',
+];
 
 /**
- * A fetcher that wraps `fetch()` returns a body that fetch() already decoded, but with the Content-Encoding and
- * Content-Length headers of the encoded payload, while a fetcher like an app with compression middleware returns a
- * body that is still encoded. The headers alone can't tell the two apart, so drop them only when the body doesn't
- * start with the signature of its outermost coding (see hasSignature()); text never starts with those bytes.
- * br has no signature, so a br response keeps its headers.
- *
- * @see https://github.com/web-fragments/web-fragments/issues/321
+ * Makes the headers of a response whose html the gateway rewrites describe the rewritten html: drops the ones that only
+ * fit the original bytes, and weakens a strong ETag. Applies to a HEAD and a 304 response too, since those describe the
+ * response to a GET.
  */
-async function dropStaleFetcherEncodingHeaders(response: Response): Promise<Response> {
-	// A response without a body (HEAD, 304) has no signature to check. A range from the middle of an encoded body
-	// (206) doesn't start with the signature either, but is still encoded.
-	if (!response.body || response.status === 206) return response;
-	const formats = getContentCodings(response).map((coding) => SELF_DECODED_CODINGS[coding]);
-	// br has no signature, and an unknown coding may be still encoded or not, so their headers stay
-	if (!formats.length || !formats.every(Boolean)) return response;
-
-	const peeked = await peekSignature(response.body);
-	return hasSignature(formats.at(-1)!, peeked.signature)
-		? new Response(peeked.body, response)
-		: withDecodedBody(response, peeked.body);
-}
-
-/**
- * Builds a response for a decoded body: drops the headers that described the encoded payload, and weakens a
- * strong ETag, as proxies do when they decode a response.
- */
-function withDecodedBody(response: Response, body: BodyInit | null): Response {
-	const decodedResponse = new Response(body, response);
-	decodedResponse.headers.delete('content-encoding');
-	decodedResponse.headers.delete('content-length');
-	const etag = decodedResponse.headers.get('etag');
-	if (etag && !etag.startsWith('W/')) {
-		decodedResponse.headers.set('etag', `W/${etag}`);
-	}
-	return decodedResponse;
-}
-
-/** The content codings of a response, in the order they were applied. */
-function getContentCodings(response: Response): string[] {
-	return (response.headers.get('content-encoding') ?? '')
-		.toLowerCase()
-		.split(',')
-		.map((coding) => coding.trim())
-		.filter((coding) => coding && coding !== 'identity');
-}
-
-/** True if the body starts with the signature of the format: the gzip magic number, or a zlib header. */
-function hasSignature(format: CompressionFormat, [first = 0, second = 0]: Uint8Array): boolean {
-	return format === 'gzip' ? first === 0x1f && second === 0x8b : first === 0x78 && ((first << 8) | second) % 31 === 0;
-}
-
-/**
- * True if the body starts with a zstd frame: the zstd magic number, or the magic number of a skippable frame
- * (0x184D2A50 to 0x184D2A5F), both little-endian.
- */
-function isZstdFrame([first = 0, second = 0, third = 0, fourth = 0]: Uint8Array): boolean {
-	const isFrame = first === 0x28 && second === 0xb5 && third === 0x2f && fourth === 0xfd;
-	const isSkippableFrame = (first & 0xf0) === 0x50 && second === 0x2a && third === 0x4d && fourth === 0x18;
-	return isFrame || isSkippableFrame;
-}
-
-/**
- * Reads the first `length` bytes of a stream, and returns them together with a stream of all of its bytes.
- */
-async function peekSignature(stream: ReadableStream<Uint8Array<ArrayBuffer>>, length = 2) {
-	const reader = stream.getReader();
-	const head: Uint8Array<ArrayBuffer>[] = [];
-	let headLength = 0;
-	let done = false;
-	while (headLength < length && !done) {
-		const chunk = await reader.read();
-		done = chunk.done;
-		if (chunk.value) {
-			head.push(chunk.value);
-			headLength += chunk.value.length;
-		}
-	}
-
-	const body = new ReadableStream<Uint8Array<ArrayBuffer>>({
-		start(controller) {
-			head.forEach((chunk) => controller.enqueue(chunk));
-			if (done) controller.close();
-		},
-		async pull(controller) {
-			const chunk = await reader.read();
-			if (chunk.done) controller.close();
-			else controller.enqueue(chunk.value);
-		},
-		cancel(reason) {
-			return reader.cancel(reason);
-		},
-	});
-
-	return { signature: new Uint8Array(await new Blob(head).arrayBuffer()), body };
-}
-
-// Node.js reports zlib failures as a TypeError with an empty message and the reason in `cause`
-const describeError = (error: unknown): string => {
-	const { message, cause } = (error ?? {}) as { message?: string; cause?: { message?: string } };
-	return message || cause?.message || String(error);
-};
-
-type DecodeResult = { response: Response } | { error: string; undecoded: Response };
-
-/**
- * A fetcher endpoint may return a body that is still encoded (e.g. an app with compression middleware), and an
- * onEndpointFetchError response, which the app builds, may be encoded too. The gateway's html transforms rewrite text,
- * so the gateway decodes such a body first and drops the headers that described the encoded payload.
- *
- * A fetcher that wraps `fetch()` returns a decoded body that still carries the encoded payload's headers, and the
- * headers alone can't tell the two apart. So the body is only decoded when it starts with the signature of its
- * outermost coding (see hasSignature()); text never starts with those bytes. Otherwise the body is already decoded,
- * and only the stale headers are dropped. Stacked codings (e.g. `gzip, deflate`) are undone in reverse order.
- *
- * An encoded body is decoded completely before this returns, so that a malformed body is a reason the caller can
- * handle (the fragment fetch error when piercing), rather than a stream error halfway through a response that is
- * already being sent. This buffers the html, which only affects encoded responses.
- *
- * Not called on workerd, where a response body is always the decoded representation.
- *
- * @returns the decoded response, or the reason it couldn't be decoded together with an untouched copy of the
- * response (its body still encoded) that can be passed on instead
- * @see https://github.com/web-fragments/web-fragments/issues/322
- */
-async function decodeFragmentBody(response: Response): Promise<DecodeResult> {
-	const codings = getContentCodings(response);
-	if (!codings.length || !response.body) return { response };
-
-	const formats = codings.map((coding) => SELF_DECODED_CODINGS[coding]);
-	if (!formats.every(Boolean)) {
-		return { error: `the gateway can't decode content-encoding "${codings.join(', ')}"`, undecoded: response };
-	}
-
-	let peeked;
-	try {
-		peeked = await peekSignature(response.body);
-	} catch (error) {
-		const failedBody = new ReadableStream({ start: (controller) => controller.error(error) });
-		return {
-			error: `couldn't read the response body: ${describeError(error)}`,
-			undecoded: new Response(failedBody, response),
-		};
-	}
-
-	if (!hasSignature(formats.at(-1)!, peeked.signature)) return { response: withDecodedBody(response, peeked.body) };
-
-	// keep an untouched copy of the encoded body to pass on if decoding fails
-	const [encodedBody, untouchedBody] = peeked.body.tee();
-	try {
-		const decodedBody = formats
-			.reverse()
-			.reduce<ReadableStream<Uint8Array<ArrayBuffer>>>(
-				(stream, format) => stream.pipeThrough(new DecompressionStream(format)),
-				encodedBody,
-			);
-		const decodedBytes = await new Response(decodedBody).arrayBuffer();
-		await untouchedBody.cancel();
-		return { response: withDecodedBody(response, decodedBytes) };
-	} catch (error) {
-		return {
-			error: `couldn't decode content-encoding "${codings.join(', ')}": ${describeError(error)}`,
-			undecoded: new Response(untouchedBody, response),
-		};
-	}
+function dropOriginalBodyHeaders(headers: Headers) {
+	ORIGINAL_BODY_HEADERS.forEach((name) => headers.delete(name));
+	const etag = headers.get('etag');
+	if (etag && !etag.startsWith('W/')) headers.set('etag', `W/${etag}`);
 }
 
 /**
