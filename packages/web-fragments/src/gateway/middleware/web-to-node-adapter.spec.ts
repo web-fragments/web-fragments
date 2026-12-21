@@ -121,6 +121,26 @@ describe('webToNodeMiddleware()', () => {
 			expect(await writeAfterClose).toBe(true);
 		});
 
+		test('does not warn about listeners when the origin sends its response with pipeline()', async () => {
+			const warnings: string[] = [];
+			const onWarning = (warning: Error) => warnings.push(warning.name);
+			process.on('warning', onWarning);
+			try {
+				const base = await listen(passThrough, (_req, res) => {
+					// frameworks and logging middlewares listen for 'close' too
+					res.on('close', () => {});
+					stream.pipeline(stream.Readable.from(['hello']), res, () => {});
+				});
+
+				expect(await fetch(base).then((res) => res.text())).toBe('hello');
+				// node emits warnings asynchronously
+				await new Promise((resolve) => setImmediate(resolve));
+				expect(warnings).not.toContain('MaxListenersExceededWarning');
+			} finally {
+				process.off('warning', onWarning);
+			}
+		});
+
 		test('aborts the response when the origin destroys it midway', async () => {
 			const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
 			try {

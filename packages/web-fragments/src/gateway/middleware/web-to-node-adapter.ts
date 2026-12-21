@@ -199,6 +199,12 @@ function interceptNodeResponse(
 		new ByteLengthQueuingStrategy({ highWaterMark: stream.getDefaultHighWaterMark(false) }),
 	);
 
+	// Two writers share this event emitter: the origin, and the outbound response created below. Each pipeline() adds
+	// several listeners, so together they exceed node's default limit and trigger a false MaxListenersExceededWarning.
+	// Make room for the second writer. A limit of 0 means unlimited, leave that alone.
+	const maxListeners = response.getMaxListeners();
+	if (maxListeners > 0) response.setMaxListeners(maxListeners + stream.EventEmitter.defaultMaxListeners);
+
 	// patch response
 	const orig = {
 		flushHeaders: response.flushHeaders.bind(response),
