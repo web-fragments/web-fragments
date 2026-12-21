@@ -58,10 +58,6 @@ const webRuntime: GatewayRuntime = {
 	receiveFallbackResponse: (response) => response,
 };
 
-// The only thing the gateway still checks the runtime for: two workarounds for local development with Miniflare.
-// navigator.userAgent needs the global_navigator compat flag (default since 2022-03-21).
-const isWorkerd = () => globalThis.navigator?.userAgent === 'Cloudflare-Workers';
-
 /** The encodings that Deno's `fetch()` decodes. It passes any other body on as it is. */
 const DENO_DECODED_ENCODINGS = ['gzip', 'br'];
 
@@ -389,23 +385,6 @@ export function createGatewayMiddleware(
 			fragmentAssetResponse.headers.append('vary', 'sec-fetch-dest');
 			fragmentAssetResponse.headers.append('vary', 'x-fragment-mode');
 			fragmentAssetResponse.headers.append('vary', 'x-web-fragment-id');
-		}
-
-		if (
-			mode === 'development' &&
-			isWorkerd() &&
-			['gzip', 'br'].includes(fragmentAssetResponse.headers.get('content-encoding')!)
-		) {
-			// Miniflare only: elsewhere an encoded body must keep its Content-Encoding.
-			// Due to a bug in miniflare which doesn't pass through compressed responses correctly,
-			// we need to set the content-encoding to identity in development mode which somehow makes
-			// miniflare pass this responses via chunked encoding which prevents the content-length from being
-			// mismatched and the response being cut off abruptly.
-			//  https://github.com/cloudflare/workers-sdk/issues/6577
-			//  https://github.com/cloudflare/workers-sdk/issues/8004
-			//  https://github.com/opennextjs/opennextjs-aws/pull/718/files#diff-1102925bd511dd8915dbfd18689c1a3351c17ceef436f0027a3caa0548edbc74R56-R61
-			//  https://github.com/wakujs/waku/issues/1237
-			fragmentAssetResponse.headers.set('Content-Encoding', 'identity');
 		}
 
 		return fragmentAssetResponse;

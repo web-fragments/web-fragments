@@ -1266,4 +1266,19 @@ describe('web middleware: content encoding', () => {
 		await createMiddleware('production')(request(), appShell);
 		expect(fragmentRequest.headers.get('accept-encoding')).toBe('zstd, br');
 	});
+
+	// The gateway used to set `Content-Encoding: identity` here in development mode, to work around Miniflare
+	// buffering compressed responses: https://github.com/cloudflare/workers-sdk/issues/8004, fixed in wrangler 4.176.2
+	it(`should keep an asset's Content-Encoding on workerd, in development mode too`, async () => {
+		vi.stubGlobal('navigator', { userAgent: 'Cloudflare-Workers' });
+
+		const response = await createMiddleware('development')(
+			new Request('http://localhost/fragment/app.js', {
+				headers: { 'sec-fetch-dest': 'script', 'accept-encoding': 'gzip' },
+			}),
+			appShell,
+		);
+
+		expect(response.headers.get('content-encoding')).toBe('gzip');
+	});
 });

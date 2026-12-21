@@ -47,7 +47,9 @@ Other changes you may notice on Node.js:
 - A fragment that can't be fetched is logged with its id, the request and the reason.
 - An app shell's repeated `Set-Cookie` headers stay separate on pierced pages.
 
-In development mode, the gateway no longer rewrites `Accept-Encoding: zstd` to `gzip, br` on fragment requests. That workaround for [workers-sdk#9522](https://github.com/cloudflare/workers-sdk/issues/9522) isn't needed anymore: current Wrangler and the Cloudflare Vite plugin already set every incoming request's `Accept-Encoding` to `br, gzip`, as Cloudflare does in production.
+In development mode on Cloudflare Workers, the gateway no longer sets `Content-Encoding: identity` on compressed fragment assets and data responses. That worked around Wrangler and the Cloudflare Vite plugin holding back compressed responses ([workers-sdk#6577](https://github.com/cloudflare/workers-sdk/issues/6577), [#8004](https://github.com/cloudflare/workers-sdk/issues/8004)), which is fixed in wrangler 4.176.2, miniflare 5.20261217.1 and @cloudflare/vite-plugin 2.2.2. Upgrade to them to keep streamed fragment responses streaming in `wrangler dev`; with older versions they still work, but arrive only once they end. Html that arrives compressed and is rewritten (pierced pages, soft navigations) is still held back in local development, as before. It streams once deployed.
+
+Also in development mode, the gateway no longer rewrites `Accept-Encoding: zstd` to `gzip, br` on fragment requests. That workaround for [workers-sdk#9522](https://github.com/cloudflare/workers-sdk/issues/9522) isn't needed anymore: current Wrangler and the Cloudflare Vite plugin already set every incoming request's `Accept-Encoding` to `br, gzip`, as Cloudflare does in production.
 
 Outside of Netlify Edge Functions, `getWebMiddleware()` no longer drops the stale encoding headers of a response that `fetch()` decoded. It isn't supported on Node.js, where `fetch()` decodes every compressed response but keeps its headers, so clients fail to read what it passes on. On Node.js, use `getNodeMiddleware()`:
 
