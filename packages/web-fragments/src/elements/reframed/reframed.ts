@@ -53,7 +53,7 @@ export function reframed(
 	loaded: Promise<void>;
 	abort: () => void;
 } {
-	initializeMainContext(options.bound);
+	initializeMainContext();
 
 	const wfDocumentElement = options.wfDocumentElement;
 
