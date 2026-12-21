@@ -1,3 +1,4 @@
+import { callHistoryFromFragment, onHostNavigation } from './host-navigation';
 import { initializeMainContextPatchesInFrame, registerFragmentRealm } from './main-patches';
 import { ReframedShadowRoot, reframedMetadataSymbol } from './reframed';
 import { execToInertScriptMap } from './script-execution';
@@ -177,10 +178,8 @@ export function initializeIFrameContext(
 			get(target, property, receiver) {
 				if (typeof Object.getOwnPropertyDescriptor(History.prototype, property)?.value === 'function') {
 					return function (this: unknown, ...args: unknown[]) {
-						const result = Reflect.apply(
-							History.prototype[property as keyof History],
-							this === receiver ? target : this,
-							args,
+						const result = callHistoryFromFragment(() =>
+							Reflect.apply(History.prototype[property as keyof History], this === receiver ? target : this, args),
 						);
 
 						// dispatch a popstate event on the main window to inform listeners of a location change
@@ -287,15 +286,7 @@ export function initializeIFrameContext(
 			iframeWindow.dispatchEvent(new PopStateEvent('popstate', e instanceof PopStateEvent ? e : undefined));
 		};
 
-		// reframed:navigate event is triggered by the patched main window.history methods
-		window.addEventListener('reframed:navigate', handleNavigate, {
-			signal: fragmentAbortController.signal,
-		});
-
-		// Forward the popstate event triggered on the main window to every registered iframe window
-		window.addEventListener('popstate', handleNavigate, {
-			signal: fragmentAbortController.signal,
-		});
+		onHostNavigation(handleNavigate, fragmentAbortController.signal);
 	}
 	// END> WINDOW: HISTORY PATCHES
 

@@ -409,6 +409,123 @@ test('patched history methods on unbound fragment should be writable, configurab
 	expect(canMonkeyPatch).toBe(true);
 });
 
+test('bound fragments follow the host app without patching its history methods', async ({ page }) => {
+	const ownProperties = await page.evaluate(() => Object.getOwnPropertyNames(history));
+	expect(ownProperties).toEqual([]);
+});
+
+/** Records the path of each popstate event the bound fragment gets, and returns those recorded since the last call. */
+async function recordBoundPopstateEvents() {
+	await boundContext.evaluate(() => {
+		const w = window as typeof window & { popstatePaths: string[] };
+		w.popstatePaths = [];
+		window.addEventListener('popstate', () => w.popstatePaths.push(location.pathname + location.hash));
+	});
+	return () =>
+		boundContext.evaluate(() => (window as typeof window & { popstatePaths: string[] }).popstatePaths.splice(0));
+}
+
+test('a bound fragment gets one popstate event for each navigation in the host app', async ({ page }) => {
+	const takePopstateEvents = await recordBoundPopstateEvents();
+
+	await step('pushState and replaceState', async () => {
+		await page.evaluate(() => history.pushState({}, '', '/foo'));
+		await page.evaluate(() => history.replaceState({}, '', '/bar'));
+		expect(await takePopstateEvents()).toEqual(['/foo', '/bar']);
+	});
+
+	await step('hash navigation', async () => {
+		await page.evaluate(() => (location.hash = 'section'));
+		await expect.poll(() => main.popstateCount()).toBe('1');
+		expect(await takePopstateEvents()).toEqual(['/bar#section']);
+	});
+
+	await step('back and forward', async () => {
+		await main.back();
+		await expect.poll(() => main.popstateCount()).toBe('2');
+		expect(await takePopstateEvents()).toEqual(['/bar']);
+
+		await main.forward();
+		await expect.poll(() => main.popstateCount()).toBe('3');
+		expect(await takePopstateEvents()).toEqual(['/bar#section']);
+	});
+});
+
+test('a bound fragment gets a popstate event when the host app goes back from an entry the fragment pushed', async ({
+	page,
+}) => {
+	const takePopstateEvents = await recordBoundPopstateEvents();
+
+	await page.evaluate(() => history.pushState({}, '', '/foo'));
+	await boundContext.evaluate(() => history.pushState({}, '', '/bar'));
+	expect(await takePopstateEvents()).toEqual(['/foo']);
+
+	await main.back();
+	await expect.poll(takePopstateEvents).toEqual(['/foo']);
+	expect(await bound.locationHref()).toMatch(/\/foo$/);
+});
+
+test('a bound fragment follows navigations that the host app intercepts with the Navigation API', async ({ page }) => {
+	const takePopstateEvents = await recordBoundPopstateEvents();
+
+	await page.evaluate(async () => {
+		navigation.addEventListener('navigate', (event) => event.intercept({ handler: async () => {} }), { once: true });
+		await navigation.navigate('/intercepted').finished;
+	});
+
+	expect(await takePopstateEvents()).toEqual(['/intercepted']);
+	expect(await bound.locationHref()).toMatch(/\/intercepted$/);
+});
+
+test.describe('in browsers without the Navigation API', () => {
+	// The outer beforeEach already loaded the page, so load it again without window.navigation.
+	beforeEach(async ({ page }) => {
+		await page.addInitScript(() => delete (window as Partial<typeof window>).navigation);
+		await page.goto('/location-and-history/');
+		expect(await page.evaluate(() => 'navigation' in window)).toBe(false);
+		boundContext = await getFragmentContext(boundFragment);
+	});
+
+	test('a bound fragment gets one popstate event for each navigation in the host app', async ({ page }) => {
+		const takePopstateEvents = await recordBoundPopstateEvents();
+
+		await page.evaluate(() => history.pushState({}, '', '/foo'));
+		await page.evaluate(() => history.replaceState({}, '', '/bar'));
+		expect(await takePopstateEvents()).toEqual(['/foo', '/bar']);
+
+		await page.evaluate(() => (location.hash = 'section'));
+		await expect.poll(() => main.popstateCount()).toBe('1');
+		expect(await takePopstateEvents()).toEqual(['/bar#section']);
+
+		await main.back();
+		await expect.poll(() => main.popstateCount()).toBe('2');
+		expect(await takePopstateEvents()).toEqual(['/bar']);
+	});
+
+	test('host app can wrap history methods after a bound fragment initializes', async ({ page }) => {
+		const takePopstateEvents = await recordBoundPopstateEvents();
+
+		const wrappedCalls = await page.evaluate(() => {
+			const calls: string[] = [];
+			const { pushState, replaceState } = history;
+			history.pushState = (state, title, url) => {
+				calls.push(`pushState ${url}`);
+				return pushState.call(history, state, title, url);
+			};
+			history.replaceState = (state, title, url) => {
+				calls.push(`replaceState ${url}`);
+				return replaceState.call(history, state, title, url);
+			};
+			history.pushState({}, '', '/foo');
+			history.replaceState({}, '', '/bar');
+			return calls;
+		});
+
+		expect(wrappedCalls).toEqual(['pushState /foo', 'replaceState /bar']);
+		expect(await takePopstateEvents()).toEqual(['/foo', '/bar']);
+	});
+});
+
 test('host app can wrap history methods after a bound fragment initializes', async ({ page }) => {
 	await step('wrap pushState and replaceState the way Qwik Router does, by assigning to them', async () => {
 		const result = await page.evaluate(() => {

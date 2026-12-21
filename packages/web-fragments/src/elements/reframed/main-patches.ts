@@ -1,17 +1,12 @@
 import { type NestedIframes, ReframedShadowRoot, reframedMetadataSymbol } from './reframed';
 import { reframedDomInsertion, reframedMultiNodeDomInsertion } from './script-execution';
 
-export function initializeMainContext(patchHistory: boolean) {
+export function initializeMainContext() {
 	if (!(reframedInitializedSymbol in window)) {
 		Object.assign(window, { [reframedInitializedSymbol]: true });
 		monkeyPatchDOMInsertionMethods();
 		monkeyPatchMiscNodeMethods();
 		monkeyPatchEventListenerMethods();
-	}
-
-	if (patchHistory && !(reframedInitializedHistoryPatchSymbol in window)) {
-		Object.assign(window, { [reframedInitializedHistoryPatchSymbol]: true });
-		monkeyPatchHistoryAPI();
 	}
 }
 
@@ -68,7 +63,6 @@ export function initializeMainContextPatchesInFrame(iframeWindow: Window & typeo
 }
 
 const reframedInitializedSymbol = Symbol('reframed:initialized');
-const reframedInitializedHistoryPatchSymbol = Symbol('reframed:initializedHistoryPatch');
 
 export const unpatchedNodeProto = {
 	appendChild: Node.prototype.appendChild,
@@ -318,45 +312,4 @@ function monkeyPatchEventListenerMethods() {
 			},
 		});
 	}
-}
-
-function monkeyPatchHistoryAPI() {
-	/**
-	 * window.location is read-only and non-configurable, so we can't patch it
-	 *
-	 * In a browsing context with one or more iframes, the history all frames contribute to
-	 * is the joint history: https://www.w3.org/TR/2011/WD-html5-20110525/history.html#joint-session-history.
-	 * This means that we need to be careful not to add duplicate entries to the
-	 * history stack via pushState within the iframe as that would double the
-	 * number of history entries that back/forward button would have to work through
-	 *
-	 * Therefore we do the following:
-	 * - Store all the original history functions for both the iframe and the main window.
-	 * - intercept all history.pushState history.replaceState calls and replay them in the main window
-	 * - update the window.location within the iframe via history.replaceState
-	 * - intercept window.addEventListener('popstate', ...) registration and forward it onto the main window
-	 * - restore the main window history prototype when the iframe is removed
-	 *
-	 * Make sure we only patch main window history once
-	 */
-
-	const historyMethods: (keyof Omit<History, 'length'>)[] = ['pushState', 'replaceState', 'back', 'forward', 'go'];
-
-	historyMethods.forEach((historyMethod) => {
-		const originalFn = window.history[historyMethod] as (...args: unknown[]) => void;
-
-		// A writable data property, like the native method, so that host realm code that wraps these methods by
-		// assigning to them (routers such as Qwik Router, analytics and session replay tools) works as it does without
-		// Web Fragments: what it assigns is what later reads return, and when its wrapper calls the function it
-		// replaced, the call reaches this one and the bound fragments still learn about the navigation.
-		Object.defineProperty(window.history, historyMethod, {
-			value: function reframedHistoryMethod(...args: unknown[]) {
-				const result = Reflect.apply(originalFn, window.history, args);
-				window.dispatchEvent(new CustomEvent('reframed:navigate'));
-				return result;
-			},
-			writable: true,
-			configurable: true,
-		});
-	});
 }
