@@ -1,3 +1,4 @@
+import { EventEmitter } from 'node:events';
 import stream from 'node:stream';
 import streamWeb from 'node:stream/web';
 import http from 'node:http';
@@ -203,7 +204,7 @@ function interceptNodeResponse(
 	// several listeners, so together they exceed node's default limit and trigger a false MaxListenersExceededWarning.
 	// Make room for the second writer. A limit of 0 means unlimited, leave that alone.
 	const maxListeners = response.getMaxListeners();
-	if (maxListeners > 0) response.setMaxListeners(maxListeners + stream.EventEmitter.defaultMaxListeners);
+	if (maxListeners > 0) response.setMaxListeners(maxListeners + EventEmitter.defaultMaxListeners);
 
 	// patch response
 	const orig = {
