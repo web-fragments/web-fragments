@@ -6,6 +6,7 @@ import { FragmentGateway, FragmentMiddlewareOptions, FragmentConfig, FragmentGat
 import { HTMLRewriter } from '@web-fragments/html-rewriter';
 import { WF_DOCUMENT_STYLES, WF_HOST_STYLES } from '../default-styles';
 import { FragmentRequestType, identifyRequestType } from '../request-type';
+import { isBoundFragment } from '../../is-bound-fragment';
 
 // workerd re-encodes outgoing bodies to match their Content-Encoding header; Node.js sends the body as is.
 // navigator.userAgent needs the global_navigator compat flag (default since 2022-03-21); without it
@@ -42,6 +43,8 @@ const APP_SHELL_VALIDATOR_HEADERS = ['etag', 'last-modified'];
 
 let warnedAboutAppShell304 = false;
 
+const MAX_DUPLICATE_ERRORS = 100;
+
 /**
  * Creates middleware for handling web-based fragment rendering.
  * @param {FragmentGateway} gateway - The fragment gateway instance.
@@ -53,6 +56,14 @@ export function getWebMiddleware(
 	options: FragmentMiddlewareOptions = {},
 ): (request: Request, next: (request?: Request) => Promise<Response>) => Promise<Response> {
 	const { additionalHeaders = {}, mode = 'development' }: FragmentMiddlewareOptions = options;
+
+	/** The errors about duplicate elements logged so far. Requests control their paths, so there is a limit. */
+	const loggedDuplicateErrors = new Set<string>();
+	function logDuplicateError(message: string) {
+		if (loggedDuplicateErrors.has(message) || loggedDuplicateErrors.size >= MAX_DUPLICATE_ERRORS) return;
+		loggedDuplicateErrors.add(message);
+		console.error(message);
+	}
 
 	return async (request: Request, next: (request?: Request) => Promise<Response>): Promise<Response> => {
 		const { pathname, search = '' } = new URL(request.url);
@@ -192,6 +203,7 @@ export function getWebMiddleware(
 						appShellResponse,
 						fragmentResponse,
 						fragmentConfig: matchedFragment,
+						pathname,
 						gateway: gateway,
 					}),
 				)
@@ -475,11 +487,13 @@ export function getWebMiddleware(
 		fragmentResponse,
 		fragmentConfig,
 		gateway,
+		pathname,
 	}: {
 		appShellResponse: Response;
 		fragmentResponse: Response;
 		fragmentConfig: FragmentConfig;
 		gateway: FragmentGatewayConfig;
+		pathname: string;
 	}) {
 		const { fragmentId, piercingClassNames = [], exportNamedIframes } = fragmentConfig;
 		// tells <web-fragment-host> the fragment's exportNamedIframes config, see FragmentConfig
@@ -499,6 +513,27 @@ export function getWebMiddleware(
 			logFragmentError,
 		)`<web-fragment-host class="${piercingClassNames.join(' ')}" fragment-id="${fragmentId}"${exportNamedIframesAttr} data-piercing="true"><template shadowrootmode="open"><style>${WF_DOCUMENT_STYLES}</style><wf-document>${fragmentResponse.body ?? ''}</wf-document></template></web-fragment-host>`;
 		let fragmentPierced = false;
+
+		/**
+		 * A bound fragment can be on a page only once: its response can be read only once, and it shares the page's
+		 * location. An app shell with a second bound <web-fragment> for the fragment is a mistake in the app, so say so.
+		 * The page has already started, so it can't fail anymore: only the first element is pierced.
+		 */
+		const reportDuplicate = (element: { append(content: string, options: { html: boolean }): unknown }) => {
+			const message = duplicateFragmentMessage(fragmentId, pathname);
+			logDuplicateError(message);
+			if (mode === 'development') {
+				// <web-fragment> looks for data-wf-duplicate, and removes the error if it gets to show the fragment after all
+				element.append(
+					`<template shadowrootmode="open"><p data-wf-duplicate style="color: #b00020; font: 14px/1.4 sans-serif;">${escapeHtml(message)}</p></template>`,
+					{ html: true },
+				);
+			}
+		};
+
+		// Elements in a <template> aren't part of the page: the app may clone them later, once or many times, or never.
+		// The exception is declarative shadow DOM, which the browser attaches while it parses the page.
+		let inertTemplateDepth = 0;
 
 		// The fragment's response is of no use once the app shell fails, or the client goes away. Both reach the app
 		// shell's body: a failure comes out of it, and the rewriter cancels it when its own output is cancelled.
@@ -520,9 +555,20 @@ export function getWebMiddleware(
 					element.append(gateway.piercingStyles ?? '', { html: true });
 				},
 			})
+			.on('template', {
+				element(element) {
+					if (/^(open|closed)$/i.test(element.getAttribute('shadowrootmode') ?? '')) return;
+					inertTemplateDepth++;
+					element.onEndTag(() => {
+						inertTemplateDepth--;
+					});
+				},
+			})
 			.on('web-fragment', {
 				element(element) {
 					if (element.getAttribute('fragment-id') !== fragmentId) return;
+					if (inertTemplateDepth > 0 || !isBoundFragment(element)) return;
+					if (fragmentPierced) return reportDuplicate(element);
 					element.append('<template shadowrootmode="open">', { html: true });
 					element.append(fragmentHost.stream, { html: true });
 					element.append('</template>', { html: true });
@@ -546,6 +592,22 @@ export function getWebMiddleware(
 			})
 			.transform(new Response(appShellBody, appShellResponse));
 	}
+}
+
+/**
+ * The error for an app shell that contains more than one bound <web-fragment> element for a fragment.
+ */
+function duplicateFragmentMessage(fragmentId: string, pathname: string): string {
+	return (
+		`Web Fragments: the app shell for ${pathname} contains more than one bound <web-fragment fragment-id="${fragmentId}">. ` +
+		"A bound fragment shares the page's location, so only the first element shows it. " +
+		'To show it a second time, register it again under another fragmentId, and give the second element that id: ' +
+		'https://web-fragments.dev/documentation/elements/#showing-a-fragment-more-than-once'
+	);
+}
+
+function escapeHtml(text: string): string {
+	return text.replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`);
 }
 
 /**
