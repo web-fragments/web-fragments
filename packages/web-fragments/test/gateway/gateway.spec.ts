@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi, type MockInstance } from 'vitest';
 import { FragmentGateway } from '../../src/gateway/fragment-gateway';
 import { getNodeMiddleware } from '../../src/gateway/middleware/node';
 import { getWebMiddleware } from '../../src/gateway/middleware/web';
@@ -362,6 +362,134 @@ for (const environment of environments) {
 				expect(await response.text()).toBe(
 					`<html><body>legacy host content<web-fragment-host class="foo" fragment-id="fragmentFoo" data-piercing="true"><template shadowrootmode="open"><style>${WF_DOCUMENT_STYLES}</style><wf-document><p>foo fragment</p></wf-document></template></web-fragment-host></body></html>`,
 				);
+			});
+
+			describe('an app shell with more than one bound <web-fragment> for the fragment', () => {
+				const shell =
+					'<html><body>shell content<web-fragment fragment-id="fragmentFoo"></web-fragment>between<web-fragment fragment-id="fragmentFoo"></web-fragment><web-fragment fragment-id="fragmentFoo"></web-fragment></body></html>';
+				const piercedElement = `<web-fragment fragment-id="fragmentFoo"><template shadowrootmode="open"><web-fragment-host class="foo" fragment-id="fragmentFoo" data-piercing="true"><template shadowrootmode="open"><style>${WF_DOCUMENT_STYLES}</style><wf-document><p>foo fragment</p></wf-document></template></web-fragment-host></template></web-fragment>`;
+				const message =
+					'Web Fragments: the app shell for /foo contains more than one bound <web-fragment fragment-id="fragmentFoo">. ' +
+					"A bound fragment shares the page's location, so only the first element shows it. " +
+					'To show it a second time, register it again under another fragmentId, and give the second element that id: ' +
+					'https://web-fragments.dev/documentation/elements/#showing-a-fragment-more-than-once';
+
+				async function servePage(path = '/foo', html = shell) {
+					mockShellAppResponse(new Response(html, { headers: { 'content-type': 'text/html' } }));
+					mockFragmentFooResponse(path, new Response('<p>foo fragment</p>'));
+					const response = await testRequest(
+						new Request(`http://localhost${path}`, { headers: { 'sec-fetch-dest': 'document' } }),
+					);
+					expect(response.status).toBe(200);
+					return response.text();
+				}
+
+				let consoleError: MockInstance<typeof console.error>;
+				beforeEach(() => {
+					consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+				});
+				afterEach(() => {
+					consoleError.mockRestore();
+				});
+
+				it(`should pierce the fragment into the first one only, and report the others`, async () => {
+					const html = await servePage();
+
+					// the error is logged once for the page, and in development each extra element shows it
+					const shownMessage = message.replace(/[<>"']/g, (char) => `&#${char.charCodeAt(0)};`);
+					const duplicateElement = `<web-fragment fragment-id="fragmentFoo"><template shadowrootmode="open"><p data-wf-duplicate style="color: #b00020; font: 14px/1.4 sans-serif;">${shownMessage}</p></template></web-fragment>`;
+					expect(html).toBe(
+						`<html><body>shell content${piercedElement}between${duplicateElement}${duplicateElement}</body></html>`,
+					);
+					expect(consoleError.mock.calls).toEqual([[message]]);
+				});
+
+				it(`should log the error once per path, not for every request`, async () => {
+					await servePage();
+					await servePage();
+					await servePage('/foo/other');
+
+					expect(consoleError.mock.calls).toEqual([[message], [message.replace('/foo ', '/foo/other ')]]);
+				});
+
+				it(`should stop logging the error after 100 paths`, async () => {
+					for (let i = 0; i < 101; i++) await servePage(`/foo/${i}`);
+
+					expect(consoleError).toHaveBeenCalledTimes(100);
+				});
+
+				it(`should leave the others empty in production`, async () => {
+					const productionGateway = new FragmentGateway();
+					productionGateway.registerFragment({
+						fragmentId: 'fragmentFoo',
+						piercingClassNames: ['foo'],
+						routePatterns: ['/foo'],
+						endpoint: 'http://foo.test:1234',
+					});
+					const middleware = getWebMiddleware(productionGateway, { mode: 'production' });
+					mockFragmentFooResponse('/foo', new Response('<p>foo fragment</p>'));
+
+					const response = await middleware(
+						new Request('http://localhost/foo', { headers: { 'sec-fetch-dest': 'document' } }),
+						async () => new Response(shell, { headers: { 'content-type': 'text/html' } }),
+					);
+
+					const emptyElement = '<web-fragment fragment-id="fragmentFoo"></web-fragment>';
+					expect(await response.text()).toBe(
+						`<html><body>shell content${piercedElement}between${emptyElement}${emptyElement}</body></html>`,
+					);
+					expect(consoleError.mock.calls).toEqual([[message]]);
+				});
+
+				it(`should ignore an element in a <template>`, async () => {
+					const element = '<web-fragment fragment-id="fragmentFoo"></web-fragment>';
+					// the declarative shadow root is as inert as the <template> around it
+					const template = `<template>${element}<template></template><div><template shadowrootmode="open">${element}</template></div>${element}</template>`;
+
+					const html = await servePage(
+						'/foo',
+						`<html><body>${template}<main>${element}</main>${template}</body></html>`,
+					);
+
+					expect(html).toBe(`<html><body>${template}<main>${piercedElement}</main>${template}</body></html>`);
+					expect(consoleError).not.toHaveBeenCalled();
+				});
+
+				it(`should pierce the fragment into an element in a declarative shadow root`, async () => {
+					const page = (element: string) =>
+						`<html><body><app-layout><template shadowrootmode="open">${element}</template></app-layout></body></html>`;
+
+					const html = await servePage('/foo', page('<web-fragment fragment-id="fragmentFoo"></web-fragment>'));
+
+					expect(html).toBe(page(piercedElement));
+					expect(consoleError).not.toHaveBeenCalled();
+				});
+			});
+
+			it(`should pierce the fragment into its bound <web-fragment> only, not into the unbound ones`, async () => {
+				const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+				try {
+					const unbound = (sku: number) =>
+						`<web-fragment fragment-id="fragmentFoo" src="/foo/card?sku=${sku}"></web-fragment>`;
+					mockShellAppResponse(
+						new Response(
+							`<html><body>${unbound(1)}<web-fragment fragment-id="fragmentFoo"></web-fragment>${unbound(2)}</body></html>`,
+							{ headers: { 'content-type': 'text/html' } },
+						),
+					);
+					mockFragmentFooResponse('/foo', new Response('<p>foo fragment</p>'));
+
+					const response = await testRequest(
+						new Request('http://localhost/foo', { headers: { 'sec-fetch-dest': 'document' } }),
+					);
+
+					expect(await response.text()).toBe(
+						`<html><body>${unbound(1)}<web-fragment fragment-id="fragmentFoo"><template shadowrootmode="open"><web-fragment-host class="foo" fragment-id="fragmentFoo" data-piercing="true"><template shadowrootmode="open"><style>${WF_DOCUMENT_STYLES}</style><wf-document><p>foo fragment</p></wf-document></template></web-fragment-host></template></web-fragment>${unbound(2)}</body></html>`,
+					);
+					expect(consoleError).not.toHaveBeenCalled();
+				} finally {
+					consoleError.mockRestore();
+				}
 			});
 
 			// https://github.com/web-fragments/web-fragments/issues/373
