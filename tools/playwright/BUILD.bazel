@@ -1,0 +1,40 @@
+load(":browser.bzl", "playwright_browser")
+
+package(default_visibility = ["//visibility:public"])
+
+playwright_browser(
+    name = "chromium",
+    archive = select({
+        "@platforms//os:linux": "@pw_chromium_linux_x64//file",
+        "//conditions:default": "@pw_chromium_mac_arm64//file",
+    }),
+    install_dir = "chromium_headless_shell-1255",
+)
+
+playwright_browser(
+    name = "firefox",
+    archive = select({
+        "@platforms//os:linux": "@pw_firefox_linux_x64//file",
+        "//conditions:default": "@pw_firefox_mac_arm64//file",
+    }),
+    install_dir = "firefox-1572",
+)
+
+playwright_browser(
+    name = "webkit",
+    archive = select({
+        "@platforms//os:linux": "@pw_webkit_linux_x64//file",
+        "//conditions:default": "@pw_webkit_mac_arm64//file",
+    }),
+    install_dir = "webkit-2388",
+)
+
+# "Desktop Chrome" (used by the samples' tests) runs the full browser in the new headless mode, not the headless shell
+playwright_browser(
+    name = "chromium_full",
+    archive = select({
+        "@platforms//os:linux": "@pw_chromium_full_linux_x64//file",
+        "//conditions:default": "@pw_chromium_full_mac_arm64//file",
+    }),
+    install_dir = "chromium-1255",
+)

@@ -1,0 +1,55 @@
+load("@aspect_rules_js//js:defs.bzl", "js_library")
+load("@npm//:defs.bzl", "npm_link_all_packages")
+load("@npm//samples/tests:@playwright/test/package_json.bzl", playwright_bin = "bin")
+
+npm_link_all_packages(name = "node_modules")
+
+js_library(
+    name = "sources",
+    srcs = glob(["*.ts"]) + [
+        "package.json",
+        "tsconfig.json",
+    ],
+    deps = [
+        ":node_modules",
+        "//samples/pierced-react/fragments/qwik-v1:app",
+        "//samples/pierced-react/fragments/qwik-v2:app",
+        "//samples/pierced-react/fragments/react-router:app",
+        "//tools/samples:serve",
+    ],
+)
+
+# host: the app it needs
+HOSTS = {
+    "express": "//samples/node-servers:app",
+    "connect": "//samples/node-servers:app",
+    "pierced-react-preview": "//samples/pierced-react:app",
+    "pierced-react-dev": "//samples/pierced-react:app",
+}
+
+# One test target per host and browser, such as //samples/tests:express_firefox.
+# Every target starts its own fragments and host on free ports, so the targets run in parallel.
+# Playwright workers per target. Bazel runs several targets at once and counts each as this many cores.
+WORKERS = 2
+
+[
+    playwright_bin.playwright_test(
+        name = "%s_%s" % (host.replace("-", "_"), browser),
+        size = "large",
+        args = ["test", "--project=%s:%s" % (host, browser)],
+        chdir = package_name(),
+        data = [
+            ":sources",
+            HOSTS[host],
+            "//tools/playwright:" + browser,
+        ],
+        env = {
+            "PLAYWRIGHT_BROWSERS_PATH": "../../$(rootpath //tools/playwright:%s)/.." % browser,
+            "WF_HOST": host,
+            "WF_WORKERS": str(WORKERS),
+        },
+        tags = ["cpu:%d" % WORKERS, "no-sandbox"],
+    )
+    for host in HOSTS.keys()
+    for browser in ["chromium", "firefox", "webkit"]
+]

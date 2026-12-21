@@ -1,0 +1,52 @@
+load("@aspect_rules_js//js:defs.bzl", "js_library")
+load("@npm//:defs.bzl", "npm_link_all_packages")
+load("@npm//packages/web-fragments/test/playground:@playwright/test/package_json.bzl", playwright_bin = "bin")
+
+npm_link_all_packages(name = "node_modules")
+
+BROWSERS = {
+    "chromium": "//tools/playwright:chromium",
+    "firefox": "//tools/playwright:firefox",
+    "webkit": "//tools/playwright:webkit",
+}
+
+js_library(
+    name = "sources",
+    srcs = glob(
+        ["**"],
+        exclude = ["node_modules/**", "BUILD.bazel"],
+    ),
+    deps = [
+        ":node_modules",
+        "//packages/web-fragments:sources",
+    ],
+)
+
+# Playwright workers per target. Bazel runs several targets at once and counts each as this many cores.
+WORKERS = 2
+
+[
+    playwright_bin.playwright_test(
+        name = "%s_%s" % (browser, "pierced" if piercing else "nonpierced"),
+        size = "large",
+        args = ["test", "--project=" + browser],
+        chdir = package_name(),
+        data = [
+            ":sources",
+            BROWSERS[browser],
+        ],
+        env = {
+            "PIERCING": "true" if piercing else "false",
+            "PLAYWRIGHT_BROWSERS_PATH": "../../../../$(rootpath %s)/.." % BROWSERS[browser],
+            "WF_WORKERS": str(WORKERS),
+        } | select({
+            # Some specs expect different focus events from WebKit on Linux than on macOS, and tell the two apart by CI.
+            # Bazel doesn't pass the machine's environment to tests, so say it here.
+            "@platforms//os:linux": {"CI": "true"},
+            "//conditions:default": {},
+        }),
+        tags = ["cpu:%d" % WORKERS] + (["no-sandbox"] if browser == "firefox" else []),
+    )
+    for browser in BROWSERS.keys()
+    for piercing in [True, False]
+]

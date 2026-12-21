@@ -1,0 +1,14 @@
+load("@aspect_rules_js//js:defs.bzl", "js_library")
+load("@npm//:defs.bzl", "npm_link_all_packages")
+
+npm_link_all_packages(name = "node_modules")
+
+js_library(
+    name = "sources",
+    srcs = glob(
+        ["**"],
+        exclude = ["node_modules/**", "BUILD.bazel"],
+    ),
+    visibility = ["//samples/node-servers:__pkg__"],
+    deps = [":node_modules"],
+)

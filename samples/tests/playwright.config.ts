@@ -1,4 +1,5 @@
 import { defineConfig, devices } from '@playwright/test';
+import { mkdirSync } from 'node:fs';
 
 /**
  * Tests the sample apps end to end: each host app with its gateway, and the fragments it embeds.
@@ -68,26 +69,58 @@ const hosts = [
 	},
 ];
 
+// Under Bazel a test target tests one host (WF_HOST). There is no pnpm there: tools/samples/serve.mjs starts the
+// fragments and then the host from their Bazel-built outputs, and only the host's output reaches stdout.
+const BAZEL = !!process.env.BAZEL_TEST;
+if (BAZEL) {
+	hosts.splice(0, hosts.length, ...hosts.filter((host) => host.name === process.env.WF_HOST));
+	mkdirSync(`${process.env.TEST_TMPDIR}/firefox-app-data`, { recursive: true });
+}
+
 // Matches the line in which a server prints its URL, and stores the URL in the variable
 const waitForUrl = (variable: string) => ({
 	stdout: new RegExp(`(?:Local:|Ready on|server ready:|running at)\\s+(?<${variable}>http://localhost:\\d+)(?:/|\\s)`),
 });
 
+function bazelWebServer() {
+	const [host] = hosts;
+	return {
+		name: host.name,
+		command: `${process.execPath} ../../tools/samples/serve.mjs react-router qwik-v1 qwik-v2 ${host.name}:0`,
+		wait: waitForUrl(host.urlVariable),
+		env: { HOME: process.env.TEST_TMPDIR ?? '' },
+		timeout: 120_000,
+	};
+}
+
 const browsers = [
 	{ name: 'chromium', use: devices['Desktop Chrome'] },
-	{ name: 'firefox', use: devices['Desktop Firefox'] },
+	{
+		name: 'firefox',
+		use: {
+			...devices['Desktop Firefox'],
+			// Under Bazel on macOS Firefox can't create its application data folder in the home directory, which it
+			// needs even with a temporary profile (as in the playground's config), so give it one in the test's temp dir
+			...(BAZEL && process.platform === 'darwin'
+				? { launchOptions: { env: { ...process.env, MOZ_APP_DATA: `${process.env.TEST_TMPDIR}/firefox-app-data` } } }
+				: {}),
+		},
+	},
 	{ name: 'webkit', use: devices['Desktop Safari'] },
 ];
 
 export default defineConfig({
 	testDir: '.',
 	testMatch: '*.spec.ts',
-	outputDir: 'node_modules/.samples-tests/test-results',
+	outputDir: BAZEL
+		? `${process.env.TEST_UNDECLARED_OUTPUTS_DIR}/test-results`
+		: 'node_modules/.samples-tests/test-results',
 
 	fullyParallel: true,
 	forbidOnly: !!process.env.CI,
 	retries: process.env.CI ? 2 : 0,
-	workers: process.env.CI ? 2 : undefined,
+	// Under Bazel several test targets run at once, and each target declares how many cores it uses (WF_WORKERS)
+	workers: process.env.WF_WORKERS ? Number(process.env.WF_WORKERS) : process.env.CI ? 2 : undefined,
 	reporter: process.env.CI ? [['list'], ['github']] : [['list']],
 
 	// Navigations in the samples go through a gateway that fetches the fragments, and the first request
@@ -110,19 +143,21 @@ export default defineConfig({
 
 	globalSetup: './global-setup.ts',
 
-	webServer: [
-		...fragments.map((fragment) => ({
-			name: fragment.filter,
-			command: `pnpm --filter ${fragment.filter} ${fragment.command}`,
-			wait: waitForUrl(fragment.urlVariable),
-			timeout: 60_000,
-		})),
-		...hosts.map((host) => ({
-			name: host.name,
-			command: host.command,
-			wait: waitForUrl(host.urlVariable),
-			env: { PORT: '0' },
-			timeout: 60_000,
-		})),
-	],
+	webServer: BAZEL
+		? bazelWebServer()
+		: [
+				...fragments.map((fragment) => ({
+					name: fragment.filter,
+					command: `pnpm --filter ${fragment.filter} ${fragment.command}`,
+					wait: waitForUrl(fragment.urlVariable),
+					timeout: 60_000,
+				})),
+				...hosts.map((host) => ({
+					name: host.name,
+					command: host.command,
+					wait: waitForUrl(host.urlVariable),
+					env: { PORT: '0' },
+					timeout: 60_000,
+				})),
+			],
 });

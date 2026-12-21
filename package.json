@@ -4,6 +4,8 @@
 	"private": true,
 	"type": "module",
 	"scripts": {
+		"bazel:test": "bazelisk test //...",
+		"bazel:build": "bazelisk build //...",
 		"build": "pnpm --filter web-fragments build",
 		"prettier": "prettier . --ignore-unknown",
 		"cspell:check": "cspell . --config cspell.json",

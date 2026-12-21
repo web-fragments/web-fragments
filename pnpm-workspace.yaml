@@ -90,3 +90,13 @@ allowBuilds:
   '@parcel/watcher': false
   lmdb: false
   msgpackr-extract: false
+
+# Spike: these packages import dependencies they don't declare, which only works through pnpm's hidden
+# hoisting (node_modules/.pnpm/node_modules). Bazel links only declared dependencies, so declare them.
+packageExtensions:
+  '@builder.io/qwik-city@1':
+    peerDependencies:
+      '@builder.io/qwik': '*'
+  'vite-imagetools@9':
+    peerDependencies:
+      vite: '*'

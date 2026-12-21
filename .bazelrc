@@ -1,0 +1,10 @@
+common --enable_platform_specific_config
+build --incompatible_strict_action_env
+build:macos --disk_cache=~/Library/Caches/wf-bazel-disk-cache
+build:linux --disk_cache=~/.cache/wf-bazel-disk-cache
+
+# CI: quieter progress output, and test logs of failures in the job log
+build:ci --color=yes --curses=no --show_progress_rate_limit=30
+test:ci --test_output=errors --test_summary=short
+build:ci --remote_download_outputs=minimal
+common:ci --repository_cache=~/.cache/wf-bazel-repository-cache

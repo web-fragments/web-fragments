@@ -3,6 +3,8 @@
 	"private": true,
 	"type": "module",
 	"scripts": {
+		"bazel:dev:express": "bazelisk run //samples/node-servers:dev_express",
+		"bazel:dev:connect": "bazelisk run //samples/node-servers:dev_connect",
 		"dev": "pnpm dev:express",
 		"dev:express": "node scripts/dev-with-fragments.mjs express",
 		"dev:connect": "node scripts/dev-with-fragments.mjs connect",

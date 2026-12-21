@@ -1,0 +1,7 @@
+load("@aspect_rules_js//js:defs.bzl", "js_binary")
+
+js_binary(
+    name = "build",
+    entry_point = "build.mjs",
+    visibility = ["//visibility:public"],
+)

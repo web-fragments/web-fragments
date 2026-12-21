@@ -11,6 +11,8 @@ import { getNodeMiddleware } from '../../src/gateway/middleware/node';
 export default defineConfig({
 	appType: 'mpa',
 	resolve: {
+		// Bazel lays out sources as symlinks; resolving them to their real paths would leave the project root.
+		preserveSymlinks: !!process.env.BAZEL_TEST,
 		alias: {
 			'web-fragments': new URL('../../src/elements/', import.meta.url).pathname,
 		},
