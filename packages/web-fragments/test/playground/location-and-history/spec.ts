@@ -409,6 +409,56 @@ test('patched history methods on unbound fragment should be writable, configurab
 	expect(canMonkeyPatch).toBe(true);
 });
 
+test('host app can wrap history methods after a bound fragment initializes', async ({ page }) => {
+	await step('wrap pushState and replaceState the way Qwik Router does, by assigning to them', async () => {
+		const result = await page.evaluate(() => {
+			const w = window as typeof window & { wrappedCalls: string[] };
+			w.wrappedCalls = [];
+			const pushState = history.pushState;
+			const replaceState = history.replaceState;
+			const pushWrapper = (state: unknown, title: string, url?: string | URL | null) => {
+				w.wrappedCalls.push(`pushState ${url}`);
+				return pushState.call(history, state, title, url);
+			};
+			const replaceWrapper = (state: unknown, title: string, url?: string | URL | null) => {
+				w.wrappedCalls.push(`replaceState ${url}`);
+				return replaceState.call(history, state, title, url);
+			};
+			let error: string | null = null;
+			try {
+				history.pushState = pushWrapper;
+				history.replaceState = replaceWrapper;
+			} catch (e) {
+				error = String(e);
+			}
+			return {
+				error,
+				pushStateIsWrapper: history.pushState === pushWrapper,
+				replaceStateIsWrapper: history.replaceState === replaceWrapper,
+			};
+		});
+		expect(result).toEqual({ error: null, pushStateIsWrapper: true, replaceStateIsWrapper: true });
+	});
+
+	await step('navigations in the host app run the wrapper and still reach the bound fragment', async () => {
+		await main.softNavToFooButton.click();
+		expect(await main.locationHref()).toMatch(/http:\/\/localhost:\d+\/foo/);
+		expect(await bound.locationHref()).toMatch(/http:\/\/localhost:\d+\/foo/);
+		expect(await bound.popstateCount()).toBe('1');
+		expect(await unbound.popstateCount()).toBe('0');
+
+		await page.evaluate(() => history.replaceState({}, '', '/bar'));
+		expect(await main.locationHref()).toMatch(/http:\/\/localhost:\d+\/bar/);
+		expect(await bound.locationHref()).toMatch(/http:\/\/localhost:\d+\/bar/);
+		expect(await bound.popstateCount()).toBe('2');
+
+		expect(await page.evaluate(() => (window as typeof window & { wrappedCalls: string[] }).wrappedCalls)).toEqual([
+			'pushState /foo',
+			'replaceState /bar',
+		]);
+	});
+});
+
 test('hard nav and reload behavior in a bound fragment', async ({ page }) => {
 	// cause some navigations so that we update state and can verify that we actually reloaded
 	await bound.softNavToFooButton.click();
