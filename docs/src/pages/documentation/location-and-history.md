@@ -21,6 +21,22 @@ A bound web-fragment only needs an id, to be embedded.
 <web-fragment fragment-id="my-bound-fragment-id" />
 ```
 
+A bound fragment also follows navigations in the app shell. When the app shell navigates without loading a new page, the fragment's `location` and `history.state` are updated, and the fragment's `window` gets one `popstate` event, so the fragment's router can render the new route:
+
+```js
+// in the app shell
+history.pushState({}, '', '/products/42');
+
+// in the bound fragment
+window.addEventListener('popstate', () => {
+	console.log(location.pathname); // "/products/42"
+});
+```
+
+This works for `history.pushState()` and `replaceState()`, back and forward, hash links, and navigations that use the [Navigation API](https://developer.mozilla.org/en-US/docs/Web/API/Navigation_API), such as `navigation.navigate()` with an intercepted `navigate` event.
+
+Web Fragments learns about these navigations from the Navigation API's [`currententrychange`](https://developer.mozilla.org/en-US/docs/Web/API/Navigation/currententrychange_event) event (Chrome and Edge 102, Firefox 147, Safari 26.2) and doesn't change the app shell's `history` object. In older browsers it wraps the app shell's `history.pushState()` and `replaceState()` instead.
+
 ### Unbound web-fragment
 
 However, it may be the case that a web fragment may not need to share the location with the hosting shell. You can think of a payment application use-case, where after payment completed, the user is redirected to a new screen that describes the success or failure. You may not want that instance to change the URL of the browser or be accessible via the History API.
