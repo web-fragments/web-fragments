@@ -63,7 +63,9 @@ Other changes you may notice on Node.js:
 - The headers of a response are sent right away, not with the first byte of its body. An `EventSource` opens before its first event.
 - An app shell's repeated `Set-Cookie` headers stay separate on pierced pages.
 
-In development mode, the gateway no longer rewrites `Accept-Encoding: zstd` to `gzip, br` on fragment requests. That workaround for [workers-sdk#9522](https://github.com/cloudflare/workers-sdk/issues/9522) isn't needed anymore: current Wrangler and the Cloudflare Vite plugin already set every incoming request's `Accept-Encoding` to `br, gzip`, as Cloudflare does in production.
+In development mode on Cloudflare Workers, the gateway no longer sets `Content-Encoding: identity` on compressed fragment assets and data responses. That worked around Wrangler and the Cloudflare Vite plugin holding back compressed responses ([workers-sdk#6577](https://github.com/cloudflare/workers-sdk/issues/6577), [#8004](https://github.com/cloudflare/workers-sdk/issues/8004)), which is fixed in wrangler 4.176.2, miniflare 5.20261217.1 and @cloudflare/vite-plugin 2.2.2. Upgrade to them to keep streamed fragment responses streaming in `wrangler dev`; with older versions they still work, but arrive only once they end.
+
+Also in development mode, the gateway no longer rewrites `Accept-Encoding: zstd` to `gzip, br` on fragment requests. That workaround for [workers-sdk#9522](https://github.com/cloudflare/workers-sdk/issues/9522) isn't needed anymore: current Wrangler and the Cloudflare Vite plugin already set every incoming request's `Accept-Encoding` to `br, gzip`, as Cloudflare does in production.
 
 On a Node.js server, use `getNodeMiddleware()`. `getWebMiddleware()` still works on Node.js, for platforms such as Vercel Routing Middleware, but `fetch()` decodes every compressed response there, so everything leaves it uncompressed. On Bun it no longer drops stale headers either, and Bun isn't supported. To move a Node.js server:
 

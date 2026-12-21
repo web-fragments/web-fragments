@@ -311,6 +311,8 @@ The gateway changes two kinds of responses: the app shell's html when it pierces
 
 Nothing to do. The runtime decodes compressed html when the gateway rewrites it. The rewritten html leaves your Worker uncompressed, so that it streams, and Cloudflare compresses it on its way to the client. Cloudflare doesn't do that for a response with `Cache-Control: no-transform`.
 
+In local development, use wrangler 4.176.2 or later, or `@cloudflare/vite-plugin` 2.2.2 or later. Older versions hold compressed responses back until they end.
+
 #### Netlify Edge Functions
 
 Nothing to do. Netlify runs edge functions on Deno, whose `fetch()` decodes `gzip` and `br` responses. The gateway drops the headers that still describe the compressed payload, so responses leave the gateway uncompressed. It asks the app shell and `endpoint` functions for uncompressed html where it's going to rewrite it.
