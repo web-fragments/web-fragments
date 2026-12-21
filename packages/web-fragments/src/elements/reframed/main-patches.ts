@@ -296,20 +296,19 @@ function monkeyPatchHistoryAPI() {
 	const historyMethods: (keyof Omit<History, 'length'>)[] = ['pushState', 'replaceState', 'back', 'forward', 'go'];
 
 	historyMethods.forEach((historyMethod) => {
-		const originalFn = window.history[historyMethod];
+		const originalFn = window.history[historyMethod] as (...args: unknown[]) => void;
 
+		// A writable data property, like the native method, so that host realm code that wraps these methods by
+		// assigning to them (routers such as Qwik Router, analytics and session replay tools) works as it does without
+		// Web Fragments: what it assigns is what later reads return, and when its wrapper calls the function it
+		// replaced, the call reaches this one and the bound fragments still learn about the navigation.
 		Object.defineProperty(window.history, historyMethod, {
-			// TODO: come up with a better workaround that a no-op setter that doesn't break Qwik.
-			// QwikCity tries to monkey-patch `pushState` and `replaceState` which results in a runtime error:
-			//   TypeError: Cannot set property pushState of #<History> which only has a getter
-			// https://github.com/QwikDev/qwik/blob/3c5e5a7614c3f64cbf89f1304dd59609053eddf0/packages/qwik-city/runtime/src/spa-init.ts#L127-L135
-			set: () => {},
-			get: () => {
-				return function reframedHistoryGetter() {
-					Reflect.apply(originalFn, window.history, arguments);
-					window.dispatchEvent(new CustomEvent('reframed:navigate'));
-				};
+			value: function reframedHistoryMethod(...args: unknown[]) {
+				const result = Reflect.apply(originalFn, window.history, args);
+				window.dispatchEvent(new CustomEvent('reframed:navigate'));
+				return result;
 			},
+			writable: true,
 			configurable: true,
 		});
 	});
