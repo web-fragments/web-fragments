@@ -1,3 +1,4 @@
+import { isBoundFragment } from '../is-bound-fragment';
 import { reframed, reattachNestedIframes } from './reframed/reframed';
 import { assert } from './reframed/utils/assert';
 import { WF_DOCUMENT_STYLES } from './default-styles';
@@ -77,7 +78,7 @@ export class WebFragmentHost extends HTMLElement {
 					// TODO: rename to X-Web-Fragment-Mode
 					'x-fragment-mode': 'embedded',
 				},
-				bound: !fragmentSrc,
+				bound: isBoundFragment(this),
 				name: fragmentId,
 				// set by the gateway in a pierced fragment, see exportNamedIframes in the fragment's config
 				exportNamedIframes: parseBooleanAttribute(this.getAttribute('export-named-iframes')),

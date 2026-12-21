@@ -1,0 +1,24 @@
+<!doctype html>
+<html>
+	<head>
+		<meta charset="UTF-8" />
+		<title>unbound-fragment-copies card</title>
+	</head>
+	<body>
+		<h2>Product card</h2>
+		<button>Show reviews</button>
+		<p></p>
+		<script>
+			const showLocation = () => {
+				document.querySelector('p').textContent = location.pathname + location.search;
+			};
+			document.querySelector('button').addEventListener('click', () => {
+				const url = new URL(location.href);
+				url.searchParams.set('tab', 'reviews');
+				history.pushState(null, '', url);
+				showLocation();
+			});
+			showLocation();
+		</script>
+	</body>
+</html>

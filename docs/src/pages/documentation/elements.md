@@ -39,6 +39,39 @@ Navigation initialized from the existing application or a web fragment will be r
 Optionally, a fragment can be created with the `src` attribute, which specifies the url from which the fragment should be initialized.
 This will cause a creation of an "unbound" fragments, which has its own `window.location` and history, both of which are independent of that of the rest of the application or other fragments.
 
+### Showing a fragment more than once
+
+A page can contain any number of unbound copies of a fragment, next to a bound one or without it. Each copy has its own `src`, location and history:
+
+```html
+<web-fragment fragment-id="product-card" src="/product-card?sku=1"></web-fragment>
+<web-fragment fragment-id="product-card" src="/product-card?sku=2"></web-fragment>
+```
+
+The browser loads these copies. The gateway pierces only the bound fragment into the page.
+
+A bound fragment can be on a page only once, because it shares the page's location, and a second copy would show the same content. If a page contains a second bound `<web-fragment>` with the same `fragment-id`, only the first element shows the fragment. The second one fails to load: it logs an error that names the fragment and fires an [`error` event](#load-and-error-events). Like any element that failed to load, it doesn't load later on, even if the first element is removed.
+
+An app can still replace a `<web-fragment>` with a new one with the same `fragment-id`, as long as it removes the old element in the same task in which it inserts the new one. If the old one stays in the page for longer, for example while an exit animation runs, the new one fails. If you need that, please tell us about your use case in [#443](https://github.com/web-fragments/web-fragments/issues/443).
+
+The gateway also logs an error if it finds a second bound element in the app shell's HTML. It ignores elements inside a `<template>`, unless the template is a declarative shadow root (`shadowrootmode`).
+
+To show a bound fragment a second time, register it with the gateway again, with the same config and under another `fragmentId`, and give the second element that id. Register it after the first one: the request for a page doesn't name a fragment, so the gateway pierces the first registered fragment that matches. Set `piercing: false` if the second copy should always load in the browser:
+
+```js
+const cart = { endpoint: 'https://cart.example.com', routePatterns: ['/cart/:_*'] };
+
+gateway.registerFragment({ fragmentId: 'cart', ...cart });
+gateway.registerFragment({ fragmentId: 'cart-sidebar', ...cart, piercing: false });
+```
+
+```html
+<main><web-fragment fragment-id="cart"></web-fragment></main>
+<aside><web-fragment fragment-id="cart-sidebar"></web-fragment></aside>
+```
+
+Both elements are bound, so both follow the page's location.
+
 Both bound and unbound fragments run in a dedicated JavaScript context through [reframing](/documentation/reframing) — a virtualization technique unique to Web Fragments.
 
 ## Load and error events

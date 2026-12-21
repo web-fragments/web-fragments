@@ -1,5 +1,6 @@
 import { assert } from './reframed/utils/assert';
 import { fragmentLoaded, type WebFragmentHost } from './web-fragment-host';
+import { isBoundFragment } from '../is-bound-fragment';
 
 /**
  * The web component that is used to render a web fragment.
@@ -11,20 +12,87 @@ import { fragmentLoaded, type WebFragmentHost } from './web-fragment-host';
  * - `load` fires after the fragment's own `window` `load` event, once the fragment is displayed in this element.
  * - `error` fires if the fragment's html can't be fetched (network error or a non-200 response) or if its reframed
  *   context can't be initialized (for example because the gateway is missing a fragment registration for its url).
+ *
+ * A bound fragment shares the page's location, so it can be on a page only once. An element whose `fragment-id` is
+ * taken by another bound `<web-fragment>` fails to load: it logs the error, fires `error`, and never loads afterwards.
+ * Unbound fragments (with a `src`) can be on a page any number of times.
  */
 export class WebFragment extends HTMLElement {
+	/** The element that shows the bound fragment, for each fragment id. It can be on a page only once. */
+	static #active = new Map<string, WebFragment>();
+
 	#loadEventsObserved = false;
+	/** Set once this element failed as a duplicate. Like any element that failed to load, it never loads afterwards. */
+	#failed = false;
+	#activeAs: string | undefined;
+	#duplicateCheck: ReturnType<typeof setTimeout> | undefined;
 
 	async connectedCallback() {
 		const fragmentId = this.getAttribute('fragment-id');
-		const fragmentSrc = this.getAttribute('src');
-		let settledFragmentHost = null;
 
 		if (!fragmentId) {
 			throw new Error('The <web-fragment> is missing fragment-id attribute!');
 		}
 
-		if (this.shadowRoot) {
+		if (this.#failed) return;
+
+		if (!isBoundFragment(this)) {
+			// An unbound fragment has a location of its own, so it doesn't get in the way of other copies.
+			this.#load(fragmentId);
+			return;
+		}
+
+		if (this.#isTaken(fragmentId)) {
+			// An app that replaces an element may insert the new one before it removes the old one. Decide once its task
+			// is done, after the old element handed over.
+			this.#duplicateCheck = setTimeout(() => {
+				this.#duplicateCheck = undefined;
+				if (this.#isTaken(fragmentId)) this.#fail(fragmentId);
+				else this.#show(fragmentId);
+			});
+		} else {
+			this.#show(fragmentId);
+		}
+	}
+
+	disconnectedCallback() {
+		clearTimeout(this.#duplicateCheck);
+		this.#duplicateCheck = undefined;
+
+		const fragmentId = this.#activeAs;
+		if (fragmentId === undefined) return;
+		this.#activeAs = undefined;
+
+		// This callback also runs when the element is moved within the document. Free the id only if the element really
+		// left, once the app's current task is done. By then its iframe is gone too.
+		queueMicrotask(() => {
+			if (WebFragment.#active.get(fragmentId) !== this) return;
+			if (this.#activeAs === fragmentId) return;
+			WebFragment.#active.delete(fragmentId);
+		});
+	}
+
+	/** Whether another connected element shows the bound fragment. */
+	#isTaken(fragmentId: string): boolean {
+		const active = WebFragment.#active.get(fragmentId);
+		return active !== undefined && active !== this && active.isConnected;
+	}
+
+	#show(fragmentId: string) {
+		WebFragment.#active.set(fragmentId, this);
+		this.#activeAs = fragmentId;
+		this.#load(fragmentId);
+	}
+
+	#load(fragmentId: string) {
+		const fragmentSrc = this.getAttribute('src');
+		let settledFragmentHost = null;
+
+		if (this.shadowRoot?.querySelector('[data-wf-duplicate]')) {
+			// In development mode the gateway renders its duplicate error into the extra elements. This one isn't a
+			// duplicate anymore, so it starts over as an element that wasn't pierced.
+			this.shadowRoot.replaceChildren();
+		} else if (this.shadowRoot) {
 			assert(this.shadowRoot.firstElementChild !== null, `<web-fragment> contains a shadowroot but no children!`);
 			assert(
 				this.shadowRoot.firstElementChild.getAttribute('fragment-id') === fragmentId,
@@ -65,6 +133,24 @@ export class WebFragment extends HTMLElement {
 			this.shadowRoot?.appendChild(fragmentHost);
 			this.#dispatchLoadEvents(fragmentHost as WebFragmentHost, Promise.resolve());
 		}
+	}
+
+	/**
+	 * Fails because another <web-fragment> in the page shows this bound fragment. Both would show the same thing,
+	 * because a bound fragment is loaded from the page's URL, and both would control the page's location.
+	 *
+	 */
+	#fail(fragmentId: string) {
+		this.#failed = true;
+		const error = new Error(
+			`Web Fragments: this page contains more than one bound <web-fragment fragment-id="${fragmentId}">. ` +
+				"A bound fragment shares the page's location, so only the first element shows it. " +
+				'To show it a second time, register it again under another fragmentId, and give the second element that id: ' +
+				'https://web-fragments.dev/documentation/elements/#showing-a-fragment-more-than-once',
+		);
+		console.error(error.message);
+		this.#loadEventsObserved = true;
+		this.dispatchEvent(new ErrorEvent('error', { error, message: error.message }));
 	}
 
 	async #dispatchLoadEvents(fragmentHost: WebFragmentHost, portaled: Promise<void>) {
