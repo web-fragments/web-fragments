@@ -1,0 +1,38 @@
+<!doctype html>
+<html>
+	<head>
+		<meta charset="UTF-8" />
+		<title>WF Playground: unbound-fragment-copies</title>
+	</head>
+	<body>
+		<h1>WF Playground: unbound-fragment-copies</h1>
+
+		<script type="module">
+			import { initializeWebFragments } from 'web-fragments';
+
+			window.fragmentEvents = [];
+			for (const fragment of document.querySelectorAll('web-fragment')) {
+				for (const type of ['load', 'error']) {
+					fragment.addEventListener(type, () => {
+						window.fragmentEvents.push(`${fragment.parentElement.getAttribute('aria-label')}: ${type}`);
+					});
+				}
+			}
+
+			initializeWebFragments();
+		</script>
+
+		<!-- The same fragment three times: bound to the page's URL, and as two unbound cards, one of them ahead of it. -->
+		<section aria-label="Featured">
+			<web-fragment fragment-id="unbound-fragment-copies" src="/unbound-fragment-copies/card?sku=1"></web-fragment>
+		</section>
+
+		<section aria-label="Product">
+			<web-fragment fragment-id="unbound-fragment-copies"></web-fragment>
+		</section>
+
+		<section aria-label="Related">
+			<web-fragment fragment-id="unbound-fragment-copies" src="/unbound-fragment-copies/card?sku=2"></web-fragment>
+		</section>
+	</body>
+</html>
