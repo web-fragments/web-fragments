@@ -81,6 +81,10 @@ export function onHostNavigation(listener: (event: Event) => void, signal: Abort
  * Fallback for browsers without the Navigation API: Safari before 26.2 (which on iOS is tied to the version of the
  * operating system, so older iPhones and iPads can't update it) and Firefox before 147, such as Firefox 115 ESR.
  * Delete it, and the branch that uses it, once those browsers don't need to be supported anymore.
+ *
+ * We looked at Navigation API polyfills (in December 2026) and found them unsuitable. These browsers have no event for
+ * pushState() and replaceState(), so a polyfill has to patch the same methods, and the ones we found also change the app
+ * shell's history.state. The commit that added this fallback has the details.
  */
 function patchHistoryMethods() {
 	if (historyPatchedSymbol in window) return;
