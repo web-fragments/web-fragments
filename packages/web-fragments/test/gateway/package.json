@@ -9,9 +9,12 @@
 	"devDependencies": {
 		"@types/connect": "^3.4.38",
 		"@types/node": "^22.20.7",
+		"@types/ws": "^8.18.1",
 		"connect": "^3.7.0",
 		"express": "^4.21.2",
 		"vitest": "catalog:",
-		"vitest-fetch-mock": "^0.4.5"
+		"vitest-fetch-mock": "^0.4.5",
+		"wrangler": "catalog:",
+		"ws": "^8.23.1"
 	}
 }

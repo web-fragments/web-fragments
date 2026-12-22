@@ -7,6 +7,7 @@ import type { AddressInfo } from 'node:net';
 import path from 'node:path';
 import { FragmentGateway } from '../../src/gateway';
 import { getNodeMiddleware } from '../../src/gateway/middleware/node';
+import { handleRequest, handleUpgrade, startFragmentServer } from './url-tagging/server';
 
 export default defineConfig({
 	appType: 'mpa',
@@ -141,11 +142,27 @@ async function configureGatewayMiddleware(server: ViteDevServer | PreviewServer)
 	};
 
 	// Construct the middleware and configure it with Vite.
-	const fragmentGatewayMiddleware = await getFragmentGatewayMiddleware(getServerUrl);
+	// The fragments of the url-tagging scenario have servers of their own.
+	const urlTaggingServers: Record<string, string> = {
+		'url-tagging': await startFragmentServer('url-tagging', server.httpServer!),
+		'url-tagging-query': await startFragmentServer('url-tagging-query', server.httpServer!),
+	};
+	server.middlewares.use((req, res, next) => {
+		if (req.url === '/url-tagging-query-server') return res.end(urlTaggingServers['url-tagging-query']);
+		if (!isTagged(req) && handleRequest('host', req, res)) return;
+		next();
+	});
+
+	const { fragmentGatewayMiddleware, upgrade } = await getFragmentGatewayMiddleware(getServerUrl, urlTaggingServers);
 	server.middlewares.use(fragmentGatewayMiddleware);
+	server.httpServer!.on('upgrade', (req, socket, head) => {
+		if (!upgrade(req, socket, head)) handleUpgrade('host', req, socket, head);
+	});
 }
 
-async function getFragmentGatewayMiddleware(getServerUrl: () => string) {
+const isTagged = (req: http.IncomingMessage) => req.url!.includes('__wf-fragment-id=');
+
+async function getFragmentGatewayMiddleware(getServerUrl: () => string, urlTaggingServers: Record<string, string>) {
 	const fragmentGateway = new FragmentGateway();
 	(await glob('**/', { ignore: ['dist/**', 'public/**', 'node_modules/**'] })).forEach((appDir) => {
 		// ignore current dir
@@ -162,7 +179,7 @@ async function getFragmentGatewayMiddleware(getServerUrl: () => string) {
 			piercing: process.env.PIERCING === 'false' ? false : true,
 			routePatterns: [`/${fragmentId}/:_*`],
 			get endpoint() {
-				return getServerUrl();
+				return urlTaggingServers[fragmentId] ?? getServerUrl();
 			},
 		};
 
@@ -178,6 +195,12 @@ async function getFragmentGatewayMiddleware(getServerUrl: () => string) {
 			case 'nested-iframes':
 			case 'nested-iframes-portaled':
 				fragmentConfig.exportNamedIframes = true;
+				break;
+			case 'url-tagging':
+				fragmentConfig.urlTagging = 'path';
+				break;
+			case 'url-tagging-query':
+				fragmentConfig.urlTagging = 'query';
 				break;
 			case 'fragment-csp':
 				fragmentConfig.iframeHeaders = {
@@ -200,7 +223,7 @@ async function getFragmentGatewayMiddleware(getServerUrl: () => string) {
 	/**
 	 * Middleware to handle requests for fragments in Vite.
 	 */
-	return function fragmentViteMiddleware(req: http.IncomingMessage, res: http.ServerResponse, next: () => void) {
+	function fragmentViteMiddleware(req: http.IncomingMessage, res: http.ServerResponse, next: () => void) {
 		// TODO: Disable compression for now as the web-to-node adapter seems to have an issue with it.
 		// Otherwise http request hang and no responses are ever sent in spite of the adapter flushing them to Node.
 		delete req.headers['accept-encoding'];
@@ -253,5 +276,7 @@ async function getFragmentGatewayMiddleware(getServerUrl: () => string) {
 
 		// If the request is coming straight from the browser, then service it via the gateway.
 		return fragmentGatewayMiddleware(req, res, next);
-	};
+	}
+
+	return { fragmentGatewayMiddleware: fragmentViteMiddleware, upgrade: fragmentGatewayMiddleware.upgrade };
 }
