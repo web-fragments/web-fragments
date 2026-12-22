@@ -1,0 +1,15 @@
+{
+	"name": "live-chat___chat-fragment",
+	"private": true,
+	"type": "module",
+	"scripts": {
+		"dev": "wrangler dev --port 8788",
+		"serve": "wrangler dev --port 0 --inspector-port 0",
+		"types:check": "tsc"
+	},
+	"devDependencies": {
+		"@cloudflare/workers-types": "catalog:",
+		"typescript": "catalog:",
+		"wrangler": "catalog:"
+	}
+}

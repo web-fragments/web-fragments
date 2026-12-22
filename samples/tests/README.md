@@ -7,6 +7,7 @@ End-to-end [Playwright](https://playwright.dev) tests for the sample apps. They 
 - a second instance of a fragment loads lazily when it's added to the page ("Toggle host")
 - navigating inside a fragment updates the fragment and the URL without reloading the page
 - the fragments are interactive
+- a fragment and its host can use the same WebSocket URL (live-chat)
 - an Angular fragment that's rendered on the server hydrates the pierced DOM instead of rendering it again (angular)
 - the home page's party button, a fragment deployed on another origin, throws confetti (pierced-react and node-servers)
 
@@ -19,6 +20,8 @@ End-to-end [Playwright](https://playwright.dev) tests for the sample apps. They 
 | `connect`               | [node-servers](../node-servers)' Connect server                          |
 | `angular-dev`           | [angular](../angular) with `ng serve`                                    |
 | `angular`               | [angular](../angular)'s production build with its Express server         |
+| `live-chat-worker`      | [live-chat](../live-chat) on Cloudflare Workers with `wrangler dev`      |
+| `live-chat-node`        | [live-chat](../live-chat) on Node.js with Express                        |
 
 Each host runs in Chromium, Firefox and WebKit, as projects named `<host>:<browser>`.
 

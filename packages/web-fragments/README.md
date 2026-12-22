@@ -175,7 +175,7 @@ Sharing dependencies makes downloads smaller, but couples the apps' versions and
 ## Learn more
 
 - **Docs:** [web-fragments.dev](https://web-fragments.dev/), with a [glossary](https://web-fragments.dev/documentation/glossary/) and [troubleshooting](https://web-fragments.dev/documentation/troubleshooting/)
-- **Samples:** [React app on Cloudflare Workers](https://github.com/web-fragments/web-fragments/tree/main/samples/pierced-react), [Netlify Edge Function](https://github.com/web-fragments/web-fragments/tree/main/samples/netlify) and [Express and Connect servers](https://github.com/web-fragments/web-fragments/tree/main/samples/node-servers)
+- **Samples:** [React app on Cloudflare Workers](https://github.com/web-fragments/web-fragments/tree/main/samples/pierced-react), [Netlify Edge Function](https://github.com/web-fragments/web-fragments/tree/main/samples/netlify), [Express and Connect servers](https://github.com/web-fragments/web-fragments/tree/main/samples/node-servers) and [a live chat with WebSockets](https://github.com/web-fragments/web-fragments/tree/main/samples/live-chat)
 - **Videos:** [Web Fragments at Scale](https://www.youtube.com/watch?v=JY2Yjy2020I) and [more talks and interviews](https://web-fragments.dev/blog/web-fragments-resources)
 - **Background:** [fate-sharing and micro-frontends](https://igor.dev/posts/fate-sharing-and-micro-frontends/), and the early research on [better micro-frontends](https://blog.cloudflare.com/better-micro-frontends) and [fragment piercing](https://blog.cloudflare.com/fragment-piercing)
 - **New to micro-frontends?** Start at [microfrontend.dev](https://microfrontend.dev)
