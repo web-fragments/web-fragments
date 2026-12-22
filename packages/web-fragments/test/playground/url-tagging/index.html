@@ -1,0 +1,24 @@
+<!doctype html>
+<html>
+	<head>
+		<meta charset="UTF-8" />
+		<title>WF Playground: url-tagging</title>
+	</head>
+	<body>
+		<h1>WF Playground: url-tagging</h1>
+
+		<script type="module">
+			import { initializeWebFragments } from 'web-fragments';
+			initializeWebFragments();
+		</script>
+
+		<!-- the gateway config of this fragment has urlTagging: 'path' -->
+		<web-fragment fragment-id="url-tagging"></web-fragment>
+
+		<!-- and this one urlTagging: 'query' -->
+		<web-fragment fragment-id="url-tagging-query" src="/url-tagging-query/"></web-fragment>
+
+		<!-- this fragment has no urlTagging config -->
+		<web-fragment fragment-id="fragment-creation" src="/fragment-creation/"></web-fragment>
+	</body>
+</html>

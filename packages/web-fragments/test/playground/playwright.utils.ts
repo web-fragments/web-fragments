@@ -17,6 +17,7 @@ export function failOnBrowserErrors({ page }: { page: Page }) {
 			case 'WF Playground: fragment-x-frame-options-deny':
 			case 'WF Playground: fragment-csp':
 			case 'WF Playground: reframed-deferred-scripts-errors':
+			case 'WF Playground: url-tagging': // WebKit reports the WebSocket constructor's errors, which the test catches
 				return;
 		}
 
@@ -36,6 +37,10 @@ export function failOnBrowserErrors({ page }: { page: Page }) {
 			case 'WF Playground: reframed-self-removing-scripts':
 				// this script doesn't exist on purpose
 				if (request.url().endsWith('/missing.js')) return;
+				break;
+			case 'WF Playground: url-tagging':
+				// browsers report an EventSource that the page closes as a failed request
+				if (new URL(request.url()).pathname.endsWith('/events')) return;
 				break;
 			case 'WF Playground: fragment-load-events':
 				// the tests abort requests for this fragment, or cut their responses off, to simulate network failures
