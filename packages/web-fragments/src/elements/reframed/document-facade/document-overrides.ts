@@ -210,6 +210,41 @@ export function createDocumentOverrides(ctx: DocumentOverridesContext): FacadeOv
 			},
 		},
 
+		// Firefox doesn't run view transition update callbacks in hidden iframes, which leaves the update (often a
+		// client-side navigation's DOM changes) pending forever. The fragment's DOM isn't rendered by the iframe, so a
+		// transition there can't animate anything in any browser. Skip it the way browsers skip transitions in hidden
+		// documents: the update callback still runs, `ready` rejects and `finished` settles once the update is done.
+		// Browsers without view transitions keep their feature detection working: the member isn't added there.
+		...(typeof iframeDocument.startViewTransition === 'function'
+			? {
+					startViewTransition: {
+						writable: true,
+						value: function startViewTransition(
+							callbackOptions?: ViewTransitionUpdateCallback | StartViewTransitionOptions,
+						): ViewTransition {
+							const update = typeof callbackOptions === 'function' ? callbackOptions : callbackOptions?.update;
+							const types = typeof callbackOptions === 'object' ? callbackOptions?.types : undefined;
+							const updateCallbackDone = Promise.resolve().then(() => update?.());
+							const ready = Promise.reject(
+								new DOMException(
+									'Skipping view transition because the fragment is not rendered by its own document.',
+									'InvalidStateError',
+								),
+							);
+							// like in browsers, the skipped transition's rejected ready promise is not an unhandled rejection
+							ready.catch(() => {});
+							return {
+								updateCallbackDone,
+								ready,
+								finished: updateCallbackDone.then(() => {}),
+								types: new Set(types ?? []),
+								skipTransition() {},
+							} as unknown as ViewTransition;
+						},
+					},
+				}
+			: {}),
+
 		// document.createElement & friends overrides: nodes must be created in the main document
 		// so that they can be attached to the fragment's DOM without adoption
 		...Object.fromEntries(

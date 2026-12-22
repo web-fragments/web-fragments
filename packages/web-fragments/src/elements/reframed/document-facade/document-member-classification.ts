@@ -77,6 +77,9 @@ export const documentMemberClassification: Readonly<Record<string, DocumentMembe
 	createTextNode: 'virtualized',
 	createTreeWalker: 'virtualized',
 
+	// view transitions are skipped, because the fragment's DOM isn't rendered by the iframe document
+	startViewTransition: 'virtualized',
+
 	// --- native: audited, the iframe document's native behavior is correct for fragments ---
 
 	// the reframed iframe is same-origin with the main document, so it shares the cookie jar

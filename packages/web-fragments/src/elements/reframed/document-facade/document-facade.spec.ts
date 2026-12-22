@@ -6,7 +6,8 @@ import webrefIdlPackageJson from '@webref/idl/package.json?raw';
 
 function createStubContext(): DocumentOverridesContext {
 	return {
-		iframeDocument: {} as Document,
+		// a browser with view transitions, so that every override is created
+		iframeDocument: { startViewTransition() {} } as unknown as Document,
 		mainDocument: {} as Document,
 		wfDocumentElement: {} as HTMLElement,
 		reframedShadowRoot: {} as ShadowRoot,

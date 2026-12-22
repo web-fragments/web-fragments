@@ -3,10 +3,12 @@ import { isDebugEnabled } from '../../debug';
 
 /**
  * A facade override for a single Document member, mirroring the shape of a property descriptor:
- * either an accessor (`get`, optionally with `set`) or a data member (`value`, typically a method).
+ * either an accessor (`get`, optionally with `set`) or a data member (`value`, typically a method). Data members are
+ * read-only unless they set `writable`.
  */
 export type FacadeOverride =
-	{ get: () => unknown; set?: (value: any) => void; value?: never } | { value: unknown; get?: never; set?: never };
+	| { get: () => unknown; set?: (value: any) => void; value?: never }
+	| { value: unknown; writable?: boolean; get?: never; set?: never };
 
 export type FacadeOverrides = Record<string, FacadeOverride>;
 
