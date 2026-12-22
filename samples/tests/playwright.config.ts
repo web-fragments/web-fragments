@@ -19,6 +19,7 @@ const fragments = [
 	{ filter: 'pierced-react___qwik-v2-fragment', command: 'serve', urlVariable: 'QWIK_V2_ENDPOINT' },
 	{ filter: 'angular___angular-v21-fragment', command: 'start', urlVariable: 'ANGULAR_V21_ENDPOINT' },
 	{ filter: 'angular___angular-v20-fragment', command: 'start', urlVariable: 'ANGULAR_V20_ENDPOINT' },
+	{ filter: 'live-chat___chat-fragment', command: 'serve', urlVariable: 'CHAT_ENDPOINT' },
 ];
 
 // The host apps, and the spec file that tests each kind of host
@@ -65,6 +66,19 @@ const hosts = [
 		spec: 'angular',
 		urlVariable: 'ANGULAR_URL',
 		command: 'pnpm -C ../angular start',
+	},
+	{
+		name: 'live-chat-worker',
+		spec: 'live-chat',
+		urlVariable: 'LIVE_CHAT_WORKER_URL',
+		// also runs the chat fragment, which this host reaches through a service binding
+		command: 'pnpm -C ../live-chat dev:worker --port 0 --inspector-port 0',
+	},
+	{
+		name: 'live-chat-node',
+		spec: 'live-chat',
+		urlVariable: 'LIVE_CHAT_NODE_URL',
+		command: 'pnpm -C ../live-chat dev:node',
 	},
 ];
 

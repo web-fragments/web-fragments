@@ -1,0 +1,25 @@
+{
+	"name": "live-chat",
+	"private": true,
+	"type": "module",
+	"scripts": {
+		"build": "pnpm types:check && vite build",
+		"dev:worker": "wrangler dev -c wrangler.jsonc -c fragments/chat/wrangler.jsonc",
+		"dev:node": "tsx server/index.ts",
+		"types:check": "tsc"
+	},
+	"dependencies": {
+		"express": "^5.3.0",
+		"web-fragments": "workspace:*",
+		"ws": "^8.23.1"
+	},
+	"devDependencies": {
+		"@types/express": "^5.0.6",
+		"@types/node": "^22.20.7",
+		"@types/ws": "^8.18.1",
+		"tsx": "^4.23.15",
+		"typescript": "catalog:",
+		"vite": "catalog:",
+		"wrangler": "catalog:"
+	}
+}
