@@ -1,0 +1,38 @@
+<!doctype html>
+<html>
+	<head>
+		<meta charset="UTF-8" />
+		<title>document-facade-debug fragment</title>
+	</head>
+	<body>
+		<h2>document-facade-debug fragment</h2>
+		<p>With <code>initializeWebFragments({ debug: true })</code>, the fragment's <code>document</code> still passes:</p>
+		<ul>
+			<li>
+				<code>document instanceof HTMLDocument</code>
+				<input id="instanceof-html-document" type="checkbox" />
+			</li>
+			<li>
+				<code>document instanceof Document</code>
+				<input id="instanceof-document" type="checkbox" />
+			</li>
+			<li>
+				<code>document.constructor === HTMLDocument</code>
+				<input id="constructor" type="checkbox" />
+			</li>
+			<li>
+				<code>document.title</code> reads the fragment's &lt;title&gt;
+				<input id="title" type="checkbox" />
+			</li>
+		</ul>
+		<script>
+			document.querySelector('#instanceof-html-document').checked = document instanceof HTMLDocument;
+			document.querySelector('#instanceof-document').checked = document instanceof Document;
+			document.querySelector('#constructor').checked = document.constructor === HTMLDocument;
+			document.querySelector('#title').checked = document.title === 'document-facade-debug fragment';
+
+			// feature detection of a member that isn't audited yet, reported in the console
+			'caretPositionFromPoint' in document;
+		</script>
+	</body>
+</html>

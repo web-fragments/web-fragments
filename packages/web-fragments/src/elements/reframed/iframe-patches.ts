@@ -2,7 +2,8 @@ import { initializeMainContextPatchesInFrame, registerFragmentRealm } from './ma
 import { ReframedShadowRoot, reframedMetadataSymbol } from './reframed';
 import { execToInertScriptMap } from './script-execution';
 import { assert } from './utils/assert';
-import { rewriteQuerySelector } from './utils/selector-helpers';
+import { installDocumentFacade } from './document-facade/document-facade';
+import { createDocumentOverrides } from './document-facade/document-overrides';
 
 /**
  * Apply monkey-patches to the source iframe so that we trick code running in it to behave as if it
@@ -90,39 +91,6 @@ export function initializeIFrameContext(
 	// which also aligns them with the frames the fragment's DOM is rendered in
 	iframeWindow.requestAnimationFrame = mainWindow.requestAnimationFrame.bind(mainWindow);
 	iframeWindow.cancelAnimationFrame = mainWindow.cancelAnimationFrame.bind(mainWindow);
-
-	// Firefox doesn't run view transition update callbacks in hidden iframes, which leaves the update (often a
-	// client-side navigation's DOM changes) pending forever. The fragment's DOM isn't rendered by the iframe, so a
-	// transition there can't animate anything in any browser. Skip it the way browsers skip transitions in hidden
-	// documents: the update callback still runs, `ready` rejects and `finished` settles once the update is done.
-	if (typeof iframeDocument.startViewTransition === 'function') {
-		Object.defineProperty(iframeDocument, 'startViewTransition', {
-			value: function startViewTransition(
-				callbackOptions?: ViewTransitionUpdateCallback | StartViewTransitionOptions,
-			): ViewTransition {
-				const update = typeof callbackOptions === 'function' ? callbackOptions : callbackOptions?.update;
-				const types = typeof callbackOptions === 'object' ? callbackOptions?.types : undefined;
-				const updateCallbackDone = Promise.resolve().then(() => update?.());
-				const ready = Promise.reject(
-					new DOMException(
-						'Skipping view transition because the fragment is not rendered by its own document.',
-						'InvalidStateError',
-					),
-				);
-				// like in browsers, the skipped transition's rejected ready promise is not an unhandled rejection
-				ready.catch(() => {});
-				return {
-					updateCallbackDone,
-					ready,
-					finished: updateCallbackDone.then(() => {}),
-					types: new Set(types ?? []),
-					skipTransition() {},
-				} as unknown as ViewTransition;
-			},
-			configurable: true,
-			writable: true,
-		});
-	}
 
 	// the navigator API is defined as enumerable and configurable property with a getter and an undefined setter
 	Object.defineProperty(iframeWindow, 'navigator', {
@@ -298,6 +266,12 @@ export function initializeIFrameContext(
 
 	/**
 	 * START> DOCUMENT PATCHES
+	 *
+	 * The Document API surface is virtualized via a proxy facade spliced into the document's prototype chain.
+	 * The virtualized member implementations live in document-facade/document-overrides.ts, and every Document
+	 * member's audit status is recorded in document-facade/document-member-classification.ts.
+	 *
+	 * Note: native references (body, currentScript) must be captured before the facade is installed.
 	 */
 	setInternalReference(iframeDocument, 'body');
 
@@ -306,247 +280,27 @@ export function initializeIFrameContext(
 		'currentScript',
 	)!.get!.bind(iframeDocument);
 
-	Object.defineProperties(iframeDocument, {
-		title: {
-			get: function () {
-				return (
-					// https://html.spec.whatwg.org/multipage/dom.html#document.title
-					wfDocumentElement.querySelector('title')?.textContent?.trim() ?? '[reframed document]'
-				);
-			},
-			set: function (newTitle: string) {
-				const titleElement = wfDocumentElement.querySelector('title');
-				if (titleElement) {
-					titleElement.textContent = newTitle;
-				}
-				if (boundNavigation) {
-					mainDocument.title = newTitle;
-				}
-			},
-		},
+	installDocumentFacade(
+		iframeDocument,
+		createDocumentOverrides({
+			iframeDocument,
+			mainDocument,
+			wfDocumentElement,
+			reframedShadowRoot,
+			boundNavigation,
+			getIframeDocumentReadyState: () => reframedShadowRoot[reframedMetadataSymbol].iframeDocumentReadyState,
+			// grab the currently executing script in the iframe, and map it to its clone in the main document
+			getCurrentScript: () => execToInertScriptMap.get(getUnpatchedIframeDocumentCurrentScript()),
+		}),
+	);
+	// END> DOCUMENT PATCHES
 
-		readyState: {
-			get() {
-				return reframedShadowRoot[reframedMetadataSymbol].iframeDocumentReadyState;
-			},
-		},
-
-		currentScript: {
-			get() {
-				// grab the currently executing script in the iframe, and map it to its clone in the main document
-				return execToInertScriptMap.get(getUnpatchedIframeDocumentCurrentScript());
-			},
-		},
-
-		// redirect getElementById to be a scoped reframedContainer.querySelector query
-		getElementById: {
-			value(id: string) {
-				return wfDocumentElement.querySelector(`[id="${id}"]`);
-			},
-		},
-
-		getElementsByClassName: {
-			value(names: string) {
-				return wfDocumentElement.getElementsByClassName(names);
-			},
-		},
-
-		getElementsByName: {
-			value(name: string) {
-				return wfDocumentElement.querySelector(`[name="${name}"]`);
-			},
-		},
-
-		getElementsByTagNameNS: {
-			value(namespaceURI: string | null, name: string) {
-				return wfDocumentElement.getElementsByTagNameNS(namespaceURI, name);
-			},
-		},
-
-		// redirect to mainDocument
-		activeElement: {
-			get: () => {
-				return (
-					reframedShadowRoot.activeElement ??
-					(mainDocument.activeElement === mainDocument.body ? iframeDocument.body : null)
-				);
-			},
-		},
-
-		styleSheets: {
-			get: () => {
-				return reframedShadowRoot.styleSheets;
-			},
-		},
-
-		adoptedStyleSheets: {
-			get() {
-				return reframedShadowRoot.adoptedStyleSheets;
-			},
-			set(value: CSSStyleSheet[]) {
-				reframedShadowRoot.adoptedStyleSheets = value;
-			},
-		},
-
-		dispatchEvent: {
-			value(event: Event) {
-				return wfDocumentElement.dispatchEvent(event);
-			},
-		},
-
-		childElementCount: {
-			get() {
-				return wfDocumentElement.childElementCount;
-			},
-		},
-
-		hasChildNodes: {
-			value(id: string) {
-				return wfDocumentElement.hasChildNodes();
-			},
-		},
-
-		children: {
-			get() {
-				return wfDocumentElement.children;
-			},
-		},
-
-		firstElementChild: {
-			get() {
-				return wfDocumentElement.firstElementChild;
-			},
-		},
-
-		firstChild: {
-			get() {
-				return wfDocumentElement.firstChild;
-			},
-		},
-
-		lastElementChild: {
-			get() {
-				return wfDocumentElement.lastElementChild;
-			},
-		},
-
-		lastChild: {
-			get() {
-				return wfDocumentElement.lastChild;
-			},
-		},
-
-		/**
-		 * The following properties are references to special elements in a Document (html, head, body).
-		 * The browser does not allow multiple instances of these elements within a Document,
-		 * so we cannot render true <html>, <head>, <body> elements within the shadow root of a fragment.
-		 *
-		 * Instead, render custom elements (wf-html, wf-head, wf-body) that act like the html, head, and body.
-		 * The tagName and nodeName properties of these custom elements are then
-		 * patched to return "HTML", "HEAD", and "BODY", respectively.
-		 *
-		 * iframeDocument query methods must also be patched for custom wf-html, wf-head, and wf-body elements.
-		 * CSS Selector queries that contain html,head,body tag selectors are rewritten to the custom elements
-		 */
-		querySelector: {
-			value(selector: string) {
-				return wfDocumentElement.querySelector(rewriteQuerySelector(selector));
-			},
-		},
-		querySelectorAll: {
-			value(selector: string) {
-				return wfDocumentElement.querySelectorAll(rewriteQuerySelector(selector));
-			},
-		},
-		getElementsByTagName: {
-			value(tagName: string) {
-				// The shadowRoot node itself does not have a getElementsByTagName method.
-				// For html, head, and body, rely on the patched querySelectorAll method on iframeDocument.
-				// This will return a NodeList instead of an HTMLCollection, which will suffice for most use cases.
-				return wfDocumentElement.querySelectorAll(rewriteQuerySelector(tagName));
-			},
-		},
-		documentElement: {
-			get() {
-				return wfDocumentElement.querySelector('wf-html') ?? wfDocumentElement.firstElementChild;
-			},
-		},
-		head: {
-			get() {
-				return wfDocumentElement.querySelector('wf-head') ?? wfDocumentElement.firstElementChild;
-			},
-		},
-		body: {
-			get() {
-				return wfDocumentElement.querySelector('wf-body') ?? wfDocumentElement.firstElementChild;
-			},
-		},
-	} satisfies Partial<Record<keyof Document, any>>);
-
-	// document.createElement & friends patches
-	const domCreateProperties: (keyof Pick<
-		Document,
-		| 'createAttributeNS'
-		| 'createCDATASection'
-		| 'createComment'
-		| 'createDocumentFragment'
-		| 'createEvent'
-		| 'createExpression'
-		| 'createNSResolver'
-		| 'createProcessingInstruction'
-		| 'createRange'
-		| 'createTextNode'
-	>)[] = [
-		'createAttributeNS',
-		'createCDATASection',
-		'createComment',
-		'createDocumentFragment',
-		'createEvent',
-		'createExpression',
-		'createNSResolver',
-		'createProcessingInstruction',
-		'createRange',
-		'createTextNode',
-	];
-	for (const createProperty of domCreateProperties) {
-		Object.defineProperty(iframeDocument, createProperty, {
-			value: function reframedCreateFn() {
-				// @ts-expect-error WTD?!?
-				return mainDocument[createProperty].apply(mainDocument, arguments);
-			},
-		});
-	}
+	/** ---------------------------------------------- Event System Patches ------------------------------------------------ */
+	/**	 						spec: packages/web-fragments/test/playground/reframed-event-registration/spec.md 												 */
 
 	/**
-	 * A TreeWalker or NodeIterator rooted at the fragment's `document` must traverse the fragment's DOM, not the hidden
-	 * iframe's document. Frameworks such as Qwik 2 walk `document` to find their DOM on startup.
-	 *
-	 * Root these traversals at wf-document, which stands in for the Document node in the fragment's DOM, so that its
-	 * first child is `document.documentElement` (wf-html), just like for a real document.
+	 * START> EVENT SYSTEM PATCHES
 	 */
-	Object.defineProperties(iframeDocument, {
-		createTreeWalker: {
-			value: function createTreeWalker(...[root, ...rest]: Parameters<Document['createTreeWalker']>) {
-				// A TreeWalker never returns its root, so wf-document stays invisible like the Document node would.
-				return mainDocument.createTreeWalker(root === iframeDocument ? wfDocumentElement : root, ...rest);
-			},
-		},
-		createNodeIterator: {
-			value: function createNodeIterator(...[root, whatToShow, filter]: Parameters<Document['createNodeIterator']>) {
-				if (root !== iframeDocument) {
-					return mainDocument.createNodeIterator(root, whatToShow, filter);
-				}
-
-				// A NodeIterator returns its root first if it's accepted. A document root is never an element, so skip
-				// wf-document to keep it out of the results.
-				return mainDocument.createNodeIterator(wfDocumentElement, whatToShow, (node: Node) => {
-					if (node === wfDocumentElement) return NodeFilter.FILTER_SKIP;
-					if (!filter) return NodeFilter.FILTER_ACCEPT;
-					return typeof filter === 'function' ? filter(node) : filter.acceptNode(node);
-				});
-			},
-		},
-	});
 
 	// The fragment's zone.js (Angular uses it for change detection) patches the iframe realm's EventTarget.prototype, and it
 	// does so after reframed initializes. A zone can't span two realms, so a listener that reframed registers for the
@@ -563,35 +317,6 @@ export function initializeIFrameContext(
 		target: EventTarget,
 		...args: Parameters<EventTarget['removeEventListener']>
 	) => iframeEventTargetPrototype.removeEventListener.apply(target, args);
-
-	Object.defineProperties(iframeDocument, {
-		createElement: {
-			value: function createElement(...[tagName]: Parameters<Document['createElement']>) {
-				return Document.prototype.createElement.apply(
-					// create the element within iframeDocument if it contains a dash as it could be a custom element defined only in the iframe context
-					tagName.includes('-') ? iframeDocument : mainDocument,
-					arguments as any,
-				);
-			},
-		},
-		createElementNS: {
-			value: function createElementNS(...[namespaceURI, tagName]: Parameters<Document['createElementNS']>) {
-				return Document.prototype.createElementNS.apply(
-					// create the element within iframeDocument if it contains a dash as it could be a custom element defined only in the iframe context
-					namespaceURI === 'http://www.w3.org/1999/xhtml' && tagName.includes('-') ? iframeDocument : mainDocument,
-					arguments as any,
-				);
-			},
-		},
-	});
-	// END> DOCUMENT PATCHES
-
-	/** ---------------------------------------------- Event System Patches ------------------------------------------------ */
-	/**	 						spec: packages/web-fragments/test/playground/reframed-event-registration/spec.md 												 */
-
-	/**
-	 * START> EVENT SYSTEM PATCHES
-	 */
 
 	// A list of events for which we don't want to retarget listeners as these events are dispatched in the iframe.
 	const iframeEvents = ['load', 'popstate', 'beforeunload', 'unload'];
