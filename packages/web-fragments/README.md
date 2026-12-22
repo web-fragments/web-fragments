@@ -168,7 +168,7 @@ Sharing dependencies makes downloads smaller, but couples the apps' versions and
 ## Compatibility and known limitations
 
 - **Gateway:** Node.js 22 or newer (Express, Connect), Cloudflare Workers and Netlify Edge Functions. Other platforms with fetch-style middleware can use `getWebMiddleware()`, but aren't tested yet.
-- **Browsers:** every change is tested in Chromium, Firefox and WebKit.
+- **Browsers:** Chrome and Edge 119+, Firefox 123+, Safari 17.4+ and Samsung Internet 25+. Every change is tested in Chromium, Firefox and WebKit. See [browser support](https://web-fragments.dev/documentation/browser-support) for the baseline and required web APIs.
 - **Frameworks:** Web Fragments is framework-agnostic. We've built demos with React, React Router, [Solid](https://github.com/web-fragments/solid-sierpinski-triangle-fragment), [Vue](https://github.com/anfibiacreativa/web-fragments-react-migration-path), Qwik 1 and 2, Angular and others.
 - **Not supported yet:** Next.js fragments ([#290](https://github.com/web-fragments/web-fragments/issues/290)), fragments inside fragments ([#238](https://github.com/web-fragments/web-fragments/issues/238)), and WebSockets through the gateway ([#201](https://github.com/web-fragments/web-fragments/issues/201)).
 
