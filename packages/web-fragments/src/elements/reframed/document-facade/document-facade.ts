@@ -75,8 +75,9 @@ function noteAccess(member: string) {
  * `Object.getOwnPropertyDescriptor(document, 'title')` and `document.hasOwnProperty('title')` behave as they did.
  * Properties are configurable so that the facade can be uninstalled.
  *
- * When debug mode is enabled (see `initializeWebFragments({ debug })`), a diagnostics Proxy is also spliced into the
- * document's prototype chain. It sees every lookup that isn't a virtualized member and classifies it:
+ * When debug mode is enabled (see `initializeWebFragments({ debug })`), a diagnostics Proxy is also inserted into the
+ * document's prototype chain, above the document and below its original prototype, so that `instanceof` checks keep
+ * working. It sees every lookup and `in` check that isn't a virtualized member, and classifies it:
  *
  * - members classified `'native'` pass through to the iframe document's native behavior,
  * - spec-defined Document members that are not classified also pass through, but log a one-time diagnostic so that
@@ -114,7 +115,10 @@ export function installDocumentFacade(iframeDocument: Document, overrides: Facad
 	if (debug) {
 		loadDocumentDiagnostics();
 
-		const diagnosticsProxy = new Proxy(originalPrototype, {
+		// The Proxy is an extra link in the prototype chain, between the document and its original prototype, rather than a
+		// replacement for that prototype. `instanceof HTMLDocument`, `instanceof Document` and `constructor` then still find
+		// the real prototypes, which a Proxy around `HTMLDocument.prototype` would hide.
+		const diagnosticsProxy = new Proxy(Object.create(originalPrototype), {
 			get(target, property, receiver) {
 				if (typeof property === 'string') {
 					noteAccess(property);
@@ -127,6 +131,14 @@ export function installDocumentFacade(iframeDocument: Document, overrides: Facad
 					noteAccess(property);
 				}
 				return Reflect.set(target, property, value, receiver);
+			},
+
+			// feature detection such as `'startViewTransition' in document`
+			has(target, property) {
+				if (typeof property === 'string') {
+					noteAccess(property);
+				}
+				return Reflect.has(target, property);
 			},
 		});
 

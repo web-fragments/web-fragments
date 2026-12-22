@@ -189,6 +189,28 @@ describe('installDocumentFacade', () => {
 		expect(warnSpy.mock.calls[0][0]).toContain(`'write'`);
 	});
 
+	it('should keep instanceof checks and the constructor working when debug is on', () => {
+		class FakeDocument {}
+		class FakeHTMLDocument extends FakeDocument {}
+		const doc: any = new FakeHTMLDocument();
+		facade.installDocumentFacade(doc as Document, { title: { get: () => 'virtual title' } });
+
+		expect(Object.getPrototypeOf(doc)).not.toBe(FakeHTMLDocument.prototype);
+		expect(doc instanceof FakeHTMLDocument).toBe(true);
+		expect(doc instanceof FakeDocument).toBe(true);
+		expect(doc.constructor).toBe(FakeHTMLDocument);
+	});
+
+	it('should report unaudited members used in feature detection', async () => {
+		const { doc } = createDocumentWithFacade();
+		await facade.loadDocumentDiagnostics();
+
+		expect('write' in doc).toBe(true);
+
+		expect(warnSpy).toHaveBeenCalledTimes(1);
+		expect(warnSpy.mock.calls[0][0]).toContain(`'document.write'`);
+	});
+
 	it('should not splice a diagnostics proxy into the prototype chain when debug is off', async () => {
 		debug.setDebugEnabled(false);
 		const { doc } = createDocumentWithFacade();
