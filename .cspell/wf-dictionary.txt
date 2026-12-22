@@ -61,3 +61,8 @@ msgpackr
 jscript
 livescript
 scriptless
+backgrounding
+pids
+smaps
+stime
+utime
