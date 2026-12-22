@@ -35,6 +35,11 @@ export const headerData = {
 				},
 
 				{
+					text: 'Browser support',
+					href: getPermalink('/documentation/browser-support'),
+				},
+
+				{
 					text: 'Broadcasting events',
 					href: getPermalink('/documentation/broadcasting-state'),
 				},
