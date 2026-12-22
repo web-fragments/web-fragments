@@ -15,7 +15,7 @@ export default defineConfig({
 			formats: ['es'],
 		},
 		rollupOptions: {
-			external: ['@web-fragments/html-rewriter', 'node:stream'],
+			external: ['@web-fragments/html-rewriter', 'node:events', 'node:stream'],
 			output: {},
 		},
 	},
