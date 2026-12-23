@@ -1,0 +1,21 @@
+<!doctype html>
+<html>
+	<head>
+		<meta charset="UTF-8" />
+		<title>host-purity fragment</title>
+	</head>
+	<body>
+		<h2>host-purity fragment</h2>
+		<p id="status">loading</p>
+		<script>
+			// Use what reframed virtualizes, so that patches it would only install on first use are in place too.
+			document.addEventListener('host-purity', () => {
+				history.replaceState({}, '', location.href);
+				document.querySelector('#status').textContent = 'done';
+			});
+			const script = document.createElement('script');
+			script.textContent = `document.dispatchEvent(new CustomEvent('host-purity'));`;
+			document.body.append(script);
+		</script>
+	</body>
+</html>

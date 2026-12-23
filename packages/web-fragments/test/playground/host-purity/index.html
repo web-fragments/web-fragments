@@ -1,0 +1,24 @@
+<!doctype html>
+<html>
+	<head>
+		<meta charset="UTF-8" />
+		<title>WF Playground: host-purity</title>
+	</head>
+	<body>
+		<h1>WF Playground: host-purity</h1>
+
+		<div id="host-canary"></div>
+
+		<web-fragment fragment-id="host-purity"></web-fragment>
+
+		<!-- records the parsed app shell, see spec.ts -->
+		<script>
+			window.recordHostDocument?.();
+		</script>
+
+		<script type="module">
+			import { initializeWebFragments } from 'web-fragments';
+			initializeWebFragments();
+		</script>
+	</body>
+</html>
