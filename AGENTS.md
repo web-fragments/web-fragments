@@ -18,6 +18,7 @@ pnpm workspace monorepo.
   - `src/gateway/` — `FragmentGateway` and `registerFragment()` (export `./gateway`); `middleware/web.ts` for fetch-API runtimes such as Cloudflare Workers (`getWebMiddleware`), `middleware/node.ts` for Express/Connect (`getNodeMiddleware`, export `./gateway/node`)
   - `test/playground/` — Playwright browser tests, one scenario per directory (see `.claude/skills/fragment-test/SKILL.md`)
   - `test/gateway/` — gateway integration tests (vitest)
+  - `test/benchmark/` — measures the memory and time overhead of running an app as a fragment (see its README)
   - unit tests live next to the source as `*.spec.ts`
 - `docs/` — the web-fragments.dev site (Astro), deployed to Cloudflare Workers
 - `samples/` — sample apps: `pierced-react` (Cloudflare), `node-servers` (Express/Connect), `angular` (Angular SSR host and fragments on several Angular versions); `samples/tests/` tests them end to end with Playwright
@@ -55,12 +56,13 @@ Servers that tests or other servers depend on listen on port 0, so that several 
 ## What to run for a change
 
 - `src/elements/**` (including reframed): `test:unit` and the relevant playground scenarios in both piercing modes; the full `test:playground` before opening a PR
+- changes to `src/elements/**` that could cost memory or time: `pnpm -C test/benchmark benchmark --baseline upstream/main`, in Chromium
 - `src/gateway/**`: `test:unit` and `test:gateway`; playground too if piercing or the iframe stub changes
 - `samples/**`: `pnpm -C samples/tests test`
 - `docs/**`: `pnpm -C docs build`; the PR gets a docs preview link (see `docs/README.md`)
 - Always: `pnpm types:check`, `pnpm prettier:check`, `pnpm cspell:check`
 
-CI: `pull-request.yml` runs build, prettier and types on every PR (check `checks`). `ci.yml` runs the unit, gateway, playground and samples jobs only when their paths change, and its `ci-passed` job gates them; `checks` and `ci-passed` are the required checks. `docs-preview-build.yml` builds the docs of PRs that change them, without secrets, and `docs-preview-deploy.yml` (a `workflow_run` workflow, so it always runs from `main`) uploads that build as a Cloudflare Workers preview and comments its URL; it must never run code from the PR. The playground job runs on `ubuntu-latest`; Playwright's browser versions come from the `@playwright/test` version in the `catalog` of `pnpm-workspace.yaml`.
+CI: `pull-request.yml` runs build, prettier and types on every PR (check `checks`). `ci.yml` runs the unit, gateway, playground, samples and benchmark jobs only when their paths change, and its `ci-passed` job gates them; `checks` and `ci-passed` are the required checks. `docs-preview-build.yml` builds the docs of PRs that change them, without secrets, and `docs-preview-deploy.yml` (a `workflow_run` workflow, so it always runs from `main`) uploads that build as a Cloudflare Workers preview and comments its URL; it must never run code from the PR. The `benchmark` job in `ci.yml` compares the overhead of `packages/web-fragments/src` with the base branch, and fails if it grows too much. The playground job runs on `ubuntu-latest`; Playwright's browser versions come from the `@playwright/test` version in the `catalog` of `pnpm-workspace.yaml`.
 
 ## Code conventions
 

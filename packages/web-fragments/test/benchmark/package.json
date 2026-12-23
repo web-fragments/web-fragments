@@ -1,0 +1,20 @@
+{
+	"private": true,
+	"name": "web-fragments-benchmark",
+	"type": "module",
+	"scripts": {
+		"build:apps": "pnpm --filter pierced-react___react-router-fragment --filter pierced-react___qwik-v2-fragment --filter angular___angular-v21-fragment build",
+		"benchmark": "node benchmark.ts",
+		"types:check": "tsc"
+	},
+	"devDependencies": {
+		"@playwright/test": "catalog:",
+		"@types/node": "^22.20.7",
+		"@types/react": "catalog:",
+		"@types/react-dom": "catalog:",
+		"react": "catalog:",
+		"react-dom": "catalog:",
+		"typescript": "catalog:",
+		"vite": "catalog:"
+	}
+}
