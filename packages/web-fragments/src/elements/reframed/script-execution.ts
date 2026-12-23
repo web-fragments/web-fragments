@@ -41,8 +41,8 @@ export function reframedDomInsertion<T extends Node>(
 		return doInsertTheNode();
 	}
 
-	// if the child's prototype is directly HTMLElement, then check if this is a HTML/BODY/HEAD element and rewrite it
-	if (nodeToInsert instanceof HTMLElement && Object.getPrototypeOf(nodeToInsert) === HTMLElement.prototype) {
+	// if the child is a wf-html/wf-head/wf-body element, then make it act like the html/head/body element
+	if (nodeToInsert instanceof HTMLElement) {
 		patchSpecialHtmlElement(nodeToInsert, iframeDocument);
 	}
 
@@ -128,7 +128,7 @@ export function reframedMultiNodeDomInsertion(
 			node
 				.querySelectorAll('wf-html, wf-head, wf-body')
 				.forEach((element) => patchSpecialHtmlElement(element, iframeDocument));
-		} else if (node instanceof HTMLElement && Object.getPrototypeOf(node) === HTMLElement.prototype) {
+		} else if (node instanceof HTMLElement) {
 			patchSpecialHtmlElement(node, iframeDocument);
 		}
 
