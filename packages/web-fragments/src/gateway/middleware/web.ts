@@ -395,7 +395,7 @@ export function getWebMiddleware(
 		const [fragmentReqUrl, fragmentFetch] =
 			typeof endpoint === 'function'
 				? [requestUrl, endpoint]
-				: [new URL(`${requestUrl.pathname}${requestUrl.search}`, endpoint), globalThis.fetch];
+				: [withPathAndSearch(endpoint, requestUrl), globalThis.fetch];
 
 		const fetchingToPierce = requestType === 'navigation';
 
@@ -930,6 +930,15 @@ function forwardFragmentHeaders(fragmentHeaders: Headers, combinedHeaders: Heade
 			if (value !== null) combinedHeaders.append(header, value);
 		}
 	}
+}
+
+/** Returns the url of the fragment's endpoint with the path and search of the request, exactly as they were requested. */
+function withPathAndSearch(endpoint: string, { pathname, search }: URL): URL {
+	const url = new URL(endpoint);
+	url.pathname = pathname;
+	url.search = search;
+	url.hash = '';
+	return url;
 }
 
 /**
