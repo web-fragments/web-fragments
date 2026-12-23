@@ -71,8 +71,7 @@ writeFileSync(path.join(outDir, 'report.md'), markdown);
 console.log(markdown);
 
 if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, markdown);
-for (const { title, onRegression } of regressions) {
-	const level = onRegression === 'fail' ? 'error' : 'warning';
-	console.log(process.env.GITHUB_ACTIONS ? `::${level} title=Benchmark::${title}` : `${level}: ${title}`);
+for (const regression of regressions) {
+	console.log(process.env.GITHUB_ACTIONS ? `::error title=Benchmark::${regression}` : `Regression: ${regression}`);
 }
-process.exit(regressions.some(({ onRegression }) => onRegression === 'fail') ? 1 : 0);
+process.exit(regressions.length ? 1 : 0);

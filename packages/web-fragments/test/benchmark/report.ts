@@ -23,11 +23,13 @@ type Metric = {
 	title: string;
 	unit: string;
 	value(sample: Sample): number | undefined;
-	/** An increase over the baseline counts as a regression if it exceeds this amount and this share of the value */
-	threshold: { amount: number; share: number };
-	/** Whether a regression fails the benchmark, or only warns */
-	onRegression: 'fail' | 'warn';
+	/** The largest acceptable increase over the baseline, given the baseline's overhead over standalone */
+	allowedIncrease(overhead: number): number;
 };
+
+// Shared CI machines are noisy, so time may take up to twice the overhead of the baseline. That only catches severe
+// regressions, but it doesn't fail by accident. The minimum is for overheads that are so small that noise doubles them.
+const doubleTheOverhead = (overhead: number) => Math.max(overhead, 10);
 
 const metrics: Metric[] = [
 	{
@@ -35,33 +37,29 @@ const metrics: Metric[] = [
 		title: 'Memory',
 		unit: 'MB',
 		value: (sample) => sample.memory / 1e6,
-		threshold: { amount: 0.1, share: 0 },
-		// memory after garbage collection barely varies between runs, so an increase is real
-		onRegression: 'fail',
+		// memory after garbage collection barely varies between runs, so even a small increase is real
+		allowedIncrease: () => 0.1,
 	},
 	{
 		key: 'loadCpu',
 		title: 'CPU time to load',
 		unit: 'ms',
 		value: (sample) => sample.loadCpu,
-		threshold: { amount: 3, share: 0.05 },
-		onRegression: 'warn',
+		allowedIncrease: doubleTheOverhead,
 	},
 	{
 		key: 'loadTime',
 		title: 'Time until interactive',
 		unit: 'ms',
 		value: (sample) => sample.loadTime,
-		threshold: { amount: 5, share: 0.1 },
-		onRegression: 'warn',
+		allowedIncrease: doubleTheOverhead,
 	},
 	{
 		key: 'operations',
 		title: 'Time of the operations',
 		unit: 'ms',
 		value: (sample) => sample.operations && Object.values(sample.operations).reduce((sum, time) => sum + time, 0),
-		threshold: { amount: 3, share: 0.05 },
-		onRegression: 'warn',
+		allowedIncrease: doubleTheOverhead,
 	},
 ];
 
@@ -75,13 +73,11 @@ export function quantile(values: number[], share: number) {
 
 const median = (values: number[]) => quantile(values, 0.5);
 
-export type Regression = { title: string; onRegression: 'fail' | 'warn' };
-
-/** Compares two versions, and returns whether the second one costs more than the metric's threshold allows. */
-export function isRegression(baseline: number[], current: number[], { amount, share }: Metric['threshold']) {
-	const increase = median(current) - median(baseline);
+/** Whether the current version costs more than the metric allows, compared with the baseline. */
+export function isRegression(standalone: number[], baseline: number[], current: number[], metric: Metric) {
+	const allowed = metric.allowedIncrease(median(baseline) - median(standalone));
 	return (
-		increase > Math.max(amount, share * median(baseline)) &&
+		median(current) - median(baseline) > allowed &&
 		// noise makes the two ranges overlap
 		quantile(current, 0.25) > quantile(baseline, 0.75)
 	);
@@ -93,7 +89,7 @@ const percent = (value: number) => `${value < 0 ? '−' : '+'}${Math.abs(value *
 
 /** Renders the results as Markdown, and lists the regressions. */
 export function createReport(apps: App[], results: Results) {
-	const regressions: Regression[] = [];
+	const regressions: string[] = [];
 	const lines: string[] = [];
 
 	for (const { version, samples } of Object.values(results.browsers)) {
@@ -117,15 +113,13 @@ export function createReport(apps: App[], results: Results) {
 					`${signed(overhead, metric.unit)} (${percent(overhead / median(standalone))})`,
 				];
 				if (results.baseline) {
-					const regressed = isRegression(baseline, current, metric.threshold);
+					const regressed = isRegression(standalone, baseline, current, metric);
 					if (regressed) {
-						regressions.push({
-							title: `${version}, ${app.title}: ${metric.title.toLowerCase()} went from ${format(median(baseline), metric.unit)} to ${format(median(current), metric.unit)}`,
-							onRegression: metric.onRegression,
-						});
+						regressions.push(
+							`${version}, ${app.title}: ${metric.title.toLowerCase()} went from ${format(median(baseline), metric.unit)} to ${format(median(current), metric.unit)}`,
+						);
 					}
-					const icon = regressed ? (metric.onRegression === 'fail' ? '❌ ' : '⚠️ ') : '';
-					cells.push(icon + signed(median(current) - median(baseline), metric.unit));
+					cells.push((regressed ? '❌ ' : '') + signed(median(current) - median(baseline), metric.unit));
 				}
 				lines.push(`| ${cells.join(' | ')} |`);
 				title = '';

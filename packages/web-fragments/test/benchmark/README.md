@@ -42,6 +42,11 @@ Things to keep in mind when you read the results:
 
 With `--baseline`, the benchmark builds `web-fragments` from both commits and measures them in turns on the same machine, so the result doesn't depend on how fast the machine is. The baseline uses the installed dependencies, not the ones of its own commit.
 
-An increase counts as a regression if the median exceeds a threshold (see `metrics` in `report.ts`) and the middle halves of the two sets of samples don't overlap. A regression in memory fails the benchmark, because memory after garbage collection barely varies between runs. A regression in time only prints a warning, because time is noisy on shared CI machines.
+The benchmark fails if an app that runs as a fragment costs much more than with the baseline:
+
+- **Memory**: more than 0.1 MB more. Memory after garbage collection barely varies between runs, so even a small increase is real.
+- **Time** (all other metrics): the overhead over standalone more than doubles, and grows by at least 10 ms. Time is noisy on shared CI machines, so this only catches severe regressions. For smaller ones, look at the "Change" column.
+
+For both, the middle halves of the two sets of samples must not overlap either, because that is a sign of noise.
 
 The [Benchmark workflow](../../../../.github/workflows/benchmark.yml) does this in Chromium for pull requests that change the package's source, and shows the report in the job's summary. It isn't a required check.
