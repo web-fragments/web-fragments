@@ -30,6 +30,7 @@ jobs:
       gateway: ${{ steps.filter.outputs.gateway }}
       playground: ${{ steps.filter.outputs.playground }}
       samples: ${{ steps.filter.outputs.samples }}
+      benchmark: ${{ steps.filter.outputs.benchmark }}
     steps:
       # A merge group has no pull request files API, so its changed files come from a git diff
       # between the queue's base commit and the merge group commit.
@@ -63,6 +64,8 @@ jobs:
           elif [[ "$EVENT_NAME" != "pull_request" || "$PR_CHANGED_FILES" -ge 3000 ]]; then
             echo "Running all test jobs"
             { echo "unit=true"; echo "gateway=true"; echo "playground=true"; echo "samples=true"; } >> "$GITHUB_OUTPUT"
+            # The benchmark compares a pull request with its base, so there's nothing to compare for a push
+            if [[ "$EVENT_NAME" == "pull_request" ]]; then echo "benchmark=true" >> "$GITHUB_OUTPUT"; fi
             exit 0
           else
             gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER/files?per_page=100" \
@@ -79,9 +82,11 @@ jobs:
           playground=$(matches "^packages/web-fragments/|$shared")
           # The samples use the package's source, so they're tested when it changes too
           samples=$(matches "^samples/|^packages/web-fragments/(src/|package\.json)|$shared")
+          # Not $shared: the benchmark uses the same dependencies for both versions, so it can't see their changes
+          benchmark=$(matches "^packages/web-fragments/(src|test/benchmark)/|^\.github/workflows/ci\.yml$")
 
-          echo "unit=$unit gateway=$gateway playground=$playground samples=$samples"
-          { echo "unit=$unit"; echo "gateway=$gateway"; echo "playground=$playground"; echo "samples=$samples"; } >> "$GITHUB_OUTPUT"
+          echo "unit=$unit gateway=$gateway playground=$playground samples=$samples benchmark=$benchmark"
+          { echo "unit=$unit"; echo "gateway=$gateway"; echo "playground=$playground"; echo "samples=$samples"; echo "benchmark=$benchmark"; } >> "$GITHUB_OUTPUT"
 
   unit-tests:
     needs: changes
@@ -281,12 +286,75 @@ jobs:
           path: samples/tests/node_modules/.samples-tests/test-results/
           retention-days: 30
 
+  # Compares the memory and time overhead of running an app as a fragment with the base branch, and fails if it grows
+  # too much. See packages/web-fragments/test/benchmark/README.md.
+  benchmark:
+    needs: changes
+    if: needs.changes.outputs.benchmark == 'true'
+    timeout-minutes: 20
+    runs-on: ubuntu-latest
+    env:
+      # wrangler runs the Qwik fragment; don't send its usage metrics from CI
+      WRANGLER_SEND_METRICS: 'false'
+    defaults:
+      run:
+        working-directory: 'packages/web-fragments/test/benchmark'
+    steps:
+      - name: Checkout Repo
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+
+      - name: Install pnpm
+        uses: pnpm/setup@v3
+        with:
+          install: false
+
+      - name: Install Node.js 22
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - name: Install pnpm Dependencies
+        shell: bash
+        run: pnpm install --frozen-lockfile
+
+      - name: Install Chromium
+        run: pnpm exec playwright install --with-deps --no-shell chromium
+
+      - name: Build the apps
+        run: pnpm build:apps
+
+      # The report goes to the job's summary. The token of a pull request from a fork can't write comments.
+      - name: Run the benchmark
+        shell: bash
+        env:
+          MERGE_GROUP_BASE_SHA: ${{ github.event.merge_group.base_sha }}
+        run: |
+          # A pull request is checked out as a merge commit, whose first parent is the tip of the base branch.
+          # The merge queue rebases, so there the parent can be another commit of the same pull request.
+          baseline='HEAD^1'
+          if [[ -n "$MERGE_GROUP_BASE_SHA" ]]; then
+            git fetch --no-tags --depth=1 origin "$MERGE_GROUP_BASE_SHA"
+            baseline="$MERGE_GROUP_BASE_SHA"
+          fi
+          pnpm benchmark --iterations 15 --baseline "$baseline"
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: benchmark-results
+          path: packages/web-fragments/test/benchmark/node_modules/.benchmark/results.json
+          include-hidden-files: true
+          retention-days: 30
+
   # The single required status check for the test jobs above.
   # It fails if any job failed or was cancelled; jobs skipped because their paths
   # didn't change count as passing.
   ci-passed:
     if: always()
-    needs: [changes, unit-tests, gateway-tests, playground-tests, samples-tests]
+    needs: [changes, unit-tests, gateway-tests, playground-tests, samples-tests, benchmark]
     runs-on: ubuntu-latest
     steps:
       - name: Check job results

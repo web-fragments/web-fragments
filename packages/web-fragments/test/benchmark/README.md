@@ -49,4 +49,4 @@ The benchmark fails if an app that runs as a fragment costs much more than with 
 
 For both, the middle halves of the two sets of samples must not overlap either, because that is a sign of noise.
 
-The [Benchmark workflow](../../../../.github/workflows/benchmark.yml) does this in Chromium for pull requests that change the package's source, and shows the report in the job's summary. It isn't a required check.
+The `benchmark` job in [ci.yml](../../../../.github/workflows/ci.yml) does this in Chromium for pull requests that change the package's source or the benchmark, and again in the merge queue. The report is in the job's summary. The job is part of the required `ci-passed` check, so a regression blocks the merge. If a change is worth its cost, raise the limit in `report.ts` in the same pull request, so that the cost gets reviewed too.
