@@ -41,10 +41,15 @@ export function initializeIFrameContext(
 	/**
 	 * START> WINDOW: GLOBAL CONSTRUCTORS PATCHES
 	 */
-	const globalConstructors: Function[] = Object.entries(Object.getOwnPropertyDescriptors(iframeWindow)).flatMap(
-		([property, descriptor]) =>
-			/^[A-Z]/.test(property) && typeof descriptor.value === 'function' ? descriptor.value : [],
-	);
+	// Browsers create a constructor only when something reads it, which takes time and memory, so don't read the large
+	// groups of constructors that inherit the patch from a parent constructor, such as Element or Event.
+	const inheritsPatch = /^(HTML|SVG).*Element$|.Event$|^CSS.+Rule$/;
+	// Firefox's KeyEvent and WebKit's GestureEvent don't inherit from a patched constructor.
+	const needsOwnPatch = /^(Key|Gesture)Event$/;
+	const globalConstructors: Function[] = Object.getOwnPropertyNames(iframeWindow)
+		.filter((name) => /^[A-Z]/.test(name) && (!inheritsPatch.test(name) || needsOwnPatch.test(name)))
+		.map((name) => Object.getOwnPropertyDescriptor(iframeWindow, name)?.value)
+		.filter((value) => typeof value === 'function');
 
 	function hasInstance(this: Function, instance: any) {
 		const parentContextConstructor: Function = mainWindow[this.name as keyof typeof mainWindow];

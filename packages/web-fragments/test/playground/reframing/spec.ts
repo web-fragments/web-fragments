@@ -52,6 +52,51 @@ test('Node, Document, Element be from the to the main context', async () => {
 	expect(await fragmentContext.evaluate(`document.querySelector('h2').firstChild instanceof Text`)).toBe(true);
 });
 
+test('instanceof should recognize objects of the main context for every constructor', async () => {
+	await step('instances of classes that inherit the patch', async () => {
+		const results = await fragmentContext.evaluate(() => {
+			const main = window.parent as Window & typeof globalThis;
+			const styleSheet = new main.CSSStyleSheet();
+			styleSheet.insertRule('a { color: red }');
+
+			return {
+				div: document.createElement('div') instanceof HTMLDivElement,
+				divIsNotASpan: !(document.createElement('div') instanceof HTMLSpanElement),
+				circle: document.createElementNS('http://www.w3.org/2000/svg', 'circle') instanceof SVGCircleElement,
+				event: new main.MouseEvent('click') instanceof MouseEvent,
+				parentEvent: new main.MouseEvent('click') instanceof UIEvent,
+				rule: styleSheet.cssRules[0] instanceof CSSStyleRule,
+			};
+		});
+		expect(results).toEqual({
+			div: true,
+			divIsNotASpan: true,
+			circle: true,
+			event: true,
+			parentEvent: true,
+			rule: true,
+		});
+	});
+
+	await step('no constructor is left without the patch', async () => {
+		const unpatched = await fragmentContext.evaluate(() => {
+			const nativeHasInstance = Function.prototype[Symbol.hasInstance];
+
+			return Object.getOwnPropertyNames(window).filter((name) => {
+				if (!/^[A-Z]/.test(name)) return false;
+				const value = Object.getOwnPropertyDescriptor(window, name)!.value;
+				return (
+					typeof value === 'function' &&
+					// constructors shared with the main context don't need the patch
+					value !== window.parent[name as keyof Window] &&
+					value[Symbol.hasInstance] === nativeHasInstance
+				);
+			});
+		});
+		expect(unpatched).toEqual([]);
+	});
+});
+
 test('matchMedia should delegate to the main context', async () => {
 	// the iframe window/document have 0px width so '(max-width: 755px)' returns false unless patched
 	expect(await fragmentContext.evaluate(`window.matchMedia('(max-width: 755px)').matches`)).toBe(false);
