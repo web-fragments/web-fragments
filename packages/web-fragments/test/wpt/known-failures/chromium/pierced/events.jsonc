@@ -187,13 +187,6 @@
 				]
 			}
 		},
-		"/dom/events/EventListener-invoke-legacy.html": {
-			"of": 6,
-			"fails": {
-				"implied-html-head-body": "all"
-			},
-			"timesOut": true
-		},
 		"/dom/events/EventListenerOptions-capture.html": {
 			"of": 5,
 			"fails": {
@@ -312,8 +305,11 @@
 			}
 		},
 		"/dom/events/passive-by-default.html": {
-			"of": 100,
+			"of": 101,
 			"fails": {
+				"host-realm-objects": [
+					"The page finishes without a timeout or an error"
+				],
 				"patched-function-bugs": [
 					"touchstart listener is passive with {passive:undefined} for Window",
 					"touchstart listener is passive with {passive:undefined} for HTMLDocument",

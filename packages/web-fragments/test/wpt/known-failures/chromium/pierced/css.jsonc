@@ -77,7 +77,19 @@
 		"/css/cssom/CSSKeyframeRule-keyText-edge-cases.html": {
 			"of": 14,
 			"fails": {
-				"default-stylesheet-visible": "all"
+				"default-stylesheet-visible": [
+					"setter rejects 150%",
+					"setter rejects -5%",
+					"setter accepts and normalizes .5%",
+					"setter accepts and normalizes 1e1%",
+					"setter accepts and normalizes 100.0%",
+					"setter accepts and normalizes 0.0%",
+					"setter accepts and normalizes FROM",
+					"setter accepts and normalizes To",
+					"setter accepts and normalizes mixed-case From, TO",
+					"setter trims whitespace",
+					"setter trims whitespace in comma-separated selectors"
+				]
 			}
 		},
 		"/css/cssom/CSSKeyframeRule-keyText.html": {
@@ -523,55 +535,16 @@
 				"named-access": "all"
 			}
 		},
-		"/css/cssom/getComputedStyle-insets-absolute.html": {
-			"of": 324,
-			"fails": {
-				"implied-html-head-body": 216
-			}
-		},
-		"/css/cssom/getComputedStyle-insets-fixed.html": {
-			"of": 324,
-			"fails": {
-				"implied-html-head-body": 216
-			}
-		},
-		"/css/cssom/getComputedStyle-insets-relative.html": {
-			"of": 252,
-			"fails": {
-				"implied-html-head-body": 180
-			}
-		},
 		"/css/cssom/getComputedStyle-insets-relpos-inline.html": {
 			"of": 4,
 			"fails": {
 				"named-access": "all"
 			}
 		},
-		"/css/cssom/getComputedStyle-insets-sticky-container-for-abspos.html": {
-			"of": 252,
-			"fails": {
-				"implied-html-head-body": 72
-			}
-		},
-		"/css/cssom/getComputedStyle-insets-sticky.html": {
-			"of": 252,
-			"fails": {
-				"implied-html-head-body": 72
-			}
-		},
 		"/css/cssom/getComputedStyle-margins-roundtrip.html": {
 			"of": 4,
 			"fails": {
 				"named-access": "all"
-			}
-		},
-		"/css/cssom/getComputedStyle-mutations.html": {
-			"of": 9,
-			"fails": {
-				"implied-html-head-body": [
-					"Removing an element updates the computed style",
-					"Emptying an element updates the computed style"
-				]
 			}
 		},
 		"/css/cssom/getComputedStyle-pseudo-class.html": {
@@ -596,15 +569,6 @@
 			"of": 1,
 			"fails": {
 				"named-access": "all"
-			}
-		},
-		"/css/cssom/getComputedStyle-style-element-updates.html": {
-			"of": 4,
-			"fails": {
-				"implied-html-head-body": [
-					"Inserting a new CSS element that overrides the old one updates the computed style",
-					"Updating the inserted CSS element changes the computed style"
-				]
 			}
 		},
 		"/css/cssom/idlharness.html": {
@@ -830,12 +794,6 @@
 			},
 			"timesOut": true
 		},
-		"/intersection-observer/clip-path.html": {
-			"of": 1,
-			"fails": {
-				"implied-html-head-body": "all"
-			}
-		},
 		"/intersection-observer/containing-block.html": {
 			"of": 5,
 			"fails": {
@@ -876,12 +834,6 @@
 					"Set transform=translateY(201px) on target.",
 					"Set transform=translateY(185px) on target."
 				]
-			}
-		},
-		"/intersection-observer/empty-root-margin.html": {
-			"of": 1,
-			"fails": {
-				"implied-html-head-body": "all"
 			}
 		},
 		"/intersection-observer/explicit-root-different-document.html": {
@@ -1041,12 +993,6 @@
 				"window-parent-top": "all"
 			},
 			"timesOut": true
-		},
-		"/intersection-observer/reinsert-element.html": {
-			"of": 1,
-			"fails": {
-				"implied-html-head-body": "all"
-			}
 		},
 		"/intersection-observer/remove-element.html": {
 			"of": 6,
@@ -1419,14 +1365,6 @@
 			},
 			"timesOut": true
 		},
-		"/intersection-observer/v2/animated-occlusion.html": {
-			"of": 2,
-			"fails": {
-				"implied-html-head-body": [
-					"First rAF."
-				]
-			}
-		},
 		"/intersection-observer/v2/scaled-target.html": {
 			"of": 1,
 			"fails": {
@@ -1443,8 +1381,7 @@
 		"/intersection-observer/visibility-hidden.html": {
 			"of": 3,
 			"fails": {
-				"implied-html-head-body": [
-					"First rAF.",
+				"default-body-margin": [
 					"document.scrollingElement.scrollTop = 300"
 				]
 			}
@@ -1494,22 +1431,9 @@
 		"/resize-observer/idlharness.window.html": {
 			"of": 49,
 			"fails": {
-				"implied-html-head-body": [
-					"ResizeObserverEntry creator",
+				"host-realm-objects": [
 					"ResizeObserver interface: existence and properties of interface object",
 					"ResizeObserver interface: existence and properties of interface prototype object"
-				]
-			}
-		},
-		"/resize-observer/notify.html": {
-			"of": 15,
-			"fails": {
-				"implied-html-head-body": [
-					"test2: remove/appendChild trigger notification",
-					"test3: dimensions match",
-					"test6: inline element notifies once with 0x0.",
-					"test7: unobserve inside notify callback",
-					"test10: element notifies when parent removed"
 				]
 			}
 		},
@@ -1530,8 +1454,7 @@
 			"of": 20,
 			"fails": {
 				"stylesheets-in-shadow-root": [
-					"test15: observe svg:text content and border box",
-					"test17: observe g:rect content, border and device-pixel-content boxes with zoom"
+					"test15: observe svg:text content and border box"
 				]
 			}
 		}

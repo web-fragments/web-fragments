@@ -4,6 +4,7 @@ bfcache
 autosquash
 unsquashed
 oneline
+bgsound
 Cina
 combinators
 commitlint
@@ -16,6 +17,7 @@ JSCFTP
 Minar
 miniflare
 navigations
+noembed
 nonpierced
 Piotrowicz
 popstate

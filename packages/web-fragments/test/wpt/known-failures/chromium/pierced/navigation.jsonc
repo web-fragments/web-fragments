@@ -342,9 +342,8 @@
 		"/html/browsers/browsing-the-web/navigating-across-documents/javascript-url-object-embed-history.html": {
 			"of": 1,
 			"fails": {
-				"implied-html-head-body": "all"
-			},
-			"timesOut": true
+				"window-frames": "all"
+			}
 		},
 		"/html/browsers/browsing-the-web/navigating-across-documents/javascript-url-referrer.window.html": {
 			"of": 3,
@@ -1376,13 +1375,6 @@
 					"Child browsing context has a child browsing context"
 				]
 			}
-		},
-		"/html/browsers/the-window-object/focus.window.html": {
-			"of": 1,
-			"fails": {
-				"implied-html-head-body": "all"
-			},
-			"timesOut": true
 		},
 		"/html/browsers/the-window-object/garbage-collection-and-browsing-contexts/discard_iframe_history_1.html": {
 			"of": 1,
