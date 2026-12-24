@@ -415,30 +415,33 @@ test('hard nav and reload behavior in a bound fragment', async ({ page }) => {
 	await main.back();
 	expect(await main.popstateCount()).toBe('2');
 
-	bound.reloadButton.click();
-	await page.waitForEvent('load', {
+	let loaded = page.waitForEvent('load', {
 		predicate: (page) => {
 			expect(page.url()).toMatch(/location-and-history\/$/);
 			return true;
 		},
 	});
+	await bound.reloadButton.click();
+	await loaded;
 
 	// popstateCount is now 0 because we reloaded
 	expect(await main.popstateCount()).toBe('0');
 
-	bound.hardNavToBazButton.click();
-	await page.waitForEvent('load', {
+	loaded = page.waitForEvent('load', {
 		predicate: (page) => {
 			expect(page.url()).toMatch(/baz$/);
 			return true;
 		},
 	});
+	await bound.hardNavToBazButton.click();
+	await loaded;
 
-	page.goBack();
-	await page.waitForEvent('load', {
+	loaded = page.waitForEvent('load', {
 		predicate: (page) => {
 			expect(page.url()).toMatch(/location-and-history\/$/);
 			return true;
 		},
 	});
+	await page.goBack();
+	await loaded;
 });

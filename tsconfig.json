@@ -5,7 +5,7 @@
 		"module": "ES2022",
 		"lib": ["ES2024", "DOM", "DOM.Iterable"],
 		"skipLibCheck": true,
-		"types": ["vite/client"],
+		"types": [],
 
 		/* Bundler mode */
 		"moduleResolution": "bundler",

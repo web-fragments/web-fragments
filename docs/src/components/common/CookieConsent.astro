@@ -1,5 +1,4 @@
 ---
-
 ---
 
 <div
@@ -8,11 +7,11 @@
 >
 	<h3 class="font-bold text-lg mb-2 dark:text-white">Cookies</h3>
 	<p class="text-sm text-gray-600 dark:text-slate-300 mb-4">
-		This site uses minimal cookies purely for experience continuity. Choose Accept to continue or Decline to clear
-		and disable them.
+		This site uses minimal cookies purely for experience continuity. Choose Accept to continue or Decline to clear and
+		disable them.
 	</p>
 	<div class="flex gap-2">
-		<button id="cookie-accept" class="btn-primary flex-1 py-2 text-sm"> Accept </button>
+		<button id="cookie-accept" class="btn-primary flex-1 py-2 text-sm">Accept</button>
 		<button
 			id="cookie-decline"
 			class="flex-1 px-4 py-2 bg-gray-200 dark:bg-slate-600 text-gray-800 dark:text-white rounded-full hover:bg-gray-300 dark:hover:bg-slate-500 transition-colors text-sm font-medium"
@@ -43,9 +42,7 @@
 			localStorage.setItem('cookie-consent', 'declined');
 			// Clear any existing cookies
 			document.cookie.split(';').forEach((c) => {
-				document.cookie = c
-					.replace(/^ +/, '')
-					.replace(/=.*/, '=;expires=' + new Date().toUTCString() + ';path=/');
+				document.cookie = c.replace(/^ +/, '').replace(/=.*/, '=;expires=' + new Date().toUTCString() + ';path=/');
 			});
 			hideBanner();
 		});

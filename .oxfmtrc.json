@@ -1,0 +1,24 @@
+{
+	// Indentation, line width and line endings come from `.editorconfig`.
+	"$schema": "./node_modules/oxfmt/configuration_schema.json",
+	"singleQuote": true,
+	"semi": true,
+	"trailingComma": "all",
+	"sortPackageJson": false,
+	// Must match `compressHTML` in docs/astro.config.ts (`true` means "html"), because it decides which whitespace is
+	// visible on the page. With another value, formatting can add or remove spaces between words.
+	"astro": { "compressHTML": "html" },
+	"ignorePatterns": [
+		"pnpm-lock.yaml",
+		// wrangler tmp directory
+		".wrangler",
+		// output for qwik apps
+		"server",
+		// output for remix apps
+		"build",
+		// Cloudflare Vite plugin build output and generated types
+		".cloudflare",
+		// React Router generated types
+		".react-router"
+	]
+}

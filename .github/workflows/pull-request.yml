@@ -74,9 +74,13 @@ jobs:
         shell: bash
         run: pnpm dlx pkg-pr-new publish --pnpm ./packages/web-fragments
 
-      - name: Run prettier check
+      - name: Run Oxfmt check
         shell: bash
-        run: pnpm prettier:check
+        run: pnpm format:check
+
+      - name: Run Oxlint
+        shell: bash
+        run: pnpm lint
 
       - name: Run types check
         shell: bash

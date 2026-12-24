@@ -56,7 +56,7 @@ export default component$(() => {
 						</button>
 						<button onClick$={() => navigator.clipboard.writeText(counter.value.toString())}>copy</button>
 					</div>
-					{new Array(1000).fill(undefined).map((_element, idx) => (
+					{Array.from({ length: 1000 }, (_element, idx) => (
 						<div key={idx}>I am the {idx} element in this list of divs</div>
 					))}
 				</div>

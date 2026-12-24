@@ -257,7 +257,7 @@ export class WebFragmentHost extends HTMLElement {
 		const scripts = [...this.shadowRoot!.querySelectorAll('script')];
 		scripts.forEach((script) => {
 			const type = script.getAttribute('type');
-			type && script.setAttribute('data-script-type', type);
+			if (type) script.setAttribute('data-script-type', type);
 			script.setAttribute('type', 'inert');
 		});
 	}
@@ -267,7 +267,7 @@ export class WebFragmentHost extends HTMLElement {
 		scripts.forEach((script) => {
 			script.removeAttribute('type');
 			const originalType = script.getAttribute('data-script-type');
-			originalType && script.setAttribute('type', originalType);
+			if (originalType) script.setAttribute('type', originalType);
 			script.removeAttribute('data-script-type');
 		});
 	}

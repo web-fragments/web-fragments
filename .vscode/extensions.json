@@ -1,9 +1,9 @@
 {
 	"recommendations": [
 		"astro-build.astro-vscode",
-		"esbenp.prettier-vscode",
 		"github.vscode-github-actions",
 		"ms-playwright.playwright",
+		"oxc.oxc-vscode",
 		"streetsidesoftware.code-spell-checker"
 	]
 }

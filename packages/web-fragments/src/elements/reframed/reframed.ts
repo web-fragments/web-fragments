@@ -16,7 +16,7 @@ type ReframedOptions = {
 	shadowRoot: ShadowRoot;
 	wfDocumentElement: HTMLElement;
 	bound: boolean;
-	headers?: HeadersInit;
+	headers?: Record<string, string>;
 	name: string;
 	/**
 	 * Whether named iframes of the fragment become frames of the main window (`exportNamedIframes` in the gateway's
@@ -57,7 +57,9 @@ export function reframed(
 
 	const wfDocumentElement = options.wfDocumentElement;
 
-	import.meta.env.DEV && console.debug('web-fragment init', { source: reframedSrc, pierced: options.pierced });
+	if (import.meta.env.DEV) {
+		console.debug('web-fragment init', { source: reframedSrc, pierced: options.pierced });
+	}
 
 	// Abort controller used to remove any event listeners that the fragment registered on the host context
 	// when the fragment is destroyed. It is created eagerly so that the host can abort it even before the
@@ -240,11 +242,12 @@ export function reframed(
 					}),
 				);
 
-				import.meta.env.DEV &&
+				if (import.meta.env.DEV) {
 					console.debug('web-fragment loaded', {
 						source: reframedSrc,
 						shadowRoot: reframedShadowRoot,
 					});
+				}
 
 				resolveLoaded();
 			});
@@ -296,11 +299,12 @@ async function reframeWithFetch(
 		// The redirect points to a page that this fragment doesn't serve (e.g. a login page served by the app shell).
 		// A bound fragment shares its location with the host, so the host needs to navigate to the redirect target,
 		// just like the browser does when a document request is redirected.
-		import.meta.env.DEV &&
+		if (import.meta.env.DEV) {
 			console.debug('web-fragment redirected outside of the fragment, navigating the host', {
 				source: reframedSrc,
 				target: redirect.url,
 			});
+		}
 		// We won't render the response, but we read it to the end instead of cancelling it, because a cancelled request
 		// shows up as a failed request in devtools. The redirect target is usually a small page, such as a login page.
 		await reframedHtmlResponse.arrayBuffer();
@@ -331,33 +335,26 @@ async function reframeWithFetch(
 	}
 	const nestedIframesReady = root[reframedMetadataSymbol].exportNamedIframes ? enableNestedIframes(root) : undefined;
 
-	const { promise, resolve } = Promise.withResolvers<void>();
+	const iframe = await iframeReady;
+	await nestedIframesReady;
 
-	iframeReady.then(async (iframe) => {
-		await nestedIframesReady;
+	if (redirect && !redirect.leavesFragment) {
+		// Like a browser that follows a redirect, replace the fragment's location with the redirect target,
+		// without adding a history entry. We do it via the fragment's own (patched) history so that a bound fragment
+		// updates the host's location too, and an unbound fragment updates only its own location.
+		const fragmentHistory = iframe.contentWindow!.history;
+		fragmentHistory.replaceState(fragmentHistory.state, '', redirect.url);
+	}
 
-		if (redirect && !redirect.leavesFragment) {
-			// Like a browser that follows a redirect, replace the fragment's location with the redirect target,
-			// without adding a history entry. We do it via the fragment's own (patched) history so that a bound fragment
-			// updates the host's location too, and an unbound fragment updates only its own location.
-			const fragmentHistory = iframe.contentWindow!.history;
-			fragmentHistory.replaceState(fragmentHistory.state, '', redirect.url);
-		}
-
-		reframedHtmlStream
+	try {
+		await reframedHtmlStream
 			.pipeThrough(new TextDecoderStream())
-			.pipeTo(createWritableDOMStream(options.wfDocumentElement))
-			.catch((error) => {
-				// The response can fail after it started, for example when the connection is lost, or when the browser
-				// cancels it because the page is navigating away. What was streamed so far stays in the fragment.
-				reportLoadError(new WebFragmentError(`Failed to stream fragment from ${reframedSrc}`, { cause: error }));
-			})
-			.finally(() => {
-				resolve();
-			});
-	});
-
-	return promise;
+			.pipeTo(createWritableDOMStream(options.wfDocumentElement));
+	} catch (error) {
+		// The response can fail after it started, for example when the connection is lost, or when the browser
+		// cancels it because the page is navigating away. What was streamed so far stays in the fragment.
+		reportLoadError(new WebFragmentError(`Failed to stream fragment from ${reframedSrc}`, { cause: error }));
+	}
 }
 
 /**

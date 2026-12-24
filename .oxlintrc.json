@@ -1,0 +1,32 @@
+{
+	"$schema": "./node_modules/oxlint/configuration_schema.json",
+	"options": { "typeAware": true },
+	"categories": { "correctness": "error" },
+	"rules": {
+		"typescript/no-floating-promises": "error",
+		"typescript/no-misused-promises": "error",
+		"typescript/await-thenable": "error",
+		// The copies it reports are needed: they let a loop remove items from a live collection, such as
+		// `element.attributes` or `headers.keys()`, without skipping any.
+		"unicorn/no-useless-spread": "off"
+	},
+	"overrides": [
+		{
+			// reframed keeps references to native methods, to call them with `.call()` after it patches the prototypes.
+			"files": ["packages/web-fragments/src/elements/reframed/**"],
+			"rules": { "typescript/unbound-method": "off" }
+		},
+		{
+			// Playwright's `test` is made to be destructured: `const { beforeEach, step, describe } = test`.
+			"files": ["packages/web-fragments/test/playground/**"],
+			"rules": { "typescript/unbound-method": "off" }
+		},
+		{
+			// The samples pass async functions as event handlers and middleware, like most apps do.
+			"files": ["samples/**"],
+			"rules": { "typescript/no-misused-promises": ["error", { "checksVoidReturn": false }] }
+		}
+	],
+	// The docs site has its own ESLint setup, which also lints Astro files.
+	"ignorePatterns": ["docs/**"]
+}
