@@ -725,57 +725,6 @@
 				"response-content-headers": "all"
 			}
 		},
-		"/html/syntax/parsing/Document.getElementsByTagName-foreign-01.html": {
-			"of": 37,
-			"fails": {
-				"get-elements-by": [
-					"Testing altGlyph",
-					"Testing altGlyphDef",
-					"Testing altGlyphItem",
-					"Testing animateColor",
-					"Testing animateMotion",
-					"Testing animateTransform",
-					"Testing clipPath",
-					"Testing feBlend",
-					"Testing feColorMatrix",
-					"Testing feComponentTransfer",
-					"Testing feComposite",
-					"Testing feConvolveMatrix",
-					"Testing feDiffuseLighting",
-					"Testing feDisplacementMap",
-					"Testing feDistantLight",
-					"Testing feFlood",
-					"Testing feFuncA",
-					"Testing feFuncB",
-					"Testing feFuncG",
-					"Testing feFuncR",
-					"Testing feGaussianBlur",
-					"Testing feImage",
-					"Testing feMerge",
-					"Testing feMergeNode",
-					"Testing feMorphology",
-					"Testing feOffset",
-					"Testing fePointLight",
-					"Testing feSpecularLighting",
-					"Testing feSpotLight",
-					"Testing feTile",
-					"Testing feTurbulence",
-					"Testing foreignObject",
-					"Testing glyphRef",
-					"Testing linearGradient",
-					"Testing radialGradient",
-					"Testing textPath"
-				]
-			}
-		},
-		"/html/syntax/parsing/Document.getElementsByTagName-foreign-02.html": {
-			"of": 2,
-			"fails": {
-				"get-elements-by": [
-					"Upper-case font"
-				]
-			}
-		},
 		"/html/syntax/parsing/Object-prototype-names.html": {
 			"of": 2,
 			"fails": {
