@@ -36,6 +36,19 @@ For example, an inline script can use a library that a `<script src>` above it l
 </script>
 ```
 
+As in a regular document, elements with an `id` are global variables in the fragment's scripts, and so are `<embed>`, `<form>`, `<img>` and `<object>` elements with a `name`.
+The main difference is that an element that a script adds becomes a global variable a moment later, not immediately.
+Use `document.getElementById()` if you need it right away:
+
+```js
+document.body.innerHTML = '<div id="cart"></div>';
+document.getElementById('cart'); // the new element
+await Promise.resolve();
+cart; // works from now on
+```
+
+For several elements with the same `id`, you get a `NodeList` that doesn't change, instead of a live `HTMLCollection`.
+
 ## Iframes inside a fragment
 
 A fragment can insert iframes into its DOM, for example to embed a video or a payment form.

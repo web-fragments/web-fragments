@@ -46,7 +46,7 @@
 		"/html/browsers/browsing-the-web/history-traversal/event-order/same-url-fragment-link-click.html": {
 			"of": 1,
 			"fails": {
-				"named-access": "all"
+				"window-events": "all"
 			}
 		},
 		"/html/browsers/browsing-the-web/history-traversal/hashchange-same-fragment-does-not-fire.html": {
@@ -55,12 +55,6 @@
 				"window-events": "all"
 			},
 			"timesOut": true
-		},
-		"/html/browsers/browsing-the-web/history-traversal/history-traversal-navigates-multiple-frames.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
-			}
 		},
 		"/html/browsers/browsing-the-web/history-traversal/iframe-navigated-during-container-load.html": {
 			"of": 2,
@@ -264,7 +258,7 @@
 		"/html/browsers/browsing-the-web/navigating-across-documents/form-submit-and-window-stop.html": {
 			"of": 1,
 			"fails": {
-				"named-access": "all"
+				"patched-function-bugs": "all"
 			}
 		},
 		"/html/browsers/browsing-the-web/navigating-across-documents/fragment-replace.html": {
@@ -688,7 +682,7 @@
 		"/html/browsers/browsing-the-web/scroll-to-fragid/focus-changes-after-scroll-to-fragment.html": {
 			"of": 1,
 			"fails": {
-				"named-access": "all"
+				"hash-target": "all"
 			}
 		},
 		"/html/browsers/browsing-the-web/scroll-to-fragid/fragment-and-encoding-2.html": {
@@ -763,7 +757,9 @@
 		"/html/browsers/browsing-the-web/scroll-to-fragid/scroll-to-fragid-from-link-is-synchronous.html": {
 			"of": 2,
 			"fails": {
-				"named-access": "all"
+				"viewport": [
+					"Following a hyperlink to a fragment scrolls synchronously"
+				]
 			}
 		},
 		"/html/browsers/browsing-the-web/scroll-to-fragid/scroll-to-id-top.html": {
@@ -950,7 +946,7 @@
 		"/html/browsers/history/the-history-interface/history_back_cross_realm_method.html": {
 			"of": 1,
 			"fails": {
-				"named-access": "all"
+				"patched-function-bugs": "all"
 			}
 		},
 		"/html/browsers/history/the-history-interface/history_forward_1.html": {
@@ -963,13 +959,13 @@
 		"/html/browsers/history/the-history-interface/history_forward_cross_realm_method.html": {
 			"of": 1,
 			"fails": {
-				"named-access": "all"
+				"patched-function-bugs": "all"
 			}
 		},
 		"/html/browsers/history/the-history-interface/history_go_cross_realm_method.html": {
 			"of": 1,
 			"fails": {
-				"named-access": "all"
+				"patched-function-bugs": "all"
 			}
 		},
 		"/html/browsers/history/the-history-interface/history_go_no_argument.html": {
@@ -1174,12 +1170,6 @@
 				"window-open": "all"
 			},
 			"timesOut": true
-		},
-		"/html/browsers/history/the-location-interface/same-hash.html": {
-			"of": 12,
-			"fails": {
-				"named-access": "all"
-			}
 		},
 		"/html/browsers/history/the-location-interface/scripted_click_assign_during_load.html": {
 			"of": 1,
@@ -1388,7 +1378,6 @@
 			"of": 30,
 			"fails": {
 				"named-access": [
-					"Parsed svg and math elements with an id are exposed",
 					"An element in the null namespace with an id is exposed",
 					"An element in the SVG namespace with an id is exposed",
 					"An element in the MathML namespace with an id is exposed",
@@ -1426,12 +1415,13 @@
 		"/html/browsers/the-window-object/named-access-on-the-window-object/named-objects.html": {
 			"of": 6,
 			"fails": {
+				"window-frames": [
+					"Check if the first nested browsing context is returned by window['c']"
+				],
 				"named-access": [
-					"Check if the first nested browsing context is returned by window['c']",
 					"Check if window['a'] contains all embed, form, img, and object elements, and their order",
 					"Check that window['fs'] does not return the frameset element with name='fs' (historical)",
-					"Check if window['b'] returns the elements with the id='b'",
-					"Check if window['d'] returns the element with id='d'"
+					"Check if window['b'] returns the elements with the id='b'"
 				]
 			},
 			"timesOut": true
@@ -1439,7 +1429,12 @@
 		"/html/browsers/the-window-object/named-access-on-the-window-object/nested-context.html": {
 			"of": 2,
 			"fails": {
-				"named-access": "all"
+				"window-frames": [
+					"A named property that matches any element that contains a nested browsing context, must return the WindowProxy of that context"
+				],
+				"named-access": [
+					"A named property that matches an element that contains a nested browsing context must return the element if using id"
+				]
 			}
 		},
 		"/html/browsers/the-window-object/named-access-on-the-window-object/prototype.html": {
@@ -1461,7 +1456,6 @@
 			"of": 6,
 			"fails": {
 				"named-access": [
-					"Elements of the window's associated document are exposed",
 					"Elements adopted into the associated document become exposed",
 					"Elements adopted out of the associated document stop being exposed"
 				]
@@ -1472,17 +1466,18 @@
 			"fails": {
 				"named-access": [
 					"Static name",
-					"Static id",
 					"Static name on the prototype",
-					"duplicate property names",
 					"Dynamic name"
+				],
+				"window-frames": [
+					"duplicate property names"
 				]
 			}
 		},
 		"/html/browsers/the-window-object/named-access-on-the-window-object/window-null-names.html": {
 			"of": 1,
 			"fails": {
-				"named-access": "all"
+				"window-frames": "all"
 			}
 		},
 		"/html/browsers/the-window-object/open-close/close_beforeunload.html": {
@@ -1640,7 +1635,15 @@
 		"/html/browsers/the-window-object/window-indexed-access-vs-named-access.html": {
 			"of": 10,
 			"fails": {
-				"named-access": "all"
+				"window-frames": [
+					"WindowProxy: document-tree child navigable with index 0 (indexed access)",
+					"WindowProxy: document-tree child navigable with index 1 (indexed access)",
+					"WindowProxy: document-tree child navigable with index 2 (indexed access)",
+					"WindowProxy: document-tree child navigable with target name 3 (named access)",
+					"Window prototype: document-tree child navigable with target name 1 (named access)",
+					"Window prototype: document-tree child navigable with target name 2 (named access)",
+					"Window prototype: document-tree child navigable with target name 3 (named access)"
+				]
 			}
 		},
 		"/html/browsers/the-window-object/window-indexed-properties-delete-no-cache.html": {
@@ -1724,16 +1727,10 @@
 		"/html/browsers/the-window-object/window-properties.https.html": {
 			"of": 178,
 			"fails": {
-				"named-access": [
+				"patched-function-bugs": [
 					"EventTarget method: addEventListener",
 					"EventTarget method: removeEventListener",
-					"EventTarget method: dispatchEvent",
-					"Window readonly getter: window",
-					"Window readonly getter in iframe: window",
-					"Window readonly getter: self",
-					"Window readonly getter in iframe: self",
-					"Window readonly getter: frames",
-					"Window readonly getter in iframe: frames"
+					"EventTarget method: dispatchEvent"
 				]
 			}
 		},
@@ -1926,7 +1923,7 @@
 		"/navigation-api/currententrychange-event/anchor-click.html": {
 			"of": 1,
 			"fails": {
-				"named-access": "all"
+				"navigation-api": "all"
 			}
 		},
 		"/navigation-api/currententrychange-event/history-back-same-doc.html": {
@@ -1947,60 +1944,6 @@
 				"navigation-api": "all"
 			}
 		},
-		"/navigation-api/currententrychange-event/navigate-from-initial-about-blank-same-doc.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
-			}
-		},
-		"/navigation-api/currententrychange-event/navigate-from-initial-about-blank.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
-			}
-		},
-		"/navigation-api/currententrychange-event/navigation-back-forward-cross-doc.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
-			}
-		},
-		"/navigation-api/currententrychange-event/navigation-navigate-cross-doc.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
-			}
-		},
-		"/navigation-api/currententrychange-event/navigation-navigate-intercept.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
-			}
-		},
-		"/navigation-api/currententrychange-event/navigation-navigate-replace-cross-doc.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
-			}
-		},
-		"/navigation-api/currententrychange-event/navigation-navigate-replace-intercept.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
-			}
-		},
-		"/navigation-api/currententrychange-event/navigation-reload-cross-doc.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
-			}
-		},
-		"/navigation-api/currententrychange-event/navigation-reload-intercept.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
-			}
-		},
 		"/navigation-api/currententrychange-event/not-on-load.html": {
 			"of": 1,
 			"fails": {
@@ -2011,13 +1954,20 @@
 		"/navigation-api/focus-reset/autofocus.html?delayed-checkpoint": {
 			"of": 7,
 			"fails": {
-				"named-access": "all"
+				"implied-html-head-body": [
+					"An element with autofocus, present before navigation, gets focused",
+					"Two elements with autofocus, present before navigation; the first gets focused",
+					"An element with autofocus, present before navigation but disabled before finished, does not get focused",
+					"An element with autofocus, present before navigation but with its autofocus attribute removed before finished, does not get focused",
+					"Two elements with autofocus, present before navigation, but the first gets disabled; the second gets focused",
+					"An element with autofocus, introduced after finished, does not get focused"
+				]
 			}
 		},
 		"/navigation-api/focus-reset/autofocus.html?same-checkpoint": {
 			"of": 7,
 			"fails": {
-				"named-access": "all"
+				"implied-html-head-body": "all"
 			}
 		},
 		"/navigation-api/focus-reset/focus-reset-timing.html": {
@@ -2026,70 +1976,10 @@
 				"navigation-api": "all"
 			}
 		},
-		"/navigation-api/navigate-event/cross-window/click-crossdocument-sameorigin.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
-			}
-		},
-		"/navigation-api/navigate-event/cross-window/click-samedocument-sameorigin.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
-			}
-		},
-		"/navigation-api/navigate-event/cross-window/location-crossdocument-sameorigin.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
-			}
-		},
-		"/navigation-api/navigate-event/cross-window/location-samedocument-sameorigin.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
-			}
-		},
-		"/navigation-api/navigate-event/cross-window/open-crossdocument-sameorigin.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
-			}
-		},
-		"/navigation-api/navigate-event/cross-window/open-samedocument-sameorigin.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
-			}
-		},
-		"/navigation-api/navigate-event/cross-window/submit-crossdocument-sameorigin.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
-			}
-		},
-		"/navigation-api/navigate-event/cross-window/submit-samedocument-sameorigin.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
-			}
-		},
 		"/navigation-api/navigate-event/document-open-after-replaceState.html": {
 			"of": 1,
 			"fails": {
-				"named-access": "all"
-			}
-		},
-		"/navigation-api/navigate-event/intercept-detach-multiple.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
-			}
-		},
-		"/navigation-api/navigate-event/intercept-detach.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
+				"document-write": "all"
 			}
 		},
 		"/navigation-api/navigate-event/intercept-handler-throws.html": {
@@ -2102,12 +1992,6 @@
 			"of": 1,
 			"fails": {
 				"script-copies": "all"
-			}
-		},
-		"/navigation-api/navigate-event/intercept-no-beforeunload.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
 			}
 		},
 		"/navigation-api/navigate-event/intercept-reject.html": {
@@ -2132,31 +2016,19 @@
 		"/navigation-api/navigate-event/navigate-anchor-fragment.html": {
 			"of": 1,
 			"fails": {
-				"named-access": "all"
+				"hash-target": "all"
 			}
 		},
 		"/navigation-api/navigate-event/navigate-anchor-same-origin-cross-document.html": {
 			"of": 1,
 			"fails": {
-				"named-access": "all"
+				"navigation-api": "all"
 			}
 		},
 		"/navigation-api/navigate-event/navigate-anchor-same-url.html": {
 			"of": 1,
 			"fails": {
-				"named-access": "all"
-			}
-		},
-		"/navigation-api/navigate-event/navigate-anchor-with-target.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
-			}
-		},
-		"/navigation-api/navigate-event/navigate-destination-after-detach.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
+				"navigation-api": "all"
 			}
 		},
 		"/navigation-api/navigate-event/navigate-destination-dynamic-index.html": {
@@ -2173,43 +2045,25 @@
 		"/navigation-api/navigate-event/navigate-form-get-sourceElement.html": {
 			"of": 2,
 			"fails": {
-				"named-access": "all"
+				"navigation-api": "all"
 			}
 		},
 		"/navigation-api/navigate-event/navigate-form-get.html": {
 			"of": 1,
 			"fails": {
-				"named-access": "all"
-			}
-		},
-		"/navigation-api/navigate-event/navigate-form-reload.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
+				"navigation-api": "all"
 			}
 		},
 		"/navigation-api/navigate-event/navigate-form-requestSubmit.html": {
 			"of": 1,
 			"fails": {
-				"named-access": "all"
-			}
-		},
-		"/navigation-api/navigate-event/navigate-form-traverse.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
-			}
-		},
-		"/navigation-api/navigate-event/navigate-form-with-target.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
+				"navigation-api": "all"
 			}
 		},
 		"/navigation-api/navigate-event/navigate-form.html": {
 			"of": 1,
 			"fails": {
-				"named-access": "all"
+				"navigation-api": "all"
 			}
 		},
 		"/navigation-api/navigate-event/navigate-history-back-after-fragment.html": {
@@ -2224,22 +2078,10 @@
 				"navigation-api": "all"
 			}
 		},
-		"/navigation-api/navigate-event/navigate-history-back-cross-document.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
-			}
-		},
 		"/navigation-api/navigate-event/navigate-history-back-noop.html": {
 			"of": 1,
 			"fails": {
-				"named-access": "all"
-			}
-		},
-		"/navigation-api/navigate-event/navigate-history-go-0.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
+				"navigation-api": "all"
 			}
 		},
 		"/navigation-api/navigate-event/navigate-history-pushState.html": {
@@ -2254,12 +2096,6 @@
 				"navigation-api": "all"
 			}
 		},
-		"/navigation-api/navigate-event/navigate-iframe-location.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
-			}
-		},
 		"/navigation-api/navigate-event/navigate-location.html": {
 			"of": 1,
 			"fails": {
@@ -2269,19 +2105,7 @@
 		"/navigation-api/navigate-event/navigate-meta-refresh.html": {
 			"of": 1,
 			"fails": {
-				"named-access": "all"
-			}
-		},
-		"/navigation-api/navigate-event/navigate-navigation-back-cross-document.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
-			}
-		},
-		"/navigation-api/navigate-event/navigate-navigation-back-same-document-in-iframe.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
+				"navigation-api": "all"
 			}
 		},
 		"/navigation-api/navigate-event/navigate-navigation-back-same-document.html": {
@@ -2293,43 +2117,13 @@
 		"/navigation-api/navigate-event/navigate-svg-anchor-download.html": {
 			"of": 2,
 			"fails": {
-				"named-access": "all"
+				"navigation-api": "all"
 			}
 		},
 		"/navigation-api/navigate-event/navigate-svg-anchor-fragment.html": {
 			"of": 1,
 			"fails": {
 				"navigation-api": "all"
-			}
-		},
-		"/navigation-api/navigate-event/navigate-to-javascript.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
-			}
-		},
-		"/navigation-api/navigate-event/navigate-to-srcdoc.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
-			}
-		},
-		"/navigation-api/navigate-event/navigate-window-open.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
-			}
-		},
-		"/navigation-api/navigate-event/navigatesuccess-cross-document.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
-			}
-		},
-		"/navigation-api/navigate-event/navigatesuccess-same-document.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
 			}
 		},
 		"/navigation-api/navigate-event/navigation-back-same-document-preventDefault-then-traverseTo.html": {
@@ -2347,37 +2141,37 @@
 		"/navigation-api/navigate-event/navigation-traverseTo-in-iframe-same-document-preventDefault-then-retry.html": {
 			"of": 2,
 			"fails": {
-				"named-access": "all"
+				"navigation-api": "all"
 			}
 		},
 		"/navigation-api/navigate-event/navigation-traverseTo-in-iframe-same-document-preventDefault.html": {
 			"of": 1,
 			"fails": {
-				"named-access": "all"
+				"navigation-api": "all"
 			}
 		},
 		"/navigation-api/navigate-event/navigation-traverseTo-navigates-top-and-same-doc-child-and-cross-doc-child.html": {
 			"of": 1,
 			"fails": {
-				"named-access": "all"
+				"navigation-api": "all"
 			}
 		},
 		"/navigation-api/navigate-event/navigation-traverseTo-same-document-preventDefault-multiple-windows.html": {
 			"of": 1,
 			"fails": {
-				"named-access": "all"
+				"navigation-api": "all"
 			}
 		},
 		"/navigation-api/navigate-event/navigation-traverseTo-top-cancels-cross-document-child.html": {
 			"of": 1,
 			"fails": {
-				"named-access": "all"
+				"navigation-api": "all"
 			}
 		},
 		"/navigation-api/navigate-event/signal-abort-detach-in-onnavigate.html": {
 			"of": 1,
 			"fails": {
-				"named-access": "all"
+				"scripts-run-after-parsing": "all"
 			}
 		},
 		"/navigation-api/navigate-event/signal-abort-window-stop-after-intercept.html": {
@@ -2392,142 +2186,16 @@
 				"navigation-api": "all"
 			}
 		},
-		"/navigation-api/navigation-activation/activation-initial-about-blank.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
-			}
-		},
-		"/navigation-api/navigation-activation/activation-javascript-url.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
-			}
-		},
-		"/navigation-api/navigation-activation/activation-push.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
-			}
-		},
-		"/navigation-api/navigation-activation/activation-reload.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
-			}
-		},
-		"/navigation-api/navigation-activation/activation-replace.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
-			}
-		},
-		"/navigation-api/navigation-activation/activation-same-document-then-cross-document.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
-			}
-		},
-		"/navigation-api/navigation-activation/activation-traverse-then-clobber.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
-			}
-		},
-		"/navigation-api/navigation-activation/activation-traverse.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
-			}
-		},
-		"/navigation-api/navigation-history-entry/after-detach.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
-			}
-		},
 		"/navigation-api/navigation-history-entry/current-basic.html": {
 			"of": 1,
 			"fails": {
 				"navigation-api": "all"
 			}
 		},
-		"/navigation-api/navigation-history-entry/entries-after-blank-navigation.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
-			}
-		},
-		"/navigation-api/navigation-history-entry/entries-after-blob-navigation.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
-			}
-		},
-		"/navigation-api/navigation-history-entry/entries-after-cross-document-forward-pruning.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
-			}
-		},
-		"/navigation-api/navigation-history-entry/entries-after-javascript-url-navigation-forward.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
-			}
-		},
-		"/navigation-api/navigation-history-entry/entries-after-javascript-url-navigation.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
-			}
-		},
-		"/navigation-api/navigation-history-entry/entries-after-navigations-in-multiple-windows.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
-			}
-		},
-		"/navigation-api/navigation-history-entry/entries-after-srcdoc-navigation.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
-			}
-		},
-		"/navigation-api/navigation-history-entry/entries-in-new-javascript-url-iframe.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
-			}
-		},
-		"/navigation-api/navigation-history-entry/entries-in-new-srcdoc-iframe.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
-			}
-		},
-		"/navigation-api/navigation-history-entry/entries-mainframe-with-iframe.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
-			}
-		},
 		"/navigation-api/navigation-history-entry/entries-when-inactive.html": {
 			"of": 1,
 			"fails": {
 				"navigation-api": "all"
-			}
-		},
-		"/navigation-api/navigation-history-entry/entry-after-detach.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
-			}
-		},
-		"/navigation-api/navigation-history-entry/index-not-in-entries.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
 			}
 		},
 		"/navigation-api/navigation-history-entry/key-id-back-cross-document.html": {
@@ -2543,52 +2211,28 @@
 				"navigation-api": "all"
 			}
 		},
-		"/navigation-api/navigation-history-entry/key-id-location-reload-intercept.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
-			}
-		},
-		"/navigation-api/navigation-history-entry/key-id-location-reload.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
-			}
-		},
-		"/navigation-api/navigation-history-entry/key-id-location-replace.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
-			}
-		},
-		"/navigation-api/navigation-history-entry/no-referrer-dynamic-url-censored.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
-			}
-		},
 		"/navigation-api/navigation-history-entry/no-referrer-from-meta-url-censored.html": {
 			"of": 1,
 			"fails": {
-				"named-access": "all"
+				"nested-iframe-stub": "all"
 			}
 		},
 		"/navigation-api/navigation-history-entry/no-referrer-url-censored.html": {
 			"of": 1,
 			"fails": {
-				"named-access": "all"
+				"nested-iframe-stub": "all"
 			}
 		},
 		"/navigation-api/navigation-history-entry/opaque-origin-data-url.html": {
 			"of": 1,
 			"fails": {
-				"named-access": "all"
+				"window-event-handler-properties": "all"
 			}
 		},
 		"/navigation-api/navigation-history-entry/opaque-origin.html": {
 			"of": 1,
 			"fails": {
-				"named-access": "all"
+				"nested-iframe-stub": "all"
 			},
 			"timesOut": true
 		},
@@ -2598,82 +2242,16 @@
 				"navigation-api": "all"
 			}
 		},
-		"/navigation-api/navigation-history-entry/sameDocument-after-navigate-restore.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
-			}
-		},
-		"/navigation-api/navigation-history-entry/sameDocument-after-navigate.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
-			}
-		},
-		"/navigation-api/navigation-history-entry/state-after-navigate-restore.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
-			}
-		},
 		"/navigation-api/navigation-methods/back-forward-multiple-frames.html": {
 			"of": 1,
 			"fails": {
-				"named-access": "all"
-			}
-		},
-		"/navigation-api/navigation-methods/disambigaute-back.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
-			}
-		},
-		"/navigation-api/navigation-methods/disambigaute-forward.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
-			}
-		},
-		"/navigation-api/navigation-methods/disambigaute-traverseTo-back-multiple.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
-			}
-		},
-		"/navigation-api/navigation-methods/disambigaute-traverseTo-forward-multiple.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
+				"navigation-api": "all"
 			}
 		},
 		"/navigation-api/navigation-methods/navigate-base-url.html": {
 			"of": 1,
 			"fails": {
-				"named-access": "all"
-			}
-		},
-		"/navigation-api/navigation-methods/navigate-from-initial-about-blank-gc.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
-			}
-		},
-		"/navigation-api/navigation-methods/navigate-from-initial-about-blank-src.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
-			}
-		},
-		"/navigation-api/navigation-methods/navigate-from-initial-about-blank.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
-			}
-		},
-		"/navigation-api/navigation-methods/navigate-history-push-same-url-cross-document.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
+				"nested-iframe-stub": "all"
 			}
 		},
 		"/navigation-api/navigation-methods/navigate-history-state-replace.html": {
@@ -2694,114 +2272,18 @@
 				"navigation-api": "all"
 			}
 		},
-		"/navigation-api/navigation-methods/navigate-relative-url-utf8.html?encoding=utf8": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
-			}
-		},
-		"/navigation-api/navigation-methods/navigate-relative-url-utf8.html?encoding=windows-1252": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
-			}
-		},
-		"/navigation-api/navigation-methods/navigate-relative-url-utf8.html?encoding=x-cp1251": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
-			}
-		},
-		"/navigation-api/navigation-methods/navigate-relative-url.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
-			}
-		},
-		"/navigation-api/navigation-methods/navigate-replace-cross-document.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
-			}
-		},
 		"/navigation-api/navigation-methods/navigate-same-document.html": {
 			"of": 2,
 			"fails": {
-				"named-access": "all"
-			}
-		},
-		"/navigation-api/navigation-methods/reload-base-url.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
-			}
-		},
-		"/navigation-api/navigation-methods/reload-info.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
-			}
-		},
-		"/navigation-api/navigation-methods/reload-navigation-timing.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
-			}
-		},
-		"/navigation-api/navigation-methods/reload-no-args.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
-			}
-		},
-		"/navigation-api/navigation-methods/reload-state-and-info.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
-			}
-		},
-		"/navigation-api/navigation-methods/reload-state-undefined.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
-			}
-		},
-		"/navigation-api/navigation-methods/return-value/back-already-detached.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
-			}
-		},
-		"/navigation-api/navigation-methods/return-value/back-beforeunload.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
+				"hash-target": "all"
 			}
 		},
 		"/navigation-api/navigation-methods/return-value/back-forward-opaque-origin.html": {
 			"of": 1,
 			"fails": {
-				"named-access": "all"
+				"nested-iframe-stub": "all"
 			},
 			"timesOut": true
-		},
-		"/navigation-api/navigation-methods/return-value/back-forward-out-of-bounds.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
-			}
-		},
-		"/navigation-api/navigation-methods/return-value/forward-already-detached.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
-			}
-		},
-		"/navigation-api/navigation-methods/return-value/forward-beforeunload.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
-			}
 		},
 		"/navigation-api/navigation-methods/return-value/navigate-204-205-download.html": {
 			"of": 3,
@@ -2809,209 +2291,35 @@
 				"nested-iframe-stub": "all"
 			}
 		},
-		"/navigation-api/navigation-methods/return-value/navigate-already-detached.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
-			}
-		},
-		"/navigation-api/navigation-methods/return-value/navigate-beforeunload.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
-			}
-		},
-		"/navigation-api/navigation-methods/return-value/navigate-cross-document.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
-			}
-		},
-		"/navigation-api/navigation-methods/return-value/navigate-detach-in-onnavigate.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
-			}
-		},
-		"/navigation-api/navigation-methods/return-value/navigate-detach-in-serialization.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
-			}
-		},
 		"/navigation-api/navigation-methods/return-value/navigate-opaque-origin.html": {
 			"of": 1,
 			"fails": {
-				"named-access": "all"
+				"nested-iframe-stub": "all"
 			},
 			"timesOut": true
-		},
-		"/navigation-api/navigation-methods/return-value/navigate-pagehide.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
-			}
-		},
-		"/navigation-api/navigation-methods/return-value/navigate-push-initial-about-blank.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
-			}
-		},
-		"/navigation-api/navigation-methods/return-value/navigate-rejection-order-beforeunload-unserializablestate.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
-			}
-		},
-		"/navigation-api/navigation-methods/return-value/navigate-rejection-order-detached-unserializablestate.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
-			}
-		},
-		"/navigation-api/navigation-methods/return-value/navigate-rejection-order-invalidurl-beforeunload.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
-			}
-		},
-		"/navigation-api/navigation-methods/return-value/navigate-rejection-order-invalidurl-detached.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
-			}
-		},
-		"/navigation-api/navigation-methods/return-value/navigate-rejection-order-invalidurl-pagehide.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
-			}
-		},
-		"/navigation-api/navigation-methods/return-value/navigate-rejection-order-pagehide-unserializablestate.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
-			}
-		},
-		"/navigation-api/navigation-methods/return-value/reload-already-detached.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
-			}
-		},
-		"/navigation-api/navigation-methods/return-value/reload-beforeunload.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
-			}
-		},
-		"/navigation-api/navigation-methods/return-value/reload-detach-in-onnavigate.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
-			}
-		},
-		"/navigation-api/navigation-methods/return-value/reload-detach-in-serialization.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
-			}
-		},
-		"/navigation-api/navigation-methods/return-value/reload-pagehide.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
-			}
-		},
-		"/navigation-api/navigation-methods/return-value/reload-rejection-order-beforeunload-unserializablestate.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
-			}
-		},
-		"/navigation-api/navigation-methods/return-value/reload-rejection-order-detached-unserializablestate.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
-			}
-		},
-		"/navigation-api/navigation-methods/return-value/reload-rejection-order-pagehide-unserializablestate.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
-			}
-		},
-		"/navigation-api/navigation-methods/return-value/reload.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
-			}
-		},
-		"/navigation-api/navigation-methods/return-value/traverseTo-already-detached.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
-			}
-		},
-		"/navigation-api/navigation-methods/return-value/traverseTo-beforeunload.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
-			}
-		},
-		"/navigation-api/navigation-methods/return-value/traverseTo-cross-document-preventDefault.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
-			}
-		},
-		"/navigation-api/navigation-methods/return-value/traverseTo-detach-cross-document-before-navigate-event.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
-			}
-		},
-		"/navigation-api/navigation-methods/return-value/traverseTo-detach-cross-document.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
-			}
-		},
-		"/navigation-api/navigation-methods/return-value/traverseTo-detach-same-document-before-navigate-event.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
-			}
-		},
-		"/navigation-api/navigation-methods/return-value/traverseTo-detach-same-document.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
-			}
 		},
 		"/navigation-api/navigation-methods/sandboxing-back-parent.html": {
 			"of": 1,
 			"fails": {
-				"named-access": "all"
+				"nested-iframe-stub": "all"
 			}
 		},
 		"/navigation-api/navigation-methods/sandboxing-back-sibling.html": {
 			"of": 1,
 			"fails": {
-				"named-access": "all"
+				"nested-iframe-stub": "all"
 			}
 		},
 		"/navigation-api/navigation-methods/sandboxing-navigate-parent.html": {
 			"of": 1,
 			"fails": {
-				"named-access": "all"
+				"nested-iframe-stub": "all"
 			}
 		},
 		"/navigation-api/navigation-methods/sandboxing-navigate-sibling.html": {
 			"of": 1,
 			"fails": {
-				"named-access": "all"
+				"nested-iframe-stub": "all"
 			}
 		},
 		"/navigation-api/navigation-methods/traverseTo-after-data-url.html": {
@@ -3020,16 +2328,10 @@
 				"load-events": "all"
 			}
 		},
-		"/navigation-api/navigation-methods/traverseTo-cross-document.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
-			}
-		},
 		"/navigation-api/navigation-methods/traverseTo-detach-between-navigate-and-navigatesuccess.html": {
 			"of": 1,
 			"fails": {
-				"named-access": "all"
+				"script-copies": "all"
 			}
 		},
 		"/navigation-api/ordering-and-transition/anchor-download-intercept-reject.html?currententrychange": {
@@ -3063,43 +2365,25 @@
 		"/navigation-api/ordering-and-transition/back-cross-document-event-order-with-pagehide.html": {
 			"of": 1,
 			"fails": {
-				"named-access": "all"
+				"nested-iframe-stub": "all"
 			}
 		},
 		"/navigation-api/ordering-and-transition/navigate-cross-document-event-order-with-pagehide.html": {
 			"of": 1,
 			"fails": {
-				"named-access": "all"
-			}
-		},
-		"/navigation-api/ordering-and-transition/transition-cross-document.html": {
-			"of": 3,
-			"fails": {
-				"named-access": "all"
-			}
-		},
-		"/navigation-api/ordering-and-transition/transition-realms-and-identity.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
-			}
-		},
-		"/navigation-api/per-entry-events/dispose-cross-document.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
+				"nested-iframe-stub": "all"
 			}
 		},
 		"/navigation-api/per-entry-events/dispose-for-navigation-in-child-entries-updated.html": {
 			"of": 1,
 			"fails": {
-				"named-access": "all"
+				"navigation-api": "all"
 			}
 		},
 		"/navigation-api/per-entry-events/dispose-for-navigation-in-child.html": {
 			"of": 1,
 			"fails": {
-				"named-access": "all"
+				"navigation-api": "all"
 			}
 		},
 		"/navigation-api/precommit-handler/precommitHandler-redirect-throws.html": {
@@ -3120,12 +2404,6 @@
 			"of": 3,
 			"fails": {
 				"navigation-api": "all"
-			}
-		},
-		"/navigation-api/precommit-handler/precommitHandler-uncancelable.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
 			}
 		},
 		"/navigation-api/scroll-behavior/after-transition-basic.html": {
@@ -3179,13 +2457,13 @@
 		"/navigation-api/scroll-behavior/after-transition-reload-no-scroll-anchoring.html": {
 			"of": 1,
 			"fails": {
-				"named-access": "all"
+				"viewport": "all"
 			}
 		},
 		"/navigation-api/scroll-behavior/after-transition-reload.html": {
 			"of": 1,
 			"fails": {
-				"named-access": "all"
+				"viewport": "all"
 			}
 		},
 		"/navigation-api/scroll-behavior/after-transition-replace.html": {
@@ -3275,13 +2553,13 @@
 		"/navigation-api/scroll-behavior/manual-scroll-reload-no-scroll-anchoring.html": {
 			"of": 1,
 			"fails": {
-				"named-access": "all"
+				"viewport": "all"
 			}
 		},
 		"/navigation-api/scroll-behavior/manual-scroll-reload.html": {
 			"of": 1,
 			"fails": {
-				"named-access": "all"
+				"viewport": "all"
 			}
 		},
 		"/navigation-api/scroll-behavior/manual-scroll-repeated.html": {
@@ -3302,82 +2580,10 @@
 				"hash-target": "all"
 			}
 		},
-		"/navigation-api/state/cross-document-away-and-back.html?method=navigate": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
-			}
-		},
-		"/navigation-api/state/cross-document-away-and-back.html?method=updateCurrentEntry": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
-			}
-		},
-		"/navigation-api/state/cross-document-getState-undefined.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
-			}
-		},
-		"/navigation-api/state/cross-document-getState.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
-			}
-		},
-		"/navigation-api/state/cross-document-location-api.html?method=navigate": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
-			}
-		},
-		"/navigation-api/state/cross-document-location-api.html?method=updateCurrentEntry": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
-			}
-		},
-		"/navigation-api/state/location-reload.html?method=navigate": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
-			}
-		},
-		"/navigation-api/state/location-reload.html?method=updateCurrentEntry": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
-			}
-		},
-		"/navigation-api/updateCurrentEntry-method/exception-order-initial-about-blank-unserializablestate.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
-			}
-		},
-		"/navigation-api/updateCurrentEntry-method/exception-order-not-fully-active-unserializablestate.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
-			}
-		},
-		"/navigation-api/updateCurrentEntry-method/initial-about-blank.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
-			}
-		},
-		"/navigation-api/updateCurrentEntry-method/not-fully-active.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
-			}
-		},
 		"/navigation-api/updateCurrentEntry-method/opaque-origin.html": {
 			"of": 1,
 			"fails": {
-				"named-access": "all"
+				"nested-iframe-stub": "all"
 			},
 			"timesOut": true
 		},
@@ -3387,12 +2593,6 @@
 				"window-open": "all"
 			},
 			"timesOut": true
-		},
-		"/navigation-api/updateCurrentEntry-method/unserializable.html": {
-			"of": 2,
-			"fails": {
-				"named-access": "all"
-			}
 		}
 	}
 }

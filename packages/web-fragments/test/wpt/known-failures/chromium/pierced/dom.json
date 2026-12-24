@@ -1,18 +1,6 @@
 {
 	"tests": 512,
 	"failures": {
-		"/dom/abort/abort-signal-timeout.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
-			}
-		},
-		"/dom/abort/reason-constructor.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
-			}
-		},
 		"/dom/attributes-are-nodes.html": {
 			"of": 4,
 			"fails": {
@@ -753,26 +741,6 @@
 			},
 			"timesOut": true
 		},
-		"/dom/nodes/moveBefore/custom-element-move-reactions.html": {
-			"of": 7,
-			"fails": {
-				"named-access": [
-					"connectedMove runs when custom element is nested within a shadow root"
-				]
-			}
-		},
-		"/dom/nodes/moveBefore/fieldset-child-blur-event.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
-			}
-		},
-		"/dom/nodes/moveBefore/fieldset-child-date-input-blur-event.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
-			}
-		},
 		"/dom/nodes/moveBefore/fire-focusin-focusout.html": {
 			"of": 5,
 			"fails": {
@@ -824,12 +792,6 @@
 				"named-access": "all"
 			}
 		},
-		"/dom/nodes/moveBefore/moveBefore-child-list-selector-invalidation.html": {
-			"of": 9,
-			"fails": {
-				"named-access": "all"
-			}
-		},
 		"/dom/nodes/moveBefore/moveBefore-custom-element-registry.html": {
 			"of": 4,
 			"fails": {
@@ -847,30 +809,6 @@
 				]
 			}
 		},
-		"/dom/nodes/moveBefore/moveBefore-dir.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
-			}
-		},
-		"/dom/nodes/moveBefore/moveBefore-disconnected-id-map.html": {
-			"of": 4,
-			"fails": {
-				"named-access": [
-					"moveBefore() of an element with a name in a disconnected tree leaves the document's name maps alone"
-				]
-			}
-		},
-		"/dom/nodes/moveBefore/moveBefore-id-map.html": {
-			"of": 4,
-			"fails": {
-				"named-access": [
-					"moveBefore() correctly updates id map when moving into shadow root",
-					"moveBefore() correctly updates window map when moving id-mapped element into shadow root",
-					"moveBefore() correctly updates id map when moving between shadow roots"
-				]
-			}
-		},
 		"/dom/nodes/moveBefore/moveBefore-image-map.html": {
 			"of": 3,
 			"fails": {
@@ -880,28 +818,13 @@
 				]
 			}
 		},
-		"/dom/nodes/moveBefore/moveBefore-into-display-none.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
-			}
-		},
-		"/dom/nodes/moveBefore/moveBefore-lang.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
-			}
-		},
 		"/dom/nodes/moveBefore/moveBefore-name-map.html": {
 			"of": 3,
 			"fails": {
-				"named-access": "all"
-			}
-		},
-		"/dom/nodes/moveBefore/moveBefore-option-recalc-style.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
+				"get-elements-by": [
+					"moveBefore() correctly updates name map when moving into shadow root",
+					"moveBefore() correctly updates name map ordering in document"
+				]
 			}
 		},
 		"/dom/nodes/moveBefore/moveBefore-radio-groups.html": {
@@ -915,12 +838,6 @@
 				]
 			}
 		},
-		"/dom/nodes/moveBefore/moveBefore-selector-matching.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
-			}
-		},
 		"/dom/nodes/moveBefore/moveBefore-shadow-boundary-id-change.html": {
 			"of": 2,
 			"fails": {
@@ -929,47 +846,10 @@
 				]
 			}
 		},
-		"/dom/nodes/moveBefore/moveBefore-shadow-host-id-map.html": {
-			"of": 4,
-			"fails": {
-				"named-access": [
-					"moveBefore() of a <select> element leaves the document's id and name maps alone",
-					"moveBefore() of a <details> element leaves the document's id and name maps alone"
-				]
-			}
-		},
-		"/dom/nodes/moveBefore/moveBefore-shadow-root.html": {
-			"of": 5,
-			"fails": {
-				"named-access": [
-					"moveBefore() is allowed in ShadowRoots (i.e., connected DocumentFragments)"
-				]
-			}
-		},
-		"/dom/nodes/moveBefore/moveBefore-size-query.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
-			}
-		},
-		"/dom/nodes/moveBefore/mutation-observer.html": {
-			"of": 2,
-			"fails": {
-				"named-access": [
-					"[Connected move] MutationObserver removal + insertion is tracked by moveBefore()"
-				]
-			}
-		},
 		"/dom/nodes/moveBefore/nonce.html": {
 			"of": 1,
 			"fails": {
-				"named-access": "all"
-			}
-		},
-		"/dom/nodes/moveBefore/object-crash-regression.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
+				"content-security-policy": "all"
 			}
 		},
 		"/dom/nodes/moveBefore/preserve-render-blocking-script.html": {
@@ -1058,30 +938,16 @@
 			},
 			"timesOut": true
 		},
-		"/dom/nodes/querySelector-empty-id.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
-			}
-		},
-		"/dom/nodes/querySelector-id-nth-child.html": {
-			"of": 2,
-			"fails": {
-				"named-access": [
-					"querySelector matching #id + constant nth-child()"
-				]
-			}
-		},
 		"/dom/nodes/remove-and-adopt-thcrash.html": {
 			"of": 1,
 			"fails": {
-				"named-access": "all"
+				"implied-html-head-body": "all"
 			}
 		},
 		"/dom/nodes/remove-next-sibling-during-replace-with.html": {
 			"of": 1,
 			"fails": {
-				"named-access": "all"
+				"script-copies": "all"
 			}
 		},
 		"/dom/nodes/remove-unscopable.html": {
@@ -1168,12 +1034,6 @@
 			},
 			"timesOut": true
 		},
-		"/dom/ranges/Range-extractContents-dynamic-end.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
-			}
-		},
 		"/dom/ranges/Range-extractContents.html": {
 			"of": 187,
 			"fails": {
@@ -1238,7 +1098,7 @@
 		"/dom/traversal/TreeWalker-acceptNode-filter-cross-realm.html": {
 			"of": 5,
 			"fails": {
-				"named-access": "all"
+				"window-frames": "all"
 			}
 		},
 		"/dom/traversal/TreeWalker-basic.html": {

@@ -1,5 +1,6 @@
 import { assert } from './utils/assert';
 import { getInternalReference } from './iframe-patches';
+import { updateNamedAccess } from './named-access';
 import type { NestedIframes } from './reframed';
 
 export function reframedDomInsertion<T extends Node>(
@@ -799,6 +800,7 @@ function connectExecScript(inertScript: HTMLScriptElement, execScript: HTMLScrip
 }
 
 function appendExecScript(inertScript: HTMLScriptElement, execScript: HTMLScriptElement, iframeDocument: Document) {
+	updateNamedAccess(iframeDocument);
 	getInternalReference(iframeDocument, 'body').appendChild(execScript);
 	alreadyExecutedScriptsAndLinks.add(inertScript);
 }

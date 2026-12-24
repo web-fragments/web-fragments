@@ -1,17 +1,6 @@
 {
 	"tests": 297,
 	"failures": {
-		"/custom-elements/CustomElementRegistry-constructor-and-callbacks-are-held-strongly.html": {
-			"of": 5,
-			"fails": {
-				"named-access": [
-					"connectedCallback",
-					"attributeChangedCallback",
-					"disconnectedCallback",
-					"adoptedCallback"
-				]
-			}
-		},
 		"/custom-elements/CustomElementRegistry.html": {
 			"of": 45,
 			"fails": {
@@ -333,7 +322,7 @@
 		"/custom-elements/reactions/AriaMixin-element-attributes.html": {
 			"of": 14,
 			"fails": {
-				"named-access": "all"
+				"custom-element-registry": "all"
 			}
 		},
 		"/custom-elements/reactions/ChildNode.html": {
@@ -568,13 +557,10 @@
 		"/custom-elements/registries/CustomElementRegistry-initialize.html": {
 			"of": 13,
 			"fails": {
-				"named-access": [
+				"custom-element-registry": [
 					"initialize sets element.customElementRegistry to the global registry",
 					"initialize does not set the registry of nested shadow tree to the global registry",
-					"initialize sets element.customElementRegistry to a scoped registry",
 					"initialize does not set descendants whose customElementRegistry already uses a different registry",
-					"initialize does not set the registry of nested shadow tree to a scoped registry",
-					"initialize sets element.customElementRegistry permantently",
 					"initialize is no-op on a subtree with a non-null registry"
 				]
 			}
@@ -582,7 +568,7 @@
 		"/custom-elements/registries/CustomElementRegistry-upgrade.html": {
 			"of": 5,
 			"fails": {
-				"named-access": [
+				"custom-element-registry": [
 					"upgrade is a no-op when called on a shadow root with no association",
 					"upgrade should upgrade a candidate element when called on a shadow root with an association",
 					"upgrade should not upgrade a candidate element not associated with a registry"
@@ -628,19 +614,7 @@
 		"/custom-elements/registries/Document-importNode.html": {
 			"of": 20,
 			"fails": {
-				"named-access": [
-					"importNode should preserve null-ness of custom element registry",
-					"importNode should clone a shadow host with a declarative shadow DOM using the global registry by default",
-					"importNode should clone a shadow host with a declarative shadow DOM using a specified scoped registry",
-					"importNode: don't pass options argument",
-					"importNode: pass options argument with value false",
-					"importNode: pass options argument with value true",
-					"importNode: pass options argument with value undefined",
-					"importNode: pass options argument with value { }",
-					"importNode: pass options argument with value { selfOnly: false }",
-					"importNode: pass options argument with value { selfOnly: true }",
-					"importNode: pass options argument with value { customElementRegistry: scopedRegistry }",
-					"importNode: pass options argument with value { customElementRegistry: null }",
+				"custom-element-registry": [
 					"importNode should use the provided fallback registry for null-registry descendants nested under non-null-registry ancestors"
 				]
 			}
@@ -666,8 +640,6 @@
 			"of": 12,
 			"fails": {
 				"custom-element-registry": [
-					"nested descendants in innerHTML should use the null registry when the container element has null registry",
-					"insertAdjacentHTML should use the element's registry even when the registry is null",
 					"innerHTML on a template with a scoped registry should use the scoped registry of the document",
 					"insertAdjacentHTML with beforebegin should use the containing scope's registry",
 					"insertAdjacentHTML with afterend should use the containing scope's registry",
@@ -695,7 +667,7 @@
 		"/custom-elements/registries/ShadowRoot-init-declarative.html": {
 			"of": 3,
 			"fails": {
-				"named-access": [
+				"custom-element-registry": [
 					"Custom element inside 'shadowrootcustomelementregistry' declarative shadow root should use document's registry as attachShadow default registry",
 					"Built-in element inside 'shadowrootcustomelementregistry' declarative shadow root should use document's registry as attachShadow default registry"
 				]
@@ -755,13 +727,25 @@
 		"/custom-elements/registries/element-mutation-null-registry-removal.html": {
 			"of": 2,
 			"fails": {
-				"named-access": "all"
+				"custom-element-registry": [
+					"An element's null customElementRegistry should not mutate after removal from a shadow root with a scoped registry."
+				]
 			}
 		},
 		"/custom-elements/registries/element-mutation.html": {
 			"of": 15,
 			"fails": {
-				"custom-element-registry": "all"
+				"custom-element-registry": [
+					"An element with global registry should not change its registry when run append into a shadow tree with scoped registry.",
+					"A freshly created element should preserve global registry after append into and removal from a scoped shadow root.",
+					"A freshly created element should preserve global registry when run append between scoped shadow roots.",
+					"An element with global registry should not change its registry when run appendChild into a shadow tree with scoped registry.",
+					"A freshly created element should preserve global registry after appendChild into and removal from a scoped shadow root.",
+					"A freshly created element should preserve global registry when run appendChild between scoped shadow roots.",
+					"An element with global registry should not change its registry when run prepend into a shadow tree with scoped registry.",
+					"A freshly created element should preserve global registry after prepend into and removal from a scoped shadow root.",
+					"A freshly created element should preserve global registry when run prepend between scoped shadow roots."
+				]
 			}
 		},
 		"/custom-elements/registries/parser-scoped-registry-will-execute-script.html": {
@@ -886,19 +870,19 @@
 		"/custom-elements/state/state-css-selector-nth-of.html": {
 			"of": 3,
 			"fails": {
-				"named-access": "all"
+				"custom-element-registry": "all"
 			}
 		},
 		"/custom-elements/state/state-css-selector-shadow-dom.html": {
 			"of": 3,
 			"fails": {
-				"named-access": "all"
+				"custom-element-registry": "all"
 			}
 		},
 		"/custom-elements/state/state-css-selector.html": {
 			"of": 10,
 			"fails": {
-				"named-access": "all"
+				"custom-element-registry": "all"
 			}
 		},
 		"/custom-elements/state/state-pseudo-class.html": {
@@ -1036,7 +1020,7 @@
 		"/shadow-dom/HighlightRegistry-highlightsFromPoint.html": {
 			"of": 4,
 			"fails": {
-				"named-access": "all"
+				"viewport": "all"
 			}
 		},
 		"/shadow-dom/MouseEvent-prototype-offsetX-offsetY.html": {
@@ -1068,42 +1052,20 @@
 				"custom-element-registry": "all"
 			}
 		},
-		"/shadow-dom/declarative/declarative-shadow-dom-repeats-2.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
-			}
-		},
-		"/shadow-dom/declarative/declarative-shadow-dom-repeats-slot-assignment.html": {
-			"of": 2,
-			"fails": {
-				"named-access": "all"
-			}
-		},
 		"/shadow-dom/declarative/declarative-shadow-dom-repeats.html": {
 			"of": 3,
 			"fails": {
-				"named-access": "all"
-			}
-		},
-		"/shadow-dom/declarative/declarative-shadow-dom-serialization.html": {
-			"of": 2,
-			"fails": {
-				"named-access": "all"
-			}
-		},
-		"/shadow-dom/declarative/declarative-shadow-dom-slot-assignment-serialization.html": {
-			"of": 3,
-			"fails": {
-				"named-access": "all"
+				"host-realm-objects": [
+					"Calling attachShadow() on declarative shadow root must match mode",
+					"Calling attachShadow() on declarative shadow root must match all parameters"
+				]
 			}
 		},
 		"/shadow-dom/declarative/declarative-shadow-dom-slot-assignment.html": {
 			"of": 8,
 			"fails": {
-				"named-access": [
-					"Declarative Shadow DOM: shadowrootslotassignment on closed shadows can be set to manual",
-					"Declarative Shadow DOM: missing shadowrootslotassignment defaults to named"
+				"custom-element-registry": [
+					"Declarative Shadow DOM: shadowrootslotassignment on closed shadows can be set to manual"
 				]
 			}
 		},
@@ -1141,32 +1103,6 @@
 				]
 			}
 		},
-		"/shadow-dom/event-composed-path-with-related-target.html": {
-			"of": 13,
-			"fails": {
-				"named-access": "all"
-			}
-		},
-		"/shadow-dom/event-composed-path.html": {
-			"of": 11,
-			"fails": {
-				"named-access": "all"
-			}
-		},
-		"/shadow-dom/event-composed.html": {
-			"of": 9,
-			"fails": {
-				"named-access": [
-					"An event should be scoped by default",
-					"An event should not be scoped if composed is specified",
-					"A synthetic MouseEvent should be scoped by default",
-					"A synthetic MouseEvent with composed=true should not be scoped",
-					"A synthetic FocusEvent should be scoped by default",
-					"A synthetic FocusEvent with composed=true should not be scoped",
-					"A UA click event should not be scoped"
-				]
-			}
-		},
 		"/shadow-dom/event-inside-shadow-tree.html": {
 			"of": 12,
 			"fails": {
@@ -1198,15 +1134,27 @@
 		"/shadow-dom/event-post-dispatch-no-listeners.html": {
 			"of": 5,
 			"fails": {
-				"named-access": "all"
+				"events-in-shadow-tree": [
+					"Event properties post dispatch with an open ShadowRoot and no listeners (composed: true)",
+					"Event properties post dispatch with a closed ShadowRoot and no listeners (composed: true)",
+					"Event properties post dispatch with nested open ShadowRoots and no listeners (composed: true)",
+					"Event properties post dispatch with a disabled element in shadow tree and no listeners (composed: true)"
+				]
 			}
 		},
 		"/shadow-dom/event-post-dispatch.html": {
 			"of": 16,
 			"fails": {
-				"named-access": "all"
-			},
-			"timesOut": true
+				"events-in-shadow-tree": [
+					"Event properties post dispatch without ShadowRoots (composed: true).",
+					"Event properties post dispatch without ShadowRoots (composed: false).",
+					"Event properties post dispatch with an open ShadowRoot (composed: true).",
+					"Event properties post dispatch with a closed ShadowRoot (composed: true).",
+					"Event properties post dispatch with nested ShadowRoots (composed: true).",
+					"Event properties post dispatch with relatedTarget in the document tree and the shadow tree. (composed: true)",
+					"Event properties post dispatch with relatedTarget in the different shadow trees. (composed: true)"
+				]
+			}
 		},
 		"/shadow-dom/event-target-during-activation-behavior.html": {
 			"of": 2,
@@ -1216,29 +1164,14 @@
 				]
 			}
 		},
-		"/shadow-dom/focus/focus-pseudo-matches-on-shadow-host.html": {
-			"of": 20,
-			"fails": {
-				"named-access": "all"
-			},
-			"timesOut": true
-		},
-		"/shadow-dom/focus/focus-shadowhost-display-none.html": {
-			"of": 2,
-			"fails": {
-				"named-access": "all"
-			}
-		},
-		"/shadow-dom/imperative-slot-api-slotchange.html": {
-			"of": 13,
-			"fails": {
-				"named-access": "all"
-			}
-		},
 		"/shadow-dom/imperative-slot-api.html": {
 			"of": 16,
 			"fails": {
-				"named-access": "all"
+				"host-realm-objects": [
+					"attachShadow can take slotAssignment parameter.",
+					"slot.attach() should take variadic not sequence.",
+					"throw TypeError if the passed values are neither Element nor Text"
+				]
 			}
 		},
 		"/shadow-dom/leaktests/get-elements.html": {
@@ -1269,16 +1202,10 @@
 				"window-frames": "all"
 			}
 		},
-		"/shadow-dom/manual-slot-assignment-with-details.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
-			}
-		},
 		"/shadow-dom/offsetTop-offsetLeft-across-shadow-boundaries.html": {
 			"of": 3,
 			"fails": {
-				"named-access": "all"
+				"viewport": "all"
 			}
 		},
 		"/shadow-dom/scroll-to-the-fragment-in-shadow-tree.html": {
@@ -1294,47 +1221,16 @@
 				]
 			}
 		},
-		"/shadow-dom/slot-reconciliation-at-node-removal.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
-			}
-		},
 		"/shadow-dom/slotchange-customelements.html": {
 			"of": 1,
 			"fails": {
 				"custom-element-registry": "all"
 			}
 		},
-		"/shadow-dom/slotchange.html": {
-			"of": 17,
-			"fails": {
-				"named-access": "all"
-			}
-		},
-		"/shadow-dom/slots-fallback-in-document.html": {
-			"of": 2,
-			"fails": {
-				"named-access": "all"
-			},
-			"timesOut": true
-		},
-		"/shadow-dom/slots-fallback.html": {
-			"of": 13,
-			"fails": {
-				"named-access": "all"
-			}
-		},
 		"/shadow-dom/slots-outside-shadow-dom.html": {
 			"of": 1,
 			"fails": {
 				"shadow-root-limits": "all"
-			}
-		},
-		"/shadow-dom/slots.html": {
-			"of": 26,
-			"fails": {
-				"named-access": "all"
 			}
 		}
 	}

@@ -16,7 +16,7 @@
 		"/dom/nodes/insertion-removing-steps/Node-appendChild-script-and-default-style-meta-from-fragment.html": {
 			"of": 1,
 			"fails": {
-				"named-access": "all"
+				"shadow-root-limits": "all"
 			}
 		},
 		"/dom/nodes/insertion-removing-steps/Node-appendChild-script-and-iframe.html": {
@@ -1089,7 +1089,7 @@
 		"/html/semantics/scripting-1/the-template-element/template-for/template-for-adoption-agency-moved-target.html": {
 			"of": 1,
 			"fails": {
-				"named-access": "all"
+				"scripts-run-after-parsing": "all"
 			}
 		},
 		"/html/semantics/scripting-1/the-template-element/template-for/template-for-append-to-head.html": {
@@ -1966,7 +1966,7 @@
 		"/html/webappapis/scripting/events/compile-event-handler-lexical-scopes-form-owner.html": {
 			"of": 4,
 			"fails": {
-				"named-access": "all"
+				"inline-event-handlers": "all"
 			}
 		},
 		"/html/webappapis/scripting/events/compile-event-handler-lexical-scopes.html": {
@@ -2062,14 +2062,14 @@
 		"/html/webappapis/scripting/events/event-handler-processing-algorithm-error/frameset-element-synthetic-errorevent.html": {
 			"of": 2,
 			"fails": {
-				"named-access": "all"
+				"shadow-root-limits": "all"
 			},
 			"timesOut": true
 		},
 		"/html/webappapis/scripting/events/event-handler-processing-algorithm-error/frameset-element-synthetic-event.html": {
 			"of": 1,
 			"fails": {
-				"named-access": "all"
+				"shadow-root-limits": "all"
 			},
 			"timesOut": true
 		},
@@ -2597,7 +2597,10 @@
 		"/trusted-types/modify-attributes-in-callback.html": {
 			"of": 9,
 			"fails": {
-				"named-access": "all"
+				"host-realm-objects": [
+					"Ensure setAttributeNode throws InUseAttributeError when callback assigns attributes.",
+					"Ensure setAttributeNodeNS throws InUseAttributeError when callback assigns attributes."
+				]
 			}
 		},
 		"/trusted-types/navigate-to-javascript-url-001.html": {
@@ -2636,7 +2639,7 @@
 		"/trusted-types/require-trusted-types-for-TypeError-belongs-to-the-global-object-realm.html": {
 			"of": 1,
 			"fails": {
-				"named-access": "all"
+				"content-security-policy": "all"
 			}
 		},
 		"/trusted-types/require-trusted-types-for-report-only.html": {
@@ -2656,22 +2659,21 @@
 		"/trusted-types/script-enforcement-001.html": {
 			"of": 35,
 			"fails": {
-				"named-access": "all"
+				"content-security-policy": 34
 			},
 			"timesOut": true
 		},
 		"/trusted-types/script-enforcement-002.html": {
 			"of": 33,
 			"fails": {
-				"named-access": "all"
+				"content-security-policy": 31
 			}
 		},
 		"/trusted-types/script-enforcement-003.html": {
 			"of": 33,
 			"fails": {
-				"svg-scripts": "all"
-			},
-			"timesOut": true
+				"svg-scripts": 32
+			}
 		},
 		"/trusted-types/script-enforcement-004.html": {
 			"of": 31,
@@ -2682,25 +2684,25 @@
 		"/trusted-types/script-enforcement-005.html": {
 			"of": 4,
 			"fails": {
-				"named-access": "all"
+				"content-security-policy": "all"
 			}
 		},
 		"/trusted-types/script-enforcement-010.html": {
 			"of": 2,
 			"fails": {
-				"named-access": "all"
+				"content-security-policy": "all"
 			}
 		},
 		"/trusted-types/script-enforcement-011.html": {
 			"of": 2,
 			"fails": {
-				"named-access": "all"
+				"content-security-policy": "all"
 			}
 		},
 		"/trusted-types/script-enforcement-012.html": {
 			"of": 1,
 			"fails": {
-				"named-access": "all"
+				"content-security-policy": "all"
 			}
 		},
 		"/trusted-types/script-enforcement-013.html": {
@@ -2712,19 +2714,19 @@
 		"/trusted-types/script-enforcement-014.html": {
 			"of": 1,
 			"fails": {
-				"named-access": "all"
+				"content-security-policy": "all"
 			}
 		},
 		"/trusted-types/script-enforcement-015.html": {
 			"of": 1,
 			"fails": {
-				"named-access": "all"
+				"content-security-policy": "all"
 			}
 		},
 		"/trusted-types/script-enforcement-016.html": {
 			"of": 1,
 			"fails": {
-				"named-access": "all"
+				"content-security-policy": "all"
 			}
 		},
 		"/trusted-types/script-enforcement-017.html": {

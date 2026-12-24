@@ -125,21 +125,6 @@
 				]
 			}
 		},
-		"/css/cssom/CSSStyleSheet-constructable-duplicate.html": {
-			"of": 4,
-			"fails": {
-				"named-access": [
-					"Duplicate stylesheets have the right cascade position in the ShadowRoot",
-					"Appending duplicate stylesheets yields the correct cascade position in the ShadowRoot"
-				]
-			}
-		},
-		"/css/cssom/CSSStyleSheet-constructable-invalidation.html": {
-			"of": 3,
-			"fails": {
-				"named-access": "all"
-			}
-		},
 		"/css/cssom/CSSStyleSheet-constructable-replace-on-regular-sheet.html": {
 			"of": 3,
 			"fails": {
@@ -149,34 +134,15 @@
 		"/css/cssom/CSSStyleSheet-constructable.html": {
 			"of": 32,
 			"fails": {
-				"named-access": [
+				"host-realm-objects": [
 					"Stylesheet constructed on iframe cannot be used in the main Document",
 					"Adding non-constructed stylesheet to AdoptedStyleSheets is not allowed when the owner document of the stylesheet is in the same document tree as the AdoptedStyleSheets",
 					"Adding non-constructed stylesheet to AdoptedStyleSheets is not allowed when the owner document of the stylesheet and the AdoptedStyleSheets are in different document trees",
-					"CSSStyleSheet.replaceSync replaces stylesheet text synchronously",
-					"CSSStyleSheet.replaceSync correctly updates the style of its adopters synchronously",
-					"Adopted sheets are ordered after non-adopted sheets in the shadow root",
-					"Adopted sheets are ordered after non-adopted sheets in the document",
 					"Inserting an @import rule through insertRule on a constructed stylesheet throws an exception",
 					"CSSStyleSheet.replaceSync should not trigger any loads from @import rules",
-					"CSSStyleSheet.replace allows, but ignores, import rule inside",
-					"CSSStyleSheet.replace ignores @import rule but still loads other rules",
-					"CSSStyleSheet.replaceSync allows, but ignores, import rule inside",
-					"CSSStyleSheet.replace does not reject on failed imports",
-					"Cloning a shadow host will not clone shadow root, and also adoptedStyleSheets",
-					"Importing a shadow host will not copy shadow root, and also adoptedStyleSheets",
 					"Adopting a shadow host will empty adoptedStyleSheets if adopting to a different document",
-					"Adopting a shadow host's ancestor will empty adoptedStyleSheets if adopting to a different document",
-					"Forcing a style update after adding an adopted stylesheet on a disconnected shadow root should not crash.",
-					"Modifying an adopted stylesheet on a disconnected shadow root should not crash.",
-					"Constructing a sheet with the default base URL uses the constructor document's base URL for CSS rules"
+					"Adopting a shadow host's ancestor will empty adoptedStyleSheets if adopting to a different document"
 				]
-			}
-		},
-		"/css/cssom/CSSStyleSheet-modify-after-removal.html": {
-			"of": 2,
-			"fails": {
-				"named-access": "all"
 			}
 		},
 		"/css/cssom/CSSStyleSheet-template-adoption.html": {
@@ -291,30 +257,20 @@
 				"default-stylesheet-visible": "all"
 			}
 		},
-		"/css/cssom/adoptedstylesheets-modify-array-and-sheet.html": {
-			"of": 3,
-			"fails": {
-				"named-access": "all"
-			}
-		},
-		"/css/cssom/adoptedstylesheets-observablearray-removal.html": {
-			"of": 12,
-			"fails": {
-				"named-access": "all"
-			},
-			"timesOut": true
-		},
 		"/css/cssom/adoptedstylesheets-observablearray.html": {
 			"of": 5,
 			"fails": {
-				"named-access": "all"
-			},
-			"timesOut": true
+				"host-realm-objects": [
+					"document.adoptedStyleSheets should allow mutation in-place",
+					"shadowRoot.adoptedStyleSheets should allow mutation in-place",
+					"adoptedStyleSheets defineProperty should reject accessors that become non-callable during descriptor conversion"
+				]
+			}
 		},
 		"/css/cssom/at-namespace.html": {
 			"of": 1,
 			"fails": {
-				"named-access": "all"
+				"host-realm-objects": "all"
 			}
 		},
 		"/css/cssom/base-uri.html": {
@@ -326,7 +282,7 @@
 		"/css/cssom/caretPositionFromPoint-audioVideo.html": {
 			"of": 2,
 			"fails": {
-				"named-access": "all"
+				"viewport": "all"
 			}
 		},
 		"/css/cssom/caretPositionFromPoint-in-flex-container.html": {
@@ -350,28 +306,13 @@
 		"/css/cssom/caretPositionFromPoint.html": {
 			"of": 7,
 			"fails": {
-				"named-access": "all"
+				"viewport": [
+					"document.caretPositionFromPoint() should return a CaretPosition at the specified location",
+					"document.caretPositionFromPoint() should return a CaretPosition over elements with `user-select: none`",
+					"document.caretPositionFromPoint() should return a CaretPosition over SVG elements",
+					"CaretRange.getClientRect() should return a DOMRect that matches one obtained from a manually constructed Range"
+				]
 			}
-		},
-		"/css/cssom/computed-style-002.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
-			}
-		},
-		"/css/cssom/computed-style-003.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
-			},
-			"timesOut": true
-		},
-		"/css/cssom/computed-style-004.html": {
-			"of": 2,
-			"fails": {
-				"named-access": "all"
-			},
-			"timesOut": true
 		},
 		"/css/cssom/css-rule-selector-text.html": {
 			"of": 2,
@@ -434,7 +375,7 @@
 		"/css/cssom/cssstyledeclaration-registered-custom-properties.html": {
 			"of": 2,
 			"fails": {
-				"named-access": "all"
+				"stylesheets-in-shadow-root": "all"
 			}
 		},
 		"/css/cssom/delete-namespace-rule-when-child-rule-exists.html": {
@@ -447,50 +388,6 @@
 			"of": 4,
 			"fails": {
 				"default-stylesheet-visible": "all"
-			}
-		},
-		"/css/cssom/font-variant-shorthand-serialization.html": {
-			"of": 6,
-			"fails": {
-				"named-access": "all"
-			}
-		},
-		"/css/cssom/getComputedStyle-detached-subtree.html": {
-			"of": 2,
-			"fails": {
-				"named-access": [
-					"getComputedStyle returns no style for shadow tree outside of flattened tree"
-				]
-			}
-		},
-		"/css/cssom/getComputedStyle-display-none-001.html": {
-			"of": 2,
-			"fails": {
-				"named-access": "all"
-			}
-		},
-		"/css/cssom/getComputedStyle-display-none-002.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
-			}
-		},
-		"/css/cssom/getComputedStyle-display-none-003.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
-			}
-		},
-		"/css/cssom/getComputedStyle-display-none-shadow-invalidation.html": {
-			"of": 2,
-			"fails": {
-				"named-access": "all"
-			}
-		},
-		"/css/cssom/getComputedStyle-insets-absolute-roundtrip.html": {
-			"of": 4,
-			"fails": {
-				"named-access": "all"
 			}
 		},
 		"/css/cssom/getComputedStyle-insets-absolute.html": {
@@ -514,7 +411,7 @@
 		"/css/cssom/getComputedStyle-insets-relpos-inline.html": {
 			"of": 4,
 			"fails": {
-				"named-access": "all"
+				"stylesheets-in-shadow-root": "all"
 			}
 		},
 		"/css/cssom/getComputedStyle-insets-sticky-container-for-abspos.html": {
@@ -527,12 +424,6 @@
 			"of": 252,
 			"fails": {
 				"implied-html-head-body": 72
-			}
-		},
-		"/css/cssom/getComputedStyle-margins-roundtrip.html": {
-			"of": 4,
-			"fails": {
-				"named-access": "all"
 			}
 		},
 		"/css/cssom/getComputedStyle-mutations.html": {
@@ -560,12 +451,6 @@
 			"of": 1,
 			"fails": {
 				"implied-html-head-body": "all"
-			}
-		},
-		"/css/cssom/getComputedStyle-sticky-pos-percent.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
 			}
 		},
 		"/css/cssom/getComputedStyle-style-element-updates.html": {
@@ -598,12 +483,6 @@
 					"Document interface: document must inherit property \"adoptedStyleSheets\" with the proper type",
 					"ProcessingInstruction interface: xmlss_pi must inherit property \"sheet\" with the proper type"
 				]
-			}
-		},
-		"/css/cssom/insertRule-across-context.html": {
-			"of": 2,
-			"fails": {
-				"named-access": "all"
 			}
 		},
 		"/css/cssom/insertRule-font-face.html": {
@@ -677,13 +556,7 @@
 		"/css/cssom/preferred-stylesheet-order.html": {
 			"of": 1,
 			"fails": {
-				"named-access": "all"
-			}
-		},
-		"/css/cssom/preferred-stylesheet-reversed-order.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
+				"stylesheets-in-shadow-root": "all"
 			}
 		},
 		"/css/cssom/property-accessors.html": {
@@ -696,19 +569,6 @@
 			"of": 1,
 			"fails": {
 				"default-stylesheet-visible": "all"
-			}
-		},
-		"/css/cssom/selectorText-modification-restyle-002.html": {
-			"of": 2,
-			"fails": {
-				"named-access": "all"
-			},
-			"timesOut": true
-		},
-		"/css/cssom/set-selector-text-attachment.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
 			}
 		},
 		"/css/cssom/style-attr-update-across-documents.html": {
@@ -840,7 +700,7 @@
 		"/intersection-observer/edge-inclusive-intersection.html": {
 			"of": 5,
 			"fails": {
-				"named-access": [
+				"default-body-margin": [
 					"First rAF.",
 					"Set transform=translateY(200px) on target.",
 					"Set transform=translateY(201px) on target.",
@@ -864,28 +724,27 @@
 		"/intersection-observer/fixed-position-child-scroll.html": {
 			"of": 3,
 			"fails": {
-				"named-access": "all"
+				"implied-html-head-body": [
+					"First rAF.",
+					"scrollTo(0, 1000)"
+				]
 			}
 		},
 		"/intersection-observer/fixed-position-iframe-scroll.html": {
 			"of": 3,
 			"fails": {
-				"named-access": "all"
+				"scripts-run-after-parsing": "all"
 			},
 			"timesOut": true
 		},
 		"/intersection-observer/fixed-position-scroll.html": {
 			"of": 3,
 			"fails": {
-				"named-access": "all"
+				"implied-html-head-body": [
+					"First rAF.",
+					"scrollTo(0, 1000)"
+				]
 			}
-		},
-		"/intersection-observer/grow-height-and-scrolled.html": {
-			"of": 3,
-			"fails": {
-				"named-access": "all"
-			},
-			"timesOut": true
 		},
 		"/intersection-observer/idlharness.window.html": {
 			"of": 49,
@@ -947,23 +806,6 @@
 				"nested-iframe-stub": "all"
 			},
 			"timesOut": true
-		},
-		"/intersection-observer/isIntersecting-change-events.html": {
-			"of": 5,
-			"fails": {
-				"named-access": [
-					"Rects in initial notifications should report initial positions.",
-					"Set scrollTop=100 and check for no new notifications.",
-					"Add 4th target.",
-					"Set scrollTop=100 and check for one new notification."
-				]
-			}
-		},
-		"/intersection-observer/isIntersecting-threshold.html": {
-			"of": 3,
-			"fails": {
-				"named-access": "all"
-			}
 		},
 		"/intersection-observer/multiple-targets.html": {
 			"of": 5,
@@ -1028,17 +870,10 @@
 				]
 			}
 		},
-		"/intersection-observer/root-is-table-with-overflow-scroll.html": {
-			"of": 3,
-			"fails": {
-				"named-access": "all"
-			},
-			"timesOut": true
-		},
 		"/intersection-observer/root-margin-in-same-origin-iframe.html": {
 			"of": 1,
 			"fails": {
-				"named-access": "all"
+				"nested-iframe-stub": "all"
 			}
 		},
 		"/intersection-observer/root-margin-root-element.html": {
@@ -1063,15 +898,6 @@
 			"fails": {
 				"viewport": [
 					"document.scrollingElement.scrollTop = document.documentElement.clientHeight + 200"
-				]
-			}
-		},
-		"/intersection-observer/root-vertical-rl.html": {
-			"of": 3,
-			"fails": {
-				"named-access": [
-					"First rAF.",
-					"Set transform=translateX(50px) on target."
 				]
 			}
 		},
@@ -1118,37 +944,7 @@
 		"/intersection-observer/scroll-and-root-margin.html": {
 			"of": 1,
 			"fails": {
-				"named-access": "all"
-			}
-		},
-		"/intersection-observer/scroll-margin-4-val.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
-			}
-		},
-		"/intersection-observer/scroll-margin-clip-path.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
-			}
-		},
-		"/intersection-observer/scroll-margin-dynamic.html": {
-			"of": 2,
-			"fails": {
-				"named-access": "all"
-			}
-		},
-		"/intersection-observer/scroll-margin-explicit-root-nested-scroller.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
-			}
-		},
-		"/intersection-observer/scroll-margin-horizontal.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
+				"default-body-margin": "all"
 			}
 		},
 		"/intersection-observer/scroll-margin-iframe.html": {
@@ -1157,66 +953,6 @@
 				"scripts-run-after-parsing": "all"
 			},
 			"timesOut": true
-		},
-		"/intersection-observer/scroll-margin-nested-2.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
-			}
-		},
-		"/intersection-observer/scroll-margin-nested-3.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
-			}
-		},
-		"/intersection-observer/scroll-margin-nested.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
-			}
-		},
-		"/intersection-observer/scroll-margin-no-intersect.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
-			}
-		},
-		"/intersection-observer/scroll-margin-non-scrolling-root.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
-			}
-		},
-		"/intersection-observer/scroll-margin-not-contained.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
-			}
-		},
-		"/intersection-observer/scroll-margin-percent.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
-			}
-		},
-		"/intersection-observer/scroll-margin-with-border-outline.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
-			}
-		},
-		"/intersection-observer/scroll-margin-zero.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
-			}
-		},
-		"/intersection-observer/scroll-margin.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
-			}
 		},
 		"/intersection-observer/shadow-content.html": {
 			"of": 2,
@@ -1262,12 +998,6 @@
 					"First rAF.",
 					"change image location"
 				]
-			}
-		},
-		"/intersection-observer/svg-intersection-with-fractional-bounds-2.html": {
-			"of": 6,
-			"fails": {
-				"named-access": "all"
 			}
 		},
 		"/intersection-observer/svg-intersection-with-fractional-bounds.html": {
@@ -1318,12 +1048,6 @@
 				]
 			}
 		},
-		"/intersection-observer/svg-viewbox.html": {
-			"of": 3,
-			"fails": {
-				"named-access": "all"
-			}
-		},
 		"/intersection-observer/target-in-detached-document.html": {
 			"of": 3,
 			"fails": {
@@ -1352,13 +1076,13 @@
 		"/intersection-observer/transformed-iframe-001-same-origin.html": {
 			"of": 2,
 			"fails": {
-				"named-access": "all"
+				"nested-iframe-stub": "all"
 			}
 		},
 		"/intersection-observer/transformed-iframe-002-same-origin.html": {
 			"of": 2,
 			"fails": {
-				"named-access": "all"
+				"nested-iframe-stub": "all"
 			}
 		},
 		"/intersection-observer/transformed-iframe-003-same-origin.html": {
@@ -1407,7 +1131,7 @@
 		"/intersection-observer/v2/z-index-changes.html": {
 			"of": 1,
 			"fails": {
-				"named-access": "all"
+				"scripts-run-after-parsing": "all"
 			}
 		},
 		"/intersection-observer/visibility-hidden.html": {
@@ -1445,7 +1169,7 @@
 		"/resize-observer/change-layout-in-error.html": {
 			"of": 1,
 			"fails": {
-				"named-access": "all"
+				"window-event-handler-properties": "all"
 			}
 		},
 		"/resize-observer/eventloop.html": {

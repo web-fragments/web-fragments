@@ -449,15 +449,6 @@
 				]
 			},
 			"timesOut": true
-		},
-		"/html/syntax/serializing-html-fragments/initial-linefeed-pre.html": {
-			"of": 8,
-			"fails": {
-				"named-access": [
-					"outer div",
-					"inner div"
-				]
-			}
 		}
 	}
 }

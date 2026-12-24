@@ -4,7 +4,9 @@
 		"/html/dom/aria-element-reflection.html": {
 			"of": 26,
 			"fails": {
-				"named-access": 25
+				"host-realm-objects": [
+					"Passing values of the wrong type should throw a TypeError"
+				]
 			}
 		},
 		"/html/dom/documents/dom-tree-accessors/Document.body.html": {
@@ -390,24 +392,12 @@
 				]
 			}
 		},
-		"/html/dom/elements/global-attributes/dir-auto-div-append-child.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
-			}
-		},
 		"/html/dom/elements/global-attributes/dir-auto-dynamic-changes.window.html": {
 			"of": 21,
 			"fails": {
 				"named-access": [
 					"dynamic insertion of RTL text in a child element"
 				]
-			}
-		},
-		"/html/dom/elements/global-attributes/dir-bdi-script.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
 			}
 		},
 		"/html/dom/elements/global-attributes/dir-slots-directionality.html": {
@@ -438,18 +428,6 @@
 			"of": 1,
 			"fails": {
 				"response-content-headers": "all"
-			}
-		},
-		"/html/dom/elements/the-innertext-and-outertext-properties/getter-first-letter-marker-multicol.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
-			}
-		},
-		"/html/dom/elements/the-innertext-and-outertext-properties/innertext-whitespace-pre-line.html": {
-			"of": 2,
-			"fails": {
-				"named-access": "all"
 			}
 		},
 		"/html/dom/elements/the-innertext-and-outertext-properties/outertext-setter.html": {

@@ -146,7 +146,7 @@
 		"/selection/caret/empty-elements.html": {
 			"of": 1,
 			"fails": {
-				"named-access": "all"
+				"selection": "all"
 			}
 		},
 		"/selection/collapse.htm": {
@@ -164,13 +164,13 @@
 		"/selection/contenteditable/cefalse-on-boundaries.html": {
 			"of": 4,
 			"fails": {
-				"named-access": "all"
+				"selection": "all"
 			}
 		},
 		"/selection/contenteditable/collapse.html": {
 			"of": 1,
 			"fails": {
-				"named-access": "all"
+				"selection": "all"
 			}
 		},
 		"/selection/deleteFromDocument.html": {
@@ -235,13 +235,13 @@
 		"/selection/onselectionchange-on-distinct-text-controls.html": {
 			"of": 2,
 			"fails": {
-				"named-access": "all"
+				"selection": "all"
 			}
 		},
 		"/selection/onselectionchange-on-document.html": {
 			"of": 4,
 			"fails": {
-				"named-access": "all"
+				"selection": "all"
 			}
 		},
 		"/selection/removeAllRanges.html": {
@@ -481,7 +481,7 @@
 		"/selection/selection-nested-video.html": {
 			"of": 1,
 			"fails": {
-				"named-access": "all"
+				"selection": "all"
 			}
 		},
 		"/selection/selection-range-after-editinghost-removed.html": {
@@ -529,16 +529,15 @@
 		"/selection/textcontrols/selectionchange-bubble.html": {
 			"of": 4,
 			"fails": {
-				"named-access": "all"
+				"selection": "all"
 			},
 			"timesOut": true
 		},
 		"/selection/textcontrols/selectionchange.html": {
 			"of": 60,
 			"fails": {
-				"named-access": "all"
-			},
-			"timesOut": true
+				"selection": 22
+			}
 		},
 		"/selection/toString-ff-bug-001.html": {
 			"of": 1,
