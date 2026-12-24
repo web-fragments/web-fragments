@@ -1,4 +1,5 @@
 import { MatchFunction, match } from 'path-to-regexp';
+import { isUrlTagging, type UrlTagging } from '../url-tag';
 
 const MAX_ROUTING_WARNINGS = 100;
 
@@ -55,6 +56,13 @@ export class FragmentGateway {
 		}
 
 		// TODO: defensively deep clone the config object, but preserve any functions or property getters
+
+		if (fragmentConfig.urlTagging !== undefined && !isUrlTagging(fragmentConfig.urlTagging)) {
+			throw new Error(
+				`The \`urlTagging\` property of the fragment with id "${fragmentConfig.fragmentId}" must be 'path' or 'query',` +
+					` but is ${JSON.stringify(fragmentConfig.urlTagging)}.`,
+			);
+		}
 
 		// default to true
 		fragmentConfig.piercing ??= true;
@@ -117,6 +125,15 @@ export class FragmentGateway {
 
 			this.routeMap.set(matcher, fragmentConfig);
 		});
+	}
+
+	/**
+	 * Returns the fragment registered with this id, whatever its route patterns.
+	 *
+	 * @internal
+	 */
+	getFragment(fragmentId: string): FragmentConfig | undefined {
+		return this.fragmentConfigs.get(fragmentId);
 	}
 
 	/**
@@ -272,6 +289,35 @@ export interface FragmentConfig {
 	 * ```
 	 */
 	exportNamedIframes?: boolean;
+
+	/**
+	 * Sends the fragment's `WebSocket`, `EventSource` and `navigator.sendBeacon()` requests to the fragment's `endpoint`,
+	 * whatever their path. The fragment then uses the same urls as on its own server, and they can be the same as those of
+	 * the host or of another fragment.
+	 *
+	 * These requests can't carry the `X-Web-Fragment-Id` header, so `<web-fragment>` puts the fragment's id into the url
+	 * of those to the page's own origin, and the gateway removes it. The option says where the id goes. For a fragment
+	 * `cart` that calls `new WebSocket('/updates')`, the browser requests:
+	 *
+	 * - `'path'`: `/__wf/_/ws/cart/updates`. A proxy or CDN needs only one rule for all sockets, but the browser doesn't
+	 *   send cookies whose `Path` is limited to, for example, `/updates`.
+	 * - `'query'`: `/updates?__wf-fragment-id=cart`. Keeps those cookies, but the requests can be at any path.
+	 * - unset (default): the url stays as it is, and is routed by its path.
+	 *
+	 * With this option, a client can reach every path of the fragment's `endpoint` through the gateway, and not only the
+	 * `routePatterns`. On Node.js, WebSockets also need the middleware's `upgrade()` method. If the gateway runs in a
+	 * Service Worker, which never sees WebSocket handshakes, WebSockets connect to the `endpoint` directly.
+	 *
+	 * @example
+	 * ```ts
+	 * gateway.registerFragment({
+	 * 	fragmentId: 'cart',
+	 * 	// ...
+	 * 	urlTagging: 'path', // new WebSocket('/updates') in the cart reaches the cart's server
+	 * });
+	 * ```
+	 */
+	urlTagging?: UrlTagging;
 
 	/**
 	 * An optional list of headers to append to the iframe response when initializing the reframed iframe.

@@ -17,6 +17,7 @@ export function failOnBrowserErrors({ page }: { page: Page }) {
 			case 'WF Playground: fragment-x-frame-options-deny':
 			case 'WF Playground: fragment-csp':
 			case 'WF Playground: reframed-deferred-scripts-errors':
+			case 'WF Playground: url-tagging': // WebKit reports the WebSocket constructor's errors, which the test catches
 				return;
 		}
 
@@ -29,6 +30,15 @@ export function failOnBrowserErrors({ page }: { page: Page }) {
 
 	// Abort a test if an network request fails (e.g. aborted requests)
 	page.on('requestfailed', async (request: Request) => {
+		// Browsers report an EventSource that the page closes as a failed request. A test can end right after that, when the
+		// page's title can't be read anymore, so this goes by the page's url.
+		if (
+			/\/(service-worker-)?url-tagging\//.test(page.url()) &&
+			/\/events(-moved)?$/.test(new URL(request.url()).pathname)
+		) {
+			return;
+		}
+
 		// ignore/allow errors for tests that test error handling
 		switch (await getPageTitle()) {
 			case 'WF Playground: fragment-x-frame-options-deny':

@@ -1,0 +1,14 @@
+{
+	"$schema": "node_modules/wrangler/config-schema.json",
+	"name": "live-chat",
+	"main": "worker/index.ts",
+	"compatibility_date": "2026-12-01",
+	"assets": {
+		"directory": "dist",
+		"binding": "ASSETS",
+		// the gateway has to see every request, so that it can pierce the chat into the page
+		"run_worker_first": true,
+	},
+	// the gateway talks to the chat's Worker, which decides itself how it uses its Durable Object
+	"services": [{ "binding": "CHAT", "service": "live-chat-chat-fragment" }],
+}

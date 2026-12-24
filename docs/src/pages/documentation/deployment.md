@@ -54,6 +54,7 @@ A Service Worker needs its script served from your site's origin, for example as
 | First visit                           | Pierced                               | Not pierced: the Service Worker isn't installed yet                                                         |
 | Search engines and clients without JS | See the fragments                     | Don't see the fragments                                                                                     |
 | Cross-origin fragment endpoints       | Fetched by the server, no CORS needed | Must be reachable from browsers and allow CORS; only same-origin endpoints get cookies                      |
+| WebSockets of fragments               | Through the gateway                   | Directly to the [fragment's endpoint](/documentation/service-worker#websockets)                             |
 | HTML rewriting                        | On your server or edge                | On each visitor's device, after a one-time download of about 340 KB (gzipped) of WebAssembly                |
 | Gateway configuration                 | Stays on your server                  | Ships to the browser, so it's public                                                                        |
 | Updates                               | Instant                               | Reach a browser only after its Service Worker [updates](/documentation/service-worker#updating-the-gateway) |

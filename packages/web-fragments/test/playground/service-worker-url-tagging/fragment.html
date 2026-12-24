@@ -1,0 +1,19 @@
+<!doctype html>
+<html>
+	<head>
+		<meta charset="UTF-8" />
+		<title>service-worker-url-tagging fragment</title>
+	</head>
+	<body>
+		<h2>service-worker-url-tagging fragment</h2>
+		<p>First update from: <output></output></p>
+		<script>
+			// runs while the fragment loads, so it checks that the tagging is set up by then
+			const firstSocket = new WebSocket('/updates');
+			firstSocket.onmessage = ({ data }) => {
+				document.querySelector('output').textContent = JSON.parse(data).name;
+				firstSocket.close();
+			};
+		</script>
+	</body>
+</html>

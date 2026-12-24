@@ -64,9 +64,31 @@ if (!('serviceWorker' in navigator) || navigator.serviceWorker.controller) {
 The browser fetches the fragments, not your server:
 
 - **Reachable from browsers.** A fragment endpoint must be reachable from your visitors' browsers, not only from your servers.
-- **CORS.** An endpoint on another origin must allow [CORS](https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/CORS) requests from your application's origin, including the headers that the gateway and `<web-fragment>` add: `x-forwarded-host`, `x-forwarded-proto`, `x-fragment-mode`, `x-web-fragment-id` and any `additionalHeaders`.
+- **CORS.** An endpoint on another origin must allow [CORS](https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/CORS) requests from your application's origin, including the headers that the gateway and `<web-fragment>` add: `x-forwarded-host`, `x-forwarded-proto`, `x-fragment-mode`, `x-web-fragment-id` and any `additionalHeaders`. If the fragment uses `EventSource`, also allow `last-event-id`, which browsers send when they reconnect.
 - **Preflight requests.** Those headers make the browser send a preflight request first, so set `Access-Control-Max-Age` to cache it.
 - **Cookies** are only sent to an endpoint on your application's origin. If a fragment needs them, serve it from your origin, for example with your host's or CDN's proxy rewrites.
+
+### WebSockets
+
+A Service Worker never sees WebSocket handshakes, so the gateway can't connect them. If you set [`urlTagging`](/documentation/gateway#websockets-eventsource-and-beacons), a fragment's WebSockets connect to its endpoint directly instead, and the fragment's code stays the same:
+
+```
+the cart calls       new WebSocket('/updates')
+the browser requests wss://mycart.example.com/updates
+```
+
+`EventSource` requests and beacons do go through the Service Worker, with one exception: beacons that a page sends while the user leaves it, for example on `pagehide`, bypass the Service Worker in Firefox and reach your host instead. Most fragments with WebSockets work well this way. Check these points:
+
+- **Origin.** The fragment's server must accept your application's origin in the `Origin` header.
+- **Content Security Policy.** If the fragment has a policy in its `iframeHeaders`, its `connect-src` must allow the endpoint's `wss:` origin.
+- **Cookies.** If the endpoint is on another site than your application, browsers may not send its cookies, depending on the browser and the cookie's `SameSite` attribute. Use an endpoint on the same site, or a token.
+- **Endpoint functions.** The gateway doesn't know the server behind a function, so these sockets go to your own host, at `/__wf/_/ws/<fragmentId>/` with `urlTagging: 'path'`. Forward that path to a server that runs the gateway as middleware.
+
+Use edge or server middleware instead if:
+
+- browsers can't reach the fragment's server, or it doesn't accept your application's origin
+- the sockets need cookies from another site
+- the fragment uses an endpoint function, and your host can't forward a path
 
 **The gateway's configuration is public.** Everything you pass to the gateway ships to the browser in `sw.js`, so don't put API keys or other secrets in `additionalHeaders` or endpoint URLs. The gateway's routing runs on your visitors' devices, so it can't be used for access control either.
 

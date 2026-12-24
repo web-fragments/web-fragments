@@ -7,6 +7,7 @@ import { HTMLRewriter } from '@web-fragments/html-rewriter';
 import { WF_DOCUMENT_STYLES, WF_HOST_STYLES } from '../default-styles';
 import { FragmentRequestType, identifyRequestType, isServiceWorker } from '../request-type';
 import { isBoundFragment } from '../../is-bound-fragment';
+import { directWebSocketOrigin, routeHandshake, routeTaggedHttpRequest, tagRedirect } from '../tagged-requests';
 
 // workerd re-encodes outgoing bodies to match their Content-Encoding header; Node.js sends the body as is.
 // navigator.userAgent needs the global_navigator compat flag (default since 2022-03-21); without it
@@ -45,6 +46,29 @@ let warnedAboutAppShell304 = false;
 
 const MAX_DUPLICATE_ERRORS = 100;
 
+/** Statuses of responses that can't have a body, see https://fetch.spec.whatwg.org/#null-body-status. */
+const NULL_BODY_STATUSES = [101, 204, 205, 304];
+
+function isWebSocketHandshake(request: Request): boolean {
+	return request.headers.get('upgrade')?.toLowerCase() === 'websocket';
+}
+
+/**
+ * Whether a request can be one that reframed tagged in its url. Browsers send EventSource requests and beacons with
+ * `Sec-Fetch-Dest: empty`, or without the header on a page that isn't a secure context.
+ */
+function canCarryUrlTag(request: Request, requestType: FragmentRequestType): boolean {
+	return requestType === 'data' || (requestType === 'asset' && !request.headers.has('sec-fetch-dest'));
+}
+
+/** The answer to a request whose url names a fragment that the gateway doesn't know. */
+function unknownFragmentResponse(): Response {
+	return new Response('Unknown fragment', {
+		status: 404,
+		headers: { 'content-type': 'text/plain;charset=UTF-8', 'x-web-fragment-id': '<none>' },
+	});
+}
+
 /**
  * Creates middleware for handling web-based fragment rendering, for runtimes with the fetch API, such as Cloudflare
  * Workers, Deno, Bun or a Service Worker.
@@ -73,7 +97,8 @@ export function getWebMiddleware(
 	}
 
 	return async (request: Request, next: (request?: Request) => Promise<Response>): Promise<Response> => {
-		const { origin, pathname, search = '' } = new URL(request.url);
+		const requestUrl = new URL(request.url);
+		const { origin, pathname, search = '' } = requestUrl;
 
 		// A Service Worker also intercepts requests to other origins, such as a CDN or a fragment endpoint. Fragment
 		// routes only apply to the app's own origin, so pass the others on untouched.
@@ -81,8 +106,27 @@ export function getWebMiddleware(
 			return next();
 		}
 
+		const requestType = identifyRequestType(request);
+
+		/**
+		 * Handle requests that name their fragment in their url
+		 * -----------------------------------------------------
+		 *
+		 * WebSocket handshakes, EventSource requests and beacons can't carry the X-Web-Fragment-Id header. See url-tag.ts.
+		 */
+		const route = isWebSocketHandshake(request)
+			? routeHandshake(gateway, requestUrl)
+			: routeTaggedHttpRequest(gateway, requestUrl, canCarryUrlTag(request, requestType));
+		if (route?.type === 'unknown') return unknownFragmentResponse();
+		// the fragment gets the url that its own code asked for
+		if (route?.tag) {
+			// in a browser, a Request can't be copied to another url together with its body
+			request = new Request(route.url, inServiceWorker ? await serviceWorkerFragmentRequestInit(request) : request);
+		}
+
 		const requestFragmentId = request.headers.get('x-web-fragment-id') ?? undefined;
-		const matchedFragment = gateway.matchRequestToFragment(`${pathname}${search}`, requestFragmentId);
+		const matchedFragment =
+			route?.fragment ?? gateway.matchRequestToFragment(`${pathname}${search}`, requestFragmentId);
 
 		/**
 		 * Handle app shell (legacy app) requests
@@ -98,8 +142,6 @@ export function getWebMiddleware(
 			appShellResponse.headers.append('x-web-fragment-id', '<app-shell>');
 			return appShellResponse;
 		}
-
-		const requestType = identifyRequestType(request);
 
 		/**
 		 * Handle IFrame request from reframed
@@ -130,7 +172,7 @@ export function getWebMiddleware(
 		const fragmentResponsePromise =
 			// but only if we are about to pierce, or are proxying the request to the fragment endpoint
 			matchedFragment.piercing || requestType !== 'navigation'
-				? fetchFragment(request, requestType, matchedFragment, additionalHeaders, mode)
+				? fetchFragment(request, requestType, matchedFragment, additionalHeaders, mode, !!route?.tag)
 				: undefined; //Promise.reject('Unexpected fragment request');
 
 		/**
@@ -292,6 +334,18 @@ export function getWebMiddleware(
 					String(matchedFragment.exportNamedIframes),
 				);
 			}
+			// the same for the fragment's urlTagging config
+			if (matchedFragment.urlTagging === undefined) {
+				fragmentSoftNavResponse.headers.delete('x-web-fragment-url-tagging');
+			} else {
+				fragmentSoftNavResponse.headers.set('x-web-fragment-url-tagging', matchedFragment.urlTagging);
+			}
+			const webSocketOrigin = inServiceWorker ? directWebSocketOrigin(matchedFragment) : null;
+			if (webSocketOrigin === null) {
+				fragmentSoftNavResponse.headers.delete('x-web-fragment-websocket-origin');
+			} else {
+				fragmentSoftNavResponse.headers.set('x-web-fragment-websocket-origin', webSocketOrigin);
+			}
 
 			return rewriteHtml ? prefixHtmlHeadBody(fragmentSoftNavResponse) : fragmentSoftNavResponse;
 		}
@@ -304,8 +358,14 @@ export function getWebMiddleware(
 		 * Server-Sent Events stream or html that the fragment fetches itself, isn't rewritten, whatever its type.
 		 * See https://github.com/web-fragments/web-fragments/issues/405
 		 */
-		const fragmentAssetResponse = new Response(fragmentResponse.body, fragmentResponse);
+		// In a Service Worker, a 204 comes with an empty body instead of null, which the Response constructor rejects.
+		const hasNullBody = NULL_BODY_STATUSES.includes(fragmentResponse.status);
+		const fragmentAssetResponse = new Response(hasNullBody ? null : fragmentResponse.body, fragmentResponse);
 		fragmentAssetResponse.headers.append('x-web-fragment-id', matchedFragment.fragmentId);
+		const redirectLocation = fragmentAssetResponse.headers.get('location');
+		if (route?.tag && redirectLocation) {
+			fragmentAssetResponse.headers.set('location', tagRedirect(redirectLocation, route.tag, requestUrl));
+		}
 		if (requestType === 'data') {
 			// Keep the browser from reusing a data response for a navigation or a soft navigation to the same url, or
 			// for a request to the same url that names another fragment in its X-Web-Fragment-Id header.
@@ -399,6 +459,7 @@ export function getWebMiddleware(
 	 * @param {FragmentConfig} fragmentConfig - Configuration containing the fragment endpoint.
 	 * @param {Record<string, string>} additionalHeaders - Additional headers to include in the request.
 	 * @param {string} mode - The environment mode (e.g., 'development').
+	 * @param {boolean} isTagged - Whether the request named the fragment in its url, see url-tag.ts.
 	 * @returns {Promise<Response>} - The fetched fragment response.
 	 */
 	async function fetchFragment(
@@ -407,6 +468,7 @@ export function getWebMiddleware(
 		fragmentConfig: FragmentConfig,
 		additionalHeaders: HeadersInit = {},
 		mode: string = 'development',
+		isTagged: boolean = false,
 	): Promise<Response> {
 		const { endpoint } = fragmentConfig;
 		const requestUrl = new URL(originalRequest.url);
@@ -506,7 +568,10 @@ export function getWebMiddleware(
 			redirect: inServiceWorker ? originalRequest.redirect : 'manual',
 		});
 
-		if (inServiceWorker && fragmentResponse.redirected) {
+		// A request that names its fragment in its url stays with that fragment, so it doesn't have to be routed again.
+		const staysWithFragment =
+			isTagged && new URL(fragmentResponse.url || fragmentReqUrl).origin === fragmentReqUrl.origin;
+		if (inServiceWorker && fragmentResponse.redirected && !staysWithFragment) {
 			return redirectThroughServiceWorker(fragmentResponse, fragmentReqUrl, requestUrl);
 		}
 
@@ -542,10 +607,15 @@ export function getWebMiddleware(
 		gateway: FragmentGatewayConfig;
 		pathname: string;
 	}) {
-		const { fragmentId, piercingClassNames = [], exportNamedIframes } = fragmentConfig;
+		const { fragmentId, piercingClassNames = [], exportNamedIframes, urlTagging } = fragmentConfig;
 		// tells <web-fragment-host> the fragment's exportNamedIframes config, see FragmentConfig
 		const exportNamedIframesAttr =
 			exportNamedIframes === undefined ? '' : ` export-named-iframes="${exportNamedIframes}"`;
+		// and its urlTagging config
+		const webSocketOrigin = inServiceWorker ? directWebSocketOrigin(fragmentConfig) : null;
+		const urlTaggingAttr =
+			(urlTagging === undefined ? '' : ` url-tagging="${urlTagging}"`) +
+			(webSocketOrigin === null ? '' : ` websocket-origin="${webSocketOrigin}"`);
 
 		// HTMLRewriter takes the fragment's body as a stream, and writes it into the app shell as it arrives. The page
 		// starts with the app shell's first bytes, and the gateway never holds a whole response in memory.
@@ -558,7 +628,7 @@ export function getWebMiddleware(
 		const fragmentHost = streamOf.bind(
 			null,
 			logFragmentError,
-		)`<web-fragment-host class="${piercingClassNames.join(' ')}" fragment-id="${fragmentId}"${exportNamedIframesAttr} data-piercing="true"><template shadowrootmode="open"><style>${WF_DOCUMENT_STYLES}</style><wf-document>${fragmentResponse.body ?? ''}</wf-document></template></web-fragment-host>`;
+		)`<web-fragment-host class="${piercingClassNames.join(' ')}" fragment-id="${fragmentId}"${exportNamedIframesAttr}${urlTaggingAttr} data-piercing="true"><template shadowrootmode="open"><style>${WF_DOCUMENT_STYLES}</style><wf-document>${fragmentResponse.body ?? ''}</wf-document></template></web-fragment-host>`;
 		let fragmentPierced = false;
 
 		/**
@@ -706,6 +776,9 @@ async function serviceWorkerFragmentRequestInit(request: Request): Promise<Reque
 		body: isBodilessMethod(request.method) ? null : await request.blob(),
 		mode: 'cors',
 		credentials: 'same-origin',
+		// An EventSource uses 'no-store'. Without it, Firefox makes a second one with the same url wait for the first to end.
+		// 'only-if-cached' isn't allowed for CORS requests.
+		cache: request.cache === 'only-if-cached' ? 'default' : request.cache,
 		signal: request.signal,
 	};
 }

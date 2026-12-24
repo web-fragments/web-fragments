@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="UTF-8" />
+		<title>Chat</title>
+		<style>
+			ul {
+				min-height: 6rem;
+				padding: 0;
+				list-style: none;
+			}
+		</style>
+	</head>
+	<body>
+		<ul aria-label="Messages"></ul>
+		<form>
+			<input name="message" aria-label="Your message" maxlength="500" autocomplete="off" required />
+			<button disabled>Send</button>
+		</form>
+
+		<script type="module">
+			const list = document.querySelector('ul');
+			const form = document.querySelector('form');
+			const button = form.querySelector('button');
+			let socket;
+
+			// The same url as on the chat's own server. The shop uses it too, for its own WebSocket.
+			function connect() {
+				socket = new WebSocket('/live');
+				socket.addEventListener('open', () => (button.disabled = false));
+				socket.addEventListener('message', ({ data }) => {
+					const item = document.createElement('li');
+					item.textContent = data;
+					list.append(item);
+				});
+				// any connection can be lost, for example when the server is updated
+				socket.addEventListener('close', () => {
+					button.disabled = true;
+					setTimeout(connect, 1000);
+				});
+			}
+			connect();
+
+			form.addEventListener('submit', (event) => {
+				event.preventDefault();
+				socket.send(form.elements.message.value);
+				form.reset();
+			});
+		</script>
+	</body>
+</html>

@@ -82,6 +82,9 @@ export class WebFragmentHost extends HTMLElement {
 				name: fragmentId,
 				// set by the gateway in a pierced fragment, see exportNamedIframes in the fragment's config
 				exportNamedIframes: parseBooleanAttribute(this.getAttribute('export-named-iframes')),
+				// set by the gateway in a pierced fragment, see urlTagging in the fragment's config
+				urlTagging: this.getAttribute('url-tagging'),
+				webSocketOrigin: this.getAttribute('websocket-origin'),
 			});
 
 			this.#iframe = iframe;

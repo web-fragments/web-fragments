@@ -1,35 +1,71 @@
 import http from 'node:http';
+import type { Duplex } from 'node:stream';
 
 import { FragmentGateway, FragmentMiddlewareOptions } from 'web-fragments/gateway';
 import { getWebMiddleware } from './web';
 import { webToNodeMiddleware, nodeRequestToUrl } from './web-to-node-adapter';
+import { tunnelHandshake } from './node-upgrade';
+import { parseUrlTag } from '../../url-tag';
 
 /**
  * Creates middleware for handling fragment-based server-side rendering.
  * @param {FragmentGateway} gateway - The fragment gateway instance.
  * @param {FragmentMiddlewareOptions} [options={}] - Optional middleware settings.
- * @returns {Function} - Connect/Express-style middleware function.
+ * @returns {Function} - Connect/Express-style middleware function, with an `upgrade()` method for WebSockets.
  */
 export function getNodeMiddleware(gateway: FragmentGateway, options: FragmentMiddlewareOptions = {}) {
 	const webMiddleware = getWebMiddleware(gateway, options);
 
-	return async (nodeRequest: http.IncomingMessage, nodeResponse: http.ServerResponse, nodeNext: () => void) => {
-		if (!(nodeRequest.url && matchNodeRequestToFragment(gateway, nodeRequest))) {
+	const middleware = async (
+		nodeRequest: http.IncomingMessage,
+		nodeResponse: http.ServerResponse,
+		nodeNext: () => void,
+	) => {
+		if (!(nodeRequest.url && isGatewayRequest(gateway, nodeRequest))) {
 			nodeResponse.setHeader('x-web-fragment-id', '<app-shell>');
 			return nodeNext();
 		}
 
 		return webToNodeMiddleware(webMiddleware)(nodeRequest, nodeResponse, nodeNext);
 	};
+
+	return Object.assign(middleware, {
+		/**
+		 * Connects a WebSocket of a fragment to the fragment's endpoint. Call it first in the server's `'upgrade'` listener:
+		 * Node.js doesn't pass WebSocket handshakes to middleware.
+		 *
+		 * It takes the handshakes that name a fragment in their url: those of fragments with the `urlTagging` option, and
+		 * those to `/__wf/<fragmentId>/`.
+		 *
+		 * @example
+		 * ```ts
+		 * const webFragments = getNodeMiddleware(gateway);
+		 * app.use(webFragments);
+		 *
+		 * const server = http.createServer(app);
+		 * server.on('upgrade', (request, socket, head) => {
+		 * 	if (webFragments.upgrade(request, socket, head)) return;
+		 * 	socket.destroy(); // or let the app's own WebSocket server handle it
+		 * });
+		 * ```
+		 *
+		 * @returns true if the gateway handles the handshake, also when it fails. If false, the app has to handle the
+		 * handshake or close the socket, otherwise the browser waits for an answer.
+		 */
+		upgrade(request: http.IncomingMessage, socket: Duplex, head: Buffer): boolean {
+			return tunnelHandshake(gateway, options, request, socket, head);
+		},
+	});
 }
 
 /**
- * Matches a request the same way as the web middleware does, so that both agree on which requests a fragment serves.
+ * Whether the web middleware has to handle a request, because a fragment serves it or because its url names a fragment.
+ * Matches it the same way as the web middleware does, so that both agree.
  */
-function matchNodeRequestToFragment(gateway: FragmentGateway, nodeRequest: http.IncomingMessage) {
-	const { pathname, search } = nodeRequestToUrl(nodeRequest);
+function isGatewayRequest(gateway: FragmentGateway, nodeRequest: http.IncomingMessage) {
+	const url = nodeRequestToUrl(nodeRequest);
 	const fragmentIdHeader = nodeRequest.headers['x-web-fragment-id'];
 	const requestFragmentId = Array.isArray(fragmentIdHeader) ? fragmentIdHeader[0] : fragmentIdHeader;
 
-	return gateway.matchRequestToFragment(`${pathname}${search}`, requestFragmentId);
+	return parseUrlTag(url) || gateway.matchRequestToFragment(`${url.pathname}${url.search}`, requestFragmentId);
 }

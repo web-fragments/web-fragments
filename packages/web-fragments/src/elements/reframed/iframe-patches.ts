@@ -3,6 +3,7 @@ import { ReframedShadowRoot, reframedMetadataSymbol } from './reframed';
 import { execToInertScriptMap } from './script-execution';
 import { assert } from './utils/assert';
 import { rewriteQuerySelector } from './utils/selector-helpers';
+import { patchUrlTaggedRequests } from './url-tagged-requests';
 
 /**
  * Apply monkey-patches to the source iframe so that we trick code running in it to behave as if it
@@ -124,10 +125,16 @@ export function initializeIFrameContext(
 		});
 	}
 
+	const { getNavigator } = patchUrlTaggedRequests(
+		iframeWindow,
+		mainWindow,
+		() => reframedShadowRoot[reframedMetadataSymbol].urlTag,
+	);
+
 	// the navigator API is defined as enumerable and configurable property with a getter and an undefined setter
 	Object.defineProperty(iframeWindow, 'navigator', {
 		set: undefined,
-		get: () => mainWindow.navigator,
+		get: getNavigator,
 		configurable: true,
 		enumerable: true,
 	});
