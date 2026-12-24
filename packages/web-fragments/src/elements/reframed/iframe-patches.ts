@@ -1,8 +1,10 @@
 import { callHistoryFromFragment, onHostNavigation } from './host-navigation';
 import { initializeMainContextPatchesInFrame, patchRangeInFrame, registerFragmentRealm } from './main-patches';
 import type { FragmentDocument } from './fragment-document';
+import { createMatchMedia } from './match-media';
 import type { ReframedShadowRoot } from './reframed';
 import { assert } from './utils/assert';
+import { createCleanup } from './utils/cleanup';
 import { rewriteQuerySelector } from './utils/selector-helpers';
 
 /**
@@ -93,9 +95,15 @@ export function initializeIFrameContext(
 			super.observe(target === iframeDocument ? reframedShadowRoot : target, options);
 		}
 	};
+	const disconnectWhenDestroyed = createCleanup<IntersectionObserver>(fragmentAbortController.signal, (observer) =>
+		observer.disconnect(),
+	);
 	iframeWindow.IntersectionObserver = class IntersectionObserver extends mainWindow.IntersectionObserver {
 		constructor(callback: IntersectionObserverCallback, options?: IntersectionObserverInit) {
-			super(callback, options?.root === iframeDocument ? { ...options, root: mainWindow.document } : options);
+			const observesDocument = options?.root === iframeDocument;
+			super(callback, observesDocument ? { ...options, root: mainWindow.document } : options);
+			// the main document keeps its observers, and with them the fragment's callback, for as long as the page
+			if (observesDocument) disconnectWhenDestroyed(this);
 		}
 		get root() {
 			const root = super.root;
@@ -109,7 +117,7 @@ export function initializeIFrameContext(
 	// CSSStyleSheet don't work across documents, so we need to use the constructor from the main context
 	iframeWindow.CSSStyleSheet = mainWindow.CSSStyleSheet;
 
-	iframeWindow.matchMedia = mainWindow.matchMedia.bind(mainWindow); // needs to be bound to mainWindow otherwise operates on the iframe window
+	iframeWindow.matchMedia = createMatchMedia(mainWindow, fragmentAbortController.signal);
 
 	// Firefox doesn't run animation frame callbacks in hidden iframes, so schedule them on the main window,
 	// which also aligns them with the frames the fragment's DOM is rendered in
@@ -117,6 +125,8 @@ export function initializeIFrameContext(
 	const timeOriginOffset = iframeWindow.performance.timeOrigin - mainWindow.performance.timeOrigin;
 	iframeWindow.requestAnimationFrame = (callback) =>
 		mainWindow.requestAnimationFrame((timestamp) => {
+			// The frames of the main window go on after the fragment is destroyed.
+			if (fragmentAbortController.signal.aborted) return;
 			try {
 				// the frame can have started before the iframe was created
 				callback(Math.max(0, timestamp - timeOriginOffset));
