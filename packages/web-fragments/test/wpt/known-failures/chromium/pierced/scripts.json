@@ -1,0 +1,3051 @@
+{
+	"tests": 783,
+	"failures": {
+		"/dom/nodes/insertion-removing-steps/Node-append-form-and-script-from-fragment.html": {
+			"of": 1,
+			"fails": {
+				"scripts-escape-to-host": "all"
+			}
+		},
+		"/dom/nodes/insertion-removing-steps/Node-appendChild-script-and-custom-from-fragment.html": {
+			"of": 1,
+			"fails": {
+				"custom-element-registry": "all"
+			}
+		},
+		"/dom/nodes/insertion-removing-steps/Node-appendChild-script-and-default-style-meta-from-fragment.html": {
+			"of": 1,
+			"fails": {
+				"shadow-root-limits": "all"
+			}
+		},
+		"/dom/nodes/insertion-removing-steps/Node-appendChild-script-and-iframe.html": {
+			"of": 4,
+			"fails": {
+				"script-copies": [
+					"A script inserted atomically before an iframe (using a div) does not observe the iframe's contentWindow, since the 'script running' and 'iframe setup' both happen in order, after DOM insertion completes",
+					"A script inserted atomically before an iframe (using a DocumentFragment) does not observe the iframe's contentWindow, since the 'script running' and 'iframe setup' both happen in order, after DOM insertion completes",
+					"A script inserted atomically before an iframe (using a append() with multiple arguments) does not observe the iframe's contentWindow, since the 'script running' and 'iframe setup' both happen in order, after DOM insertion completes"
+				]
+			}
+		},
+		"/dom/nodes/insertion-removing-steps/Node-appendChild-script-in-script.html": {
+			"of": 1,
+			"fails": {
+				"scripts-escape-to-host": "all"
+			}
+		},
+		"/dom/nodes/insertion-removing-steps/Node-appendChild-three-scripts-from-fragment.html": {
+			"of": 1,
+			"fails": {
+				"script-copies": "all"
+			}
+		},
+		"/dom/nodes/insertion-removing-steps/Node-appendChild-three-scripts.html": {
+			"of": 1,
+			"fails": {
+				"script-copies": "all"
+			}
+		},
+		"/dom/nodes/insertion-removing-steps/insertion-removing-steps-iframe.window.html": {
+			"of": 1,
+			"fails": {
+				"window-frames": "all"
+			}
+		},
+		"/dom/nodes/insertion-removing-steps/insertion-removing-steps-script.window.html": {
+			"of": 1,
+			"fails": {
+				"scripts-escape-to-host": "all"
+			}
+		},
+		"/dom/nodes/insertion-removing-steps/later-script-removed-by-earlier-script.html": {
+			"of": 2,
+			"fails": {
+				"script-copies": "all"
+			}
+		},
+		"/html/semantics/scripting-1/the-script-element/change-src-attr-prepare-a-script.html": {
+			"of": 1,
+			"fails": {
+				"scripts-escape-to-host": "all"
+			}
+		},
+		"/html/semantics/scripting-1/the-script-element/changing-src.html": {
+			"of": 1,
+			"fails": {
+				"script-copies": "all"
+			},
+			"timesOut": true
+		},
+		"/html/semantics/scripting-1/the-script-element/classic-external-unknown-scheme.html": {
+			"of": 1,
+			"fails": {
+				"document-write": "all"
+			},
+			"timesOut": true
+		},
+		"/html/semantics/scripting-1/the-script-element/css-module/import-css-module-basic.html": {
+			"of": 5,
+			"fails": {
+				"stylesheets-in-shadow-root": "all"
+			}
+		},
+		"/html/semantics/scripting-1/the-script-element/css-module/import-css-module-dynamic.html": {
+			"of": 2,
+			"fails": {
+				"stylesheets-in-shadow-root": [
+					"Load a CSS module with dynamic import()"
+				]
+			}
+		},
+		"/html/semantics/scripting-1/the-script-element/css-module/integrity.html": {
+			"of": 2,
+			"fails": {
+				"inline-event-handlers": "all"
+			}
+		},
+		"/html/semantics/scripting-1/the-script-element/css-module/relative-urls.html": {
+			"of": 1,
+			"fails": {
+				"stylesheets-in-shadow-root": "all"
+			}
+		},
+		"/html/semantics/scripting-1/the-script-element/execution-timing/005.html": {
+			"of": 1,
+			"fails": {
+				"document-write": "all"
+			},
+			"timesOut": true
+		},
+		"/html/semantics/scripting-1/the-script-element/execution-timing/006.html": {
+			"of": 1,
+			"fails": {
+				"document-write": "all"
+			},
+			"timesOut": true
+		},
+		"/html/semantics/scripting-1/the-script-element/execution-timing/007.html": {
+			"of": 1,
+			"fails": {
+				"document-write": "all"
+			},
+			"timesOut": true
+		},
+		"/html/semantics/scripting-1/the-script-element/execution-timing/008.html": {
+			"of": 1,
+			"fails": {
+				"document-write": "all"
+			},
+			"timesOut": true
+		},
+		"/html/semantics/scripting-1/the-script-element/execution-timing/009.html": {
+			"of": 1,
+			"fails": {
+				"document-write": "all"
+			},
+			"timesOut": true
+		},
+		"/html/semantics/scripting-1/the-script-element/execution-timing/010.html": {
+			"of": 1,
+			"fails": {
+				"document-write": "all"
+			},
+			"timesOut": true
+		},
+		"/html/semantics/scripting-1/the-script-element/execution-timing/011.html": {
+			"of": 1,
+			"fails": {
+				"document-write": "all"
+			},
+			"timesOut": true
+		},
+		"/html/semantics/scripting-1/the-script-element/execution-timing/012.html": {
+			"of": 1,
+			"fails": {
+				"document-write": "all"
+			},
+			"timesOut": true
+		},
+		"/html/semantics/scripting-1/the-script-element/execution-timing/018.html": {
+			"of": 1,
+			"fails": {
+				"document-write": "all"
+			}
+		},
+		"/html/semantics/scripting-1/the-script-element/execution-timing/022.html": {
+			"of": 1,
+			"fails": {
+				"script-copies": "all"
+			}
+		},
+		"/html/semantics/scripting-1/the-script-element/execution-timing/023.html": {
+			"of": 1,
+			"fails": {
+				"script-copies": "all"
+			},
+			"timesOut": true
+		},
+		"/html/semantics/scripting-1/the-script-element/execution-timing/024.html": {
+			"of": 1,
+			"fails": {
+				"script-copies": "all"
+			}
+		},
+		"/html/semantics/scripting-1/the-script-element/execution-timing/026.html": {
+			"of": 1,
+			"fails": {
+				"document-write": "all"
+			},
+			"timesOut": true
+		},
+		"/html/semantics/scripting-1/the-script-element/execution-timing/027.html": {
+			"of": 1,
+			"fails": {
+				"document-write": "all"
+			},
+			"timesOut": true
+		},
+		"/html/semantics/scripting-1/the-script-element/execution-timing/030.html": {
+			"of": 1,
+			"fails": {
+				"document-properties": "all"
+			}
+		},
+		"/html/semantics/scripting-1/the-script-element/execution-timing/031.html": {
+			"of": 1,
+			"fails": {
+				"document-properties": "all"
+			}
+		},
+		"/html/semantics/scripting-1/the-script-element/execution-timing/034.html": {
+			"of": 1,
+			"fails": {
+				"nested-iframe-stub": "all"
+			}
+		},
+		"/html/semantics/scripting-1/the-script-element/execution-timing/035.html": {
+			"of": 1,
+			"fails": {
+				"nested-iframe-stub": "all"
+			}
+		},
+		"/html/semantics/scripting-1/the-script-element/execution-timing/039.html": {
+			"of": 1,
+			"fails": {
+				"nested-iframe-stub": "all"
+			}
+		},
+		"/html/semantics/scripting-1/the-script-element/execution-timing/040.html": {
+			"of": 1,
+			"fails": {
+				"nested-iframe-parent": "all"
+			}
+		},
+		"/html/semantics/scripting-1/the-script-element/execution-timing/041.html": {
+			"of": 1,
+			"fails": {
+				"document-write": "all"
+			},
+			"timesOut": true
+		},
+		"/html/semantics/scripting-1/the-script-element/execution-timing/046.html": {
+			"of": 1,
+			"fails": {
+				"load-events": "all"
+			}
+		},
+		"/html/semantics/scripting-1/the-script-element/execution-timing/047.html": {
+			"of": 1,
+			"fails": {
+				"load-events": "all"
+			}
+		},
+		"/html/semantics/scripting-1/the-script-element/execution-timing/049.html": {
+			"of": 1,
+			"fails": {
+				"load-events": "all"
+			}
+		},
+		"/html/semantics/scripting-1/the-script-element/execution-timing/052.html": {
+			"of": 1,
+			"fails": {
+				"scripts-run-after-parsing": "all"
+			}
+		},
+		"/html/semantics/scripting-1/the-script-element/execution-timing/053.html": {
+			"of": 1,
+			"fails": {
+				"load-events": "all"
+			}
+		},
+		"/html/semantics/scripting-1/the-script-element/execution-timing/069.html": {
+			"of": 1,
+			"fails": {
+				"stylesheets-in-shadow-root": "all"
+			}
+		},
+		"/html/semantics/scripting-1/the-script-element/execution-timing/070.html": {
+			"of": 1,
+			"fails": {
+				"nested-iframe-parent": "all"
+			},
+			"timesOut": true
+		},
+		"/html/semantics/scripting-1/the-script-element/execution-timing/071.html": {
+			"of": 1,
+			"fails": {
+				"nested-iframe-parent": "all"
+			},
+			"timesOut": true
+		},
+		"/html/semantics/scripting-1/the-script-element/execution-timing/072.html": {
+			"of": 1,
+			"fails": {
+				"nested-iframe-parent": "all"
+			}
+		},
+		"/html/semantics/scripting-1/the-script-element/execution-timing/073.html": {
+			"of": 1,
+			"fails": {
+				"nested-iframe-parent": "all"
+			}
+		},
+		"/html/semantics/scripting-1/the-script-element/execution-timing/074.html": {
+			"of": 1,
+			"fails": {
+				"nested-iframe-parent": "all"
+			}
+		},
+		"/html/semantics/scripting-1/the-script-element/execution-timing/075.html": {
+			"of": 1,
+			"fails": {
+				"nested-iframe-parent": "all"
+			}
+		},
+		"/html/semantics/scripting-1/the-script-element/execution-timing/076.html": {
+			"of": 1,
+			"fails": {
+				"load-events": "all"
+			}
+		},
+		"/html/semantics/scripting-1/the-script-element/execution-timing/081.html": {
+			"of": 1,
+			"fails": {
+				"load-events": "all"
+			}
+		},
+		"/html/semantics/scripting-1/the-script-element/execution-timing/082.html": {
+			"of": 1,
+			"fails": {
+				"load-events": "all"
+			}
+		},
+		"/html/semantics/scripting-1/the-script-element/execution-timing/083.html": {
+			"of": 1,
+			"fails": {
+				"window-frames": "all"
+			}
+		},
+		"/html/semantics/scripting-1/the-script-element/execution-timing/084.html": {
+			"of": 1,
+			"fails": {
+				"window-frames": "all"
+			}
+		},
+		"/html/semantics/scripting-1/the-script-element/execution-timing/086.html": {
+			"of": 1,
+			"fails": {
+				"load-events": "all"
+			}
+		},
+		"/html/semantics/scripting-1/the-script-element/execution-timing/088.html": {
+			"of": 1,
+			"fails": {
+				"load-events": "all"
+			}
+		},
+		"/html/semantics/scripting-1/the-script-element/execution-timing/091.html": {
+			"of": 1,
+			"fails": {
+				"load-events": "all"
+			}
+		},
+		"/html/semantics/scripting-1/the-script-element/execution-timing/092.html": {
+			"of": 1,
+			"fails": {
+				"load-events": "all"
+			}
+		},
+		"/html/semantics/scripting-1/the-script-element/execution-timing/094.html": {
+			"of": 1,
+			"fails": {
+				"nested-iframe-parent": "all"
+			},
+			"timesOut": true
+		},
+		"/html/semantics/scripting-1/the-script-element/execution-timing/095.html": {
+			"of": 1,
+			"fails": {
+				"load-events": "all"
+			}
+		},
+		"/html/semantics/scripting-1/the-script-element/execution-timing/096.html": {
+			"of": 1,
+			"fails": {
+				"document-write": "all"
+			},
+			"timesOut": true
+		},
+		"/html/semantics/scripting-1/the-script-element/execution-timing/097.html": {
+			"of": 1,
+			"fails": {
+				"document-write": "all"
+			},
+			"timesOut": true
+		},
+		"/html/semantics/scripting-1/the-script-element/execution-timing/099.html": {
+			"of": 1,
+			"fails": {
+				"nested-iframe-parent": "all"
+			}
+		},
+		"/html/semantics/scripting-1/the-script-element/execution-timing/102.html": {
+			"of": 1,
+			"fails": {
+				"document-write": "all"
+			},
+			"timesOut": true
+		},
+		"/html/semantics/scripting-1/the-script-element/execution-timing/105.html": {
+			"of": 1,
+			"fails": {
+				"load-events": "all"
+			}
+		},
+		"/html/semantics/scripting-1/the-script-element/execution-timing/108.html": {
+			"of": 1,
+			"fails": {
+				"document-write": "all"
+			},
+			"timesOut": true
+		},
+		"/html/semantics/scripting-1/the-script-element/execution-timing/109.html": {
+			"of": 1,
+			"fails": {
+				"nested-iframe-parent": "all"
+			}
+		},
+		"/html/semantics/scripting-1/the-script-element/execution-timing/111.html": {
+			"of": 1,
+			"fails": {
+				"load-events": "all"
+			}
+		},
+		"/html/semantics/scripting-1/the-script-element/execution-timing/112.html": {
+			"of": 1,
+			"fails": {
+				"load-events": "all"
+			}
+		},
+		"/html/semantics/scripting-1/the-script-element/execution-timing/115.html": {
+			"of": 1,
+			"fails": {
+				"script-copies": "all"
+			},
+			"timesOut": true
+		},
+		"/html/semantics/scripting-1/the-script-element/execution-timing/116.html": {
+			"of": 1,
+			"fails": {
+				"shadow-root-limits": "all"
+			}
+		},
+		"/html/semantics/scripting-1/the-script-element/execution-timing/118.html": {
+			"of": 1,
+			"fails": {
+				"load-events": "all"
+			}
+		},
+		"/html/semantics/scripting-1/the-script-element/execution-timing/119.html": {
+			"of": 1,
+			"fails": {
+				"load-events": "all"
+			}
+		},
+		"/html/semantics/scripting-1/the-script-element/execution-timing/122.html": {
+			"of": 2,
+			"fails": {
+				"load-events": [
+					"scheduler: altering the type attribute and adding/removing external script "
+				]
+			}
+		},
+		"/html/semantics/scripting-1/the-script-element/execution-timing/123.html": {
+			"of": 1,
+			"fails": {
+				"in-order-scripts": "all"
+			}
+		},
+		"/html/semantics/scripting-1/the-script-element/execution-timing/124.html": {
+			"of": 1,
+			"fails": {
+				"scripts-escape-to-host": "all"
+			}
+		},
+		"/html/semantics/scripting-1/the-script-element/execution-timing/125.html": {
+			"of": 1,
+			"fails": {
+				"script-copies": "all"
+			}
+		},
+		"/html/semantics/scripting-1/the-script-element/execution-timing/126.html": {
+			"of": 1,
+			"fails": {
+				"scripts-escape-to-host": "all"
+			}
+		},
+		"/html/semantics/scripting-1/the-script-element/execution-timing/128.html": {
+			"of": 1,
+			"fails": {
+				"scripts-escape-to-host": "all"
+			}
+		},
+		"/html/semantics/scripting-1/the-script-element/execution-timing/129.html": {
+			"of": 1,
+			"fails": {
+				"patched-function-bugs": "all"
+			}
+		},
+		"/html/semantics/scripting-1/the-script-element/execution-timing/130.html": {
+			"of": 1,
+			"fails": {
+				"scripts-escape-to-host": "all"
+			}
+		},
+		"/html/semantics/scripting-1/the-script-element/execution-timing/131.html": {
+			"of": 1,
+			"fails": {
+				"svg-scripts": "all"
+			}
+		},
+		"/html/semantics/scripting-1/the-script-element/execution-timing/132.html": {
+			"of": 1,
+			"fails": {
+				"svg-scripts": "all"
+			}
+		},
+		"/html/semantics/scripting-1/the-script-element/execution-timing/133.html": {
+			"of": 1,
+			"fails": {
+				"svg-scripts": "all"
+			}
+		},
+		"/html/semantics/scripting-1/the-script-element/execution-timing/134.html": {
+			"of": 1,
+			"fails": {
+				"svg-scripts": "all"
+			}
+		},
+		"/html/semantics/scripting-1/the-script-element/execution-timing/135.html": {
+			"of": 1,
+			"fails": {
+				"svg-scripts": "all"
+			}
+		},
+		"/html/semantics/scripting-1/the-script-element/execution-timing/136.html": {
+			"of": 1,
+			"fails": {
+				"svg-scripts": "all"
+			}
+		},
+		"/html/semantics/scripting-1/the-script-element/execution-timing/138.html": {
+			"of": 1,
+			"fails": {
+				"svg-scripts": "all"
+			}
+		},
+		"/html/semantics/scripting-1/the-script-element/execution-timing/139.html": {
+			"of": 1,
+			"fails": {
+				"svg-scripts": "all"
+			}
+		},
+		"/html/semantics/scripting-1/the-script-element/execution-timing/140.html": {
+			"of": 1,
+			"fails": {
+				"svg-scripts": "all"
+			}
+		},
+		"/html/semantics/scripting-1/the-script-element/execution-timing/141.html": {
+			"of": 1,
+			"fails": {
+				"svg-scripts": "all"
+			}
+		},
+		"/html/semantics/scripting-1/the-script-element/execution-timing/142.html": {
+			"of": 1,
+			"fails": {
+				"svg-scripts": "all"
+			}
+		},
+		"/html/semantics/scripting-1/the-script-element/execution-timing/143.html": {
+			"of": 1,
+			"fails": {
+				"svg-scripts": "all"
+			}
+		},
+		"/html/semantics/scripting-1/the-script-element/execution-timing/144.html": {
+			"of": 1,
+			"fails": {
+				"svg-scripts": "all"
+			}
+		},
+		"/html/semantics/scripting-1/the-script-element/execution-timing/145.html": {
+			"of": 1,
+			"fails": {
+				"svg-scripts": "all"
+			}
+		},
+		"/html/semantics/scripting-1/the-script-element/execution-timing/146-href.html": {
+			"of": 1,
+			"fails": {
+				"svg-scripts": "all"
+			}
+		},
+		"/html/semantics/scripting-1/the-script-element/execution-timing/148.html": {
+			"of": 1,
+			"fails": {
+				"script-copies": "all"
+			}
+		},
+		"/html/semantics/scripting-1/the-script-element/execution-timing/149.html": {
+			"of": 12,
+			"fails": {
+				"document-write": "all"
+			},
+			"timesOut": true
+		},
+		"/html/semantics/scripting-1/the-script-element/execution-timing/non-external-no-import.html": {
+			"of": 1,
+			"fails": {
+				"load-events": "all"
+			}
+		},
+		"/html/semantics/scripting-1/the-script-element/fetch-src/alpha/base.html": {
+			"of": 1,
+			"fails": {
+				"base-element": "all"
+			}
+		},
+		"/html/semantics/scripting-1/the-script-element/fetch-src/empty-with-base.html": {
+			"of": 1,
+			"fails": {
+				"script-copies": "all"
+			}
+		},
+		"/html/semantics/scripting-1/the-script-element/fetch-src/empty.html": {
+			"of": 1,
+			"fails": {
+				"script-copies": "all"
+			}
+		},
+		"/html/semantics/scripting-1/the-script-element/fetch-src/failure.html": {
+			"of": 1,
+			"fails": {
+				"script-copies": "all"
+			}
+		},
+		"/html/semantics/scripting-1/the-script-element/import-attributes/invalid-import-errors-order.html": {
+			"of": 1,
+			"fails": {
+				"window-events": "all"
+			}
+		},
+		"/html/semantics/scripting-1/the-script-element/import-attributes/invalid-type-attribute-error.html": {
+			"of": 1,
+			"fails": {
+				"window-events": "all"
+			}
+		},
+		"/html/semantics/scripting-1/the-script-element/import-attributes/unsupported-attribute.html": {
+			"of": 1,
+			"fails": {
+				"window-events": "all"
+			}
+		},
+		"/html/semantics/scripting-1/the-script-element/json-module/integrity.html": {
+			"of": 2,
+			"fails": {
+				"inline-event-handlers": "all"
+			}
+		},
+		"/html/semantics/scripting-1/the-script-element/json-module/json-module-service-worker-test.https.html": {
+			"of": 3,
+			"fails": {
+				"host-realm-objects": [
+					"Trying to register a service worker with a top-level JSON Module should fail"
+				]
+			}
+		},
+		"/html/semantics/scripting-1/the-script-element/json-module/parse-error.html": {
+			"of": 1,
+			"fails": {
+				"window-events": "all"
+			},
+			"timesOut": true
+		},
+		"/html/semantics/scripting-1/the-script-element/microtasks/checkpoint-after-window-onerror-module.html": {
+			"of": 2,
+			"fails": {
+				"window-events": "all"
+			},
+			"timesOut": true
+		},
+		"/html/semantics/scripting-1/the-script-element/microtasks/checkpoint-after-window-onerror.html": {
+			"of": 2,
+			"fails": {
+				"window-events": "all"
+			},
+			"timesOut": true
+		},
+		"/html/semantics/scripting-1/the-script-element/module/choice-of-error-1.html": {
+			"of": 1,
+			"fails": {
+				"window-events": "all"
+			}
+		},
+		"/html/semantics/scripting-1/the-script-element/module/choice-of-error-2.html": {
+			"of": 1,
+			"fails": {
+				"window-events": "all"
+			}
+		},
+		"/html/semantics/scripting-1/the-script-element/module/choice-of-error-3.html": {
+			"of": 1,
+			"fails": {
+				"window-events": "all"
+			}
+		},
+		"/html/semantics/scripting-1/the-script-element/module/compilation-error-1.html": {
+			"of": 1,
+			"fails": {
+				"window-events": "all"
+			}
+		},
+		"/html/semantics/scripting-1/the-script-element/module/compilation-error-2.html": {
+			"of": 1,
+			"fails": {
+				"window-events": "all"
+			}
+		},
+		"/html/semantics/scripting-1/the-script-element/module/currentScript-null.html": {
+			"of": 1,
+			"fails": {
+				"script-copies": "all"
+			}
+		},
+		"/html/semantics/scripting-1/the-script-element/module/custom-element-exception.html": {
+			"of": 1,
+			"fails": {
+				"window-events": "all"
+			}
+		},
+		"/html/semantics/scripting-1/the-script-element/module/dynamic-import/inline-event-handler.html": {
+			"of": 1,
+			"fails": {
+				"inline-event-handlers": "all"
+			},
+			"timesOut": true
+		},
+		"/html/semantics/scripting-1/the-script-element/module/dynamic-import/string-compilation-base-url-external-classic.html": {
+			"of": 2,
+			"fails": {
+				"base-element": "all"
+			},
+			"timesOut": true
+		},
+		"/html/semantics/scripting-1/the-script-element/module/dynamic-import/string-compilation-base-url-external-module.html": {
+			"of": 2,
+			"fails": {
+				"base-element": "all"
+			},
+			"timesOut": true
+		},
+		"/html/semantics/scripting-1/the-script-element/module/dynamic-import/string-compilation-base-url-inline-classic.html": {
+			"of": 2,
+			"fails": {
+				"base-element": "all"
+			}
+		},
+		"/html/semantics/scripting-1/the-script-element/module/dynamic-import/string-compilation-base-url-inline-module.html": {
+			"of": 2,
+			"fails": {
+				"base-element": "all"
+			}
+		},
+		"/html/semantics/scripting-1/the-script-element/module/dynamic-import/string-compilation-classic.html": {
+			"of": 5,
+			"fails": {
+				"inline-event-handlers": [
+					"reflected inline event handlers should successfully import",
+					"inline event handlers triggered via UA code should successfully import"
+				]
+			},
+			"timesOut": true
+		},
+		"/html/semantics/scripting-1/the-script-element/module/dynamic-import/string-compilation-module.html": {
+			"of": 5,
+			"fails": {
+				"inline-event-handlers": [
+					"reflected inline event handlers should successfully import",
+					"inline event handlers triggered via UA code should successfully import"
+				]
+			},
+			"timesOut": true
+		},
+		"/html/semantics/scripting-1/the-script-element/module/dynamic-import/string-compilation-nonce-classic.html": {
+			"of": 5,
+			"fails": {
+				"inline-event-handlers": [
+					"reflected inline event handlers must not inherit the nonce from the triggering script, thus fail",
+					"inline event handlers triggered via UA code must not inherit the nonce from the triggering script, thus fail"
+				]
+			},
+			"timesOut": true
+		},
+		"/html/semantics/scripting-1/the-script-element/module/dynamic-import/string-compilation-nonce-module.html": {
+			"of": 5,
+			"fails": {
+				"inline-event-handlers": [
+					"reflected inline event handlers must not inherit the nonce from the triggering script, thus fail",
+					"inline event handlers triggered via UA code must not inherit the nonce from the triggering script, thus fail"
+				]
+			},
+			"timesOut": true
+		},
+		"/html/semantics/scripting-1/the-script-element/module/dynamic-import/string-compilation-other-document.html": {
+			"of": 4,
+			"fails": {
+				"window-event-handler-properties": "all"
+			},
+			"timesOut": true
+		},
+		"/html/semantics/scripting-1/the-script-element/module/error-type-1.html": {
+			"of": 1,
+			"fails": {
+				"window-events": "all"
+			}
+		},
+		"/html/semantics/scripting-1/the-script-element/module/error-type-2.html": {
+			"of": 1,
+			"fails": {
+				"window-events": "all"
+			}
+		},
+		"/html/semantics/scripting-1/the-script-element/module/error-type-3.html": {
+			"of": 1,
+			"fails": {
+				"window-events": "all"
+			}
+		},
+		"/html/semantics/scripting-1/the-script-element/module/errorhandling.html": {
+			"of": 5,
+			"fails": {
+				"nested-iframe-stub": [
+					"IFrame test: 'iframe_parseError_Root'",
+					"IFrame test: 'iframe_parseError_Dependent'",
+					"IFrame test: 'iframe_parseError_DependentMultiple'"
+				]
+			},
+			"timesOut": true
+		},
+		"/html/semantics/scripting-1/the-script-element/module/evaluation-error-1.html": {
+			"of": 1,
+			"fails": {
+				"window-events": "all"
+			}
+		},
+		"/html/semantics/scripting-1/the-script-element/module/evaluation-error-2.html": {
+			"of": 1,
+			"fails": {
+				"window-events": "all"
+			}
+		},
+		"/html/semantics/scripting-1/the-script-element/module/evaluation-error-3.html": {
+			"of": 1,
+			"fails": {
+				"window-events": "all"
+			}
+		},
+		"/html/semantics/scripting-1/the-script-element/module/evaluation-error-4.html": {
+			"of": 1,
+			"fails": {
+				"window-events": "all"
+			}
+		},
+		"/html/semantics/scripting-1/the-script-element/module/evaluation-error-5.html": {
+			"of": 1,
+			"fails": {
+				"window-events": "all"
+			},
+			"timesOut": true
+		},
+		"/html/semantics/scripting-1/the-script-element/module/execorder.html": {
+			"of": 6,
+			"fails": {
+				"load-events": [
+					"Interlaced module/non-module script execution (dynamic, async-ordered)"
+				]
+			}
+		},
+		"/html/semantics/scripting-1/the-script-element/module/import-meta/import-meta-resolve-multiple-scripts.html": {
+			"of": 3,
+			"fails": {
+				"window-frames": [
+					"import.meta.resolve resolves URLs relative to the import.meta.url, not relative to the active script when it is called: another global's inline script",
+					"import.meta.resolve still works if its global has been destroyed (by detaching the iframe)"
+				]
+			}
+		},
+		"/html/semantics/scripting-1/the-script-element/module/inline-async-execorder.html": {
+			"of": 1,
+			"fails": {
+				"load-events": "all"
+			}
+		},
+		"/html/semantics/scripting-1/the-script-element/module/inline-async-inserted-execorder.html": {
+			"of": 1,
+			"fails": {
+				"window-events": "all"
+			}
+		},
+		"/html/semantics/scripting-1/the-script-element/module/inline-async-onload.html": {
+			"of": 1,
+			"fails": {
+				"load-events": "all"
+			}
+		},
+		"/html/semantics/scripting-1/the-script-element/module/instantiation-error-1.html": {
+			"of": 1,
+			"fails": {
+				"window-events": "all"
+			}
+		},
+		"/html/semantics/scripting-1/the-script-element/module/instantiation-error-2.html": {
+			"of": 1,
+			"fails": {
+				"window-events": "all"
+			}
+		},
+		"/html/semantics/scripting-1/the-script-element/module/instantiation-error-3.html": {
+			"of": 1,
+			"fails": {
+				"window-events": "all"
+			}
+		},
+		"/html/semantics/scripting-1/the-script-element/module/instantiation-error-4.html": {
+			"of": 1,
+			"fails": {
+				"window-events": "all"
+			}
+		},
+		"/html/semantics/scripting-1/the-script-element/module/instantiation-error-5.html": {
+			"of": 1,
+			"fails": {
+				"window-events": "all"
+			}
+		},
+		"/html/semantics/scripting-1/the-script-element/module/instantiation-error-6.html": {
+			"of": 1,
+			"fails": {
+				"window-events": "all"
+			}
+		},
+		"/html/semantics/scripting-1/the-script-element/module/instantiation-error-7.html": {
+			"of": 1,
+			"fails": {
+				"window-events": "all"
+			}
+		},
+		"/html/semantics/scripting-1/the-script-element/module/instantiation-error-8.html": {
+			"of": 1,
+			"fails": {
+				"window-events": "all"
+			},
+			"timesOut": true
+		},
+		"/html/semantics/scripting-1/the-script-element/module/integrity.html": {
+			"of": 3,
+			"fails": {
+				"inline-event-handlers": "all"
+			}
+		},
+		"/html/semantics/scripting-1/the-script-element/module/specifier-error.html": {
+			"of": 1,
+			"fails": {
+				"window-events": "all"
+			}
+		},
+		"/html/semantics/scripting-1/the-script-element/moving-between-documents-during-evaluation.html": {
+			"of": 1,
+			"fails": {
+				"script-copies": "all"
+			}
+		},
+		"/html/semantics/scripting-1/the-script-element/moving-between-documents/ordering/delay-load-event-1.html": {
+			"of": 2,
+			"fails": {
+				"nested-iframe-stub": [
+					"Script elements (parser-blocking) does not delay the load event in the new Document after move"
+				]
+			},
+			"timesOut": true
+		},
+		"/html/semantics/scripting-1/the-script-element/moving-between-documents/ordering/delay-load-event-2.html": {
+			"of": 2,
+			"fails": {
+				"nested-iframe-stub": "all"
+			},
+			"timesOut": true
+		},
+		"/html/semantics/scripting-1/the-script-element/moving-between-documents/ordering/in-order.html": {
+			"of": 1,
+			"fails": {
+				"in-order-scripts": "all"
+			}
+		},
+		"/html/semantics/scripting-1/the-script-element/nomodule-set-on-async-classic-script.html": {
+			"of": 2,
+			"fails": {
+				"load-events": [
+					"An asynchronously loaded classic script with noModule set to false must run"
+				]
+			}
+		},
+		"/html/semantics/scripting-1/the-script-element/script-onerror-insertion-point-1.html": {
+			"of": 1,
+			"fails": {
+				"nested-iframe-stub": "all"
+			},
+			"timesOut": true
+		},
+		"/html/semantics/scripting-1/the-script-element/script-onerror-insertion-point-2.html": {
+			"of": 1,
+			"fails": {
+				"nested-iframe-stub": "all"
+			},
+			"timesOut": true
+		},
+		"/html/semantics/scripting-1/the-script-element/script-onload-insertion-point.html": {
+			"of": 1,
+			"fails": {
+				"nested-iframe-stub": "all"
+			},
+			"timesOut": true
+		},
+		"/html/semantics/scripting-1/the-script-element/script-type-and-language-empty.html": {
+			"of": 4,
+			"fails": {
+				"script-copies": [
+					"A script with empty type and a random language should run"
+				]
+			}
+		},
+		"/html/semantics/scripting-1/the-script-element/svg-script-fragment-parsed-not-executed-on-clone.html": {
+			"of": 4,
+			"fails": {
+				"svg-scripts": [
+					"Sanity check: a normally-created SVG <script> runs when inserted"
+				]
+			}
+		},
+		"/html/semantics/scripting-1/the-script-element/text-module/integrity.html": {
+			"of": 2,
+			"fails": {
+				"inline-event-handlers": "all"
+			}
+		},
+		"/html/semantics/scripting-1/the-script-element/text-module/service-worker-test.https.html": {
+			"of": 3,
+			"fails": {
+				"host-realm-objects": [
+					"Trying to register a service worker with a top-level text module should fail"
+				]
+			}
+		},
+		"/html/semantics/scripting-1/the-template-element/template-element/template-content-hierarcy.html": {
+			"of": 3,
+			"fails": {
+				"host-realm-objects": "all"
+			}
+		},
+		"/html/semantics/scripting-1/the-template-element/template-for/chained-streaming-templates-with-custom-element.html": {
+			"of": 1,
+			"fails": {
+				"custom-element-registry": "all"
+			}
+		},
+		"/html/semantics/scripting-1/the-template-element/template-for/template-for-adoption-agency-moved-target.html": {
+			"of": 1,
+			"fails": {
+				"scripts-run-after-parsing": "all"
+			}
+		},
+		"/html/semantics/scripting-1/the-template-element/template-for/template-for-append-to-head.html": {
+			"of": 1,
+			"fails": {
+				"shadow-root-limits": "all"
+			}
+		},
+		"/html/semantics/scripting-1/the-template-element/template-for/template-for-case-sensitive-dom-inserted.html": {
+			"of": 1,
+			"fails": {
+				"scripts-run-after-parsing": "all"
+			}
+		},
+		"/html/semantics/scripting-1/the-template-element/template-for/template-for-gradual-append.html": {
+			"of": 1,
+			"fails": {
+				"scripts-run-after-parsing": "all"
+			}
+		},
+		"/html/semantics/scripting-1/the-template-element/template-for/template-for-invokes-pagehide-with-end.html": {
+			"of": 1,
+			"fails": {
+				"scripts-run-after-parsing": "all"
+			}
+		},
+		"/html/semantics/scripting-1/the-template-element/template-for/template-for-invokes-pagehide-without-end.html": {
+			"of": 1,
+			"fails": {
+				"scripts-run-after-parsing": "all"
+			}
+		},
+		"/html/semantics/scripting-1/the-template-element/template-for/template-for-move-end-while-appending.html": {
+			"of": 1,
+			"fails": {
+				"scripts-run-after-parsing": "all"
+			}
+		},
+		"/html/semantics/scripting-1/the-template-element/template-for/template-for-move-marker-while-appending.html": {
+			"of": 1,
+			"fails": {
+				"scripts-run-after-parsing": "all"
+			}
+		},
+		"/html/semantics/scripting-1/the-template-element/template-for/template-for-move-start-while-appending.html": {
+			"of": 1,
+			"fails": {
+				"scripts-run-after-parsing": "all"
+			}
+		},
+		"/html/semantics/scripting-1/the-template-element/template-for/template-for-move-while-appending.html": {
+			"of": 1,
+			"fails": {
+				"scripts-run-after-parsing": "all"
+			}
+		},
+		"/html/semantics/scripting-1/the-template-element/template-for/template-for-mutation-records.html": {
+			"of": 1,
+			"fails": {
+				"scripts-run-after-parsing": "all"
+			}
+		},
+		"/html/semantics/scripting-1/the-template-element/template-for/template-for-pagehide-dynamic-markup-insertion.html": {
+			"of": 8,
+			"fails": {
+				"document-write": "all"
+			},
+			"timesOut": true
+		},
+		"/html/semantics/scripting-1/the-template-element/template-for/template-for-scoped-custom-element-registry.html": {
+			"of": 4,
+			"fails": {
+				"custom-element-registry": [
+					"Patched element in the light tree uses the global registry (control)"
+				]
+			}
+		},
+		"/html/semantics/scripting-1/the-template-element/template-for/template-for-scripting-nested.html": {
+			"of": 1,
+			"fails": {
+				"implied-html-head-body": "all"
+			}
+		},
+		"/html/semantics/scripting-1/the-template-element/template-for/template-for-style-in-head.html": {
+			"of": 1,
+			"fails": {
+				"shadow-root-limits": "all"
+			}
+		},
+		"/html/semantics/scripting-1/the-template-element/template-for/template-for-title.html": {
+			"of": 1,
+			"fails": {
+				"shadow-root-limits": "all"
+			}
+		},
+		"/html/webappapis/dynamic-markup-insertion/document-write/001.html": {
+			"of": 1,
+			"fails": {
+				"document-write": "all"
+			},
+			"timesOut": true
+		},
+		"/html/webappapis/dynamic-markup-insertion/document-write/002.html": {
+			"of": 1,
+			"fails": {
+				"document-write": "all"
+			},
+			"timesOut": true
+		},
+		"/html/webappapis/dynamic-markup-insertion/document-write/003.html": {
+			"of": 1,
+			"fails": {
+				"document-write": "all"
+			},
+			"timesOut": true
+		},
+		"/html/webappapis/dynamic-markup-insertion/document-write/004.html": {
+			"of": 1,
+			"fails": {
+				"document-write": "all"
+			},
+			"timesOut": true
+		},
+		"/html/webappapis/dynamic-markup-insertion/document-write/005.html": {
+			"of": 1,
+			"fails": {
+				"document-write": "all"
+			},
+			"timesOut": true
+		},
+		"/html/webappapis/dynamic-markup-insertion/document-write/006.html": {
+			"of": 1,
+			"fails": {
+				"document-write": "all"
+			},
+			"timesOut": true
+		},
+		"/html/webappapis/dynamic-markup-insertion/document-write/007.html": {
+			"of": 1,
+			"fails": {
+				"document-write": "all"
+			},
+			"timesOut": true
+		},
+		"/html/webappapis/dynamic-markup-insertion/document-write/008.html": {
+			"of": 1,
+			"fails": {
+				"document-write": "all"
+			},
+			"timesOut": true
+		},
+		"/html/webappapis/dynamic-markup-insertion/document-write/009.html": {
+			"of": 1,
+			"fails": {
+				"document-write": "all"
+			},
+			"timesOut": true
+		},
+		"/html/webappapis/dynamic-markup-insertion/document-write/010.html": {
+			"of": 1,
+			"fails": {
+				"document-write": "all"
+			},
+			"timesOut": true
+		},
+		"/html/webappapis/dynamic-markup-insertion/document-write/011.html": {
+			"of": 1,
+			"fails": {
+				"document-write": "all"
+			},
+			"timesOut": true
+		},
+		"/html/webappapis/dynamic-markup-insertion/document-write/012.html": {
+			"of": 1,
+			"fails": {
+				"document-write": "all"
+			},
+			"timesOut": true
+		},
+		"/html/webappapis/dynamic-markup-insertion/document-write/013.html": {
+			"of": 1,
+			"fails": {
+				"document-write": "all"
+			},
+			"timesOut": true
+		},
+		"/html/webappapis/dynamic-markup-insertion/document-write/014.html": {
+			"of": 1,
+			"fails": {
+				"document-write": "all"
+			},
+			"timesOut": true
+		},
+		"/html/webappapis/dynamic-markup-insertion/document-write/015.html": {
+			"of": 1,
+			"fails": {
+				"document-write": "all"
+			},
+			"timesOut": true
+		},
+		"/html/webappapis/dynamic-markup-insertion/document-write/016.html": {
+			"of": 1,
+			"fails": {
+				"document-write": "all"
+			},
+			"timesOut": true
+		},
+		"/html/webappapis/dynamic-markup-insertion/document-write/017.html": {
+			"of": 1,
+			"fails": {
+				"document-write": "all"
+			},
+			"timesOut": true
+		},
+		"/html/webappapis/dynamic-markup-insertion/document-write/018.html": {
+			"of": 1,
+			"fails": {
+				"document-write": "all"
+			},
+			"timesOut": true
+		},
+		"/html/webappapis/dynamic-markup-insertion/document-write/019.html": {
+			"of": 1,
+			"fails": {
+				"document-write": "all"
+			},
+			"timesOut": true
+		},
+		"/html/webappapis/dynamic-markup-insertion/document-write/020.html": {
+			"of": 1,
+			"fails": {
+				"document-write": "all"
+			},
+			"timesOut": true
+		},
+		"/html/webappapis/dynamic-markup-insertion/document-write/021.html": {
+			"of": 1,
+			"fails": {
+				"document-write": "all"
+			},
+			"timesOut": true
+		},
+		"/html/webappapis/dynamic-markup-insertion/document-write/022.html": {
+			"of": 1,
+			"fails": {
+				"document-write": "all"
+			},
+			"timesOut": true
+		},
+		"/html/webappapis/dynamic-markup-insertion/document-write/023.html": {
+			"of": 1,
+			"fails": {
+				"document-write": "all"
+			},
+			"timesOut": true
+		},
+		"/html/webappapis/dynamic-markup-insertion/document-write/024.html": {
+			"of": 1,
+			"fails": {
+				"document-write": "all"
+			},
+			"timesOut": true
+		},
+		"/html/webappapis/dynamic-markup-insertion/document-write/025.html": {
+			"of": 1,
+			"fails": {
+				"document-write": "all"
+			},
+			"timesOut": true
+		},
+		"/html/webappapis/dynamic-markup-insertion/document-write/026.html": {
+			"of": 1,
+			"fails": {
+				"document-write": "all"
+			},
+			"timesOut": true
+		},
+		"/html/webappapis/dynamic-markup-insertion/document-write/027.html": {
+			"of": 1,
+			"fails": {
+				"document-write": "all"
+			},
+			"timesOut": true
+		},
+		"/html/webappapis/dynamic-markup-insertion/document-write/028.html": {
+			"of": 1,
+			"fails": {
+				"document-write": "all"
+			},
+			"timesOut": true
+		},
+		"/html/webappapis/dynamic-markup-insertion/document-write/029.html": {
+			"of": 1,
+			"fails": {
+				"document-write": "all"
+			},
+			"timesOut": true
+		},
+		"/html/webappapis/dynamic-markup-insertion/document-write/030.html": {
+			"of": 1,
+			"fails": {
+				"document-write": "all"
+			},
+			"timesOut": true
+		},
+		"/html/webappapis/dynamic-markup-insertion/document-write/031.html": {
+			"of": 1,
+			"fails": {
+				"document-write": "all"
+			},
+			"timesOut": true
+		},
+		"/html/webappapis/dynamic-markup-insertion/document-write/032.html": {
+			"of": 1,
+			"fails": {
+				"document-write": "all"
+			},
+			"timesOut": true
+		},
+		"/html/webappapis/dynamic-markup-insertion/document-write/033.html": {
+			"of": 1,
+			"fails": {
+				"document-write": "all"
+			},
+			"timesOut": true
+		},
+		"/html/webappapis/dynamic-markup-insertion/document-write/034.html": {
+			"of": 1,
+			"fails": {
+				"document-write": "all"
+			},
+			"timesOut": true
+		},
+		"/html/webappapis/dynamic-markup-insertion/document-write/035.html": {
+			"of": 1,
+			"fails": {
+				"document-write": "all"
+			},
+			"timesOut": true
+		},
+		"/html/webappapis/dynamic-markup-insertion/document-write/036.html": {
+			"of": 1,
+			"fails": {
+				"document-write": "all"
+			},
+			"timesOut": true
+		},
+		"/html/webappapis/dynamic-markup-insertion/document-write/037.html": {
+			"of": 1,
+			"fails": {
+				"document-write": "all"
+			},
+			"timesOut": true
+		},
+		"/html/webappapis/dynamic-markup-insertion/document-write/038.html": {
+			"of": 1,
+			"fails": {
+				"document-write": "all"
+			},
+			"timesOut": true
+		},
+		"/html/webappapis/dynamic-markup-insertion/document-write/039.html": {
+			"of": 1,
+			"fails": {
+				"document-write": "all"
+			},
+			"timesOut": true
+		},
+		"/html/webappapis/dynamic-markup-insertion/document-write/040.html": {
+			"of": 1,
+			"fails": {
+				"document-write": "all"
+			},
+			"timesOut": true
+		},
+		"/html/webappapis/dynamic-markup-insertion/document-write/041.html": {
+			"of": 1,
+			"fails": {
+				"document-write": "all"
+			},
+			"timesOut": true
+		},
+		"/html/webappapis/dynamic-markup-insertion/document-write/042.html": {
+			"of": 1,
+			"fails": {
+				"document-write": "all"
+			},
+			"timesOut": true
+		},
+		"/html/webappapis/dynamic-markup-insertion/document-write/043.html": {
+			"of": 1,
+			"fails": {
+				"document-write": "all"
+			},
+			"timesOut": true
+		},
+		"/html/webappapis/dynamic-markup-insertion/document-write/044.html": {
+			"of": 1,
+			"fails": {
+				"document-write": "all"
+			},
+			"timesOut": true
+		},
+		"/html/webappapis/dynamic-markup-insertion/document-write/045.html": {
+			"of": 1,
+			"fails": {
+				"document-write": "all"
+			},
+			"timesOut": true
+		},
+		"/html/webappapis/dynamic-markup-insertion/document-write/046.html": {
+			"of": 1,
+			"fails": {
+				"document-write": "all"
+			},
+			"timesOut": true
+		},
+		"/html/webappapis/dynamic-markup-insertion/document-write/047.html": {
+			"of": 1,
+			"fails": {
+				"document-write": "all"
+			},
+			"timesOut": true
+		},
+		"/html/webappapis/dynamic-markup-insertion/document-write/049.html": {
+			"of": 1,
+			"fails": {
+				"document-write": "all"
+			},
+			"timesOut": true
+		},
+		"/html/webappapis/dynamic-markup-insertion/document-write/050.html": {
+			"of": 1,
+			"fails": {
+				"document-write": "all"
+			},
+			"timesOut": true
+		},
+		"/html/webappapis/dynamic-markup-insertion/document-write/051.html": {
+			"of": 1,
+			"fails": {
+				"document-write": "all"
+			},
+			"timesOut": true
+		},
+		"/html/webappapis/dynamic-markup-insertion/document-write/contentType.window.html": {
+			"of": 2,
+			"fails": {
+				"nested-iframe-stub": [
+					"document.write(): text document"
+				]
+			}
+		},
+		"/html/webappapis/dynamic-markup-insertion/document-write/iframe_004.html": {
+			"of": 1,
+			"fails": {
+				"nested-iframe-parent": "all"
+			}
+		},
+		"/html/webappapis/dynamic-markup-insertion/document-write/iframe_005.html": {
+			"of": 1,
+			"fails": {
+				"nested-iframe-parent": "all"
+			}
+		},
+		"/html/webappapis/dynamic-markup-insertion/document-write/iframe_006.html": {
+			"of": 1,
+			"fails": {
+				"nested-iframe-parent": "all"
+			}
+		},
+		"/html/webappapis/dynamic-markup-insertion/document-write/module-delayed.html": {
+			"of": 1,
+			"fails": {
+				"nested-iframe-stub": "all"
+			}
+		},
+		"/html/webappapis/dynamic-markup-insertion/document-write/module-dynamic-import.html": {
+			"of": 1,
+			"fails": {
+				"nested-iframe-stub": "all"
+			}
+		},
+		"/html/webappapis/dynamic-markup-insertion/document-write/module-static-import-delayed.html": {
+			"of": 1,
+			"fails": {
+				"nested-iframe-stub": "all"
+			}
+		},
+		"/html/webappapis/dynamic-markup-insertion/document-write/module-static-import.html": {
+			"of": 1,
+			"fails": {
+				"nested-iframe-stub": "all"
+			}
+		},
+		"/html/webappapis/dynamic-markup-insertion/document-write/module-tla-delayed.html": {
+			"of": 1,
+			"fails": {
+				"nested-iframe-stub": "all"
+			}
+		},
+		"/html/webappapis/dynamic-markup-insertion/document-write/module-tla-immediate-promise.html": {
+			"of": 1,
+			"fails": {
+				"nested-iframe-stub": "all"
+			}
+		},
+		"/html/webappapis/dynamic-markup-insertion/document-write/module-tla-import.html": {
+			"of": 1,
+			"fails": {
+				"nested-iframe-stub": "all"
+			}
+		},
+		"/html/webappapis/dynamic-markup-insertion/document-write/module-tla-promise.html": {
+			"of": 1,
+			"fails": {
+				"nested-iframe-stub": "all"
+			}
+		},
+		"/html/webappapis/dynamic-markup-insertion/document-write/module.html": {
+			"of": 1,
+			"fails": {
+				"nested-iframe-stub": "all"
+			}
+		},
+		"/html/webappapis/dynamic-markup-insertion/document-write/mutation-observer.html": {
+			"of": 4,
+			"fails": {
+				"nested-iframe-stub": "all"
+			}
+		},
+		"/html/webappapis/dynamic-markup-insertion/document-write/script_002.html": {
+			"of": 1,
+			"fails": {
+				"document-write": "all"
+			},
+			"timesOut": true
+		},
+		"/html/webappapis/dynamic-markup-insertion/document-write/script_004.html": {
+			"of": 1,
+			"fails": {
+				"document-write": "all"
+			},
+			"timesOut": true
+		},
+		"/html/webappapis/dynamic-markup-insertion/document-write/script_005.html": {
+			"of": 1,
+			"fails": {
+				"document-write": "all"
+			},
+			"timesOut": true
+		},
+		"/html/webappapis/dynamic-markup-insertion/document-write/script_006.html": {
+			"of": 1,
+			"fails": {
+				"document-write": "all"
+			},
+			"timesOut": true
+		},
+		"/html/webappapis/dynamic-markup-insertion/document-write/script_007.html": {
+			"of": 1,
+			"fails": {
+				"document-write": "all"
+			}
+		},
+		"/html/webappapis/dynamic-markup-insertion/document-write/script_008.html": {
+			"of": 1,
+			"fails": {
+				"document-write": "all"
+			}
+		},
+		"/html/webappapis/dynamic-markup-insertion/document-write/script_009.html": {
+			"of": 1,
+			"fails": {
+				"document-write": "all"
+			},
+			"timesOut": true
+		},
+		"/html/webappapis/dynamic-markup-insertion/document-write/script_010.html": {
+			"of": 1,
+			"fails": {
+				"document-write": "all"
+			},
+			"timesOut": true
+		},
+		"/html/webappapis/dynamic-markup-insertion/document-write/script_011.html": {
+			"of": 1,
+			"fails": {
+				"document-write": "all"
+			},
+			"timesOut": true
+		},
+		"/html/webappapis/dynamic-markup-insertion/document-write/script_012.html": {
+			"of": 1,
+			"fails": {
+				"document-write": "all"
+			},
+			"timesOut": true
+		},
+		"/html/webappapis/dynamic-markup-insertion/document-write/script_013.html": {
+			"of": 1,
+			"fails": {
+				"document-write": "all"
+			},
+			"timesOut": true
+		},
+		"/html/webappapis/dynamic-markup-insertion/html-unsafe-methods/Document-parseHTMLUnsafe-url-base-pushstate.html": {
+			"of": 6,
+			"fails": {
+				"inline-event-handlers": [
+					"valid: created using another iframe's parseHTMLUnsafe from this frame",
+					"valid: created using another iframe's parseHTMLUnsafe from that frame",
+					"invalid XML: created using another iframe's parseHTMLUnsafe from this frame",
+					"invalid XML: created using another iframe's parseHTMLUnsafe from that frame"
+				]
+			},
+			"timesOut": true
+		},
+		"/html/webappapis/dynamic-markup-insertion/html-unsafe-methods/Document-parseHTMLUnsafe-url-base.html": {
+			"of": 6,
+			"fails": {
+				"inline-event-handlers": [
+					"valid: created using another iframe's parseHTMLUnsafe from this frame",
+					"valid: created using another iframe's parseHTMLUnsafe from that frame",
+					"invalid XML: created using another iframe's parseHTMLUnsafe from this frame",
+					"invalid XML: created using another iframe's parseHTMLUnsafe from that frame"
+				]
+			},
+			"timesOut": true
+		},
+		"/html/webappapis/dynamic-markup-insertion/html-unsafe-methods/Document-parseHTMLUnsafe-url-pushstate.html": {
+			"of": 6,
+			"fails": {
+				"inline-event-handlers": [
+					"valid: created using another iframe's parseHTMLUnsafe from this frame",
+					"valid: created using another iframe's parseHTMLUnsafe from that frame",
+					"invalid XML: created using another iframe's parseHTMLUnsafe from this frame",
+					"invalid XML: created using another iframe's parseHTMLUnsafe from that frame"
+				]
+			},
+			"timesOut": true
+		},
+		"/html/webappapis/dynamic-markup-insertion/html-unsafe-methods/Document-parseHTMLUnsafe-url.html": {
+			"of": 6,
+			"fails": {
+				"inline-event-handlers": [
+					"valid: created using another iframe's parseHTMLUnsafe from this frame",
+					"valid: created using another iframe's parseHTMLUnsafe from that frame",
+					"invalid XML: created using another iframe's parseHTMLUnsafe from this frame",
+					"invalid XML: created using another iframe's parseHTMLUnsafe from that frame"
+				]
+			},
+			"timesOut": true
+		},
+		"/html/webappapis/dynamic-markup-insertion/html-unsafe-methods/setHTMLUnsafe-CEReactions.html": {
+			"of": 2,
+			"fails": {
+				"custom-element-registry": "all"
+			}
+		},
+		"/html/webappapis/dynamic-markup-insertion/html-unsafe-methods/setHTMLUnsafe-runScripts.html": {
+			"of": 28,
+			"fails": {
+				"scripts-escape-to-host": [
+					"Element: setHTMLUnsafe with runScripts & no shadowdom.",
+					"Element: setHTMLUnsafe with script inside declarative shadow DOM.",
+					"Element: setHTMLUnsafe with external script.",
+					"Element: setHTMLUnsafe with external async script.",
+					"Element: setHTMLUnsafe with external defer script.",
+					"Element: setHTMLUnsafe script cannot observe intermediate state.",
+					"Element: setHTMLUnsafe script can remove subsequent scripts and prevent them from running.",
+					"Element: setHTMLUnsafe script cannot observe intermediate style.",
+					"Element: runScripts order of operations with custom element callbacks",
+					"ShadowRoot: setHTMLUnsafe with runScripts & no shadowdom.",
+					"ShadowRoot: setHTMLUnsafe with script inside declarative shadow DOM.",
+					"ShadowRoot: setHTMLUnsafe with external script.",
+					"ShadowRoot: setHTMLUnsafe with external async script.",
+					"ShadowRoot: setHTMLUnsafe with external defer script.",
+					"ShadowRoot: setHTMLUnsafe script cannot observe intermediate state.",
+					"ShadowRoot: setHTMLUnsafe script can remove subsequent scripts and prevent them from running.",
+					"ShadowRoot: setHTMLUnsafe script cannot observe intermediate style.",
+					"ShadowRoot: runScripts order of operations with custom element callbacks"
+				]
+			}
+		},
+		"/html/webappapis/dynamic-markup-insertion/opening-the-input-stream/011.html": {
+			"of": 1,
+			"fails": {
+				"nested-iframe-stub": "all"
+			},
+			"timesOut": true
+		},
+		"/html/webappapis/dynamic-markup-insertion/opening-the-input-stream/012.html": {
+			"of": 1,
+			"fails": {
+				"nested-iframe-stub": "all"
+			},
+			"timesOut": true
+		},
+		"/html/webappapis/dynamic-markup-insertion/opening-the-input-stream/013.html": {
+			"of": 1,
+			"fails": {
+				"nested-iframe-stub": "all"
+			},
+			"timesOut": true
+		},
+		"/html/webappapis/dynamic-markup-insertion/opening-the-input-stream/014.html": {
+			"of": 1,
+			"fails": {
+				"nested-iframe-stub": "all"
+			},
+			"timesOut": true
+		},
+		"/html/webappapis/dynamic-markup-insertion/opening-the-input-stream/015.html": {
+			"of": 3,
+			"fails": {
+				"nested-iframe-stub": "all"
+			},
+			"timesOut": true
+		},
+		"/html/webappapis/dynamic-markup-insertion/opening-the-input-stream/016.html": {
+			"of": 4,
+			"fails": {
+				"nested-iframe-stub": "all"
+			},
+			"timesOut": true
+		},
+		"/html/webappapis/dynamic-markup-insertion/opening-the-input-stream/aborted-parser.window.html": {
+			"of": 2,
+			"fails": {
+				"nested-iframe-stub": "all"
+			},
+			"timesOut": true
+		},
+		"/html/webappapis/dynamic-markup-insertion/opening-the-input-stream/active.window.html": {
+			"of": 7,
+			"fails": {
+				"nested-iframe-stub": [
+					"document.open() removes the document's children (active but not fully active document)"
+				]
+			}
+		},
+		"/html/webappapis/dynamic-markup-insertion/opening-the-input-stream/bailout-exception-vs-return-xml.window.html": {
+			"of": 3,
+			"fails": {
+				"nested-iframe-stub": "all"
+			},
+			"timesOut": true
+		},
+		"/html/webappapis/dynamic-markup-insertion/opening-the-input-stream/bailout-side-effects-synchronous-script.window.html": {
+			"of": 1,
+			"fails": {
+				"nested-iframe-stub": "all"
+			},
+			"timesOut": true
+		},
+		"/html/webappapis/dynamic-markup-insertion/opening-the-input-stream/bailout-side-effects-xml.window.html": {
+			"of": 1,
+			"fails": {
+				"nested-iframe-stub": "all"
+			}
+		},
+		"/html/webappapis/dynamic-markup-insertion/opening-the-input-stream/document.open-03.html": {
+			"of": 1,
+			"fails": {
+				"nested-iframe-stub": "all"
+			},
+			"timesOut": true
+		},
+		"/html/webappapis/dynamic-markup-insertion/opening-the-input-stream/event-listeners.window.html": {
+			"of": 18,
+			"fails": {
+				"nested-iframe-stub": [
+					"Standard event listeners are to be removed from Window for an active but not fully active document",
+					"Standard event listeners are NOT to be removed from Window for a Window-less document (createHTMLDocument)",
+					"Standard event listeners are NOT to be removed from Window for a Window-less document (DOMParser)",
+					"Standard event listeners are NOT to be removed from Window for a Window-less document (XMLHttpRequest)",
+					"Custom event listeners are to be removed from Window for an active but not fully active document"
+				]
+			}
+		},
+		"/html/webappapis/dynamic-markup-insertion/opening-the-input-stream/history.window.html": {
+			"of": 1,
+			"fails": {
+				"window-event-handler-properties": "all"
+			},
+			"timesOut": true
+		},
+		"/html/webappapis/dynamic-markup-insertion/opening-the-input-stream/no-new-global.window.html": {
+			"of": 17,
+			"fails": {
+				"nested-iframe-stub": [
+					"Obtaining a variable from a global whose document had open() invoked"
+				]
+			}
+		},
+		"/html/webappapis/dynamic-markup-insertion/opening-the-input-stream/quirks.window.html": {
+			"of": 4,
+			"fails": {
+				"implied-html-head-body": [
+					"document.open() sets document to no-quirks mode, not limited-quirks mode"
+				]
+			}
+		},
+		"/html/webappapis/dynamic-markup-insertion/opening-the-input-stream/type-argument-plaintext.window.html": {
+			"of": 8,
+			"fails": {
+				"nested-iframe-stub": "all"
+			}
+		},
+		"/html/webappapis/dynamic-markup-insertion/opening-the-input-stream/url-entry-document-sync-call.window.html": {
+			"of": 3,
+			"fails": {
+				"nested-iframe-stub": "all"
+			}
+		},
+		"/html/webappapis/dynamic-markup-insertion/opening-the-input-stream/url-entry-document.window.html": {
+			"of": 1,
+			"fails": {
+				"nested-iframe-stub": "all"
+			},
+			"timesOut": true
+		},
+		"/html/webappapis/dynamic-markup-insertion/opening-the-input-stream/url-fragment.window.html": {
+			"of": 2,
+			"fails": {
+				"nested-iframe-stub": [
+					"document.open() and document's URL containing a fragment (entry is relevant)"
+				]
+			},
+			"timesOut": true
+		},
+		"/html/webappapis/dynamic-markup-insertion/opening-the-input-stream/url.window.html": {
+			"of": 5,
+			"fails": {
+				"nested-iframe-stub": [
+					"document.open() does not change document's URL (active but not fully active document)"
+				]
+			}
+		},
+		"/html/webappapis/microtask-queuing/queue-microtask-cross-realm-callback-report-exception.html": {
+			"of": 1,
+			"fails": {
+				"window-frames": "all"
+			},
+			"timesOut": true
+		},
+		"/html/webappapis/microtask-queuing/queue-microtask-exceptions.any.html": {
+			"of": 1,
+			"fails": {
+				"window-events": "all"
+			},
+			"timesOut": true
+		},
+		"/html/webappapis/scripting/event-loops/microtask_before_prepare_the_script_element-01.html": {
+			"of": 1,
+			"fails": {
+				"scripts-run-after-parsing": "all"
+			}
+		},
+		"/html/webappapis/scripting/event-loops/update-the-rendering-resize-autofocus.html": {
+			"of": 1,
+			"fails": {
+				"inline-event-handlers": "all"
+			},
+			"timesOut": true
+		},
+		"/html/webappapis/scripting/events/body-onload.html": {
+			"of": 1,
+			"fails": {
+				"window-event-handler-properties": "all"
+			}
+		},
+		"/html/webappapis/scripting/events/compile-event-handler-lexical-scopes-form-owner.html": {
+			"of": 4,
+			"fails": {
+				"inline-event-handlers": "all"
+			}
+		},
+		"/html/webappapis/scripting/events/compile-event-handler-lexical-scopes.html": {
+			"of": 3,
+			"fails": {
+				"inline-event-handlers": "all"
+			}
+		},
+		"/html/webappapis/scripting/events/compile-event-handler-settings-objects.html": {
+			"of": 3,
+			"fails": {
+				"nested-iframe-stub": "all"
+			},
+			"timesOut": true
+		},
+		"/html/webappapis/scripting/events/compile-event-handler-symbol-unscopables.html": {
+			"of": 3,
+			"fails": {
+				"inline-event-handlers": "all"
+			}
+		},
+		"/html/webappapis/scripting/events/event-handler-all-global-events.html": {
+			"of": 367,
+			"fails": {
+				"inline-event-handlers": 148
+			}
+		},
+		"/html/webappapis/scripting/events/event-handler-attributes-body-alt.html": {
+			"of": 110,
+			"fails": {
+				"window-event-handler-properties": 37
+			}
+		},
+		"/html/webappapis/scripting/events/event-handler-attributes-body-window.html": {
+			"of": 128,
+			"fails": {
+				"window-event-handler-properties": 55
+			}
+		},
+		"/html/webappapis/scripting/events/event-handler-attributes-frameset-alt.html": {
+			"of": 110,
+			"fails": {
+				"window-event-handler-properties": 37
+			}
+		},
+		"/html/webappapis/scripting/events/event-handler-attributes-frameset-window.html": {
+			"of": 127,
+			"fails": {
+				"shadow-root-limits": 54
+			}
+		},
+		"/html/webappapis/scripting/events/event-handler-attributes-window-frameset.html": {
+			"of": 113,
+			"fails": {
+				"window-event-handler-properties": 37
+			}
+		},
+		"/html/webappapis/scripting/events/event-handler-attributes-window.html": {
+			"of": 113,
+			"fails": {
+				"window-event-handler-properties": 37
+			}
+		},
+		"/html/webappapis/scripting/events/event-handler-idl-attribute-realm.window.html": {
+			"of": 2,
+			"fails": {
+				"window-frames": "all"
+			}
+		},
+		"/html/webappapis/scripting/events/event-handler-javascript.html": {
+			"of": 1,
+			"fails": {
+				"window-event-handler-properties": "all"
+			},
+			"timesOut": true
+		},
+		"/html/webappapis/scripting/events/event-handler-onresize.html": {
+			"of": 3,
+			"fails": {
+				"window-event-handler-properties": [
+					"body.onresize should set the window.onresize handler",
+					"document.onresize should set the document.onresize handler"
+				]
+			},
+			"timesOut": true
+		},
+		"/html/webappapis/scripting/events/event-handler-processing-algorithm-error/body-element-synthetic-errorevent.html": {
+			"of": 2,
+			"fails": {
+				"window-event-handler-properties": "all"
+			}
+		},
+		"/html/webappapis/scripting/events/event-handler-processing-algorithm-error/frameset-element-synthetic-errorevent.html": {
+			"of": 2,
+			"fails": {
+				"shadow-root-limits": "all"
+			},
+			"timesOut": true
+		},
+		"/html/webappapis/scripting/events/event-handler-processing-algorithm-error/frameset-element-synthetic-event.html": {
+			"of": 1,
+			"fails": {
+				"shadow-root-limits": "all"
+			},
+			"timesOut": true
+		},
+		"/html/webappapis/scripting/events/event-handler-processing-algorithm-error/script-element.html": {
+			"of": 3,
+			"fails": {
+				"host-realm-objects": [
+					"error event behaves normally (return true does not cancel; one arg) on a script element, with a 404 error"
+				]
+			}
+		},
+		"/html/webappapis/scripting/events/event-handler-processing-algorithm-error/window-runtime-error.html": {
+			"of": 2,
+			"fails": {
+				"window-events": "all"
+			},
+			"timesOut": true
+		},
+		"/html/webappapis/scripting/events/event-handler-processing-algorithm-error/window-synthetic-errorevent.html": {
+			"of": 2,
+			"fails": {
+				"window-event-handler-properties": [
+					"error event is weird (return true cancels; many args) on Window, with a synthetic ErrorEvent"
+				]
+			}
+		},
+		"/html/webappapis/scripting/events/event-handler-removal.window.html": {
+			"of": 5,
+			"fails": {
+				"inline-event-handlers": [
+					"Event handler set through content attribute should be re-activated even if content is the same."
+				]
+			}
+		},
+		"/html/webappapis/scripting/events/event-handler-sourcetext.html": {
+			"of": 5,
+			"fails": {
+				"window-event-handler-properties": [
+					"error event handler on connected body, reflected to Window"
+				]
+			}
+		},
+		"/html/webappapis/scripting/events/eventhandler-cancellation.html": {
+			"of": 15,
+			"fails": {
+				"window-frames": "all"
+			}
+		},
+		"/html/webappapis/scripting/events/inline-event-handler-ordering.html": {
+			"of": 3,
+			"fails": {
+				"inline-event-handlers": "all"
+			}
+		},
+		"/html/webappapis/scripting/events/invalid-uncompiled-raw-handler-compiled-late.window.html": {
+			"of": 1,
+			"fails": {
+				"inline-event-handlers": "all"
+			}
+		},
+		"/html/webappapis/scripting/events/invalid-uncompiled-raw-handler-compiled-once.window.html": {
+			"of": 1,
+			"fails": {
+				"inline-event-handlers": "all"
+			}
+		},
+		"/html/webappapis/scripting/events/invalid-uncompiled-raw-handler-keeps-position.window.html": {
+			"of": 1,
+			"fails": {
+				"inline-event-handlers": "all"
+			}
+		},
+		"/html/webappapis/scripting/events/onerroreventhandler.html": {
+			"of": 3,
+			"fails": {
+				"nested-iframe-stub": "all"
+			},
+			"timesOut": true
+		},
+		"/html/webappapis/scripting/processing-model-2/addEventListener.html": {
+			"of": 1,
+			"fails": {
+				"window-events": "all"
+			}
+		},
+		"/html/webappapis/scripting/processing-model-2/body-onerror-compile-error-data-url.html": {
+			"of": 2,
+			"fails": {
+				"window-event-handler-properties": [
+					"<body onerror> - compile error in <script src=data:...>"
+				]
+			}
+		},
+		"/html/webappapis/scripting/processing-model-2/body-onerror-compile-error.html": {
+			"of": 2,
+			"fails": {
+				"window-event-handler-properties": [
+					"<body onerror> - compile error in <script>"
+				]
+			}
+		},
+		"/html/webappapis/scripting/processing-model-2/body-onerror-runtime-error.html": {
+			"of": 2,
+			"fails": {
+				"window-event-handler-properties": [
+					"<body onerror> - runtime error in <script>"
+				]
+			}
+		},
+		"/html/webappapis/scripting/processing-model-2/compile-error-cross-origin-setInterval.html": {
+			"of": 1,
+			"fails": {
+				"window-events": "all"
+			}
+		},
+		"/html/webappapis/scripting/processing-model-2/compile-error-cross-origin-setTimeout.html": {
+			"of": 1,
+			"fails": {
+				"window-events": "all"
+			}
+		},
+		"/html/webappapis/scripting/processing-model-2/compile-error-cross-origin.html": {
+			"of": 2,
+			"fails": {
+				"load-events": "all"
+			}
+		},
+		"/html/webappapis/scripting/processing-model-2/compile-error-in-attribute.html": {
+			"of": 2,
+			"fails": {
+				"inline-event-handlers": "all"
+			}
+		},
+		"/html/webappapis/scripting/processing-model-2/compile-error-in-body-onerror.html": {
+			"of": 1,
+			"fails": {
+				"window-event-handler-properties": "all"
+			}
+		},
+		"/html/webappapis/scripting/processing-model-2/integration-with-the-javascript-job-queue/promise-job-entry-different-function-realm.html": {
+			"of": 5,
+			"fails": {
+				"window-frames": "all"
+			},
+			"timesOut": true
+		},
+		"/html/webappapis/scripting/processing-model-2/integration-with-the-javascript-job-queue/promise-job-entry.html": {
+			"of": 6,
+			"fails": {
+				"window-frames": "all"
+			},
+			"timesOut": true
+		},
+		"/html/webappapis/scripting/processing-model-2/integration-with-the-javascript-job-queue/promise-job-incumbent.html": {
+			"of": 6,
+			"fails": {
+				"window-frames": "all"
+			},
+			"timesOut": true
+		},
+		"/html/webappapis/scripting/processing-model-2/runtime-error-cross-origin-setInterval.html": {
+			"of": 1,
+			"fails": {
+				"window-events": "all"
+			}
+		},
+		"/html/webappapis/scripting/processing-model-2/runtime-error-cross-origin-setTimeout.html": {
+			"of": 1,
+			"fails": {
+				"window-events": "all"
+			}
+		},
+		"/html/webappapis/scripting/processing-model-2/runtime-error-cross-origin.html": {
+			"of": 2,
+			"fails": {
+				"load-events": "all"
+			}
+		},
+		"/html/webappapis/scripting/processing-model-2/runtime-error-in-attribute.html": {
+			"of": 2,
+			"fails": {
+				"inline-event-handlers": "all"
+			}
+		},
+		"/html/webappapis/scripting/processing-model-2/runtime-error-in-body-onerror.html": {
+			"of": 1,
+			"fails": {
+				"window-event-handler-properties": "all"
+			}
+		},
+		"/html/webappapis/scripting/processing-model-2/runtime-error.html": {
+			"of": 2,
+			"fails": {
+				"script-copies": [
+					"window.onerror - runtime error in <script>"
+				]
+			}
+		},
+		"/html/webappapis/scripting/processing-model-2/unhandled-promise-rejections/promise-rejection-events-many-promises.html": {
+			"of": 6,
+			"fails": {
+				"window-events": "all"
+			},
+			"timesOut": true
+		},
+		"/html/webappapis/scripting/processing-model-2/unhandled-promise-rejections/promise-rejection-events.html": {
+			"of": 43,
+			"fails": {
+				"window-events": [
+					"unhandledrejection: from Promise.reject",
+					"unhandledrejection: from a synchronous rejection in new Promise",
+					"unhandledrejection: from a task-delayed rejection",
+					"unhandledrejection: from a setTimeout-delayed rejection",
+					"unhandledrejection: from a throw in a rejection handler chained off of Promise.reject",
+					"unhandledrejection: from a throw in a rejection handler chained off of a setTimeout-delayed rejection",
+					"unhandledrejection: from a throw in a rejection handler attached one microtask after a setTimeout-delayed rejection",
+					"unhandledrejection: from returning a Promise.reject-created rejection in a fulfillment handler",
+					"unhandledrejection: from a throw in a fulfillment handler",
+					"unhandledrejection: from returning a setTimeout-delayed rejection in a fulfillment handler",
+					"unhandledrejection: from Promise.reject, indirected through Promise.all",
+					"unhandledrejection: from createImageBitmap which is UA triggered",
+					"delayed handling: a nested-task delay before attaching a handler causes unhandledrejection",
+					"delayed handling: a nested-queueTask after promise creation/rejection, plus promise microtasks, is too late to attach a rejection handler",
+					"delayed handling: a nested-queueTask before promise creation/rejection, plus many promise microtasks, is too late to attach a rejection handler",
+					"delayed handling: a nested-queueTask after promise creation/rejection, plus many promise microtasks, is too late to attach a rejection handler",
+					"mutationObserverMicrotask vs. queueTask ordering is not disturbed inside unhandledrejection events",
+					"queueTask ordering vs. the task queued for unhandled rejection notification (1)",
+					"queueTask ordering vs. the task queued for unhandled rejection notification (2)",
+					"rejectionhandled is dispatched from a queued task, and not immediately"
+				]
+			},
+			"timesOut": true
+		},
+		"/html/webappapis/scripting/processing-model-2/unhandled-promise-rejections/promise-resolution-order.html": {
+			"of": 1,
+			"fails": {
+				"window-events": "all"
+			}
+		},
+		"/html/webappapis/scripting/processing-model-2/window-onerror-event-throw-null.html": {
+			"of": 1,
+			"fails": {
+				"window-events": "all"
+			}
+		},
+		"/html/webappapis/scripting/processing-model-2/window-onerror-parse-error.html": {
+			"of": 3,
+			"fails": {
+				"script-copies": [
+					"correct line number passed to window.onerror"
+				]
+			}
+		},
+		"/html/webappapis/scripting/processing-model-2/window-onerror-runtime-error-throw.html": {
+			"of": 3,
+			"fails": {
+				"script-copies": [
+					"correct url passed to window.onerror",
+					"correct line number passed to window.onerror"
+				]
+			}
+		},
+		"/html/webappapis/scripting/processing-model-2/window-onerror-runtime-error.html": {
+			"of": 3,
+			"fails": {
+				"script-copies": [
+					"correct url passed to window.onerror",
+					"correct line number passed to window.onerror"
+				]
+			}
+		},
+		"/html/webappapis/scripting/processing-model-2/window-onerror-with-cross-frame-event-listeners-1.html": {
+			"of": 1,
+			"fails": {
+				"window-frames": "all"
+			}
+		},
+		"/html/webappapis/scripting/processing-model-2/window-onerror-with-cross-frame-event-listeners-2.html": {
+			"of": 1,
+			"fails": {
+				"window-frames": "all"
+			}
+		},
+		"/html/webappapis/scripting/processing-model-2/window-onerror-with-cross-frame-event-listeners-3.html": {
+			"of": 1,
+			"fails": {
+				"window-frames": "all"
+			}
+		},
+		"/html/webappapis/scripting/processing-model-2/window-onerror-with-cross-frame-event-listeners-4.html": {
+			"of": 1,
+			"fails": {
+				"window-frames": "all"
+			}
+		},
+		"/html/webappapis/scripting/processing-model-2/window-onerror-with-cross-frame-event-listeners-5.html": {
+			"of": 1,
+			"fails": {
+				"window-frames": "all"
+			}
+		},
+		"/html/webappapis/scripting/reporterror.any.html": {
+			"of": 5,
+			"fails": {
+				"window-events": [
+					"self.reportError(1)",
+					"self.reportError(TypeError)",
+					"self.reportError(undefined)"
+				]
+			}
+		},
+		"/trusted-types/DedicatedWorker-constructor.https.html": {
+			"of": 3,
+			"fails": {
+				"content-security-policy": [
+					"Block Worker creation via string",
+					"Create Worker via string with default policy."
+				]
+			}
+		},
+		"/trusted-types/Document-parseHTMLUnsafe-respects-current-globals-CSP.html": {
+			"of": 2,
+			"fails": {
+				"nested-iframe-stub": [
+					"This document's Document.parseHTMLUnsafe() enforces Trusted Types when called from the helper frame."
+				]
+			},
+			"timesOut": true
+		},
+		"/trusted-types/Document-write-appending-line-feed.html": {
+			"of": 6,
+			"fails": {
+				"content-security-policy": [
+					"document.write() with String arguments only.",
+					"document.write() with TrustedHTML for all but one argument.",
+					"document.writeln() with String arguments only.",
+					"document.writeln() with TrustedHTML for all but one argument."
+				]
+			}
+		},
+		"/trusted-types/Element-setAttribute-respects-Elements-node-documents-globals-CSP-after-adoption-from-TT-realm.html": {
+			"of": 4,
+			"fails": {
+				"load-events": [
+					"Trusted types are not enforced for setAttributeNode and\n              setAttributeNS after moving the target node from a TT-realm to a\n              non-TT realm for script.src",
+					"Trusted types are not enforced for setAttributeNode and\n              setAttributeNS after moving the target node from a TT-realm to a\n              non-TT realm for script.href",
+					"Trusted types are not enforced for setAttributeNode and\n              setAttributeNS after moving the target node from a TT-realm to a\n              non-TT realm for script.xlink:href"
+				]
+			}
+		},
+		"/trusted-types/Element-setAttribute-respects-Elements-node-documents-globals-CSP-after-adoption-from-non-TT-realm.html": {
+			"of": 4,
+			"fails": {
+				"content-security-policy": "all"
+			}
+		},
+		"/trusted-types/HTMLScriptElement-internal-slot.html": {
+			"of": 9,
+			"fails": {
+				"document-write": "all"
+			},
+			"timesOut": true
+		},
+		"/trusted-types/SVGScriptElement-internal-slot.html": {
+			"of": 1,
+			"fails": {
+				"document-write": "all"
+			},
+			"timesOut": true
+		},
+		"/trusted-types/ServiceWorkerContainer-register.https.html": {
+			"of": 3,
+			"fails": {
+				"content-security-policy": [
+					"Block ServiceWorker creation via String",
+					"Create ServiceWorker via string with default policy."
+				]
+			}
+		},
+		"/trusted-types/SharedWorker-constructor.https.html": {
+			"of": 3,
+			"fails": {
+				"content-security-policy": [
+					"Block SharedWorker creation via string",
+					"Create SharedWorker via string with default policy."
+				]
+			}
+		},
+		"/trusted-types/Window-setTimeout-setInterval-default-policy-before-csp.html": {
+			"of": 2,
+			"fails": {
+				"content-security-policy": "all"
+			}
+		},
+		"/trusted-types/block-Document-execCommand.html": {
+			"of": 6,
+			"fails": {
+				"content-security-policy": [
+					"Document.execCommand(\"insertHTML\") throws."
+				]
+			}
+		},
+		"/trusted-types/block-string-assignment-to-attribute-via-attribute-node.html": {
+			"of": 7,
+			"fails": {
+				"content-security-policy": [
+					"Set script.src via textContent",
+					"Set script.src via nodeValue",
+					"Set iframe.srcdoc via textContent",
+					"Set iframe.srcdoc via nodeValue",
+					"Set div.onclick via textContent",
+					"Set div.onclick via nodeValue"
+				]
+			}
+		},
+		"/trusted-types/block-string-assignment-to-text-and-url-sinks.html": {
+			"of": 11,
+			"fails": {
+				"content-security-policy": [
+					"Setting HTMLDivElement.innerHTML to a plain string",
+					"Setting HTMLScriptElement.innerHTML to a plain string",
+					"Setting SVGScriptElement.innerHTML to a plain string",
+					"Setting HTMLScriptElement.innerText to a plain string",
+					"Setting HTMLScriptElement.textContent to a plain string",
+					"Setting HTMLScriptElement.text to a plain string",
+					"Setting HTMLScriptElement.src to a plain string"
+				]
+			}
+		},
+		"/trusted-types/block-text-node-insertion-into-script-element.html": {
+			"of": 10,
+			"fails": {
+				"window-events": "all"
+			},
+			"timesOut": true
+		},
+		"/trusted-types/block-text-node-insertion-into-svg-script-element.html": {
+			"of": 9,
+			"fails": {
+				"content-security-policy": "all"
+			},
+			"timesOut": true
+		},
+		"/trusted-types/empty-default-policy-report-only.html": {
+			"of": 4,
+			"fails": {
+				"content-security-policy": [
+					"Count SecurityPolicyViolation events."
+				]
+			},
+			"timesOut": true
+		},
+		"/trusted-types/empty-default-policy.html": {
+			"of": 4,
+			"fails": {
+				"content-security-policy": "all"
+			},
+			"timesOut": true
+		},
+		"/trusted-types/eval-function-constructor-sink.html": {
+			"of": 2,
+			"fails": {
+				"content-security-policy": "all"
+			}
+		},
+		"/trusted-types/eval-function-constructor-untrusted-arguments-and-applying-default-policy.html": {
+			"of": 12,
+			"fails": {
+				"content-security-policy": [
+					"plain string at index 0 (default policy modifying the function text).",
+					"plain string at index 1 (default policy modifying the function text).",
+					"plain string at index 2 (default policy modifying the function text).",
+					"plain string at index 3 (default policy modifying the function text)."
+				]
+			}
+		},
+		"/trusted-types/eval-function-constructor-untrusted-arguments-and-default-policy-throwing.html": {
+			"of": 2,
+			"fails": {
+				"content-security-policy": "all"
+			}
+		},
+		"/trusted-types/eval-function-constructor.html": {
+			"of": 60,
+			"fails": {
+				"content-security-policy": "all"
+			}
+		},
+		"/trusted-types/event-handler-content-attribute-name-case-sensitivity.html": {
+			"of": 25,
+			"fails": {
+				"content-security-policy": [
+					"HTML div: setAttribute(\"onclick\") is blocked.",
+					"HTML div: setAttribute(\"onClick\") is blocked.",
+					"HTML div: setAttributeNS(\"onclick\") is blocked.",
+					"HTML div: setAttributeNode(\"onclick\") is blocked.",
+					"HTML div: setAttributeNodeNS(\"onclick\") is blocked.",
+					"SVG g: setAttribute(\"onclick\") is blocked.",
+					"SVG g: setAttributeNS(\"onclick\") is blocked.",
+					"SVG g: setAttributeNode(\"onclick\") is blocked.",
+					"SVG g: setAttributeNodeNS(\"onclick\") is blocked.",
+					"MathML mrow: setAttribute(\"onclick\") is blocked.",
+					"MathML mrow: setAttributeNS(\"onclick\") is blocked.",
+					"MathML mrow: setAttributeNode(\"onclick\") is blocked.",
+					"MathML mrow: setAttributeNodeNS(\"onclick\") is blocked.",
+					"HTML div: setAttributeNode() with an Attr from createAttribute(\"onClick\") is blocked."
+				]
+			}
+		},
+		"/trusted-types/inheriting-csp-for-local-schemes.html": {
+			"of": 6,
+			"fails": {
+				"content-security-policy": [
+					"require-trusted-types-for directive should be inherited in local srcdoc frames",
+					"require-trusted-types-for directive should be inherited in local data frames",
+					"require-trusted-types-for directive should be inherited in local blob frames",
+					"require-trusted-types-for directive should be inherited in local about:blank frames"
+				]
+			},
+			"flaky": [
+				"require-trusted-types-for directive should not be inherited in local blank.html frames",
+				"trusted-types directive should not be inherited in local blank.html frames"
+			]
+		},
+		"/trusted-types/modify-attributes-in-callback.html": {
+			"of": 9,
+			"fails": {
+				"host-realm-objects": [
+					"Ensure setAttributeNode throws InUseAttributeError when callback assigns attributes.",
+					"Ensure setAttributeNodeNS throws InUseAttributeError when callback assigns attributes."
+				]
+			}
+		},
+		"/trusted-types/navigate-to-javascript-url-001.html": {
+			"of": 1,
+			"fails": {
+				"content-security-policy": "all"
+			},
+			"timesOut": true
+		},
+		"/trusted-types/navigate-to-javascript-url-002.html": {
+			"of": 1,
+			"fails": {
+				"content-security-policy": "all"
+			},
+			"timesOut": true
+		},
+		"/trusted-types/navigate-to-javascript-url-004.html": {
+			"of": 1,
+			"fails": {
+				"content-security-policy": "all"
+			},
+			"timesOut": true
+		},
+		"/trusted-types/navigate-to-javascript-url-009.html?frame": {
+			"of": 1,
+			"fails": {
+				"content-security-policy": "all"
+			}
+		},
+		"/trusted-types/navigate-to-javascript-url-009.html?iframe": {
+			"of": 1,
+			"fails": {
+				"content-security-policy": "all"
+			}
+		},
+		"/trusted-types/require-trusted-types-for-TypeError-belongs-to-the-global-object-realm.html": {
+			"of": 1,
+			"fails": {
+				"content-security-policy": "all"
+			}
+		},
+		"/trusted-types/require-trusted-types-for-report-only.html": {
+			"of": 4,
+			"fails": {
+				"content-security-policy": "all"
+			},
+			"timesOut": true
+		},
+		"/trusted-types/require-trusted-types-for.html": {
+			"of": 4,
+			"fails": {
+				"content-security-policy": "all"
+			},
+			"timesOut": true
+		},
+		"/trusted-types/script-enforcement-001.html": {
+			"of": 35,
+			"fails": {
+				"content-security-policy": 34
+			},
+			"timesOut": true
+		},
+		"/trusted-types/script-enforcement-002.html": {
+			"of": 33,
+			"fails": {
+				"content-security-policy": 31
+			}
+		},
+		"/trusted-types/script-enforcement-003.html": {
+			"of": 33,
+			"fails": {
+				"svg-scripts": 32
+			}
+		},
+		"/trusted-types/script-enforcement-004.html": {
+			"of": 31,
+			"fails": {
+				"svg-scripts": "all"
+			}
+		},
+		"/trusted-types/script-enforcement-005.html": {
+			"of": 4,
+			"fails": {
+				"content-security-policy": "all"
+			}
+		},
+		"/trusted-types/script-enforcement-010.html": {
+			"of": 2,
+			"fails": {
+				"content-security-policy": "all"
+			}
+		},
+		"/trusted-types/script-enforcement-011.html": {
+			"of": 2,
+			"fails": {
+				"content-security-policy": "all"
+			}
+		},
+		"/trusted-types/script-enforcement-012.html": {
+			"of": 1,
+			"fails": {
+				"content-security-policy": "all"
+			}
+		},
+		"/trusted-types/script-enforcement-013.html": {
+			"of": 1,
+			"fails": {
+				"svg-scripts": "all"
+			}
+		},
+		"/trusted-types/script-enforcement-014.html": {
+			"of": 1,
+			"fails": {
+				"content-security-policy": "all"
+			}
+		},
+		"/trusted-types/script-enforcement-015.html": {
+			"of": 1,
+			"fails": {
+				"content-security-policy": "all"
+			}
+		},
+		"/trusted-types/script-enforcement-016.html": {
+			"of": 1,
+			"fails": {
+				"content-security-policy": "all"
+			}
+		},
+		"/trusted-types/script-enforcement-017.html": {
+			"of": 1,
+			"fails": {
+				"svg-scripts": "all"
+			}
+		},
+		"/trusted-types/set-attributes-require-trusted-types-default-policy.html": {
+			"of": 264,
+			"fails": {
+				"content-security-policy": 111
+			}
+		},
+		"/trusted-types/set-attributes-require-trusted-types-no-default-policy-error-cases.html": {
+			"of": 8,
+			"fails": {
+				"content-security-policy": "all"
+			}
+		},
+		"/trusted-types/set-attributes-require-trusted-types-no-default-policy.html": {
+			"of": 264,
+			"fails": {
+				"content-security-policy": 111
+			}
+		},
+		"/trusted-types/setTimeout-setInterval-csp-tt-default-policy.html?default": {
+			"of": 8,
+			"fails": {
+				"content-security-policy": [
+					"setTimeout of string rejected by the default policy throws.",
+					"setInterval of string rejected by the default policy throws.",
+					"setTimeout of string where the default policy throws rethrows the exception.",
+					"setInterval of string where the default policy throws rethrows the exception.",
+					"setTimeout of string changed by the default policy runs the changed string.",
+					"setInterval of string changed by the default policy runs the changed string."
+				]
+			}
+		},
+		"/trusted-types/setTimeout-setInterval-csp-tt-default-policy.html?trusted-types-eval": {
+			"of": 8,
+			"fails": {
+				"content-security-policy": [
+					"setTimeout of string rejected by the default policy throws.",
+					"setInterval of string rejected by the default policy throws.",
+					"setTimeout of string where the default policy throws rethrows the exception.",
+					"setInterval of string where the default policy throws rethrows the exception.",
+					"setTimeout of string changed by the default policy runs the changed string.",
+					"setInterval of string changed by the default policy runs the changed string."
+				]
+			}
+		},
+		"/trusted-types/setTimeout-setInterval-csp-tt-no-default-policy.html?default": {
+			"of": 4,
+			"fails": {
+				"content-security-policy": [
+					"setTimeout of string throws.",
+					"setInterval of string throws."
+				]
+			}
+		},
+		"/trusted-types/setTimeout-setInterval-csp-tt-no-default-policy.html?trusted-types-eval": {
+			"of": 4,
+			"fails": {
+				"content-security-policy": [
+					"setTimeout of string throws.",
+					"setInterval of string throws."
+				]
+			}
+		},
+		"/trusted-types/trusted-types-createHTMLDocument.html": {
+			"of": 13,
+			"fails": {
+				"content-security-policy": [
+					"Trusted Type assignment is blocked. (document)",
+					"Trusted Type instances created in the main doc can be used. (document)",
+					"Trusted Type assignment is blocked. (createHTMLDocument)",
+					"Trusted Type instances created in the main doc can be used. (createHTMLDocument)",
+					"Trusted Type assignment is blocked. (DOMParser)",
+					"Trusted Type instances created in the main doc can be used. (DOMParser)",
+					"Trusted Type assignment is blocked. (XHR)",
+					"Trusted Type instances created in the main doc can be used. (XHR)",
+					"Default policy applies. (document)",
+					"Default policy applies. (createHTMLDocument)",
+					"Default policy applies. (DOMParser)",
+					"Default policy applies. (XHR)"
+				]
+			}
+		},
+		"/trusted-types/trusted-types-duplicate-names-list.html": {
+			"of": 1,
+			"fails": {
+				"content-security-policy": "all"
+			}
+		},
+		"/trusted-types/trusted-types-eval-reporting-no-unsafe-eval.html": {
+			"of": 3,
+			"fails": {
+				"content-security-policy": "all"
+			},
+			"timesOut": true
+		},
+		"/trusted-types/trusted-types-eval-reporting-report-only.html": {
+			"of": 3,
+			"fails": {
+				"content-security-policy": "all"
+			},
+			"timesOut": true
+		},
+		"/trusted-types/trusted-types-event-handlers.html": {
+			"of": 125,
+			"fails": {
+				"content-security-policy": 116
+			}
+		},
+		"/trusted-types/trusted-types-navigation.html?01-05": {
+			"of": 5,
+			"fails": {
+				"window-parent-top": "all"
+			},
+			"timesOut": true
+		},
+		"/trusted-types/trusted-types-navigation.html?11-15": {
+			"of": 5,
+			"fails": {
+				"window-parent-top": "all"
+			},
+			"timesOut": true
+		},
+		"/trusted-types/trusted-types-navigation.html?16-20": {
+			"of": 5,
+			"fails": {
+				"window-parent-top": "all"
+			},
+			"timesOut": true
+		},
+		"/trusted-types/trusted-types-navigation.html?26-30": {
+			"of": 5,
+			"fails": {
+				"window-parent-top": "all"
+			},
+			"timesOut": true
+		},
+		"/trusted-types/trusted-types-report-only.html": {
+			"of": 5,
+			"fails": {
+				"content-security-policy": "all"
+			},
+			"timesOut": true
+		},
+		"/trusted-types/trusted-types-reporting-clipping-of-sample.html": {
+			"of": 12,
+			"fails": {
+				"content-security-policy": "all"
+			},
+			"timesOut": true
+		},
+		"/trusted-types/trusted-types-reporting-for-DOMParser-parseFromString.html": {
+			"of": 2,
+			"fails": {
+				"content-security-policy": "all"
+			},
+			"timesOut": true
+		},
+		"/trusted-types/trusted-types-reporting-for-Document-execCommand.html": {
+			"of": 3,
+			"fails": {
+				"content-security-policy": "all"
+			},
+			"timesOut": true
+		},
+		"/trusted-types/trusted-types-reporting-for-Document-parseHTMLUnsafe.html": {
+			"of": 2,
+			"fails": {
+				"content-security-policy": "all"
+			},
+			"timesOut": true
+		},
+		"/trusted-types/trusted-types-reporting-for-Document-write.html": {
+			"of": 4,
+			"fails": {
+				"content-security-policy": "all"
+			},
+			"timesOut": true
+		},
+		"/trusted-types/trusted-types-reporting-for-Element-innerHTML.html": {
+			"of": 2,
+			"fails": {
+				"content-security-policy": "all"
+			},
+			"timesOut": true
+		},
+		"/trusted-types/trusted-types-reporting-for-Element-insertAdjacentHTML.html": {
+			"of": 2,
+			"fails": {
+				"content-security-policy": "all"
+			},
+			"timesOut": true
+		},
+		"/trusted-types/trusted-types-reporting-for-Element-outerHTML.html": {
+			"of": 2,
+			"fails": {
+				"content-security-policy": "all"
+			},
+			"timesOut": true
+		},
+		"/trusted-types/trusted-types-reporting-for-Element-setAttribute.html": {
+			"of": 10,
+			"fails": {
+				"content-security-policy": "all"
+			},
+			"timesOut": true
+		},
+		"/trusted-types/trusted-types-reporting-for-Element-setHTMLUnsafe.html": {
+			"of": 2,
+			"fails": {
+				"content-security-policy": "all"
+			},
+			"timesOut": true
+		},
+		"/trusted-types/trusted-types-reporting-for-HTMLIFrameElement-srcdoc.html": {
+			"of": 2,
+			"fails": {
+				"content-security-policy": "all"
+			},
+			"timesOut": true
+		},
+		"/trusted-types/trusted-types-reporting-for-HTMLScriptElement-children-change.html": {
+			"of": 2,
+			"fails": {
+				"content-security-policy": "all"
+			},
+			"timesOut": true
+		},
+		"/trusted-types/trusted-types-reporting-for-HTMLScriptElement-innerHTML.html": {
+			"of": 2,
+			"fails": {
+				"content-security-policy": "all"
+			},
+			"timesOut": true
+		},
+		"/trusted-types/trusted-types-reporting-for-HTMLScriptElement.html": {
+			"of": 8,
+			"fails": {
+				"content-security-policy": "all"
+			},
+			"timesOut": true
+		},
+		"/trusted-types/trusted-types-reporting-for-Range-createContextualFragment.html": {
+			"of": 2,
+			"fails": {
+				"content-security-policy": "all"
+			},
+			"timesOut": true
+		},
+		"/trusted-types/trusted-types-reporting-for-SVGScriptElement-children-change.html": {
+			"of": 2,
+			"fails": {
+				"content-security-policy": "all"
+			},
+			"timesOut": true
+		},
+		"/trusted-types/trusted-types-reporting-for-SVGScriptElement-innerHTML.html": {
+			"of": 2,
+			"fails": {
+				"content-security-policy": "all"
+			},
+			"timesOut": true
+		},
+		"/trusted-types/trusted-types-reporting-for-ShadowRoot-innerHTML.html": {
+			"of": 2,
+			"fails": {
+				"content-security-policy": "all"
+			},
+			"timesOut": true
+		},
+		"/trusted-types/trusted-types-reporting-for-ShadowRoot-setHTMLUnsafe.html": {
+			"of": 2,
+			"fails": {
+				"content-security-policy": "all"
+			},
+			"timesOut": true
+		},
+		"/trusted-types/trusted-types-sandbox-allow-scripts.html": {
+			"of": 1,
+			"fails": {
+				"content-security-policy": "all"
+			}
+		},
+		"/trusted-types/trusted-types-secondary-document.html": {
+			"of": 96,
+			"fails": {
+				"content-security-policy": 73
+			}
+		},
+		"/trusted-types/trusted-types-svg-script-set-href.html": {
+			"of": 18,
+			"fails": {
+				"content-security-policy": "all"
+			},
+			"timesOut": true
+		},
+		"/trusted-types/trusted-types-wildcard-with-trailing-characters.html": {
+			"of": 1,
+			"fails": {
+				"content-security-policy": "all"
+			}
+		},
+		"/trusted-types/tt-block-eval.html?default": {
+			"of": 1,
+			"fails": {
+				"content-security-policy": "all"
+			}
+		},
+		"/trusted-types/tt-block-eval.html?trusted-types-eval": {
+			"of": 1,
+			"fails": {
+				"content-security-policy": "all"
+			}
+		}
+	}
+}
