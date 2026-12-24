@@ -8,6 +8,7 @@ import {
 import type { FragmentDocument } from './fragment-document';
 import { createMatchMedia } from './match-media';
 import type { ReframedShadowRoot } from './reframed';
+import { createStyleSheetList } from './style-sheets';
 import { assert } from './utils/assert';
 import { createCleanup } from './utils/cleanup';
 import { rewriteQuerySelector } from './utils/selector-helpers';
@@ -535,6 +536,8 @@ export function initializeIFrameContext(
 	const getHtmlElementsByTagName = (name: string) =>
 		wfDocumentElement.getElementsByTagNameNS('http://www.w3.org/1999/xhtml', name);
 
+	const styleSheets = createStyleSheetList(reframedShadowRoot);
+
 	defineReplaceableProperties(iframeDocument, {
 		title: {
 			get: function () {
@@ -622,9 +625,7 @@ export function initializeIFrameContext(
 		},
 
 		styleSheets: {
-			get: () => {
-				return reframedShadowRoot.styleSheets;
-			},
+			get: () => styleSheets,
 		},
 
 		adoptedStyleSheets: {

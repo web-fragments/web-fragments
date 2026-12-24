@@ -83,11 +83,6 @@ export const causes = {
 		status: 'gap',
 		issue: 476,
 	},
-	'default-stylesheet-visible': {
-		title: 'document.styleSheets starts with a style sheet of Web Fragments',
-		status: 'gap',
-		issue: 477,
-	},
 	'navigation-api': {
 		title: "location.hash, history and navigation don't see each other's changes",
 		status: 'gap',
