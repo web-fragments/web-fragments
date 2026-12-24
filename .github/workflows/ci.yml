@@ -30,6 +30,7 @@ jobs:
       gateway: ${{ steps.filter.outputs.gateway }}
       playground: ${{ steps.filter.outputs.playground }}
       samples: ${{ steps.filter.outputs.samples }}
+      wpt: ${{ steps.filter.outputs.wpt }}
     steps:
       # A merge group has no pull request files API, so its changed files come from a git diff
       # between the queue's base commit and the merge group commit.
@@ -62,7 +63,7 @@ jobs:
           # The pull request files API lists at most 3000 files, so larger PRs run everything too.
           elif [[ "$EVENT_NAME" != "pull_request" || "$PR_CHANGED_FILES" -ge 3000 ]]; then
             echo "Running all test jobs"
-            { echo "unit=true"; echo "gateway=true"; echo "playground=true"; echo "samples=true"; } >> "$GITHUB_OUTPUT"
+            { echo "unit=true"; echo "gateway=true"; echo "playground=true"; echo "samples=true"; echo "wpt=true"; } >> "$GITHUB_OUTPUT"
             exit 0
           else
             gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER/files?per_page=100" \
@@ -80,8 +81,11 @@ jobs:
           # The samples use the package's source, so they're tested when it changes too
           samples=$(matches "^samples/|^packages/web-fragments/(src/|package\.json)|$shared")
 
-          echo "unit=$unit gateway=$gateway playground=$playground samples=$samples"
-          { echo "unit=$unit"; echo "gateway=$gateway"; echo "playground=$playground"; echo "samples=$samples"; } >> "$GITHUB_OUTPUT"
+          # Not only src/elements: a fragment's pages go through the gateway too
+          wpt=$(matches "^packages/web-fragments/(src|test/wpt)/|^packages/web-fragments/package\.json$|^third_party/wpt$|^\.gitmodules$|$shared")
+
+          echo "unit=$unit gateway=$gateway playground=$playground samples=$samples wpt=$wpt"
+          { echo "unit=$unit"; echo "gateway=$gateway"; echo "playground=$playground"; echo "samples=$samples"; echo "wpt=$wpt"; } >> "$GITHUB_OUTPUT"
 
   unit-tests:
     needs: changes
@@ -281,12 +285,81 @@ jobs:
           path: samples/tests/node_modules/.samples-tests/test-results/
           retention-days: 30
 
+  # Runs the parts of web-platform-tests that we use as our compatibility benchmark (packages/web-fragments/test/wpt), and
+  # fails when a test does something else than what the known failures say.
+  wpt:
+    needs: changes
+    if: needs.changes.outputs.wpt == 'true'
+    timeout-minutes: 20
+    runs-on: ubuntu-latest
+    strategy:
+      # Let all parts finish, so that their results together cover every test.
+      fail-fast: false
+      matrix:
+        # The matrix value becomes the job name suffix, e.g. "wpt (1/5)". See the note about job names above.
+        part: [1/5, 2/5, 3/5, 4/5, 5/5]
+    defaults:
+      run:
+        working-directory: 'packages/web-fragments/test/wpt'
+    steps:
+      - name: Checkout Repo
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Install pnpm
+        uses: pnpm/setup@v3
+        with:
+          install: false
+
+      - name: Install Node.js 22
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - name: Install pnpm Dependencies
+        shell: bash
+        run: pnpm install --frozen-lockfile
+
+      - name: Install Chromium
+        run: pnpm exec playwright install --with-deps --only-shell chromium
+
+      - name: Check out web-platform-tests
+        run: pnpm wpt setup
+
+      - name: Test the runner
+        run: pnpm test
+
+      - name: Run web-platform-tests
+        shell: bash
+        env:
+          PART: ${{ matrix.part }}
+        run: pnpm wpt --mode pierced --mode host --shard "$PART"
+
+      # Artifact names can't contain '/', so use "wpt-results-1".
+      - name: Name the results
+        id: results
+        if: always()
+        shell: bash
+        env:
+          PART: ${{ matrix.part }}
+        run: echo "name=wpt-results-${PART%/*}" >> "$GITHUB_OUTPUT"
+
+      # `pnpm wpt --from <directory> --update` updates the known failures with them.
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: ${{ steps.results.outputs.name }}
+          path: packages/web-fragments/test/wpt/node_modules/.wpt-results/
+          include-hidden-files: true
+          retention-days: 30
+
   # The single required status check for the test jobs above.
   # It fails if any job failed or was cancelled; jobs skipped because their paths
   # didn't change count as passing.
   ci-passed:
     if: always()
-    needs: [changes, unit-tests, gateway-tests, playground-tests, samples-tests]
+    needs: [changes, unit-tests, gateway-tests, playground-tests, samples-tests, wpt]
     runs-on: ubuntu-latest
     steps:
       - name: Check job results

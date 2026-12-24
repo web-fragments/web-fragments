@@ -1,0 +1,8 @@
+# The tests that packages/web-fragments/test/wpt runs. It's big, so git leaves it alone unless you ask for it: `pnpm wpt setup`
+# checks out the part that we use.
+[submodule "third_party/wpt"]
+	path = third_party/wpt
+	url = https://github.com/web-platform-tests/wpt.git
+	shallow = true
+	update = none
+	ignore = untracked
