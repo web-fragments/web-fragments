@@ -159,15 +159,15 @@ Read more about the [gateway](https://web-fragments.dev/documentation/gateway/),
 | Server-rendered into the first response | Yes                                                                 | No                                     | Depends on the framework |
 | Can share dependencies between apps     | Not by default, by design. Limited sharing is possible when desired | No                                     | Yes                      |
 | Security boundary for untrusted code    | No                                                                  | Yes, if cross-origin or with `sandbox` | No                       |
-| Needs a server-side piece               | Yes, for now (see below)                                            | No                                     | No                       |
+| Needs a server-side piece               | Optional, it can run in a Service Worker (see below)                | No                                     | No                       |
 
 Sharing dependencies makes downloads smaller, but couples the apps' versions and releases. Web Fragments chooses independence by default.
 
-**Coming soon:** running the gateway in a service worker, which makes the server-side gateway optional, is in progress in [#292](https://github.com/web-fragments/web-fragments/pull/292). It's meant for apps on static hosting. Where you can run middleware on a server or at the edge, that remains the preferred setup.
+**Where the gateway runs:** as middleware on a server or at the edge, or, for apps on static hosting, in a [Service Worker](https://web-fragments.dev/documentation/service-worker/) in the browser. Middleware remains the preferred setup: a Service Worker doesn't pierce the first visit, and search engines don't see its fragments. [Deploying the gateway](https://web-fragments.dev/documentation/deployment/) compares the options.
 
 ## Compatibility and known limitations
 
-- **Gateway:** Node.js 22 or newer (Express, Connect), Cloudflare Workers and Netlify Edge Functions. Other platforms with fetch-style middleware can use `getWebMiddleware()`, but aren't tested yet.
+- **Gateway:** Node.js 22 or newer (Express, Connect), Cloudflare Workers, Netlify Edge Functions, and Service Workers in Chromium, Firefox and WebKit. Other platforms with fetch-style middleware can use `getWebMiddleware()`, but aren't tested yet.
 - **Browsers:** every change is tested in Chromium, Firefox and WebKit.
 - **Frameworks:** Web Fragments is framework-agnostic. We've built demos with React, React Router, [Solid](https://github.com/web-fragments/solid-sierpinski-triangle-fragment), [Vue](https://github.com/anfibiacreativa/web-fragments-react-migration-path), Qwik 1 and 2, Angular and others.
 - **Not supported yet:** Next.js fragments ([#290](https://github.com/web-fragments/web-fragments/issues/290)), fragments inside fragments ([#238](https://github.com/web-fragments/web-fragments/issues/238)), and WebSockets through the gateway ([#201](https://github.com/web-fragments/web-fragments/issues/201)).
@@ -175,7 +175,7 @@ Sharing dependencies makes downloads smaller, but couples the apps' versions and
 ## Learn more
 
 - **Docs:** [web-fragments.dev](https://web-fragments.dev/), with a [glossary](https://web-fragments.dev/documentation/glossary/) and [troubleshooting](https://web-fragments.dev/documentation/troubleshooting/)
-- **Samples:** [React app on Cloudflare Workers](https://github.com/web-fragments/web-fragments/tree/main/samples/pierced-react), [Netlify Edge Function](https://github.com/web-fragments/web-fragments/tree/main/samples/netlify) and [Express and Connect servers](https://github.com/web-fragments/web-fragments/tree/main/samples/node-servers)
+- **Samples:** [React app on Cloudflare Workers](https://github.com/web-fragments/web-fragments/tree/main/samples/pierced-react), [Netlify Edge Function](https://github.com/web-fragments/web-fragments/tree/main/samples/netlify), [Angular host with fragments on older Angular versions](https://github.com/web-fragments/web-fragments/tree/main/samples/angular) and [Express and Connect servers](https://github.com/web-fragments/web-fragments/tree/main/samples/node-servers)
 - **Videos:** [Web Fragments at Scale](https://www.youtube.com/watch?v=JY2Yjy2020I) and [more talks and interviews](https://web-fragments.dev/blog/web-fragments-resources)
 - **Background:** [fate-sharing and micro-frontends](https://igor.dev/posts/fate-sharing-and-micro-frontends/), and the early research on [better micro-frontends](https://blog.cloudflare.com/better-micro-frontends) and [fragment piercing](https://blog.cloudflare.com/fragment-piercing)
 - **New to micro-frontends?** Start at [microfrontend.dev](https://microfrontend.dev)
