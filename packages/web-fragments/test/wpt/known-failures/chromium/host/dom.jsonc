@@ -1,0 +1,80 @@
+// Known failures of the "dom" area: tests that Chromium passes on a normal page, but not
+// as a normal page with the patches that Web Fragments installs in the app shell.
+//
+// - tests: how many tests of this area count for the score
+// - failures: the tests that don't pass completely
+// 	- of: how many subtests pass on a normal page
+// 	- fails: the subtests that fail, by cause (see causes.ts): their names, how many they are, or "all"
+// 	- flaky: the subtests that only fail sometimes
+// 	- timesOut: the page never finishes
+//
+// Run these tests with `pnpm wpt dom --mode host`. Generated with `--update`, which also writes this comment.
+// By hand, only change a cause, or remove a flaky subtest. How it works: packages/web-fragments/test/wpt/README.md
+//
+// About web-platform-tests: https://web-platform-tests.org/
+// The links show the latest version of the tests. We run the version in third_party/wpt.
+//
+// dom
+// - run the tests in your browser: https://wpt.live/dom/
+// - source: https://github.com/web-platform-tests/wpt/tree/master/dom
+// - results of the browsers: https://wpt.fyi/results/dom
+//
+// domxpath
+// - run the tests in your browser: https://wpt.live/domxpath/
+// - source: https://github.com/web-platform-tests/wpt/tree/master/domxpath
+// - results of the browsers: https://wpt.fyi/results/domxpath
+//
+// webidl
+// - run the tests in your browser: https://wpt.live/webidl/
+// - source: https://github.com/web-platform-tests/wpt/tree/master/webidl
+// - results of the browsers: https://wpt.fyi/results/webidl
+{
+	"tests": 512,
+	"failures": {
+		"/dom/idlharness.window.html?exclude=Node": {
+			"of": 1342,
+			"fails": {
+				"uninvestigated": [
+					"EventTarget interface: operation addEventListener(DOMString, EventListener?, optional (AddEventListenerOptions or boolean))",
+					"EventTarget interface: operation removeEventListener(DOMString, EventListener?, optional (EventListenerOptions or boolean))",
+					"Element interface: operation insertAdjacentElement(DOMString, Element)",
+					"Element interface: operation prepend((Node or DOMString)...)",
+					"Element interface: operation append((Node or DOMString)...)",
+					"Element interface: operation replaceChildren((Node or DOMString)...)",
+					"Element interface: operation before((Node or DOMString)...)",
+					"Element interface: operation after((Node or DOMString)...)",
+					"Element interface: operation replaceWith((Node or DOMString)...)",
+					"CharacterData interface: operation before((Node or DOMString)...)",
+					"CharacterData interface: operation after((Node or DOMString)...)",
+					"CharacterData interface: operation replaceWith((Node or DOMString)...)"
+				]
+			}
+		},
+		"/dom/idlharness.window.html?include=Node": {
+			"of": 613,
+			"fails": {
+				"uninvestigated": [
+					"Node interface: attribute ownerDocument",
+					"Node interface: operation getRootNode(optional GetRootNodeOptions)",
+					"Node interface: operation insertBefore(Node, Node?)"
+				]
+			}
+		},
+		"/dom/nodes/Node-insertBefore.html": {
+			"of": 40,
+			"fails": {
+				"uninvestigated": [
+					"If node is a host-including inclusive ancestor of parent, then throw a HierarchyRequestError DOMException.",
+					"If node is not a DocumentFragment, DocumentType, Element, Text, ProcessingInstruction, or Comment node, then throw a HierarchyRequestError DOMException.",
+					"If node is a Text node and parent is a document, then throw a HierarchyRequestError DOMException.",
+					"If node is a doctype and parent is not a document, then throw a HierarchyRequestError DOMException.",
+					"If node is a DocumentFragment with multiple elements and parent is a document, then throw a HierarchyRequestError DOMException.",
+					"If node is a DocumentFragment with an element and parent is a document with another element, then throw a HierarchyRequestError DOMException.",
+					"If node is an Element and parent is a document with another element, then throw a HierarchyRequestError DOMException.",
+					"If node is a doctype and parent is a document with another doctype, then throw a HierarchyRequestError DOMException.",
+					"If node is a doctype and parent is a document with an element, then throw a HierarchyRequestError DOMException."
+				]
+			}
+		}
+	}
+}

@@ -1,0 +1,34 @@
+// Known failures of the "css" area: tests that Chromium passes on a normal page, but not
+// as a normal page with the patches that Web Fragments installs in the app shell.
+//
+// - tests: how many tests of this area count for the score
+// - failures: the tests that don't pass completely
+// 	- of: how many subtests pass on a normal page
+// 	- fails: the subtests that fail, by cause (see causes.ts): their names, how many they are, or "all"
+// 	- flaky: the subtests that only fail sometimes
+// 	- timesOut: the page never finishes
+//
+// Run these tests with `pnpm wpt css --mode host`. Generated with `--update`, which also writes this comment.
+// By hand, only change a cause, or remove a flaky subtest. How it works: packages/web-fragments/test/wpt/README.md
+//
+// About web-platform-tests: https://web-platform-tests.org/
+// The links show the latest version of the tests. We run the version in third_party/wpt.
+//
+// css/cssom
+// - run the tests in your browser: https://wpt.live/css/cssom/
+// - source: https://github.com/web-platform-tests/wpt/tree/master/css/cssom
+// - results of the browsers: https://wpt.fyi/results/css/cssom
+//
+// intersection-observer
+// - run the tests in your browser: https://wpt.live/intersection-observer/
+// - source: https://github.com/web-platform-tests/wpt/tree/master/intersection-observer
+// - results of the browsers: https://wpt.fyi/results/intersection-observer
+//
+// resize-observer
+// - run the tests in your browser: https://wpt.live/resize-observer/
+// - source: https://github.com/web-platform-tests/wpt/tree/master/resize-observer
+// - results of the browsers: https://wpt.fyi/results/resize-observer
+{
+	"tests": 434,
+	"failures": {}
+}

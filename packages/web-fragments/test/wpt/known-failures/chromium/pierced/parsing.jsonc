@@ -1,0 +1,850 @@
+// Known failures of the "parsing" area: tests that Chromium passes on a normal page, but not
+// as a fragment that is pierced into the app shell.
+//
+// - tests: how many tests of this area count for the score
+// - failures: the tests that don't pass completely
+// 	- of: how many subtests pass on a normal page
+// 	- fails: the subtests that fail, by cause (see causes.ts): their names, how many they are, or "all"
+// 	- flaky: the subtests that only fail sometimes
+// 	- timesOut: the page never finishes
+//
+// Run these tests with `pnpm wpt parsing`. Generated with `--update`, which also writes this comment.
+// By hand, only change a cause, or remove a flaky subtest. How it works: packages/web-fragments/test/wpt/README.md
+//
+// About web-platform-tests: https://web-platform-tests.org/
+// The links show the latest version of the tests. We run the version in third_party/wpt.
+//
+// domparsing
+// - run the tests in your browser: https://wpt.live/domparsing/
+// - source: https://github.com/web-platform-tests/wpt/tree/master/domparsing
+// - results of the browsers: https://wpt.fyi/results/domparsing
+//
+// html/syntax
+// - run the tests in your browser: https://wpt.live/html/syntax/
+// - source: https://github.com/web-platform-tests/wpt/tree/master/html/syntax
+// - results of the browsers: https://wpt.fyi/results/html/syntax
+{
+	"tests": 307,
+	"failures": {
+		"/domparsing/DOMParser-parseFromString-stylesheets.html": {
+			"of": 6,
+			"fails": {
+				"host-realm-objects": [
+					"DOMParser-created document styleSheets should contain CSSStyleSheet objects"
+				]
+			}
+		},
+		"/domparsing/DOMParser-parseFromString-url-base-pushstate.html": {
+			"of": 45,
+			"fails": {
+				"inline-event-handlers": [
+					"text/html valid: created using another iframe's DOMParser from this frame",
+					"text/html valid: created using another iframe's DOMParser from that frame",
+					"text/html valid: created using a parser from this frame and the method from the iframe",
+					"text/html valid: created using a parser from the iframe and the method from this frame",
+					"text/xml valid: created using another iframe's DOMParser from this frame",
+					"text/xml valid: created using another iframe's DOMParser from that frame",
+					"text/xml valid: created using a parser from this frame and the method from the iframe",
+					"text/xml valid: created using a parser from the iframe and the method from this frame",
+					"text/xml invalid XML: created using another iframe's DOMParser from this frame",
+					"text/xml invalid XML: created using another iframe's DOMParser from that frame",
+					"text/xml invalid XML: created using a parser from this frame and the method from the iframe",
+					"text/xml invalid XML: created using a parser from the iframe and the method from this frame",
+					"application/xml valid: created using another iframe's DOMParser from this frame",
+					"application/xml valid: created using another iframe's DOMParser from that frame",
+					"application/xml valid: created using a parser from this frame and the method from the iframe",
+					"application/xml valid: created using a parser from the iframe and the method from this frame",
+					"application/xml invalid XML: created using another iframe's DOMParser from this frame",
+					"application/xml invalid XML: created using another iframe's DOMParser from that frame",
+					"application/xml invalid XML: created using a parser from this frame and the method from the iframe",
+					"application/xml invalid XML: created using a parser from the iframe and the method from this frame",
+					"application/xhtml+xml valid: created using another iframe's DOMParser from this frame",
+					"application/xhtml+xml valid: created using another iframe's DOMParser from that frame",
+					"application/xhtml+xml valid: created using a parser from this frame and the method from the iframe",
+					"application/xhtml+xml valid: created using a parser from the iframe and the method from this frame",
+					"application/xhtml+xml invalid XML: created using another iframe's DOMParser from this frame",
+					"application/xhtml+xml invalid XML: created using another iframe's DOMParser from that frame",
+					"application/xhtml+xml invalid XML: created using a parser from this frame and the method from the iframe",
+					"application/xhtml+xml invalid XML: created using a parser from the iframe and the method from this frame",
+					"image/svg+xml valid: created using another iframe's DOMParser from this frame",
+					"image/svg+xml valid: created using another iframe's DOMParser from that frame",
+					"image/svg+xml valid: created using a parser from this frame and the method from the iframe",
+					"image/svg+xml valid: created using a parser from the iframe and the method from this frame",
+					"image/svg+xml invalid XML: created using another iframe's DOMParser from this frame",
+					"image/svg+xml invalid XML: created using another iframe's DOMParser from that frame",
+					"image/svg+xml invalid XML: created using a parser from this frame and the method from the iframe",
+					"image/svg+xml invalid XML: created using a parser from the iframe and the method from this frame"
+				]
+			},
+			"flaky": [
+				"application/xhtml+xml invalid XML: created normally",
+				"application/xhtml+xml valid: created normally",
+				"application/xml invalid XML: created normally",
+				"application/xml valid: created normally",
+				"image/svg+xml invalid XML: created normally",
+				"image/svg+xml valid: created normally",
+				"text/html valid: created normally",
+				"text/xml invalid XML: created normally",
+				"text/xml valid: created normally"
+			],
+			"timesOut": true
+		},
+		"/domparsing/DOMParser-parseFromString-url-base.html": {
+			"of": 45,
+			"fails": {
+				"inline-event-handlers": [
+					"text/html valid: created using another iframe's DOMParser from this frame",
+					"text/html valid: created using another iframe's DOMParser from that frame",
+					"text/html valid: created using a parser from this frame and the method from the iframe",
+					"text/html valid: created using a parser from the iframe and the method from this frame",
+					"text/xml valid: created using another iframe's DOMParser from this frame",
+					"text/xml valid: created using another iframe's DOMParser from that frame",
+					"text/xml valid: created using a parser from this frame and the method from the iframe",
+					"text/xml valid: created using a parser from the iframe and the method from this frame",
+					"text/xml invalid XML: created using another iframe's DOMParser from this frame",
+					"text/xml invalid XML: created using another iframe's DOMParser from that frame",
+					"text/xml invalid XML: created using a parser from this frame and the method from the iframe",
+					"text/xml invalid XML: created using a parser from the iframe and the method from this frame",
+					"application/xml valid: created using another iframe's DOMParser from this frame",
+					"application/xml valid: created using another iframe's DOMParser from that frame",
+					"application/xml valid: created using a parser from this frame and the method from the iframe",
+					"application/xml valid: created using a parser from the iframe and the method from this frame",
+					"application/xml invalid XML: created using another iframe's DOMParser from this frame",
+					"application/xml invalid XML: created using another iframe's DOMParser from that frame",
+					"application/xml invalid XML: created using a parser from this frame and the method from the iframe",
+					"application/xml invalid XML: created using a parser from the iframe and the method from this frame",
+					"application/xhtml+xml valid: created using another iframe's DOMParser from this frame",
+					"application/xhtml+xml valid: created using another iframe's DOMParser from that frame",
+					"application/xhtml+xml valid: created using a parser from this frame and the method from the iframe",
+					"application/xhtml+xml valid: created using a parser from the iframe and the method from this frame",
+					"application/xhtml+xml invalid XML: created using another iframe's DOMParser from this frame",
+					"application/xhtml+xml invalid XML: created using another iframe's DOMParser from that frame",
+					"application/xhtml+xml invalid XML: created using a parser from this frame and the method from the iframe",
+					"application/xhtml+xml invalid XML: created using a parser from the iframe and the method from this frame",
+					"image/svg+xml valid: created using another iframe's DOMParser from this frame",
+					"image/svg+xml valid: created using another iframe's DOMParser from that frame",
+					"image/svg+xml valid: created using a parser from this frame and the method from the iframe",
+					"image/svg+xml valid: created using a parser from the iframe and the method from this frame",
+					"image/svg+xml invalid XML: created using another iframe's DOMParser from this frame",
+					"image/svg+xml invalid XML: created using another iframe's DOMParser from that frame",
+					"image/svg+xml invalid XML: created using a parser from this frame and the method from the iframe",
+					"image/svg+xml invalid XML: created using a parser from the iframe and the method from this frame"
+				]
+			},
+			"flaky": [
+				"application/xhtml+xml invalid XML: created normally",
+				"application/xhtml+xml valid: created normally",
+				"application/xml invalid XML: created normally",
+				"application/xml valid: created normally",
+				"image/svg+xml invalid XML: created normally",
+				"image/svg+xml valid: created normally",
+				"text/html valid: created normally",
+				"text/xml invalid XML: created normally",
+				"text/xml valid: created normally"
+			],
+			"timesOut": true
+		},
+		"/domparsing/DOMParser-parseFromString-url-pushstate.html": {
+			"of": 45,
+			"fails": {
+				"inline-event-handlers": [
+					"text/html valid: created using another iframe's DOMParser from this frame",
+					"text/html valid: created using another iframe's DOMParser from that frame",
+					"text/html valid: created using a parser from this frame and the method from the iframe",
+					"text/html valid: created using a parser from the iframe and the method from this frame",
+					"text/xml valid: created using another iframe's DOMParser from this frame",
+					"text/xml valid: created using another iframe's DOMParser from that frame",
+					"text/xml valid: created using a parser from this frame and the method from the iframe",
+					"text/xml valid: created using a parser from the iframe and the method from this frame",
+					"text/xml invalid XML: created using another iframe's DOMParser from this frame",
+					"text/xml invalid XML: created using another iframe's DOMParser from that frame",
+					"text/xml invalid XML: created using a parser from this frame and the method from the iframe",
+					"text/xml invalid XML: created using a parser from the iframe and the method from this frame",
+					"application/xml valid: created using another iframe's DOMParser from this frame",
+					"application/xml valid: created using another iframe's DOMParser from that frame",
+					"application/xml valid: created using a parser from this frame and the method from the iframe",
+					"application/xml valid: created using a parser from the iframe and the method from this frame",
+					"application/xml invalid XML: created using another iframe's DOMParser from this frame",
+					"application/xml invalid XML: created using another iframe's DOMParser from that frame",
+					"application/xml invalid XML: created using a parser from this frame and the method from the iframe",
+					"application/xml invalid XML: created using a parser from the iframe and the method from this frame",
+					"application/xhtml+xml valid: created using another iframe's DOMParser from this frame",
+					"application/xhtml+xml valid: created using another iframe's DOMParser from that frame",
+					"application/xhtml+xml valid: created using a parser from this frame and the method from the iframe",
+					"application/xhtml+xml valid: created using a parser from the iframe and the method from this frame",
+					"application/xhtml+xml invalid XML: created using another iframe's DOMParser from this frame",
+					"application/xhtml+xml invalid XML: created using another iframe's DOMParser from that frame",
+					"application/xhtml+xml invalid XML: created using a parser from this frame and the method from the iframe",
+					"application/xhtml+xml invalid XML: created using a parser from the iframe and the method from this frame",
+					"image/svg+xml valid: created using another iframe's DOMParser from this frame",
+					"image/svg+xml valid: created using another iframe's DOMParser from that frame",
+					"image/svg+xml valid: created using a parser from this frame and the method from the iframe",
+					"image/svg+xml valid: created using a parser from the iframe and the method from this frame",
+					"image/svg+xml invalid XML: created using another iframe's DOMParser from this frame",
+					"image/svg+xml invalid XML: created using another iframe's DOMParser from that frame",
+					"image/svg+xml invalid XML: created using a parser from this frame and the method from the iframe",
+					"image/svg+xml invalid XML: created using a parser from the iframe and the method from this frame"
+				]
+			},
+			"timesOut": true
+		},
+		"/domparsing/DOMParser-parseFromString-url.html": {
+			"of": 45,
+			"fails": {
+				"inline-event-handlers": [
+					"text/html valid: created using another iframe's DOMParser from this frame",
+					"text/html valid: created using another iframe's DOMParser from that frame",
+					"text/html valid: created using a parser from this frame and the method from the iframe",
+					"text/html valid: created using a parser from the iframe and the method from this frame",
+					"text/xml valid: created using another iframe's DOMParser from this frame",
+					"text/xml valid: created using another iframe's DOMParser from that frame",
+					"text/xml valid: created using a parser from this frame and the method from the iframe",
+					"text/xml valid: created using a parser from the iframe and the method from this frame",
+					"text/xml invalid XML: created using another iframe's DOMParser from this frame",
+					"text/xml invalid XML: created using another iframe's DOMParser from that frame",
+					"text/xml invalid XML: created using a parser from this frame and the method from the iframe",
+					"text/xml invalid XML: created using a parser from the iframe and the method from this frame",
+					"application/xml valid: created using another iframe's DOMParser from this frame",
+					"application/xml valid: created using another iframe's DOMParser from that frame",
+					"application/xml valid: created using a parser from this frame and the method from the iframe",
+					"application/xml valid: created using a parser from the iframe and the method from this frame",
+					"application/xml invalid XML: created using another iframe's DOMParser from this frame",
+					"application/xml invalid XML: created using another iframe's DOMParser from that frame",
+					"application/xml invalid XML: created using a parser from this frame and the method from the iframe",
+					"application/xml invalid XML: created using a parser from the iframe and the method from this frame",
+					"application/xhtml+xml valid: created using another iframe's DOMParser from this frame",
+					"application/xhtml+xml valid: created using another iframe's DOMParser from that frame",
+					"application/xhtml+xml valid: created using a parser from this frame and the method from the iframe",
+					"application/xhtml+xml valid: created using a parser from the iframe and the method from this frame",
+					"application/xhtml+xml invalid XML: created using another iframe's DOMParser from this frame",
+					"application/xhtml+xml invalid XML: created using another iframe's DOMParser from that frame",
+					"application/xhtml+xml invalid XML: created using a parser from this frame and the method from the iframe",
+					"application/xhtml+xml invalid XML: created using a parser from the iframe and the method from this frame",
+					"image/svg+xml valid: created using another iframe's DOMParser from this frame",
+					"image/svg+xml valid: created using another iframe's DOMParser from that frame",
+					"image/svg+xml valid: created using a parser from this frame and the method from the iframe",
+					"image/svg+xml valid: created using a parser from the iframe and the method from this frame",
+					"image/svg+xml invalid XML: created using another iframe's DOMParser from this frame",
+					"image/svg+xml invalid XML: created using another iframe's DOMParser from that frame",
+					"image/svg+xml invalid XML: created using a parser from this frame and the method from the iframe",
+					"image/svg+xml invalid XML: created using a parser from the iframe and the method from this frame"
+				]
+			},
+			"timesOut": true
+		},
+		"/domparsing/createContextualFragment.html": {
+			"of": 35,
+			"fails": {
+				"host-realm-objects": [
+					"Must throw TypeError when calling without arguments",
+					"Simple test with paragraphs",
+					"Don't auto-create <body> when applied to <html>",
+					"<script>s should be run when appended to the document (but not before)",
+					"<html> and <body> must work the same, 1",
+					"<html> and <body> must work the same, 2",
+					"Implicit <body> creation"
+				]
+			}
+		},
+		"/domparsing/html-insertion-methods-html-element.html": {
+			"of": 26,
+			"fails": {
+				"host-realm-objects": [
+					"appendHTML on a detached html element throws HierarchyRequestError",
+					"prependHTML on a detached html element throws HierarchyRequestError",
+					"beforeHTML on a child of a detached html element throws HierarchyRequestError",
+					"afterHTML on a child of a detached html element throws HierarchyRequestError",
+					"replaceWithHTML on a child of a detached html element throws HierarchyRequestError",
+					"appendHTMLUnsafe on a detached html element throws HierarchyRequestError",
+					"prependHTMLUnsafe on a detached html element throws HierarchyRequestError",
+					"beforeHTMLUnsafe on a child of a detached html element throws HierarchyRequestError",
+					"afterHTMLUnsafe on a child of a detached html element throws HierarchyRequestError",
+					"replaceWithHTMLUnsafe on a child of a detached html element throws HierarchyRequestError"
+				]
+			}
+		},
+		"/domparsing/insert-adjacent-parent-errors.html": {
+			"of": 7,
+			"fails": {
+				"host-realm-objects": [
+					"Throws when given an invalid position",
+					"Throws when inserting using \"beforebegin\" into an element whose parent is null",
+					"Throws when inserting using \"afterend\" into an element whose parent is null",
+					"Throws when inserting using \"beforebegin\" into an element whose parent is a document",
+					"Throws when inserting using \"afterend\" into an element whose parent is a document",
+					"Does not throw when inserting using \"afterbegin\" and \"beforeend\" into an element whose parent is a document"
+				]
+			}
+		},
+		"/domparsing/insert_adjacent_html.html": {
+			"of": 31,
+			"fails": {
+				"host-realm-objects": [
+					"Should throw when inserting with invalid position string",
+					"When the parent node is null, insertAdjacentHTML should throw for beforebegin and afterend (text)",
+					"When the parent node is null, insertAdjacentHTML should throw for beforebegin and afterend (comments)",
+					"When the parent node is null, insertAdjacentHTML should throw for beforebegin and afterend (elements)",
+					"When the parent node is a document, insertAdjacentHTML should throw for beforebegin and afterend (text)",
+					"When the parent node is a document, insertAdjacentHTML should throw for beforebegin and afterend (comments)",
+					"When the parent node is a document, insertAdjacentHTML should throw for beforebegin and afterend (elements)"
+				]
+			}
+		},
+		"/domparsing/outerhtml-01.html": {
+			"of": 1,
+			"fails": {
+				"document-node": "all"
+			}
+		},
+		"/domparsing/outerhtml-03.html": {
+			"of": 4,
+			"fails": {
+				"nested-iframe-stub": [
+					"Setting outerHTML on a <body> element should replace it but leave the element unchanged"
+				]
+			}
+		},
+		"/domparsing/positional-methods-with-parser-options.html": {
+			"of": 284,
+			"fails": {
+				"content-security-policy": 219
+			}
+		},
+		"/domparsing/positional-methods-with-trusted-types-no-createParserOptions.html": {
+			"of": 180,
+			"fails": {
+				"content-security-policy": 135
+			}
+		},
+		"/domparsing/positional-methods-with-trusted-types.html": {
+			"of": 355,
+			"fails": {
+				"content-security-policy": 185
+			}
+		},
+		"/domparsing/positional-methods.html": {
+			"of": 480,
+			"fails": {
+				"scripts-escape-to-host": [
+					"Only unsafe variants should run scripts: Element.appendHTMLUnsafe (Element) (runScripts=true)",
+					"Only unsafe variants should run scripts: Element.prependHTMLUnsafe (Element) (runScripts=true)",
+					"Only unsafe variants should run scripts: Element.beforeHTMLUnsafe (Element) (runScripts=true)",
+					"Only unsafe variants should run scripts: Element.afterHTMLUnsafe (Element) (runScripts=true)",
+					"Only unsafe variants should run scripts: Element.replaceWithHTMLUnsafe (Element) (runScripts=true)",
+					"Only unsafe variants should run scripts: Comment.beforeHTMLUnsafe (Element) (runScripts=true)",
+					"Only unsafe variants should run scripts: Comment.afterHTMLUnsafe (Element) (runScripts=true)",
+					"Only unsafe variants should run scripts: Comment.replaceWithHTMLUnsafe (Element) (runScripts=true)",
+					"Only unsafe variants should run scripts: Text.beforeHTMLUnsafe (Element) (runScripts=true)",
+					"Only unsafe variants should run scripts: Text.afterHTMLUnsafe (Element) (runScripts=true)",
+					"Only unsafe variants should run scripts: Text.replaceWithHTMLUnsafe (Element) (runScripts=true)",
+					"Only unsafe variants should run scripts: ProcessingInstruction.beforeHTMLUnsafe (Element) (runScripts=true)",
+					"Only unsafe variants should run scripts: ProcessingInstruction.afterHTMLUnsafe (Element) (runScripts=true)",
+					"Only unsafe variants should run scripts: ProcessingInstruction.replaceWithHTMLUnsafe (Element) (runScripts=true)",
+					"Only unsafe variants should run scripts: Element.appendHTMLUnsafe (ShadowRoot) (runScripts=true)",
+					"Only unsafe variants should run scripts: Element.prependHTMLUnsafe (ShadowRoot) (runScripts=true)",
+					"Only unsafe variants should run scripts: Element.beforeHTMLUnsafe (ShadowRoot) (runScripts=true)",
+					"Only unsafe variants should run scripts: Element.afterHTMLUnsafe (ShadowRoot) (runScripts=true)",
+					"Only unsafe variants should run scripts: Element.replaceWithHTMLUnsafe (ShadowRoot) (runScripts=true)",
+					"Only unsafe variants should run scripts: Comment.beforeHTMLUnsafe (ShadowRoot) (runScripts=true)",
+					"Only unsafe variants should run scripts: Comment.afterHTMLUnsafe (ShadowRoot) (runScripts=true)",
+					"Only unsafe variants should run scripts: Comment.replaceWithHTMLUnsafe (ShadowRoot) (runScripts=true)",
+					"Only unsafe variants should run scripts: Text.beforeHTMLUnsafe (ShadowRoot) (runScripts=true)",
+					"Only unsafe variants should run scripts: Text.afterHTMLUnsafe (ShadowRoot) (runScripts=true)",
+					"Only unsafe variants should run scripts: Text.replaceWithHTMLUnsafe (ShadowRoot) (runScripts=true)",
+					"Only unsafe variants should run scripts: ProcessingInstruction.beforeHTMLUnsafe (ShadowRoot) (runScripts=true)",
+					"Only unsafe variants should run scripts: ProcessingInstruction.afterHTMLUnsafe (ShadowRoot) (runScripts=true)",
+					"Only unsafe variants should run scripts: ProcessingInstruction.replaceWithHTMLUnsafe (ShadowRoot) (runScripts=true)",
+					"afterHTML throws HierarchyRequestError if parent is a DocumentFragment",
+					"afterHTML throws HierarchyRequestError if parent is a disconnected html element",
+					"beforeHTML throws HierarchyRequestError if parent is a DocumentFragment",
+					"beforeHTML throws HierarchyRequestError if parent is a disconnected html element",
+					"replaceWithHTML throws HierarchyRequestError if parent is a DocumentFragment",
+					"replaceWithHTML throws HierarchyRequestError if parent is a disconnected html element",
+					"appendHTML on a disconnected html element throws HierarchyRequestError",
+					"prependHTML on a disconnected html element throws HierarchyRequestError",
+					"afterHTMLUnsafe throws HierarchyRequestError if parent is a DocumentFragment",
+					"afterHTMLUnsafe throws HierarchyRequestError if parent is a disconnected html element",
+					"beforeHTMLUnsafe throws HierarchyRequestError if parent is a DocumentFragment",
+					"beforeHTMLUnsafe throws HierarchyRequestError if parent is a disconnected html element",
+					"replaceWithHTMLUnsafe throws HierarchyRequestError if parent is a DocumentFragment",
+					"replaceWithHTMLUnsafe throws HierarchyRequestError if parent is a disconnected html element",
+					"appendHTMLUnsafe on a disconnected html element throws HierarchyRequestError",
+					"prependHTMLUnsafe on a disconnected html element throws HierarchyRequestError"
+				]
+			}
+		},
+		"/domparsing/positional-template-child.html": {
+			"of": 6,
+			"fails": {
+				"host-realm-objects": "all"
+			}
+		},
+		"/domparsing/stream-append-html-unsafe.html": {
+			"of": 14,
+			"fails": {
+				"host-realm-objects": [
+					"writing a Symbol to streamAppendHTMLUnsafe()",
+					"streamAppendHTMLUnsafe should execute scripts when connected"
+				]
+			}
+		},
+		"/domparsing/stream-append-html.html": {
+			"of": 17,
+			"fails": {
+				"host-realm-objects": [
+					"writing a Symbol to streamAppendHTML()"
+				]
+			}
+		},
+		"/domparsing/stream-html-custom-element-sanitizer.html": {
+			"of": 110,
+			"fails": {
+				"custom-element-registry": [
+					"streamHTMLUnsafe constructs a kept custom element nested in a replaceWithChildren element",
+					"streamAppendHTMLUnsafe constructs a kept custom element nested in a replaceWithChildren element",
+					"streamPrependHTMLUnsafe constructs a kept custom element nested in a replaceWithChildren element",
+					"appendHTMLUnsafe constructs a kept custom element nested in a replaceWithChildren element",
+					"prependHTMLUnsafe constructs a kept custom element nested in a replaceWithChildren element",
+					"setHTMLUnsafe constructs a kept custom element nested in a replaceWithChildren element"
+				]
+			}
+		},
+		"/domparsing/stream-html-custom-element.html": {
+			"of": 57,
+			"fails": {
+				"custom-element-registry": [
+					"streamHTML on Element invokes CE reactions synchronously for removed children and on write",
+					"streamHTML on ShadowRoot invokes CE reactions synchronously for removed children and on write",
+					"streamHTMLUnsafe on Element invokes CE reactions synchronously for removed children and on write",
+					"streamHTMLUnsafe on ShadowRoot invokes CE reactions synchronously for removed children and on write",
+					"streamReplaceWithHTML on ChildNode invokes CE reactions synchronously for replaced element and on write",
+					"streamReplaceWithHTMLUnsafe on ChildNode invokes CE reactions synchronously for replaced element and on write",
+					"streamAppendHTML on Element invokes CE reactions on write/close without removing existing elements",
+					"streamAppendHTML on ShadowRoot invokes CE reactions on write/close without removing existing elements",
+					"streamAppendHTMLUnsafe on Element invokes CE reactions on write/close without removing existing elements",
+					"streamAppendHTMLUnsafe on ShadowRoot invokes CE reactions on write/close without removing existing elements",
+					"streamPrependHTML on Element invokes CE reactions on write/close without removing existing elements",
+					"streamPrependHTML on ShadowRoot invokes CE reactions on write/close without removing existing elements",
+					"streamPrependHTMLUnsafe on Element invokes CE reactions on write/close without removing existing elements",
+					"streamPrependHTMLUnsafe on ShadowRoot invokes CE reactions on write/close without removing existing elements",
+					"streamBeforeHTML on ChildNode invokes CE reactions on write/close without removing target element",
+					"streamBeforeHTMLUnsafe on ChildNode invokes CE reactions on write/close without removing target element",
+					"streamAfterHTML on ChildNode invokes CE reactions on write/close without removing target element",
+					"streamAfterHTMLUnsafe on ChildNode invokes CE reactions on write/close without removing target element",
+					"streamHTMLUnsafe: CE callbacks run before the next inline script in the same chunk",
+					"streamAppendHTMLUnsafe: CE callbacks run before the next inline script in the same chunk",
+					"streamPrependHTMLUnsafe: CE callbacks run before the next inline script in the same chunk",
+					"streamBeforeHTMLUnsafe: CE callbacks run before the next inline script in the same chunk",
+					"streamAfterHTMLUnsafe: CE callbacks run before the next inline script in the same chunk",
+					"streamReplaceWithHTMLUnsafe: CE callbacks run before the next inline script in the same chunk",
+					"streamHTML with misnested formatting elements (<b><div><my-ce></my-ce></b></div>) invokes adoption agency CE reactions in order",
+					"streamHTMLUnsafe with misnested formatting elements (<b><div><my-ce></my-ce></b></div>) invokes adoption agency CE reactions in order",
+					"streamAppendHTML with misnested formatting elements (<b><div><my-ce></my-ce></b></div>) invokes adoption agency CE reactions in order",
+					"streamAppendHTMLUnsafe with misnested formatting elements (<b><div><my-ce></my-ce></b></div>) invokes adoption agency CE reactions in order"
+				]
+			}
+		},
+		"/domparsing/stream-html-element.html": {
+			"of": 28,
+			"fails": {
+				"host-realm-objects": [
+					"streamAppendHTML on a detached html element throws HierarchyRequestError",
+					"streamPrependHTML on a detached html element throws HierarchyRequestError",
+					"streamBeforeHTML on a child of a detached html element throws HierarchyRequestError",
+					"streamAfterHTML on a child of a detached html element throws HierarchyRequestError",
+					"streamReplaceWithHTML on a child of a detached html element throws HierarchyRequestError",
+					"streamAppendHTMLUnsafe on a detached html element throws HierarchyRequestError",
+					"streamPrependHTMLUnsafe on a detached html element throws HierarchyRequestError",
+					"streamBeforeHTMLUnsafe on a child of a detached html element throws HierarchyRequestError",
+					"streamAfterHTMLUnsafe on a child of a detached html element throws HierarchyRequestError",
+					"streamReplaceWithHTMLUnsafe on a child of a detached html element throws HierarchyRequestError"
+				]
+			}
+		},
+		"/domparsing/stream-html-run-scripts-option.html": {
+			"of": 30,
+			"fails": {
+				"scripts-escape-to-host": [
+					"element.streamAppendHTMLUnsafe with runScripts: true",
+					"shadowRoot.streamAppendHTMLUnsafe with runScripts: true",
+					"element.streamAppendHTMLUnsafe runs SVG scripts with runScripts: true",
+					"element.streamHTMLUnsafe with runScripts: true",
+					"shadowRoot.streamHTMLUnsafe with runScripts: true",
+					"element.streamHTMLUnsafe runs SVG scripts with runScripts: true",
+					"element.streamHTMLUnsafe: a streamed <script> moved within the same document before its end tag still executes",
+					"element.streamAppendHTMLUnsafe: a streamed <script> moved within the same document before its end tag still executes"
+				]
+			}
+		},
+		"/domparsing/stream-html-sanitizer.html": {
+			"of": 336,
+			"fails": {
+				"host-realm-objects": [
+					"element.streamHTML: passing an invalid sanitizer config should not create the stream or mutate the DOM",
+					"element.streamHTML: replaceWithChildrenElements preserves ownerDocument and does not attach inner declarative shadow root",
+					"element.streamHTMLUnsafe: passing an invalid sanitizer config should not create the stream or mutate the DOM",
+					"element.streamHTMLUnsafe: replaceWithChildrenElements preserves ownerDocument and does not attach inner declarative shadow root",
+					"element.streamAppendHTML: passing an invalid sanitizer config should not create the stream or mutate the DOM",
+					"element.streamAppendHTML: replaceWithChildrenElements preserves ownerDocument and does not attach inner declarative shadow root",
+					"element.streamAppendHTMLUnsafe: passing an invalid sanitizer config should not create the stream or mutate the DOM",
+					"element.streamAppendHTMLUnsafe: replaceWithChildrenElements preserves ownerDocument and does not attach inner declarative shadow root",
+					"element.streamPrependHTML: passing an invalid sanitizer config should not create the stream or mutate the DOM",
+					"element.streamPrependHTML: replaceWithChildrenElements preserves ownerDocument and does not attach inner declarative shadow root",
+					"element.streamPrependHTMLUnsafe: passing an invalid sanitizer config should not create the stream or mutate the DOM",
+					"element.streamPrependHTMLUnsafe: replaceWithChildrenElements preserves ownerDocument and does not attach inner declarative shadow root",
+					"element.streamBeforeHTML: passing an invalid sanitizer config should not create the stream or mutate the DOM",
+					"element.streamBeforeHTML: replaceWithChildrenElements preserves ownerDocument and does not attach inner declarative shadow root",
+					"element.streamBeforeHTMLUnsafe: passing an invalid sanitizer config should not create the stream or mutate the DOM",
+					"element.streamBeforeHTMLUnsafe: replaceWithChildrenElements preserves ownerDocument and does not attach inner declarative shadow root",
+					"element.streamAfterHTML: passing an invalid sanitizer config should not create the stream or mutate the DOM",
+					"element.streamAfterHTML: replaceWithChildrenElements preserves ownerDocument and does not attach inner declarative shadow root",
+					"element.streamAfterHTMLUnsafe: passing an invalid sanitizer config should not create the stream or mutate the DOM",
+					"element.streamAfterHTMLUnsafe: replaceWithChildrenElements preserves ownerDocument and does not attach inner declarative shadow root",
+					"element.streamReplaceWithHTML: passing an invalid sanitizer config should not create the stream or mutate the DOM",
+					"element.streamReplaceWithHTML: replaceWithChildrenElements preserves ownerDocument and does not attach inner declarative shadow root",
+					"element.streamReplaceWithHTMLUnsafe: passing an invalid sanitizer config should not create the stream or mutate the DOM",
+					"element.streamReplaceWithHTMLUnsafe: replaceWithChildrenElements preserves ownerDocument and does not attach inner declarative shadow root"
+				]
+			}
+		},
+		"/domparsing/stream-html-script-safe.html": {
+			"of": 36,
+			"fails": {
+				"host-realm-objects": "all"
+			}
+		},
+		"/domparsing/stream-html-stylesheet-does-not-block-scripts.html": {
+			"of": 9,
+			"fails": {
+				"scripts-escape-to-host": "all"
+			}
+		},
+		"/domparsing/stream-html-unsafe.html": {
+			"of": 18,
+			"fails": {
+				"host-realm-objects": [
+					"writing a Symbol to streamHTMLUnsafe()",
+					"streamHTMLUnsafe: abort() while a write that aborts the parser is in flight",
+					"streamHTMLUnsafe should execute scripts when connected"
+				]
+			}
+		},
+		"/domparsing/stream-html-with-trusted-types-createParserOptions-order.html": {
+			"of": 19,
+			"fails": {
+				"content-security-policy": "all"
+			}
+		},
+		"/domparsing/stream-html-with-trusted-types-report-only.html": {
+			"of": 24,
+			"fails": {
+				"content-security-policy": "all"
+			},
+			"timesOut": true
+		},
+		"/domparsing/stream-html-with-trusted-types-reporting.html": {
+			"of": 12,
+			"fails": {
+				"content-security-policy": "all"
+			},
+			"timesOut": true
+		},
+		"/domparsing/stream-html.html": {
+			"of": 18,
+			"fails": {
+				"host-realm-objects": [
+					"writing a Symbol to streamHTML()"
+				]
+			}
+		},
+		"/domparsing/stream-insertion-logic.html": {
+			"of": 104,
+			"fails": {
+				"host-realm-objects": [
+					"streamBeforeHTML should reject if ref node is removed",
+					"streamBeforeHTML should reject if ref node is no longer child of the same parent",
+					"streamBeforeHTML in a ShadowRoot should reject if ref node is removed",
+					"streamBeforeHTML: chunk toString() removing ref_node rejects with HierarchyRequestError",
+					"streamReplaceWithHTML should reject if ref node is removed",
+					"streamReplaceWithHTML should reject if ref node is no longer child of the same parent",
+					"streamReplaceWithHTML in a ShadowRoot should reject if ref node is removed",
+					"streamReplaceWithHTML: chunk toString() removing ref_node rejects with HierarchyRequestError",
+					"streamPrependHTML should reject if ref node is removed",
+					"streamPrependHTML should reject if ref node is no longer child of the same parent",
+					"streamPrependHTML in a ShadowRoot should reject if ref node is removed",
+					"streamPrependHTML: chunk toString() removing ref_node rejects with HierarchyRequestError",
+					"streamAfterHTML should reject if ref node is removed",
+					"streamAfterHTML should reject if ref node is no longer child of the same parent",
+					"streamAfterHTML in a ShadowRoot should reject if ref node is removed",
+					"streamAfterHTML: chunk toString() removing ref_node rejects with HierarchyRequestError",
+					"streamBeforeHTMLUnsafe should reject if ref node is removed",
+					"streamBeforeHTMLUnsafe should reject if ref node is no longer child of the same parent",
+					"streamBeforeHTMLUnsafe in a ShadowRoot should reject if ref node is removed",
+					"streamBeforeHTMLUnsafe: chunk toString() removing ref_node rejects with HierarchyRequestError",
+					"streamReplaceWithHTMLUnsafe should reject if ref node is removed",
+					"streamReplaceWithHTMLUnsafe should reject if ref node is no longer child of the same parent",
+					"streamReplaceWithHTMLUnsafe in a ShadowRoot should reject if ref node is removed",
+					"streamReplaceWithHTMLUnsafe: chunk toString() removing ref_node rejects with HierarchyRequestError",
+					"streamPrependHTMLUnsafe should reject if ref node is removed",
+					"streamPrependHTMLUnsafe should reject if ref node is no longer child of the same parent",
+					"streamPrependHTMLUnsafe in a ShadowRoot should reject if ref node is removed",
+					"streamPrependHTMLUnsafe: chunk toString() removing ref_node rejects with HierarchyRequestError",
+					"streamAfterHTMLUnsafe should reject if ref node is removed",
+					"streamAfterHTMLUnsafe should reject if ref node is no longer child of the same parent",
+					"streamAfterHTMLUnsafe in a ShadowRoot should reject if ref node is removed",
+					"streamAfterHTMLUnsafe: chunk toString() removing ref_node rejects with HierarchyRequestError",
+					"streamBeforeHTMLUnsafe: children of a replaceWithChildrenElements element are dropped, without erroring the stream, when the table it was foster parented before is moved",
+					"streamBeforeHTMLUnsafe: displaced foster-parenting table for a replaceWithChildrenElements element does not error the stream even while ref_node is temporarily displaced",
+					"streamReplaceWithHTMLUnsafe: children of a replaceWithChildrenElements element are dropped, without erroring the stream, when the table it was foster parented before is moved",
+					"streamReplaceWithHTMLUnsafe: displaced foster-parenting table for a replaceWithChildrenElements element does not error the stream even while ref_node is temporarily displaced",
+					"streamPrependHTMLUnsafe: children of a replaceWithChildrenElements element are dropped, without erroring the stream, when the table it was foster parented before is moved",
+					"streamPrependHTMLUnsafe: displaced foster-parenting table for a replaceWithChildrenElements element does not error the stream even while ref_node is temporarily displaced",
+					"streamAfterHTMLUnsafe: children of a replaceWithChildrenElements element are dropped, without erroring the stream, when the table it was foster parented before is moved",
+					"streamAfterHTMLUnsafe: displaced foster-parenting table for a replaceWithChildrenElements element does not error the stream even while ref_node is temporarily displaced",
+					"streamAppendHTMLUnsafe: children of a replaceWithChildrenElements element are dropped, without erroring the stream, when the table it was foster parented before is moved",
+					"streamHTMLUnsafe: disconnecting target mid-stream continues inserting nodes into target without running scripts",
+					"streamAppendHTMLUnsafe: disconnecting target mid-stream continues inserting nodes into target without running scripts",
+					"streamPrependHTMLUnsafe: disconnecting target mid-stream continues inserting nodes into target without running scripts",
+					"streamHTMLUnsafe: adopting the target into another document mid-stream continues inserting nodes without running scripts",
+					"streamAppendHTMLUnsafe: adopting the target into another document mid-stream continues inserting nodes without running scripts",
+					"streamPrependHTMLUnsafe: adopting the target into another document mid-stream continues inserting nodes without running scripts"
+				]
+			}
+		},
+		"/domparsing/stream-positional-template-child.html": {
+			"of": 12,
+			"fails": {
+				"host-realm-objects": [
+					"streamAfterHTML on a direct child of a template element throws HierarchyRequestError",
+					"streamBeforeHTML on a direct child of a template element throws HierarchyRequestError",
+					"streamReplaceWithHTML on a direct child of a template element throws HierarchyRequestError",
+					"streamAfterHTMLUnsafe on a direct child of a template element throws HierarchyRequestError",
+					"streamBeforeHTMLUnsafe on a direct child of a template element throws HierarchyRequestError",
+					"streamReplaceWithHTMLUnsafe on a direct child of a template element throws HierarchyRequestError"
+				]
+			}
+		},
+		"/domparsing/stream-positional.html": {
+			"of": 142,
+			"fails": {
+				"host-realm-objects": [
+					"streamAfterHTML throw if node has no parent",
+					"streamAfterHTML on detached Text node throw if node has no parent",
+					"streamAfterHTML throw if parent is a DocumentFragment",
+					"streamAfterHTML throws HierarchyRequestError before validating the sanitizer config",
+					"streamBeforeHTML throw if node has no parent",
+					"streamBeforeHTML on detached Text node throw if node has no parent",
+					"streamBeforeHTML throw if parent is a DocumentFragment",
+					"streamBeforeHTML throws HierarchyRequestError before validating the sanitizer config",
+					"streamReplaceWithHTML throw if node has no parent",
+					"streamReplaceWithHTML on detached Text node throw if node has no parent",
+					"streamReplaceWithHTML throw if parent is a DocumentFragment",
+					"streamReplaceWithHTML throws HierarchyRequestError before validating the sanitizer config",
+					"streamAfterHTMLUnsafe({\"runScripts\":true}) should run scripts",
+					"streamBeforeHTMLUnsafe({\"runScripts\":true}) should run scripts",
+					"streamReplaceWithHTMLUnsafe({\"runScripts\":true}) should run scripts",
+					"streamAppendHTMLUnsafe({\"runScripts\":true}) should run scripts",
+					"streamPrependHTMLUnsafe({\"runScripts\":true}) should run scripts",
+					"streamAfterHTMLUnsafe throw if node has no parent",
+					"streamAfterHTMLUnsafe on detached Text node throw if node has no parent",
+					"streamAfterHTMLUnsafe throw if parent is a DocumentFragment",
+					"streamAfterHTMLUnsafe throws HierarchyRequestError before validating the sanitizer config",
+					"streamBeforeHTMLUnsafe throw if node has no parent",
+					"streamBeforeHTMLUnsafe on detached Text node throw if node has no parent",
+					"streamBeforeHTMLUnsafe throw if parent is a DocumentFragment",
+					"streamBeforeHTMLUnsafe throws HierarchyRequestError before validating the sanitizer config",
+					"streamReplaceWithHTMLUnsafe throw if node has no parent",
+					"streamReplaceWithHTMLUnsafe on detached Text node throw if node has no parent",
+					"streamReplaceWithHTMLUnsafe throw if parent is a DocumentFragment",
+					"streamReplaceWithHTMLUnsafe throws HierarchyRequestError before validating the sanitizer config"
+				]
+			}
+		},
+		"/domparsing/stream-sanitizer-customized-builtins.html": {
+			"of": 30,
+			"fails": {
+				"custom-element-registry": [
+					"Control: streamHTMLUnsafe invokes customized built-in constructor when is attribute is preserved",
+					"Control: streamAppendHTMLUnsafe invokes customized built-in constructor when is attribute is preserved",
+					"Control: streamPrependHTMLUnsafe invokes customized built-in constructor when is attribute is preserved",
+					"Control: streamBeforeHTMLUnsafe invokes customized built-in constructor when is attribute is preserved",
+					"Control: streamAfterHTMLUnsafe invokes customized built-in constructor when is attribute is preserved",
+					"Control: streamReplaceWithHTMLUnsafe invokes customized built-in constructor when is attribute is preserved"
+				]
+			}
+		},
+		"/domparsing/stream-sanitizer-img-ctor.html": {
+			"of": 78,
+			"fails": {
+				"inline-event-handlers": [
+					"Control check for streamHTMLUnsafe",
+					"Control check for streamAppendHTMLUnsafe",
+					"Control check for streamPrependHTMLUnsafe",
+					"Control check for streamBeforeHTMLUnsafe",
+					"Control check for streamAfterHTMLUnsafe",
+					"Control check for streamReplaceWithHTMLUnsafe"
+				]
+			}
+		},
+		"/domparsing/unclosed-script-already-started.html": {
+			"of": 4,
+			"fails": {
+				"scripts-escape-to-host": [
+					"Control: closed <script> from setHTMLUnsafe({runScripts: true}) runs"
+				]
+			}
+		},
+		"/html/syntax/parsing-html-fragments/the-input-byte-stream-001.html": {
+			"of": 1,
+			"fails": {
+				"response-content-headers": "all"
+			}
+		},
+		"/html/syntax/parsing-html-fragments/the-input-byte-stream-007.html": {
+			"of": 1,
+			"fails": {
+				"response-content-headers": "all"
+			}
+		},
+		"/html/syntax/parsing-html-fragments/the-input-byte-stream-009.html": {
+			"of": 1,
+			"fails": {
+				"response-content-headers": "all"
+			}
+		},
+		"/html/syntax/parsing-html-fragments/the-input-byte-stream-016.html": {
+			"of": 1,
+			"fails": {
+				"response-content-headers": "all"
+			}
+		},
+		"/html/syntax/parsing-html-fragments/the-input-byte-stream-018.html": {
+			"of": 1,
+			"fails": {
+				"response-content-headers": "all"
+			}
+		},
+		"/html/syntax/parsing-html-fragments/the-input-byte-stream-030.html": {
+			"of": 1,
+			"fails": {
+				"response-content-headers": "all"
+			}
+		},
+		"/html/syntax/parsing/Document.getElementsByTagName-foreign-01.html": {
+			"of": 37,
+			"fails": {
+				"get-elements-by": [
+					"Testing altGlyph",
+					"Testing altGlyphDef",
+					"Testing altGlyphItem",
+					"Testing animateColor",
+					"Testing animateMotion",
+					"Testing animateTransform",
+					"Testing clipPath",
+					"Testing feBlend",
+					"Testing feColorMatrix",
+					"Testing feComponentTransfer",
+					"Testing feComposite",
+					"Testing feConvolveMatrix",
+					"Testing feDiffuseLighting",
+					"Testing feDisplacementMap",
+					"Testing feDistantLight",
+					"Testing feFlood",
+					"Testing feFuncA",
+					"Testing feFuncB",
+					"Testing feFuncG",
+					"Testing feFuncR",
+					"Testing feGaussianBlur",
+					"Testing feImage",
+					"Testing feMerge",
+					"Testing feMergeNode",
+					"Testing feMorphology",
+					"Testing feOffset",
+					"Testing fePointLight",
+					"Testing feSpecularLighting",
+					"Testing feSpotLight",
+					"Testing feTile",
+					"Testing feTurbulence",
+					"Testing foreignObject",
+					"Testing glyphRef",
+					"Testing linearGradient",
+					"Testing radialGradient",
+					"Testing textPath"
+				]
+			}
+		},
+		"/html/syntax/parsing/Document.getElementsByTagName-foreign-02.html": {
+			"of": 2,
+			"fails": {
+				"get-elements-by": [
+					"Upper-case font"
+				]
+			}
+		},
+		"/html/syntax/parsing/Object-prototype-names.html": {
+			"of": 2,
+			"fails": {
+				"host-realm-objects": "all"
+			}
+		},
+		"/html/syntax/parsing/ambiguous-ampersand.html": {
+			"of": 3,
+			"fails": {
+				"document-write": "all"
+			},
+			"timesOut": true
+		},
+		"/html/syntax/parsing/doctype-system-identifier-distinction.html": {
+			"of": 6,
+			"fails": {
+				"nested-iframe-stub": [
+					"DOCTYPE with \"-//W3C//DTD HTML 4.01 Frameset//\" and empty system ID triggers quirks mode",
+					"DOCTYPE with \"-//W3C//DTD HTML 4.01 Frameset//\" and missing system ID triggers quirks mode",
+					"DOCTYPE with \"-//W3C//DTD HTML 4.01 Transitional//\" and empty system ID triggers quirks mode",
+					"DOCTYPE with \"-//W3C//DTD HTML 4.01 Transitional//\" and missing system ID triggers quirks mode"
+				]
+			}
+		},
+		"/html/syntax/parsing/no-doctype-name.html": {
+			"of": 1,
+			"fails": {
+				"document-properties": "all"
+			}
+		},
+		"/html/syntax/parsing/the-end.html": {
+			"of": 4,
+			"fails": {
+				"load-events": "all"
+			},
+			"timesOut": true
+		},
+		"/html/syntax/parsing/unclosed-svg-script.html": {
+			"of": 5,
+			"fails": {
+				"svg-scripts": [
+					"SVG scripts with end tag should run",
+					"SVG scripts with bogus end tag inside should run",
+					"SVG scripts with self-closing start tag should run"
+				]
+			}
+		},
+		"/html/syntax/serializing-html-fragments/escaping.html": {
+			"of": 9,
+			"fails": {
+				"document-write": [
+					"document.write on main document"
+				]
+			},
+			"timesOut": true
+		},
+		"/html/syntax/serializing-html-fragments/initial-linefeed-pre.html": {
+			"of": 8,
+			"fails": {
+				"named-access": [
+					"outer div",
+					"inner div"
+				]
+			}
+		}
+	}
+}

@@ -1,0 +1,711 @@
+// Known failures of the "selection" area: tests that Chromium passes on a normal page, but not
+// as a fragment that is pierced into the app shell.
+//
+// - tests: how many tests of this area count for the score
+// - failures: the tests that don't pass completely
+// 	- of: how many subtests pass on a normal page
+// 	- fails: the subtests that fail, by cause (see causes.ts): their names, how many they are, or "all"
+// 	- flaky: the subtests that only fail sometimes
+// 	- timesOut: the page never finishes
+//
+// Run these tests with `pnpm wpt selection`. Generated with `--update`, which also writes this comment.
+// By hand, only change a cause, or remove a flaky subtest. How it works: packages/web-fragments/test/wpt/README.md
+//
+// About web-platform-tests: https://web-platform-tests.org/
+// The links show the latest version of the tests. We run the version in third_party/wpt.
+//
+// selection
+// - run the tests in your browser: https://wpt.live/selection/
+// - source: https://github.com/web-platform-tests/wpt/tree/master/selection
+// - results of the browsers: https://wpt.fyi/results/selection
+{
+	"tests": 100,
+	"failures": {
+		"/selection/addRange-00.html": {
+			"of": 1624,
+			"fails": {
+				"document-node": "all"
+			}
+		},
+		"/selection/addRange-04.html": {
+			"of": 1624,
+			"fails": {
+				"document-node": "all"
+			}
+		},
+		"/selection/addRange-08.html": {
+			"of": 232,
+			"fails": {
+				"implied-html-head-body": [
+					"Range 8 [detachedPara1.firstChild, 0, detachedPara1.firstChild, 0] followed by Range 32 [document.documentElement, 1, document.body, 0]: first addRange() must do nothing",
+					"Range 9 [detachedPara1.firstChild, 0, detachedPara1.firstChild, 1] followed by Range 32 [document.documentElement, 1, document.body, 0]: first addRange() must do nothing",
+					"Range 10 [detachedPara1.firstChild, 2, detachedPara1.firstChild, 8] followed by Range 32 [document.documentElement, 1, document.body, 0]: first addRange() must do nothing",
+					"Range 11 [foreignPara1.firstChild, 0, foreignPara1.firstChild, 0] followed by Range 32 [document.documentElement, 1, document.body, 0]: first addRange() must do nothing"
+				]
+			}
+		},
+		"/selection/addRange-12.html": {
+			"of": 928,
+			"fails": {
+				"document-node": 814
+			}
+		},
+		"/selection/addRange-16.html": {
+			"of": 1276,
+			"fails": {
+				"document-node": 1219
+			}
+		},
+		"/selection/addRange-20.html": {
+			"of": 928,
+			"fails": {
+				"document-node": 814
+			}
+		},
+		"/selection/addRange-24.html": {
+			"of": 928,
+			"fails": {
+				"document-node": 814
+			}
+		},
+		"/selection/addRange-28.html": {
+			"of": 1624,
+			"fails": {
+				"document-node": "all"
+			}
+		},
+		"/selection/addRange-32.html": {
+			"of": 1276,
+			"fails": {
+				"document-node": 763
+			}
+		},
+		"/selection/addRange-36.html": {
+			"of": 1624,
+			"fails": {
+				"document-node": 1396
+			}
+		},
+		"/selection/addRange-40.html": {
+			"of": 232,
+			"fails": {
+				"implied-html-head-body": [
+					"Range 40 [foreignDoc, 0, foreignDoc, 0] followed by Range 32 [document.documentElement, 1, document.body, 0]: first addRange() must do nothing",
+					"Range 41 [foreignDoc, 1, foreignComment, 2] followed by Range 32 [document.documentElement, 1, document.body, 0]: first addRange() must do nothing",
+					"Range 42 [foreignDoc.body, 0, foreignTextNode, 36] followed by Range 32 [document.documentElement, 1, document.body, 0]: first addRange() must do nothing",
+					"Range 43 [xmlDoc, 0, xmlDoc, 0] followed by Range 32 [document.documentElement, 1, document.body, 0]: first addRange() must do nothing"
+				]
+			}
+		},
+		"/selection/addRange-44.html": {
+			"of": 232,
+			"fails": {
+				"implied-html-head-body": [
+					"Range 44 [xmlDoc, 1, xmlComment, 0] followed by Range 32 [document.documentElement, 1, document.body, 0]: first addRange() must do nothing",
+					"Range 45 [detachedTextNode, 0, detachedTextNode, 8] followed by Range 32 [document.documentElement, 1, document.body, 0]: first addRange() must do nothing",
+					"Range 46 [detachedForeignTextNode, 7, detachedForeignTextNode, 7] followed by Range 32 [document.documentElement, 1, document.body, 0]: first addRange() must do nothing",
+					"Range 47 [detachedForeignTextNode, 0, detachedForeignTextNode, 8] followed by Range 32 [document.documentElement, 1, document.body, 0]: first addRange() must do nothing"
+				]
+			}
+		},
+		"/selection/addRange-48.html": {
+			"of": 232,
+			"fails": {
+				"implied-html-head-body": [
+					"Range 48 [detachedXmlTextNode, 7, detachedXmlTextNode, 7] followed by Range 32 [document.documentElement, 1, document.body, 0]: first addRange() must do nothing",
+					"Range 49 [detachedXmlTextNode, 0, detachedXmlTextNode, 8] followed by Range 32 [document.documentElement, 1, document.body, 0]: first addRange() must do nothing",
+					"Range 50 [detachedComment, 3, detachedComment, 4] followed by Range 32 [document.documentElement, 1, document.body, 0]: first addRange() must do nothing",
+					"Range 51 [detachedComment, 5, detachedComment, 5] followed by Range 32 [document.documentElement, 1, document.body, 0]: first addRange() must do nothing"
+				]
+			}
+		},
+		"/selection/addRange-52.html": {
+			"of": 232,
+			"fails": {
+				"implied-html-head-body": [
+					"Range 52 [detachedForeignComment, 0, detachedForeignComment, 1] followed by Range 32 [document.documentElement, 1, document.body, 0]: first addRange() must do nothing",
+					"Range 53 [detachedForeignComment, 4, detachedForeignComment, 4] followed by Range 32 [document.documentElement, 1, document.body, 0]: first addRange() must do nothing",
+					"Range 54 [detachedXmlComment, 2, detachedXmlComment, 6] followed by Range 32 [document.documentElement, 1, document.body, 0]: first addRange() must do nothing",
+					"Range 55 [docfrag, 0, docfrag, 0] followed by Range 32 [document.documentElement, 1, document.body, 0]: first addRange() must do nothing"
+				]
+			}
+		},
+		"/selection/addRange-56.html": {
+			"of": 116,
+			"fails": {
+				"implied-html-head-body": [
+					"Range 56 [foreignDocfrag, 0, foreignDocfrag, 0] followed by Range 32 [document.documentElement, 1, document.body, 0]: first addRange() must do nothing",
+					"Range 57 [xmlDocfrag, 0, xmlDocfrag, 0] followed by Range 32 [document.documentElement, 1, document.body, 0]: first addRange() must do nothing"
+				]
+			}
+		},
+		"/selection/addRange.htm": {
+			"of": 1,
+			"fails": {
+				"selection": "all"
+			}
+		},
+		"/selection/bidi/modify-extend-by-character.html": {
+			"of": 18,
+			"fails": {
+				"selection": "all"
+			}
+		},
+		"/selection/bidi/modify-move-by-character.html": {
+			"of": 18,
+			"fails": {
+				"selection": "all"
+			}
+		},
+		"/selection/caret-position-should-be-correct-while-moveup-movedown.html": {
+			"of": 24,
+			"fails": {
+				"selection": "all"
+			}
+		},
+		"/selection/caret/empty-elements.html": {
+			"of": 1,
+			"fails": {
+				"named-access": "all"
+			}
+		},
+		"/selection/collapse.htm": {
+			"of": 1,
+			"fails": {
+				"selection": "all"
+			}
+		},
+		"/selection/collapseToStartEnd.html": {
+			"of": 57,
+			"fails": {
+				"document-node": [
+					"Range 0 [paras[0].firstChild, 0, paras[0].firstChild, 0] collapseToStart()",
+					"Range 0 [paras[0].firstChild, 0, paras[0].firstChild, 0] collapseToEnd()",
+					"Range 1 [paras[0].firstChild, 0, paras[0].firstChild, 1] collapseToStart()",
+					"Range 1 [paras[0].firstChild, 0, paras[0].firstChild, 1] collapseToEnd()",
+					"Range 2 [paras[0].firstChild, 2, paras[0].firstChild, 8] collapseToStart()",
+					"Range 2 [paras[0].firstChild, 2, paras[0].firstChild, 8] collapseToEnd()",
+					"Range 3 [paras[0].firstChild, 2, paras[0].firstChild, 9] collapseToStart()",
+					"Range 3 [paras[0].firstChild, 2, paras[0].firstChild, 9] collapseToEnd()",
+					"Range 4 [paras[1].firstChild, 0, paras[1].firstChild, 0] collapseToStart()",
+					"Range 4 [paras[1].firstChild, 0, paras[1].firstChild, 0] collapseToEnd()",
+					"Range 5 [paras[1].firstChild, 0, paras[1].firstChild, 1] collapseToStart()",
+					"Range 5 [paras[1].firstChild, 0, paras[1].firstChild, 1] collapseToEnd()",
+					"Range 6 [paras[1].firstChild, 2, paras[1].firstChild, 8] collapseToStart()",
+					"Range 6 [paras[1].firstChild, 2, paras[1].firstChild, 8] collapseToEnd()",
+					"Range 7 [paras[1].firstChild, 2, paras[1].firstChild, 9] collapseToStart()",
+					"Range 7 [paras[1].firstChild, 2, paras[1].firstChild, 9] collapseToEnd()",
+					"Range 14 [document.documentElement, 0, document.documentElement, 1] collapseToStart()",
+					"Range 14 [document.documentElement, 0, document.documentElement, 1] collapseToEnd()",
+					"Range 15 [document.documentElement, 0, document.documentElement, 2] collapseToStart()",
+					"Range 15 [document.documentElement, 0, document.documentElement, 2] collapseToEnd()",
+					"Range 16 [document.documentElement, 1, document.documentElement, 2] collapseToStart()",
+					"Range 16 [document.documentElement, 1, document.documentElement, 2] collapseToEnd()",
+					"Range 17 [document.head, 1, document.head, 1] collapseToStart()",
+					"Range 17 [document.head, 1, document.head, 1] collapseToEnd()",
+					"Range 18 [document.body, 0, document.body, 1] collapseToStart()",
+					"Range 18 [document.body, 0, document.body, 1] collapseToEnd()",
+					"Range 22 [paras[0], 0, paras[0], 0] collapseToStart()",
+					"Range 22 [paras[0], 0, paras[0], 0] collapseToEnd()",
+					"Range 23 [paras[0], 0, paras[0], 1] collapseToStart()",
+					"Range 23 [paras[0], 0, paras[0], 1] collapseToEnd()",
+					"Range 26 [paras[0].firstChild, 0, paras[1].firstChild, 0] collapseToStart()",
+					"Range 26 [paras[0].firstChild, 0, paras[1].firstChild, 0] collapseToEnd()",
+					"Range 27 [paras[0].firstChild, 0, paras[1].firstChild, 8] collapseToStart()",
+					"Range 27 [paras[0].firstChild, 0, paras[1].firstChild, 8] collapseToEnd()",
+					"Range 28 [paras[0].firstChild, 3, paras[3], 1] collapseToStart()",
+					"Range 28 [paras[0].firstChild, 3, paras[3], 1] collapseToEnd()",
+					"Range 29 [paras[0], 0, paras[0].firstChild, 7] collapseToStart()",
+					"Range 29 [paras[0], 0, paras[0].firstChild, 7] collapseToEnd()",
+					"Range 30 [testDiv, 2, paras[4], 1] collapseToStart()",
+					"Range 30 [testDiv, 2, paras[4], 1] collapseToEnd()",
+					"Range 31 [testDiv, 1, paras[2].firstChild, 5] collapseToStart()",
+					"Range 31 [testDiv, 1, paras[2].firstChild, 5] collapseToEnd()",
+					"Range 32 [document.documentElement, 1, document.body, 0] collapseToStart()",
+					"Range 32 [document.documentElement, 1, document.body, 0] collapseToEnd()",
+					"Range 37 [testDiv, 0, comment, 5] collapseToStart()",
+					"Range 37 [testDiv, 0, comment, 5] collapseToEnd()",
+					"Range 38 [paras[2].firstChild, 4, comment, 2] collapseToStart()",
+					"Range 38 [paras[2].firstChild, 4, comment, 2] collapseToEnd()",
+					"Range 39 [paras[3], 1, comment, 8] collapseToStart()",
+					"Range 39 [paras[3], 1, comment, 8] collapseToEnd()"
+				]
+			}
+		},
+		"/selection/contenteditable/cefalse-on-boundaries.html": {
+			"of": 4,
+			"fails": {
+				"named-access": "all"
+			}
+		},
+		"/selection/contenteditable/collapse.html": {
+			"of": 1,
+			"fails": {
+				"named-access": "all"
+			}
+		},
+		"/selection/deleteFromDocument.html": {
+			"of": 60,
+			"fails": {
+				"nested-iframe-stub": 59
+			}
+		},
+		"/selection/document-selectionchange.html": {
+			"of": 5,
+			"fails": {
+				"selection": "all"
+			}
+		},
+		"/selection/extend-00.html": {
+			"of": 2024,
+			"fails": {
+				"document-node": "all"
+			},
+			"timesOut": true
+		},
+		"/selection/extend-20.html": {
+			"of": 2376,
+			"fails": {
+				"document-node": 1848
+			}
+		},
+		"/selection/extend-40.html": {
+			"of": 176,
+			"fails": {
+				"document-node": "all"
+			},
+			"timesOut": true
+		},
+		"/selection/extend-exception.html": {
+			"of": 1,
+			"fails": {
+				"selection": "all"
+			}
+		},
+		"/selection/fire-selectionchange-event-on-document-if-textcontrol-element-is-in-shadow-tree.html": {
+			"of": 1,
+			"fails": {
+				"selection": "all"
+			}
+		},
+		"/selection/getRangeAt.html": {
+			"of": 4,
+			"fails": {
+				"selection": [
+					"Returns the same range object when with no selection change",
+					"Returns a different range object when with selection change"
+				]
+			}
+		},
+		"/selection/isCollapsed.html": {
+			"of": 29,
+			"fails": {
+				"document-node": [
+					"Range 0 [paras[0].firstChild, 0, paras[0].firstChild, 0]",
+					"Range 1 [paras[0].firstChild, 0, paras[0].firstChild, 1]",
+					"Range 2 [paras[0].firstChild, 2, paras[0].firstChild, 8]",
+					"Range 3 [paras[0].firstChild, 2, paras[0].firstChild, 9]",
+					"Range 4 [paras[1].firstChild, 0, paras[1].firstChild, 0]",
+					"Range 5 [paras[1].firstChild, 0, paras[1].firstChild, 1]",
+					"Range 6 [paras[1].firstChild, 2, paras[1].firstChild, 8]",
+					"Range 7 [paras[1].firstChild, 2, paras[1].firstChild, 9]",
+					"Range 14 [document.documentElement, 0, document.documentElement, 1]",
+					"Range 15 [document.documentElement, 0, document.documentElement, 2]",
+					"Range 16 [document.documentElement, 1, document.documentElement, 2]",
+					"Range 17 [document.head, 1, document.head, 1]",
+					"Range 18 [document.body, 0, document.body, 1]",
+					"Range 22 [paras[0], 0, paras[0], 0]",
+					"Range 23 [paras[0], 0, paras[0], 1]",
+					"Range 26 [paras[0].firstChild, 0, paras[1].firstChild, 0]",
+					"Range 27 [paras[0].firstChild, 0, paras[1].firstChild, 8]",
+					"Range 28 [paras[0].firstChild, 3, paras[3], 1]",
+					"Range 29 [paras[0], 0, paras[0].firstChild, 7]",
+					"Range 30 [testDiv, 2, paras[4], 1]",
+					"Range 31 [testDiv, 1, paras[2].firstChild, 5]",
+					"Range 32 [document.documentElement, 1, document.body, 0]",
+					"Range 37 [testDiv, 0, comment, 5]",
+					"Range 38 [paras[2].firstChild, 4, comment, 2]",
+					"Range 39 [paras[3], 1, comment, 8]"
+				]
+			}
+		},
+		"/selection/onselectionchange-on-distinct-text-controls.html": {
+			"of": 2,
+			"fails": {
+				"named-access": "all"
+			}
+		},
+		"/selection/onselectionchange-on-document.html": {
+			"of": 4,
+			"fails": {
+				"named-access": "all"
+			}
+		},
+		"/selection/removeAllRanges.html": {
+			"of": 116,
+			"fails": {
+				"selection": "all"
+			}
+		},
+		"/selection/removeRange.html": {
+			"of": 29,
+			"fails": {
+				"document-node": [
+					"removeRange() with Range 0",
+					"removeRange() with Range 1",
+					"removeRange() with Range 2",
+					"removeRange() with Range 3",
+					"removeRange() with Range 4",
+					"removeRange() with Range 5",
+					"removeRange() with Range 6",
+					"removeRange() with Range 7",
+					"removeRange() with Range 14",
+					"removeRange() with Range 15",
+					"removeRange() with Range 16",
+					"removeRange() with Range 17",
+					"removeRange() with Range 18",
+					"removeRange() with Range 22",
+					"removeRange() with Range 23",
+					"removeRange() with Range 26",
+					"removeRange() with Range 27",
+					"removeRange() with Range 28",
+					"removeRange() with Range 29",
+					"removeRange() with Range 30",
+					"removeRange() with Range 31",
+					"removeRange() with Range 32",
+					"removeRange() with Range 37",
+					"removeRange() with Range 38",
+					"removeRange() with Range 39"
+				]
+			}
+		},
+		"/selection/selection-modify-across-minimum-table.html?granularity=character&editable=false": {
+			"of": 2,
+			"fails": {
+				"selection": "all"
+			}
+		},
+		"/selection/selection-modify-across-minimum-table.html?granularity=character&editable=true": {
+			"of": 2,
+			"fails": {
+				"selection": "all"
+			}
+		},
+		"/selection/selection-modify-across-minimum-table.html?granularity=line&editable=false": {
+			"of": 2,
+			"fails": {
+				"selection": "all"
+			}
+		},
+		"/selection/selection-modify-across-minimum-table.html?granularity=line&editable=true": {
+			"of": 2,
+			"fails": {
+				"selection": "all"
+			}
+		},
+		"/selection/selection-modify-across-minimum-table.html?granularity=word&editable=false": {
+			"of": 2,
+			"fails": {
+				"selection": "all"
+			}
+		},
+		"/selection/selection-modify-across-minimum-table.html?granularity=word&editable=true": {
+			"of": 2,
+			"fails": {
+				"selection": "all"
+			}
+		},
+		"/selection/selection-modify-across-table-containing-caption.html?granularity=character&editable=false": {
+			"of": 2,
+			"fails": {
+				"selection": "all"
+			}
+		},
+		"/selection/selection-modify-across-table-containing-caption.html?granularity=character&editable=true": {
+			"of": 2,
+			"fails": {
+				"selection": "all"
+			}
+		},
+		"/selection/selection-modify-across-table-containing-caption.html?granularity=line&editable=false": {
+			"of": 2,
+			"fails": {
+				"selection": "all"
+			}
+		},
+		"/selection/selection-modify-across-table-containing-caption.html?granularity=line&editable=true": {
+			"of": 2,
+			"fails": {
+				"selection": "all"
+			}
+		},
+		"/selection/selection-modify-across-table-containing-caption.html?granularity=word&editable=false": {
+			"of": 2,
+			"fails": {
+				"selection": "all"
+			}
+		},
+		"/selection/selection-modify-across-table-containing-caption.html?granularity=word&editable=true": {
+			"of": 2,
+			"fails": {
+				"selection": "all"
+			}
+		},
+		"/selection/selection-modify-across-table-containing-col.html?granularity=character&editable=false": {
+			"of": 2,
+			"fails": {
+				"selection": "all"
+			}
+		},
+		"/selection/selection-modify-across-table-containing-col.html?granularity=character&editable=true": {
+			"of": 2,
+			"fails": {
+				"selection": "all"
+			}
+		},
+		"/selection/selection-modify-across-table-containing-col.html?granularity=line&editable=false": {
+			"of": 2,
+			"fails": {
+				"selection": "all"
+			}
+		},
+		"/selection/selection-modify-across-table-containing-col.html?granularity=line&editable=true": {
+			"of": 2,
+			"fails": {
+				"selection": "all"
+			}
+		},
+		"/selection/selection-modify-across-table-containing-col.html?granularity=word&editable=false": {
+			"of": 2,
+			"fails": {
+				"selection": "all"
+			}
+		},
+		"/selection/selection-modify-across-table-containing-col.html?granularity=word&editable=true": {
+			"of": 2,
+			"fails": {
+				"selection": "all"
+			}
+		},
+		"/selection/selection-modify-across-table-containing-tfoot-after-tbody.html?granularity=character&editable=false": {
+			"of": 2,
+			"fails": {
+				"selection": "all"
+			}
+		},
+		"/selection/selection-modify-across-table-containing-tfoot-after-tbody.html?granularity=character&editable=true": {
+			"of": 2,
+			"fails": {
+				"selection": "all"
+			}
+		},
+		"/selection/selection-modify-across-table-containing-tfoot-after-tbody.html?granularity=line&editable=false": {
+			"of": 2,
+			"fails": {
+				"selection": "all"
+			}
+		},
+		"/selection/selection-modify-across-table-containing-tfoot-after-tbody.html?granularity=line&editable=true": {
+			"of": 2,
+			"fails": {
+				"selection": "all"
+			}
+		},
+		"/selection/selection-modify-across-table-containing-tfoot-after-tbody.html?granularity=word&editable=false": {
+			"of": 2,
+			"fails": {
+				"selection": "all"
+			}
+		},
+		"/selection/selection-modify-across-table-containing-tfoot-after-tbody.html?granularity=word&editable=true": {
+			"of": 2,
+			"fails": {
+				"selection": "all"
+			}
+		},
+		"/selection/selection-modify-across-table-containing-tfoot-before-tbody.html?granularity=character&editable=false": {
+			"of": 2,
+			"fails": {
+				"selection": "all"
+			}
+		},
+		"/selection/selection-modify-across-table-containing-tfoot-before-tbody.html?granularity=character&editable=true": {
+			"of": 2,
+			"fails": {
+				"selection": "all"
+			}
+		},
+		"/selection/selection-modify-across-table-containing-tfoot-before-tbody.html?granularity=line&editable=false": {
+			"of": 2,
+			"fails": {
+				"selection": "all"
+			}
+		},
+		"/selection/selection-modify-across-table-containing-tfoot-before-tbody.html?granularity=line&editable=true": {
+			"of": 2,
+			"fails": {
+				"selection": "all"
+			}
+		},
+		"/selection/selection-modify-across-table-containing-tfoot-before-tbody.html?granularity=word&editable=false": {
+			"of": 2,
+			"fails": {
+				"selection": "all"
+			}
+		},
+		"/selection/selection-modify-across-table-containing-tfoot-before-tbody.html?granularity=word&editable=true": {
+			"of": 2,
+			"fails": {
+				"selection": "all"
+			}
+		},
+		"/selection/selection-modify-across-table-containing-thead.html?granularity=character&editable=false": {
+			"of": 2,
+			"fails": {
+				"selection": "all"
+			}
+		},
+		"/selection/selection-modify-across-table-containing-thead.html?granularity=character&editable=true": {
+			"of": 2,
+			"fails": {
+				"selection": "all"
+			}
+		},
+		"/selection/selection-modify-across-table-containing-thead.html?granularity=line&editable=false": {
+			"of": 2,
+			"fails": {
+				"selection": "all"
+			}
+		},
+		"/selection/selection-modify-across-table-containing-thead.html?granularity=line&editable=true": {
+			"of": 2,
+			"fails": {
+				"selection": "all"
+			}
+		},
+		"/selection/selection-modify-across-table-containing-thead.html?granularity=word&editable=false": {
+			"of": 2,
+			"fails": {
+				"selection": "all"
+			}
+		},
+		"/selection/selection-modify-across-table-containing-thead.html?granularity=word&editable=true": {
+			"of": 2,
+			"fails": {
+				"selection": "all"
+			}
+		},
+		"/selection/selection-modify-extend-word-generated-content.html": {
+			"of": 2,
+			"fails": {
+				"selection": "all"
+			}
+		},
+		"/selection/selection-nested-video.html": {
+			"of": 1,
+			"fails": {
+				"named-access": "all"
+			}
+		},
+		"/selection/selection-range-after-editinghost-removed.html": {
+			"of": 4,
+			"fails": {
+				"selection": "all"
+			}
+		},
+		"/selection/shadow-dom/cross-shadow-boundary-extend.html": {
+			"of": 1,
+			"fails": {
+				"selection": "all"
+			}
+		},
+		"/selection/shadow-dom/selection-at-nodes-not-part-of-flattened-tree.html": {
+			"of": 24,
+			"fails": {
+				"selection": [
+					"Collapse selection after the <span> which is not part of the flattened tree",
+					"Extend selection from end of the host to start of the host",
+					"Extend selection from start of the host to end of the host",
+					"Select all children of the host",
+					"Select set base to start of the host and extent to end of the host",
+					"Select set base to end of the host and extent to start of the host",
+					"getRangeAt(0).comparePoint of start of non-assigned node should return 0 (when all children of the host is selected)",
+					"getRangeAt(0).comparePoint of start of non-assigned node should return 0 (when the host is selected)",
+					"getRangeAt(0).comparePoint of start of non-assigned node child should return 0 (when all children of the host is selected)",
+					"getRangeAt(0).comparePoint of start of non-assigned node child should return 0 (when the host is selected)",
+					"Collapse selection to end of the default text",
+					"Extend selection from end of the default span to start of the default span",
+					"Extend selection from start of the default span to end of the default span",
+					"Select all children of the default span",
+					"Select set base to start of the default span and extent to end of the default span",
+					"Select set base to end of the default span and extent to start of the default span",
+					"getRangeAt(0).comparePoint of the start of the default span child should return 0 (when all children of the default span is selected)"
+				]
+			}
+		},
+		"/selection/textcontrols/onselectionchange-content-attribute.html": {
+			"of": 2,
+			"fails": {
+				"inline-event-handlers": "all"
+			}
+		},
+		"/selection/textcontrols/selectionchange-bubble.html": {
+			"of": 4,
+			"fails": {
+				"named-access": "all"
+			},
+			"timesOut": true
+		},
+		"/selection/textcontrols/selectionchange.html": {
+			"of": 60,
+			"fails": {
+				"named-access": "all"
+			},
+			"timesOut": true
+		},
+		"/selection/toString-ff-bug-001.html": {
+			"of": 1,
+			"fails": {
+				"selection": "all"
+			}
+		},
+		"/selection/toString-user-select-none.html": {
+			"of": 3,
+			"fails": {
+				"selection": "all"
+			}
+		},
+		"/selection/type.html": {
+			"of": 29,
+			"fails": {
+				"document-node": [
+					"[paras[0].firstChild, 0, paras[0].firstChild, 0]",
+					"[paras[0].firstChild, 0, paras[0].firstChild, 1]",
+					"[paras[0].firstChild, 2, paras[0].firstChild, 8]",
+					"[paras[0].firstChild, 2, paras[0].firstChild, 9]",
+					"[paras[1].firstChild, 0, paras[1].firstChild, 0]",
+					"[paras[1].firstChild, 0, paras[1].firstChild, 1]",
+					"[paras[1].firstChild, 2, paras[1].firstChild, 8]",
+					"[paras[1].firstChild, 2, paras[1].firstChild, 9]",
+					"[document.documentElement, 0, document.documentElement, 1]",
+					"[document.documentElement, 0, document.documentElement, 2]",
+					"[document.documentElement, 1, document.documentElement, 2]",
+					"[document.head, 1, document.head, 1]",
+					"[document.body, 0, document.body, 1]",
+					"[paras[0], 0, paras[0], 0]",
+					"[paras[0], 0, paras[0], 1]",
+					"[paras[0].firstChild, 0, paras[1].firstChild, 0]",
+					"[paras[0].firstChild, 0, paras[1].firstChild, 8]",
+					"[paras[0].firstChild, 3, paras[3], 1]",
+					"[paras[0], 0, paras[0].firstChild, 7]",
+					"[testDiv, 2, paras[4], 1]",
+					"[testDiv, 1, paras[2].firstChild, 5]",
+					"[document.documentElement, 1, document.body, 0]",
+					"[testDiv, 0, comment, 5]",
+					"[paras[2].firstChild, 4, comment, 2]",
+					"[paras[3], 1, comment, 8]"
+				]
+			}
+		}
+	}
+}
