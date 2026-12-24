@@ -467,13 +467,9 @@
 			"fails": {
 				"host-realm-objects": [
 					"document.CreateEvent('TextEvent') prototype chain",
-					"initTextEvent() no arguments",
-					"execCommand('insertText', false, 'a'), <input>",
-					"execCommand('insertText', false, 'a'), <textarea>",
-					"execCommand('insertText', false, 'a'), <div contenteditable=\"\">"
+					"initTextEvent() no arguments"
 				]
-			},
-			"timesOut": true
+			}
 		}
 	}
 }

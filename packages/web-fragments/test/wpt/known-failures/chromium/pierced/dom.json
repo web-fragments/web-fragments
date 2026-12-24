@@ -454,6 +454,20 @@
 				]
 			}
 		},
+		"/dom/nodes/Node-contains.html": {
+			"of": 1482,
+			"fails": {
+				"document-node": [
+					"document.contains(paras[0])",
+					"document.contains(paras[0].firstChild)",
+					"document.contains(paras[1].firstChild)",
+					"document.contains(paras[5].firstChild)",
+					"document.contains(comment)",
+					"document.contains(paras[1])",
+					"document.contains(testDiv)"
+				]
+			}
+		},
 		"/dom/nodes/Node-insertBefore.html": {
 			"of": 40,
 			"fails": {
