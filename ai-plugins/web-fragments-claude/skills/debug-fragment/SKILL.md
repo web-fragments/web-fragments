@@ -26,7 +26,7 @@ Work through each category below. For each check, inspect actual project files â
 
 **Client-side initialization:**
 
-- Is `initializeWebFragments()` called exactly once in the host app's client entry point? Without it the elements never upgrade; calling it twice throws, because `customElements.define` rejects a second definition.
+- Is `initializeWebFragments()` called in the host app's client entry point? Without it the elements never upgrade. Calling it again is harmless. If the console warns that this copy of web-fragments didn't register its elements because the page already defines them, the app bundles two copies of `web-fragments`: only the first one is used, so make sure the app loads a single copy.
 - Is the `fragment-id` attribute on `<web-fragment>` an exact case-sensitive match to the `fragmentId` in `registerFragment()`?
 
 ---
