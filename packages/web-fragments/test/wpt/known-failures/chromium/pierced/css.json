@@ -9,24 +9,6 @@
 				]
 			}
 		},
-		"/css/cssom/CSSConditionRule-conditionText.html": {
-			"of": 1,
-			"fails": {
-				"default-stylesheet-visible": "all"
-			}
-		},
-		"/css/cssom/CSSCounterStyleRule.html": {
-			"of": 1,
-			"fails": {
-				"default-stylesheet-visible": "all"
-			}
-		},
-		"/css/cssom/CSSFontFaceRule.html": {
-			"of": 1,
-			"fails": {
-				"default-stylesheet-visible": "all"
-			}
-		},
 		"/css/cssom/CSSGroupingRule-insertRule.html": {
 			"of": 7,
 			"fails": {
@@ -38,90 +20,22 @@
 				]
 			}
 		},
-		"/css/cssom/CSSImportRule-media-identity.html": {
-			"of": 1,
-			"fails": {
-				"default-stylesheet-visible": "all"
-			}
-		},
 		"/css/cssom/CSSKeyframeRule-keyText-edge-cases.html": {
 			"of": 14,
 			"fails": {
-				"default-stylesheet-visible": "all"
+				"implied-html-head-body": [
+					"getter normalizes .5% from parsed stylesheet",
+					"getter normalizes 100.0% from parsed stylesheet",
+					"getter normalizes 1e1% from parsed stylesheet"
+				]
 			}
 		},
 		"/css/cssom/CSSKeyframeRule-keyText.html": {
 			"of": 11,
 			"fails": {
-				"default-stylesheet-visible": [
-					"getter normalizes 'from' to '0%'",
-					"getter normalizes 'to' to '100%'",
-					"getter preserves percentage values",
-					"getter normalizes comma-separated selectors",
-					"setter normalizes 'from' to '0%'",
-					"setter normalizes 'to' to '100%'",
-					"setter normalizes comma-separated from/to",
+				"host-realm-objects": [
 					"setter throws SyntaxError for invalid selector",
 					"setter throws SyntaxError for empty string"
-				]
-			}
-		},
-		"/css/cssom/CSSKeyframesRule-indexed-getter.html": {
-			"of": 6,
-			"fails": {
-				"default-stylesheet-visible": [
-					"length reflects number of keyframe rules",
-					"indexed getter returns the rule at the given index",
-					"indexed getter returns the last rule"
-				]
-			}
-		},
-		"/css/cssom/CSSKeyframesRule.html": {
-			"of": 1,
-			"fails": {
-				"default-stylesheet-visible": "all"
-			}
-		},
-		"/css/cssom/CSSNamespaceRule.html": {
-			"of": 1,
-			"fails": {
-				"default-stylesheet-visible": "all"
-			}
-		},
-		"/css/cssom/CSSRule-type.html": {
-			"of": 14,
-			"fails": {
-				"default-stylesheet-visible": [
-					"CSSImportRule.type is IMPORT_RULE (3)",
-					"CSSNamespaceRule.type is NAMESPACE_RULE (10)",
-					"CSSMediaRule.type is MEDIA_RULE (4)",
-					"CSSSupportsRule.type is SUPPORTS_RULE (12)",
-					"CSSFontFaceRule.type is FONT_FACE_RULE (5)",
-					"CSSPageRule.type is PAGE_RULE (6)",
-					"CSSKeyframesRule.type is KEYFRAMES_RULE (7)",
-					"CSSKeyframeRule.type is KEYFRAME_RULE (8)",
-					"CSSCounterStyleRule.type is COUNTER_STYLE_RULE (11)",
-					"CSSLayerStatementRule.type is 0 (no constant defined)",
-					"CSSContainerRule.type is 0 (no constant defined)",
-					"CSSScopeRule.type is 0 (no constant defined)"
-				]
-			}
-		},
-		"/css/cssom/CSSRuleList.html": {
-			"of": 1,
-			"fails": {
-				"default-stylesheet-visible": "all"
-			}
-		},
-		"/css/cssom/CSSStyleRule-selectorText-setter.html": {
-			"of": 7,
-			"fails": {
-				"default-stylesheet-visible": [
-					"selectorText getter returns the initial selector",
-					"Setting an invalid selector does not change selectorText",
-					"Setting an empty string does not change selectorText",
-					"Setting an unclosed bracket does not change selectorText",
-					"cssText reflects the updated selectorText"
 				]
 			}
 		},
@@ -188,17 +102,12 @@
 		"/css/cssom/CSSStyleSheet.html": {
 			"of": 17,
 			"fails": {
-				"default-stylesheet-visible": [
-					"preconditions",
-					"insertRule with #bar selector",
+				"host-realm-objects": [
 					"insertRule with no argument throws",
 					"insertRule with index greater than length throws",
-					"deleteRule(1)",
 					"deleteRule with no argument throws",
 					"deleteRule on empty style sheet throws",
-					"removeRule with no argument removes first rule",
 					"removeRule on empty style sheet throws",
-					"removeRule(1)",
 					"addRule with index greater than length throws"
 				]
 			}
@@ -206,19 +115,21 @@
 		"/css/cssom/HTMLLinkElement-disabled-001.html": {
 			"of": 2,
 			"fails": {
-				"default-stylesheet-visible": "all"
+				"stylesheets-in-shadow-root": [
+					"HTMLLinkElement.disabled reflects the <link disabled> attribute, and behaves consistently"
+				]
 			}
 		},
 		"/css/cssom/HTMLLinkElement-disabled-002.html": {
 			"of": 1,
 			"fails": {
-				"default-stylesheet-visible": "all"
+				"stylesheets-in-shadow-root": "all"
 			}
 		},
 		"/css/cssom/HTMLLinkElement-disabled-003.html": {
 			"of": 1,
 			"fails": {
-				"default-stylesheet-visible": "all"
+				"stylesheets-in-shadow-root": "all"
 			}
 		},
 		"/css/cssom/HTMLLinkElement-disabled-004.html": {
@@ -242,25 +153,23 @@
 		"/css/cssom/HTMLLinkElement-load-event.html": {
 			"of": 1,
 			"fails": {
-				"default-stylesheet-visible": "all"
-			}
+				"inline-event-handlers": "all"
+			},
+			"timesOut": true
 		},
 		"/css/cssom/HTMLStyleElement-load-event.html": {
 			"of": 1,
 			"fails": {
-				"default-stylesheet-visible": "all"
+				"inline-event-handlers": "all"
 			}
 		},
 		"/css/cssom/MediaList-parsing.html": {
 			"of": 13,
 			"fails": {
-				"default-stylesheet-visible": "all"
-			}
-		},
-		"/css/cssom/MediaList.html": {
-			"of": 1,
-			"fails": {
-				"default-stylesheet-visible": "all"
+				"host-realm-objects": [
+					"deleteMedium throws NotFoundError for non-existent medium",
+					"deleteMedium throws NotFoundError when no \"not all\" entry exists"
+				]
 			}
 		},
 		"/css/cssom/StyleSheet-properties.html": {
@@ -276,19 +185,13 @@
 		"/css/cssom/StyleSheetList-constructable-with-style-recalc.html": {
 			"of": 1,
 			"fails": {
-				"default-stylesheet-visible": "all"
+				"named-access": "all"
 			}
 		},
 		"/css/cssom/StyleSheetList-constructable.html": {
 			"of": 1,
 			"fails": {
-				"default-stylesheet-visible": "all"
-			}
-		},
-		"/css/cssom/StyleSheetList.html": {
-			"of": 1,
-			"fails": {
-				"default-stylesheet-visible": "all"
+				"named-access": "all"
 			}
 		},
 		"/css/cssom/adoptedstylesheets-modify-array-and-sheet.html": {
@@ -373,51 +276,12 @@
 			},
 			"timesOut": true
 		},
-		"/css/cssom/css-rule-selector-text.html": {
-			"of": 2,
-			"fails": {
-				"default-stylesheet-visible": "all"
-			}
-		},
 		"/css/cssom/css-style-attr-decl-block.html": {
 			"of": 7,
 			"fails": {
 				"base-element": [
 					"Changes to CSS declaration block after a base URL change"
 				]
-			}
-		},
-		"/css/cssom/cssimportrule-parent.html": {
-			"of": 1,
-			"fails": {
-				"default-stylesheet-visible": "all"
-			}
-		},
-		"/css/cssom/cssom-pagerule.html": {
-			"of": 18,
-			"fails": {
-				"default-stylesheet-visible": [
-					"Sanity checks",
-					"Page selector is initially the empty string",
-					"Page selector 'cssText' is initially the @page { }",
-					"Set cssText to :left pseudo page",
-					"Set cssText to named page",
-					"Set cssText to named page with :first pseudo page",
-					"Set selectorText to named page with case insensitive :first pseudo page",
-					"Set cssText to named page with case insensitive :first pseudo page",
-					"Cannot set selectorText to named page with pseudo, whitespace between",
-					"Cannot set cssText to named page with pseudo, whitespace between - return default @page { }",
-					"Cannot set selectorText to two pseudos, whitespace between",
-					"Cannot set cssText to two pseudos, whitespace between - return default @page { }",
-					"Cannot set selectorText to invalid pseudo page",
-					"Cannot set cssText to invalid pseudo page - return default @page { }"
-				]
-			}
-		},
-		"/css/cssom/cssom-ruleTypeAndOrder.html": {
-			"of": 7,
-			"fails": {
-				"default-stylesheet-visible": "all"
 			}
 		},
 		"/css/cssom/cssstyledeclaration-csstext-setter.window.html": {
@@ -440,13 +304,7 @@
 		"/css/cssom/delete-namespace-rule-when-child-rule-exists.html": {
 			"of": 1,
 			"fails": {
-				"default-stylesheet-visible": "all"
-			}
-		},
-		"/css/cssom/flex-serialization.html": {
-			"of": 4,
-			"fails": {
-				"default-stylesheet-visible": "all"
+				"host-realm-objects": "all"
 			}
 		},
 		"/css/cssom/font-variant-shorthand-serialization.html": {
@@ -606,12 +464,6 @@
 				"named-access": "all"
 			}
 		},
-		"/css/cssom/insertRule-font-face.html": {
-			"of": 1,
-			"fails": {
-				"default-stylesheet-visible": "all"
-			}
-		},
 		"/css/cssom/insertRule-import-no-index.html": {
 			"of": 2,
 			"fails": {
@@ -633,12 +485,6 @@
 				"host-realm-objects": "all"
 			}
 		},
-		"/css/cssom/invalid-pseudo-elements.html": {
-			"of": 1,
-			"fails": {
-				"default-stylesheet-visible": "all"
-			}
-		},
 		"/css/cssom/link-element-stylesheet-title.html": {
 			"of": 2,
 			"fails": {
@@ -656,24 +502,6 @@
 				]
 			}
 		},
-		"/css/cssom/overflow-serialization.html": {
-			"of": 10,
-			"fails": {
-				"default-stylesheet-visible": [
-					"Single value overflow with CSS-wide keyword should serialize correctly.",
-					"Single value overflow with non-CSS-wide keyword should serialize correctly.",
-					"Overflow-x/y longhands with same CSS-wide keyword should serialize correctly.",
-					"Overflow-x/y longhands with same non-CSS-wide keyword should serialize correctly.",
-					"Overflow-x/y longhands with different keywords should serialize correctly."
-				]
-			}
-		},
-		"/css/cssom/page-descriptors.html": {
-			"of": 9,
-			"fails": {
-				"default-stylesheet-visible": "all"
-			}
-		},
 		"/css/cssom/preferred-stylesheet-order.html": {
 			"of": 1,
 			"fails": {
@@ -684,18 +512,6 @@
 			"of": 1,
 			"fails": {
 				"named-access": "all"
-			}
-		},
-		"/css/cssom/property-accessors.html": {
-			"of": 9,
-			"fails": {
-				"default-stylesheet-visible": "all"
-			}
-		},
-		"/css/cssom/rule-restrictions.html": {
-			"of": 1,
-			"fails": {
-				"default-stylesheet-visible": "all"
 			}
 		},
 		"/css/cssom/selectorText-modification-restyle-002.html": {
@@ -717,29 +533,11 @@
 				"implied-html-head-body": "all"
 			}
 		},
-		"/css/cssom/style-set-cssText.html": {
-			"of": 3,
-			"fails": {
-				"default-stylesheet-visible": "all"
-			}
-		},
 		"/css/cssom/style-set-custom-property-priority.html": {
 			"of": 3,
 			"fails": {
 				"implied-html-head-body": [
 					"Sanity check"
-				]
-			}
-		},
-		"/css/cssom/style-set-property.html": {
-			"of": 20,
-			"fails": {
-				"default-stylesheet-visible": [
-					"initial value of cssRule.style",
-					"set new value for cssRule.style.setProperty",
-					"set empty string for cssRule.style.setProperty",
-					"set null for cssRule.style.setProperty",
-					"set undefined for cssRule.style.setProperty"
 				]
 			}
 		},
@@ -757,22 +555,16 @@
 				"stylesheets-in-shadow-root": "all"
 			}
 		},
-		"/css/cssom/ttwf-cssom-doc-ext-load-count.html": {
-			"of": 3,
-			"fails": {
-				"default-stylesheet-visible": "all"
-			}
-		},
 		"/css/cssom/ttwf-cssom-doc-ext-load-tree-order.html": {
 			"of": 6,
 			"fails": {
-				"default-stylesheet-visible": "all"
-			}
-		},
-		"/css/cssom/ttwf-cssom-document-extension.html": {
-			"of": 1,
-			"fails": {
-				"default-stylesheet-visible": "all"
+				"shadow-root-limits": [
+					"styleSheets item 0 title must be aaa",
+					"styleSheets item 1 title must be zebra",
+					"styleSheets item 0 title must be kilo",
+					"styleSheets item 0 title must be alpha",
+					"styleSheets item 0 title must be zebra"
+				]
 			}
 		},
 		"/intersection-observer/bounding-box.html": {

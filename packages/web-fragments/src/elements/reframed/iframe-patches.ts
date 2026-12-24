@@ -1,6 +1,7 @@
 import { initializeMainContextPatchesInFrame, registerFragmentRealm } from './main-patches';
 import { ReframedShadowRoot, reframedMetadataSymbol } from './reframed';
 import { execToInertScriptMap } from './script-execution';
+import { createStyleSheetList } from './style-sheets';
 import { assert } from './utils/assert';
 import { rewriteQuerySelector } from './utils/selector-helpers';
 
@@ -306,6 +307,8 @@ export function initializeIFrameContext(
 		'currentScript',
 	)!.get!.bind(iframeDocument);
 
+	const styleSheets = createStyleSheetList(reframedShadowRoot);
+
 	Object.defineProperties(iframeDocument, {
 		title: {
 			get: function () {
@@ -374,9 +377,7 @@ export function initializeIFrameContext(
 		},
 
 		styleSheets: {
-			get: () => {
-				return reframedShadowRoot.styleSheets;
-			},
+			get: () => styleSheets,
 		},
 
 		adoptedStyleSheets: {

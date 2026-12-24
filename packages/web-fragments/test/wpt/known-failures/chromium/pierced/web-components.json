@@ -906,8 +906,7 @@
 			"fails": {
 				"host-realm-objects": [
 					":state() parsing failures",
-					"deprecated :--state parsing failures",
-					":state(foo) serialization"
+					"deprecated :--state parsing failures"
 				]
 			}
 		},
