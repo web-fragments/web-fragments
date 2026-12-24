@@ -1,0 +1,1404 @@
+{
+	"tests": 512,
+	"failures": {
+		"/dom/abort/abort-signal-timeout.html": {
+			"of": 1,
+			"fails": {
+				"named-access": "all"
+			}
+		},
+		"/dom/abort/reason-constructor.html": {
+			"of": 1,
+			"fails": {
+				"named-access": "all"
+			}
+		},
+		"/dom/attributes-are-nodes.html": {
+			"of": 4,
+			"fails": {
+				"host-realm-objects": [
+					"appendChild with an attribute as the child should fail",
+					"replaceChild with an attribute as the child should fail",
+					"insertBefore with an attribute as the child should fail"
+				]
+			}
+		},
+		"/dom/collections/HTMLCollection-as-prototype.html": {
+			"of": 1,
+			"fails": {
+				"host-realm-objects": "all"
+			}
+		},
+		"/dom/collections/HTMLCollection-delete.html": {
+			"of": 4,
+			"fails": {
+				"get-elements-by": [
+					"Loose name",
+					"Strict name"
+				]
+			}
+		},
+		"/dom/collections/HTMLCollection-empty-name.html": {
+			"of": 7,
+			"fails": {
+				"get-elements-by": [
+					"Empty string as a name for Document.getElementsByTagName"
+				]
+			}
+		},
+		"/dom/collections/HTMLCollection-iterator.html": {
+			"of": 6,
+			"fails": {
+				"get-elements-by": [
+					"HTMLCollection does not have iterable's values method.",
+					"HTMLCollection does not have iterable's entries method.",
+					"HTMLCollection does not have iterable's forEach method."
+				]
+			}
+		},
+		"/dom/collections/HTMLCollection-live-item-removal.html": {
+			"of": 2,
+			"fails": {
+				"implied-html-head-body": [
+					"document.body.getElementsByClassName collection should update live when removing item(0)"
+				]
+			}
+		},
+		"/dom/collections/HTMLCollection-own-props.html": {
+			"of": 8,
+			"fails": {
+				"get-elements-by": "all"
+			}
+		},
+		"/dom/collections/HTMLCollection-supported-property-indices.html": {
+			"of": 7,
+			"fails": {
+				"get-elements-by": [
+					"Handling of property names that look like negative integers",
+					"Handling of property names that look like small nonnegative integers",
+					"Handling of property names that look like integers around 2^31",
+					"Handling of property names that look like integers around 2^32"
+				]
+			}
+		},
+		"/dom/collections/HTMLCollection-supported-property-names.html": {
+			"of": 6,
+			"fails": {
+				"get-elements-by": [
+					"Object.getOwnPropertyNames on HTMLCollection",
+					"Trying to set an expando that would shadow an already-existing named property",
+					"Trying to set an expando that shadows a named property that gets added later",
+					"Trying to set a non-configurable expando that shadows a named property that gets added later"
+				]
+			}
+		},
+		"/dom/idlharness.window.html?exclude=Node": {
+			"of": 1342,
+			"fails": {
+				"host-realm-objects": 27
+			}
+		},
+		"/dom/idlharness.window.html?include=Node": {
+			"of": 613,
+			"fails": {
+				"patched-function-bugs": [
+					"Node interface: attribute ownerDocument",
+					"Node interface: operation getRootNode(optional GetRootNodeOptions)",
+					"Node interface: operation insertBefore(Node, Node?)"
+				]
+			}
+		},
+		"/dom/lists/DOMTokenList-iteration.html": {
+			"of": 6,
+			"fails": {
+				"host-realm-objects": [
+					"classList inheritance from Array.prototype"
+				]
+			}
+		},
+		"/dom/nodes/CharacterData-appendChild.html": {
+			"of": 9,
+			"fails": {
+				"host-realm-objects": "all"
+			}
+		},
+		"/dom/nodes/CharacterData-appendData.html": {
+			"of": 14,
+			"fails": {
+				"host-realm-objects": [
+					"Text.appendData()",
+					"Comment.appendData()"
+				]
+			}
+		},
+		"/dom/nodes/CharacterData-deleteData.html": {
+			"of": 18,
+			"fails": {
+				"host-realm-objects": [
+					"Text.deleteData() out of bounds",
+					"Comment.deleteData() out of bounds"
+				]
+			}
+		},
+		"/dom/nodes/CharacterData-insertData.html": {
+			"of": 18,
+			"fails": {
+				"host-realm-objects": [
+					"Text.insertData() out of bounds",
+					"Text.insertData() negative out of bounds",
+					"Comment.insertData() out of bounds",
+					"Comment.insertData() negative out of bounds"
+				]
+			}
+		},
+		"/dom/nodes/CharacterData-replaceData.html": {
+			"of": 34,
+			"fails": {
+				"host-realm-objects": [
+					"Text.replaceData() with invalid offset",
+					"Comment.replaceData() with invalid offset"
+				]
+			}
+		},
+		"/dom/nodes/CharacterData-substringData.html": {
+			"of": 28,
+			"fails": {
+				"host-realm-objects": [
+					"Text.substringData() with too few arguments",
+					"Text.substringData() with invalid offset",
+					"Comment.substringData() with too few arguments",
+					"Comment.substringData() with invalid offset"
+				]
+			}
+		},
+		"/dom/nodes/Document-adoptNode-DocumentFragment-with-host.window.html": {
+			"of": 7,
+			"fails": {
+				"owner-document": [
+					"adoptNode() template.content: adopts fragment + children, returns it"
+				]
+			}
+		},
+		"/dom/nodes/Document-adoptNode.html": {
+			"of": 7,
+			"fails": {
+				"get-elements-by": [
+					"Adopting an Element called 'x<' should work."
+				]
+			}
+		},
+		"/dom/nodes/Document-contentType/contentType/contenttype_css.html": {
+			"of": 1,
+			"fails": {
+				"nested-iframe-stub": "all"
+			}
+		},
+		"/dom/nodes/Document-contentType/contentType/contenttype_datauri_02.html": {
+			"of": 1,
+			"fails": {
+				"window-event-handler-properties": "all"
+			},
+			"timesOut": true
+		},
+		"/dom/nodes/Document-contentType/contentType/contenttype_png.html": {
+			"of": 1,
+			"fails": {
+				"nested-iframe-stub": "all"
+			}
+		},
+		"/dom/nodes/Document-contentType/contentType/contenttype_txt.html": {
+			"of": 1,
+			"fails": {
+				"nested-iframe-stub": "all"
+			}
+		},
+		"/dom/nodes/Document-createCDATASection.html": {
+			"of": 1,
+			"fails": {
+				"host-realm-objects": "all"
+			},
+			"timesOut": true
+		},
+		"/dom/nodes/Document-createComment.html": {
+			"of": 6,
+			"fails": {
+				"owner-document": "all"
+			}
+		},
+		"/dom/nodes/Document-createElement.html": {
+			"of": 147,
+			"fails": {
+				"nested-iframe-stub": 110
+			}
+		},
+		"/dom/nodes/Document-createElementNS.html": {
+			"of": 596,
+			"fails": {
+				"nested-iframe-stub": 585
+			}
+		},
+		"/dom/nodes/Document-createEvent-touchevent.window.html": {
+			"of": 3,
+			"fails": {
+				"host-realm-objects": "all"
+			}
+		},
+		"/dom/nodes/Document-createEvent.https.html": {
+			"of": 271,
+			"fails": {
+				"host-realm-objects": 211
+			}
+		},
+		"/dom/nodes/Document-createProcessingInstruction.html": {
+			"of": 35,
+			"fails": {
+				"host-realm-objects": 34
+			}
+		},
+		"/dom/nodes/Document-createTextNode.html": {
+			"of": 6,
+			"fails": {
+				"owner-document": "all"
+			}
+		},
+		"/dom/nodes/Document-createTreeWalker.html": {
+			"of": 5,
+			"fails": {
+				"host-realm-objects": [
+					"Required arguments to createTreeWalker should be required."
+				]
+			}
+		},
+		"/dom/nodes/Document-doctype.html": {
+			"of": 2,
+			"fails": {
+				"document-node": [
+					"Window document with doctype"
+				]
+			}
+		},
+		"/dom/nodes/Document-getElementById.html": {
+			"of": 18,
+			"fails": {
+				"get-elements-by": [
+					"Calling document.getElementById with an empty string argument."
+				]
+			}
+		},
+		"/dom/nodes/Document-getElementsByTagName.html": {
+			"of": 18,
+			"fails": {
+				"get-elements-by": [
+					"Interfaces",
+					"Should be able to set expando shadowing a proto prop (item)",
+					"Should be able to set expando shadowing a proto prop (namedItem)",
+					"hasOwnProperty, getOwnPropertyDescriptor, getOwnPropertyNames",
+					"Element in non-HTML namespace, no prefix, lowercase name",
+					"Element in non-HTML namespace, no prefix, uppercase name",
+					"Element in non-HTML namespace, prefix, lowercase name",
+					"Element in non-HTML namespace, prefix, uppercase name",
+					"Element in non-HTML namespace, non-ascii characters in name",
+					"Element in HTML namespace, prefix, non-ascii characters in name",
+					"Element in non-HTML namespace, prefix, non-ascii characters in name",
+					"getElementsByTagName('*')",
+					"getElementsByTagName() should be a live collection"
+				]
+			}
+		},
+		"/dom/nodes/Document-getElementsByTagNameNS.html": {
+			"of": 14,
+			"fails": {
+				"document-node": [
+					"getElementsByTagNameNS('*', 'body')",
+					"getElementsByTagNameNS('http://www.w3.org/1999/xhtml', '*')",
+					"getElementsByTagNameNS('*', '*')"
+				]
+			}
+		},
+		"/dom/nodes/Document-insertion-mutated-in-unload.https.html": {
+			"of": 8,
+			"fails": {
+				"content-security-policy": "all"
+			}
+		},
+		"/dom/nodes/DocumentType-literal.html": {
+			"of": 1,
+			"fails": {
+				"document-node": "all"
+			}
+		},
+		"/dom/nodes/Element-classlist.html": {
+			"of": 1420,
+			"fails": {
+				"host-realm-objects": 410
+			}
+		},
+		"/dom/nodes/Element-closest.html": {
+			"of": 29,
+			"fails": {
+				"stylesheets-in-shadow-root": [
+					"Element.closest with context node 'test3' and selector 'body'"
+				]
+			}
+		},
+		"/dom/nodes/Element-getElementsByTagName-change-document-HTMLNess.html": {
+			"of": 1,
+			"fails": {
+				"window-frames": "all"
+			},
+			"timesOut": true
+		},
+		"/dom/nodes/Element-getElementsByTagName.html": {
+			"of": 19,
+			"fails": {
+				"host-realm-objects": [
+					"Should be able to set expando shadowing a proto prop (item)",
+					"Should be able to set expando shadowing a proto prop (namedItem)"
+				]
+			}
+		},
+		"/dom/nodes/Element-insertAdjacentElement.html": {
+			"of": 6,
+			"fails": {
+				"host-realm-objects": [
+					"Inserting to an invalid location should cause a Syntax Error exception",
+					"Adding more than one child to document should cause a HierarchyRequestError exception"
+				]
+			}
+		},
+		"/dom/nodes/Element-insertAdjacentText.html": {
+			"of": 6,
+			"fails": {
+				"host-realm-objects": [
+					"Inserting to an invalid location should cause a Syntax Error exception",
+					"Adding more than one child to document should cause a HierarchyRequestError exception"
+				]
+			}
+		},
+		"/dom/nodes/Element-matches.html": {
+			"of": 669,
+			"fails": {
+				"nested-iframe-stub": "all"
+			}
+		},
+		"/dom/nodes/Element-webkitMatchesSelector.html": {
+			"of": 669,
+			"fails": {
+				"nested-iframe-stub": "all"
+			}
+		},
+		"/dom/nodes/MutationObserver-cross-realm-callback-report-exception.html": {
+			"of": 1,
+			"fails": {
+				"window-frames": "all"
+			},
+			"timesOut": true
+		},
+		"/dom/nodes/MutationObserver-document.html": {
+			"of": 4,
+			"fails": {
+				"document-node": [
+					"parser insertion mutations",
+					"parser script insertion mutation",
+					"removal of parent during parsing"
+				]
+			}
+		},
+		"/dom/nodes/MutationObserver-sanity.html": {
+			"of": 16,
+			"fails": {
+				"host-realm-objects": [
+					"Should throw if none of childList, attributes, characterData are true",
+					"Should throw if attributeOldValue is true and attributes is false",
+					"Should throw if attributeFilter is present and attributes is false",
+					"Should throw if characterDataOldValue is true and characterData is false"
+				]
+			}
+		},
+		"/dom/nodes/Node-appendChild-cereactions-vs-script.window.html": {
+			"of": 1,
+			"fails": {
+				"scripts-escape-to-host": "all"
+			}
+		},
+		"/dom/nodes/Node-appendChild.html": {
+			"of": 11,
+			"fails": {
+				"host-realm-objects": [
+					"WebIDL tests",
+					"Appending null to a text node",
+					"Appending to a text node",
+					"Appending null to a comment",
+					"Appending to a comment",
+					"Appending null to a doctype",
+					"Appending to a doctype",
+					"Appending a document",
+					"Adopting an orphan",
+					"Adopting a non-orphan"
+				]
+			}
+		},
+		"/dom/nodes/Node-childNodes.html": {
+			"of": 6,
+			"fails": {
+				"host-realm-objects": [
+					"Iterator behavior of Node.childNodes"
+				]
+			}
+		},
+		"/dom/nodes/Node-cloneNode.html": {
+			"of": 135,
+			"fails": {
+				"host-realm-objects": [
+					"Node with custom prototype"
+				]
+			}
+		},
+		"/dom/nodes/Node-insertBefore.html": {
+			"of": 40,
+			"fails": {
+				"host-realm-objects": 39
+			}
+		},
+		"/dom/nodes/Node-lookupNamespaceURI.html": {
+			"of": 75,
+			"fails": {
+				"document-node": [
+					"Document has bar namespace"
+				]
+			}
+		},
+		"/dom/nodes/Node-mutation-adoptNode.html": {
+			"of": 2,
+			"fails": {
+				"owner-document": [
+					"Adopting an element into a different document update's the element's owner doc as well as the owner docs of it's attributes"
+				]
+			}
+		},
+		"/dom/nodes/Node-parentElement.html": {
+			"of": 12,
+			"fails": {
+				"document-node": [
+					"When the parent is a document, parentElement should be null (element)"
+				]
+			}
+		},
+		"/dom/nodes/Node-parentNode.html": {
+			"of": 5,
+			"fails": {
+				"document-node": [
+					"Root element",
+					"Removed iframe"
+				]
+			},
+			"timesOut": true
+		},
+		"/dom/nodes/Node-properties.html": {
+			"of": 726,
+			"fails": {
+				"owner-document": [
+					"testDiv.nextSibling",
+					"detachedDiv.ownerDocument",
+					"detachedPara1.ownerDocument",
+					"detachedPara2.ownerDocument",
+					"document.childNodes[1]",
+					"document.firstChild",
+					"document.lastChild",
+					"detachedTextNode.ownerDocument",
+					"detachedComment.ownerDocument",
+					"docfrag.ownerDocument",
+					"doctype.nextSibling"
+				]
+			}
+		},
+		"/dom/nodes/Node-removeChild.html": {
+			"of": 28,
+			"fails": {
+				"host-realm-objects": 25
+			}
+		},
+		"/dom/nodes/Node-replaceChild.html": {
+			"of": 29,
+			"fails": {
+				"host-realm-objects": [
+					"Should check the 'parent' type before checking whether 'child' is a child of 'parent'",
+					"Should check that 'node' is not an ancestor of 'parent' before checking whether 'child' is a child of 'parent'",
+					"Should check whether 'child' is a child of 'parent' before checking whether 'node' is of a type that can have a parent.",
+					"Should check whether 'child' is a child of 'parent' before checking whether 'node' is of a type that can have a parent of the type that 'parent' is.",
+					"Should check whether 'child' is a child of 'parent' before checking whether 'node' can be inserted into the document given the kids the document has right now.",
+					"Passing null to replaceChild should throw a TypeError.",
+					"If child's parent is not the context node, a NotFoundError exception should be thrown",
+					"If the context node is not a node that can contain children, a HierarchyRequestError exception should be thrown",
+					"If node is an inclusive ancestor of the context node, a HierarchyRequestError should be thrown.",
+					"If the context node is a document, inserting a document or text node should throw a HierarchyRequestError.",
+					"If the context node is a document, inserting a DocumentFragment that contains a text node or too many elements should throw a HierarchyRequestError.",
+					"If the context node is a document (without element children), inserting a DocumentFragment that contains multiple elements should throw a HierarchyRequestError.",
+					"If the context node is a document, inserting a DocumentFragment with an element if there already is an element child should throw a HierarchyRequestError.",
+					"If the context node is a document, inserting a DocumentFragment with an element before the doctype should throw a HierarchyRequestError.",
+					"If the context node is a document, inserting an element if there already is an element child should throw a HierarchyRequestError.",
+					"If the context node is a document, inserting an element before the doctype should throw a HierarchyRequestError.",
+					"If the context node is a document, inserting a doctype if there already is a doctype child should throw a HierarchyRequestError.",
+					"If the context node is a document, inserting a doctype after the document element should throw a HierarchyRequestError.",
+					"If the context node is a DocumentFragment, inserting a document or a doctype should throw a HierarchyRequestError.",
+					"If the context node is an element, inserting a document or a doctype should throw a HierarchyRequestError."
+				]
+			}
+		},
+		"/dom/nodes/NodeList-static-length-getter-tampered-indexOf-3.html": {
+			"of": 1,
+			"fails": {
+				"host-realm-objects": "all"
+			}
+		},
+		"/dom/nodes/ParentNode-append.html": {
+			"of": 25,
+			"fails": {
+				"host-realm-objects": [
+					"If node is a host-including inclusive ancestor of parent, then throw a HierarchyRequestError DOMException.",
+					"If node is a doctype and parent is not a document, then throw a HierarchyRequestError DOMException."
+				]
+			}
+		},
+		"/dom/nodes/ParentNode-prepend.html": {
+			"of": 22,
+			"fails": {
+				"host-realm-objects": [
+					"If node is a host-including inclusive ancestor of parent, then throw a HierarchyRequestError DOMException.",
+					"If node is a doctype and parent is not a document, then throw a HierarchyRequestError DOMException."
+				]
+			}
+		},
+		"/dom/nodes/ParentNode-properties.html": {
+			"of": 12,
+			"fails": {
+				"implied-html-head-body": [
+					"Document.children",
+					"Document.firstElementChild",
+					"Document.lastElementChild",
+					"Document.childElementCount"
+				]
+			}
+		},
+		"/dom/nodes/ParentNode-querySelector-All.html": {
+			"of": 1975,
+			"fails": {
+				"nested-iframe-stub": "all"
+			}
+		},
+		"/dom/nodes/ParentNode-querySelector-hyphen-prefix.html": {
+			"of": 4,
+			"fails": {
+				"host-realm-objects": [
+					"ID selector with hyphen-prefix followed by numbers",
+					"Class selector with hyphen-prefix followed by numbers"
+				]
+			}
+		},
+		"/dom/nodes/ParentNode-querySelector-invalid-comment-like.html": {
+			"of": 3,
+			"fails": {
+				"host-realm-objects": "all"
+			}
+		},
+		"/dom/nodes/ParentNode-replaceChildren-mutated-in-unload.https.html": {
+			"of": 1,
+			"fails": {
+				"content-security-policy": "all"
+			}
+		},
+		"/dom/nodes/ParentNode-replaceChildren.html": {
+			"of": 28,
+			"fails": {
+				"host-realm-objects": [
+					"If node is a host-including inclusive ancestor of parent, then throw a HierarchyRequestError DOMException.",
+					"If node is a doctype and parent is not a document, then throw a HierarchyRequestError DOMException."
+				]
+			}
+		},
+		"/dom/nodes/Text-splitText.html": {
+			"of": 6,
+			"fails": {
+				"host-realm-objects": [
+					"Split text after end of data"
+				]
+			}
+		},
+		"/dom/nodes/attach-shadow-realm-after-adoption.html": {
+			"of": 3,
+			"fails": {
+				"owner-document": [
+					"Precondition (built-in host): node document and relevant realm differ after adoption",
+					"Precondition (custom element host): node document and relevant realm differ after adoption"
+				]
+			}
+		},
+		"/dom/nodes/attributes-namednodemap-cross-document.window.html": {
+			"of": 2,
+			"fails": {
+				"owner-document": [
+					"Moving an attribute between documents"
+				]
+			}
+		},
+		"/dom/nodes/attributes-namednodemap.html": {
+			"of": 8,
+			"fails": {
+				"host-realm-objects": [
+					"setNamedItem and removeNamedItem on `attributes` should not interfere with existing method names"
+				]
+			}
+		},
+		"/dom/nodes/attributes.html": {
+			"of": 67,
+			"fails": {
+				"host-realm-objects": [
+					"When qualifiedName does not match the Name production, an INVALID_CHARACTER_ERR exception is to be thrown. (toggleAttribute)",
+					"When qualifiedName does not match the Name production, an INVALID_CHARACTER_ERR exception is to be thrown. (setAttribute)",
+					"When qualifiedName does not match the Name production, an INVALID_CHARACTER_ERR exception is to be thrown. (setAttributeNS)",
+					"When qualifiedName does not match the QName production, an INVALID_CHARACTER_ERR exception is to be thrown.",
+					"A namespace is required to use a prefix.",
+					"The xml prefix should not be allowed for arbitrary namespaces",
+					"The xmlns prefix should not be allowed for arbitrary namespaces",
+					"The xmlns qualified name should not be allowed for arbitrary namespaces",
+					"The XMLNS namespace should require xmlns as prefix or qualified name",
+					"If attr’s element is neither null nor element, throw an InUseAttributeError.",
+					"setAttributeNode on bound attribute should throw InUseAttributeError"
+				]
+			}
+		},
+		"/dom/nodes/case.html": {
+			"of": 285,
+			"fails": {
+				"get-elements-by": [
+					"getElementsByTagName a:abc",
+					"getElementsByTagName abc",
+					"getElementsByTagName a:Abc",
+					"getElementsByTagName Abc",
+					"getElementsByTagName a:ABC",
+					"getElementsByTagName ABC",
+					"getElementsByTagName a:ä",
+					"getElementsByTagName a:Ä"
+				]
+			}
+		},
+		"/dom/nodes/create-element-realm-after-adoption.html": {
+			"of": 3,
+			"fails": {
+				"custom-element-registry": "all"
+			}
+		},
+		"/dom/nodes/getElementsByClassName-14.htm": {
+			"of": 2,
+			"fails": {
+				"shadow-root-limits": [
+					"document.getElementsByClassName(): case-insensitive (quirks mode)"
+				]
+			}
+		},
+		"/dom/nodes/getElementsByClassName-31.htm": {
+			"of": 1,
+			"fails": {
+				"nested-iframe-stub": "all"
+			}
+		},
+		"/dom/nodes/insert-adjacent.html": {
+			"of": 14,
+			"fails": {
+				"host-realm-objects": [
+					"invalid caller object insertAdjacentElement",
+					"invalid syntax for insertAdjacentElement",
+					"invalid syntax for insertAdjacentText"
+				]
+			}
+		},
+		"/dom/nodes/moveBefore/Node-moveBefore.html": {
+			"of": 32,
+			"fails": {
+				"host-realm-objects": [
+					"Calling moveBefore with a non-Node first argument must throw TypeError.",
+					"Calling moveBefore with second argument missing, or other than Node, null, or undefined, must throw TypeError.",
+					"moveBefore() on disconnected parent throws a HierarchyRequestError",
+					"moveBefore() with disconnected target node throws a HierarchyRequestError",
+					"moveBefore() on a cross-document target node throws a HierarchyRequestError",
+					"moveBefore() with node being an inclusive ancestor of parent throws a HierarchyRequestError",
+					"moveBefore() with a non-{Element, CharacterData} throws a HierarchyRequestError",
+					"moveBefore with reference child whose parent is NOT the destination parent (context node) throws a NotFoundError.",
+					"Moving a node from a disconnected container to a disconnected new parent without a shared ancestor throws a HIERARCHY_REQUEST_ERR",
+					"Moving a node from disconnected->connected throws a HIERARCHY_REQUEST_ERR",
+					"Moving a node from connected->disconnected throws a HIERARCHY_REQUEST_ERR",
+					"Invalid node hierarchy with null old parent does not crash"
+				]
+			}
+		},
+		"/dom/nodes/moveBefore/continue-css-animation-left.html": {
+			"of": 1,
+			"flaky": "all",
+			"timesOut": true
+		},
+		"/dom/nodes/moveBefore/continue-css-animation-transform.html": {
+			"of": 1,
+			"flaky": "all",
+			"timesOut": true
+		},
+		"/dom/nodes/moveBefore/css-animation-commit-styles.html": {
+			"of": 1,
+			"flaky": "all",
+			"timesOut": true
+		},
+		"/dom/nodes/moveBefore/css-transition-cross-document.html": {
+			"of": 1,
+			"fails": {
+				"inline-event-handlers": "all"
+			},
+			"timesOut": true
+		},
+		"/dom/nodes/moveBefore/custom-element-move-reactions.html": {
+			"of": 7,
+			"fails": {
+				"named-access": [
+					"connectedMove runs when custom element is nested within a shadow root"
+				]
+			}
+		},
+		"/dom/nodes/moveBefore/fieldset-child-blur-event.html": {
+			"of": 1,
+			"fails": {
+				"named-access": "all"
+			}
+		},
+		"/dom/nodes/moveBefore/fieldset-child-date-input-blur-event.html": {
+			"of": 1,
+			"fails": {
+				"named-access": "all"
+			}
+		},
+		"/dom/nodes/moveBefore/fire-focusin-focusout.html": {
+			"of": 5,
+			"fails": {
+				"events-in-shadow-tree": "all"
+			}
+		},
+		"/dom/nodes/moveBefore/focus-within.html": {
+			"of": 5,
+			"fails": {
+				"implied-html-head-body": "all"
+			}
+		},
+		"/dom/nodes/moveBefore/form-associated-custom-element-reset.html": {
+			"of": 4,
+			"fails": {
+				"custom-element-registry": "all"
+			}
+		},
+		"/dom/nodes/moveBefore/form-owner-after-move.html": {
+			"of": 28,
+			"fails": {
+				"shadow-root-limits": [
+					"Moving a table containing both a parser-associated input and its form keeps the association",
+					"Moving a table containing both a parser-associated input and its form into another form keeps the association",
+					"Moving a table containing both a parser-associated input and its form into a shadow root keeps the association",
+					"Moving the cell containing a parser-associated input, but not its form, resets the form owner",
+					"Moving the cell containing a parser-associated input into another form associates the input with that form",
+					"Moving a parser-associated input without its form resets the form owner",
+					"Moving a form away from an input it was associated with by the parser resets the input's form owner",
+					"Moving a form into a shadow root resets the form owner of an input it was associated with by the parser",
+					"Moving a table containing both a parser-associated img and its form keeps the association",
+					"Moving the cell containing a parser-associated img into another form associates the img with that form",
+					"Moving a parser-associated img without its form resets the form owner",
+					"Moving a form away from an img it was associated with by the parser resets the img's form owner",
+					"Moving a table containing both a parser-associated img and its form into another form keeps the association",
+					"Moving a table containing both a parser-associated img and its form into a shadow root keeps the association",
+					"Moving the cell containing a parser-associated img, but not its form, resets the form owner",
+					"Moving a form into a shadow root resets the form owner of an img it was associated with by the parser",
+					"Moving a table containing both a parser-associated input type=image and its form keeps the association",
+					"Moving the cell containing a parser-associated input type=image into another form associates the input with that form",
+					"Moving a parser-associated input type=image without its form resets the form owner",
+					"Moving a form away from an input type=image it was associated with by the parser resets the input's form owner"
+				]
+			}
+		},
+		"/dom/nodes/moveBefore/live-range-updates.html": {
+			"of": 3,
+			"fails": {
+				"named-access": "all"
+			}
+		},
+		"/dom/nodes/moveBefore/moveBefore-child-list-selector-invalidation.html": {
+			"of": 9,
+			"fails": {
+				"named-access": "all"
+			}
+		},
+		"/dom/nodes/moveBefore/moveBefore-custom-element-registry.html": {
+			"of": 4,
+			"fails": {
+				"custom-element-registry": [
+					"An element with the global registry keeps it when moved into a shadow root with a scoped registry",
+					"An element with the global registry isn't upgraded by a scoped registry when moved into its shadow root"
+				]
+			}
+		},
+		"/dom/nodes/moveBefore/moveBefore-dir-auto-shadow-host.html": {
+			"of": 2,
+			"fails": {
+				"implied-html-head-body": [
+					"moveBefore() from a dir=auto parent into a different shadow host updates slot assignment"
+				]
+			}
+		},
+		"/dom/nodes/moveBefore/moveBefore-dir.html": {
+			"of": 1,
+			"fails": {
+				"named-access": "all"
+			}
+		},
+		"/dom/nodes/moveBefore/moveBefore-disconnected-id-map.html": {
+			"of": 4,
+			"fails": {
+				"named-access": [
+					"moveBefore() of an element with a name in a disconnected tree leaves the document's name maps alone"
+				]
+			}
+		},
+		"/dom/nodes/moveBefore/moveBefore-id-map.html": {
+			"of": 4,
+			"fails": {
+				"named-access": [
+					"moveBefore() correctly updates id map when moving into shadow root",
+					"moveBefore() correctly updates window map when moving id-mapped element into shadow root",
+					"moveBefore() correctly updates id map when moving between shadow roots"
+				]
+			}
+		},
+		"/dom/nodes/moveBefore/moveBefore-image-map.html": {
+			"of": 3,
+			"fails": {
+				"viewport": [
+					"An image stops using a map that is moved into a shadow root",
+					"An area whose image was moved into a shadow root is no longer focusable"
+				]
+			}
+		},
+		"/dom/nodes/moveBefore/moveBefore-into-display-none.html": {
+			"of": 1,
+			"fails": {
+				"named-access": "all"
+			}
+		},
+		"/dom/nodes/moveBefore/moveBefore-lang.html": {
+			"of": 1,
+			"fails": {
+				"named-access": "all"
+			}
+		},
+		"/dom/nodes/moveBefore/moveBefore-name-map.html": {
+			"of": 3,
+			"fails": {
+				"named-access": "all"
+			}
+		},
+		"/dom/nodes/moveBefore/moveBefore-option-recalc-style.html": {
+			"of": 1,
+			"fails": {
+				"named-access": "all"
+			}
+		},
+		"/dom/nodes/moveBefore/moveBefore-radio-groups.html": {
+			"of": 9,
+			"fails": {
+				"shadow-root-limits": [
+					"A radio moved into a shadow root leaves the document's radio button group",
+					"Required radio group validity is updated when the checked radio moves to another tree",
+					"A required radio moved into a group with a checked radio matches :valid",
+					"Moving a checked radio button into a shadow tree updates :indeterminate"
+				]
+			}
+		},
+		"/dom/nodes/moveBefore/moveBefore-selector-matching.html": {
+			"of": 1,
+			"fails": {
+				"named-access": "all"
+			}
+		},
+		"/dom/nodes/moveBefore/moveBefore-shadow-boundary-id-change.html": {
+			"of": 2,
+			"fails": {
+				"named-access": [
+					"Changing the id of an element moved out of a shadow root updates the document's id and name maps"
+				]
+			}
+		},
+		"/dom/nodes/moveBefore/moveBefore-shadow-host-id-map.html": {
+			"of": 4,
+			"fails": {
+				"named-access": [
+					"moveBefore() of a <select> element leaves the document's id and name maps alone",
+					"moveBefore() of a <details> element leaves the document's id and name maps alone"
+				]
+			}
+		},
+		"/dom/nodes/moveBefore/moveBefore-shadow-root.html": {
+			"of": 5,
+			"fails": {
+				"named-access": [
+					"moveBefore() is allowed in ShadowRoots (i.e., connected DocumentFragments)"
+				]
+			}
+		},
+		"/dom/nodes/moveBefore/moveBefore-size-query.html": {
+			"of": 1,
+			"fails": {
+				"named-access": "all"
+			}
+		},
+		"/dom/nodes/moveBefore/mutation-observer.html": {
+			"of": 2,
+			"fails": {
+				"named-access": [
+					"[Connected move] MutationObserver removal + insertion is tracked by moveBefore()"
+				]
+			}
+		},
+		"/dom/nodes/moveBefore/nonce.html": {
+			"of": 1,
+			"fails": {
+				"named-access": "all"
+			}
+		},
+		"/dom/nodes/moveBefore/object-crash-regression.html": {
+			"of": 1,
+			"fails": {
+				"named-access": "all"
+			}
+		},
+		"/dom/nodes/moveBefore/preserve-render-blocking-script.html": {
+			"of": 1,
+			"fails": {
+				"scripts-run-after-parsing": "all"
+			}
+		},
+		"/dom/nodes/moveBefore/preserve-render-blocking-style.html": {
+			"of": 1,
+			"fails": {
+				"stylesheets-in-shadow-root": "all"
+			}
+		},
+		"/dom/nodes/moveBefore/stylesheet-no-refetch.html": {
+			"of": 1,
+			"fails": {
+				"performance-entries": "all"
+			}
+		},
+		"/dom/nodes/moveBefore/throws-exception.html": {
+			"of": 1,
+			"fails": {
+				"host-realm-objects": "all"
+			}
+		},
+		"/dom/nodes/name-validation.html": {
+			"of": 5,
+			"fails": {
+				"host-realm-objects": [
+					"Valid and invalid characters in createElement.",
+					"Valid and invalid characters in createElementNS and createDocument.",
+					"Valid and invalid characters in setAttribute, toggleAttribute, and createAttribute.",
+					"Valid and invalid characters in setAttributeNS and createAttributeNS."
+				]
+			}
+		},
+		"/dom/nodes/node-realm-adoption-after-frame-removal.html": {
+			"of": 2,
+			"fails": {
+				"owner-document": "all"
+			}
+		},
+		"/dom/nodes/node-realm-mixed-across-adoption.html": {
+			"of": 2,
+			"fails": {
+				"owner-document": "all"
+			}
+		},
+		"/dom/nodes/node-realm-preserved-across-adoption.html": {
+			"of": 5,
+			"fails": {
+				"owner-document": "all"
+			}
+		},
+		"/dom/nodes/node-realm-preserved-across-frameless-adoption.html": {
+			"of": 4,
+			"fails": {
+				"owner-document": "all"
+			}
+		},
+		"/dom/nodes/post-connection-steps-shadow-tree.html": {
+			"of": 1,
+			"fails": {
+				"scripts-escape-to-host": "all"
+			}
+		},
+		"/dom/nodes/processing-instruction-attributes.html": {
+			"of": 546,
+			"fails": {
+				"host-realm-objects": 44
+			}
+		},
+		"/dom/nodes/processing-instruction-toggleAttribute.html": {
+			"of": 2,
+			"fails": {
+				"host-realm-objects": [
+					"toggleAttribute() throws InvalidCharacterError for invalid names (html)"
+				]
+			}
+		},
+		"/dom/nodes/query-target-in-load-event.html": {
+			"of": 1,
+			"fails": {
+				"window-parent-top": "all"
+			},
+			"timesOut": true
+		},
+		"/dom/nodes/querySelector-empty-id.html": {
+			"of": 1,
+			"fails": {
+				"named-access": "all"
+			}
+		},
+		"/dom/nodes/querySelector-id-nth-child.html": {
+			"of": 2,
+			"fails": {
+				"named-access": [
+					"querySelector matching #id + constant nth-child()"
+				]
+			}
+		},
+		"/dom/nodes/remove-and-adopt-thcrash.html": {
+			"of": 1,
+			"fails": {
+				"named-access": "all"
+			}
+		},
+		"/dom/nodes/remove-next-sibling-during-replace-with.html": {
+			"of": 1,
+			"fails": {
+				"named-access": "all"
+			}
+		},
+		"/dom/nodes/remove-unscopable.html": {
+			"of": 6,
+			"fails": {
+				"inline-event-handlers": "all"
+			}
+		},
+		"/dom/nodes/rootNode.html": {
+			"of": 5,
+			"fails": {
+				"owner-document": [
+					"getRootNode() must return context object's shadow-including root if options's composed is true, and context object's root otherwise"
+				]
+			}
+		},
+		"/dom/ranges/Range-attributes.html": {
+			"of": 1,
+			"fails": {
+				"owner-document": "all"
+			}
+		},
+		"/dom/ranges/Range-cloneContents.html": {
+			"of": 187,
+			"fails": {
+				"nested-iframe-stub": 186
+			},
+			"timesOut": true
+		},
+		"/dom/ranges/Range-cloneRange.html": {
+			"of": 62,
+			"fails": {
+				"owner-document": 31
+			}
+		},
+		"/dom/ranges/Range-collapse.html": {
+			"of": 186,
+			"fails": {
+				"implied-html-head-body": [
+					"Range 16 [document.body, 4, document.body, 5], toStart true",
+					"Range 16 [document.body, 4, document.body, 5], toStart false",
+					"Range 16 [document.body, 4, document.body, 5], toStart omitted"
+				]
+			}
+		},
+		"/dom/ranges/Range-commonAncestorContainer-2.html": {
+			"of": 6,
+			"fails": {
+				"owner-document": [
+					"Detached Range"
+				]
+			}
+		},
+		"/dom/ranges/Range-commonAncestorContainer.html": {
+			"of": 63,
+			"fails": {
+				"implied-html-head-body": [
+					"17: range [document.body, 4, document.body, 5]"
+				]
+			}
+		},
+		"/dom/ranges/Range-compareBoundaryPoints.html": {
+			"of": 9313,
+			"fails": {
+				"host-realm-objects": 4610
+			}
+		},
+		"/dom/ranges/Range-comparePoint-2.html": {
+			"of": 3,
+			"fails": {
+				"host-realm-objects": "all"
+			}
+		},
+		"/dom/ranges/Range-comparePoint.html": {
+			"of": 5580,
+			"fails": {
+				"host-realm-objects": 4092
+			}
+		},
+		"/dom/ranges/Range-deleteContents.html": {
+			"of": 125,
+			"fails": {
+				"nested-iframe-stub": 124
+			},
+			"timesOut": true
+		},
+		"/dom/ranges/Range-extractContents-dynamic-end.html": {
+			"of": 1,
+			"fails": {
+				"named-access": "all"
+			}
+		},
+		"/dom/ranges/Range-extractContents.html": {
+			"of": 187,
+			"fails": {
+				"nested-iframe-stub": 186
+			},
+			"timesOut": true
+		},
+		"/dom/ranges/Range-insertNode.html": {
+			"of": 1840,
+			"fails": {
+				"nested-iframe-stub": "all"
+			}
+		},
+		"/dom/ranges/Range-intersectsNode-binding.html": {
+			"of": 1,
+			"fails": {
+				"host-realm-objects": "all"
+			}
+		},
+		"/dom/ranges/Range-intersectsNode-shadow.html": {
+			"of": 1,
+			"fails": {
+				"implied-html-head-body": "all"
+			}
+		},
+		"/dom/ranges/Range-isPointInRange.html": {
+			"of": 5733,
+			"fails": {
+				"host-realm-objects": 462
+			}
+		},
+		"/dom/ranges/Range-selectNode.html": {
+			"of": 292,
+			"fails": {
+				"document-node": 134
+			}
+		},
+		"/dom/ranges/Range-set.html": {
+			"of": 10920,
+			"fails": {
+				"host-realm-objects": 2321
+			}
+		},
+		"/dom/ranges/Range-surroundContents.html": {
+			"of": 1840,
+			"fails": {
+				"nested-iframe-stub": "all"
+			}
+		},
+		"/dom/traversal/NodeIterator.html": {
+			"of": 766,
+			"fails": {
+				"document-node": 24
+			}
+		},
+		"/dom/traversal/TreeWalker-acceptNode-filter-cross-realm-null-browsing-context.html": {
+			"of": 1,
+			"fails": {
+				"nested-iframe-stub": "all"
+			}
+		},
+		"/dom/traversal/TreeWalker-acceptNode-filter-cross-realm.html": {
+			"of": 5,
+			"fails": {
+				"named-access": "all"
+			}
+		},
+		"/dom/traversal/TreeWalker-basic.html": {
+			"of": 6,
+			"fails": {
+				"host-realm-objects": [
+					"Give an invalid root node to document.createTreeWalker()."
+				]
+			}
+		},
+		"/dom/traversal/TreeWalker-currentNode.html": {
+			"of": 4,
+			"fails": {
+				"host-realm-objects": [
+					"Test that setting currentNode to non-Node values throws.",
+					"Test that we handle setting the currentNode to arbitrary nodes not under the root element."
+				]
+			}
+		},
+		"/dom/traversal/TreeWalker.html": {
+			"of": 761,
+			"fails": {
+				"document-node": 21
+			}
+		},
+		"/dom/window-extends-event-target.html": {
+			"of": 3,
+			"fails": {
+				"patched-function-bugs": [
+					"EventTarget methods on Window instances are inherited from the EventTarget prototype"
+				]
+			}
+		},
+		"/dom/xpath-evaluation-detached-nodes.html": {
+			"of": 19,
+			"fails": {
+				"document-node": [
+					"ORDERED_NODE_SNAPSHOT_TYPE with union of connected element and detached attribute",
+					"ORDERED_NODE_ITERATOR_TYPE with union of connected element and detached attribute",
+					"UNORDERED_NODE_SNAPSHOT_TYPE with union of connected element and detached attribute",
+					"UNORDERED_NODE_ITERATOR_TYPE with union of connected element and detached attribute",
+					"ORDERED_NODE_SNAPSHOT_TYPE with union of connected element and disconnected element",
+					"ORDERED_NODE_SNAPSHOT_TYPE does not crash with union of connected and disconnected nodes",
+					"ORDERED_NODE_SNAPSHOT_TYPE does not crash with union containing disconnected element, attribute, and child",
+					"TraversalSort with >10000 connected nodes and a detached attribute",
+					"TraversalSort with connected node and a disconnected subtree with >10000 nodes"
+				]
+			}
+		},
+		"/domxpath/resolver-callback-interface.html": {
+			"of": 8,
+			"fails": {
+				"window-events": [
+					"callable resolver: abrupt completion from Call",
+					"object resolver: abrupt completion from Get"
+				]
+			}
+		},
+		"/domxpath/result-iterateNext.html": {
+			"of": 7,
+			"fails": {
+				"document-node": [
+					"Using an ordered iterator without modifying the dom should yield the expected elements in correct order without errors.",
+					"Using an unordered iterator without modifying the dom should yield the correct number of elements without errors.",
+					"Calling iterateNext after having modified the DOM should throw an exception.",
+					"Calling iterateNext after having modified the DOM should throw an exception even if the iterator is exhausted."
+				]
+			}
+		},
+		"/domxpath/text-html-attributes.html": {
+			"of": 15,
+			"fails": {
+				"document-node": [
+					"Select html element based on attribute",
+					"Select html element based on attribute mixed case",
+					"Select both HTML and SVG elements based on attribute",
+					"Select HTML element with non-ascii attribute 1",
+					"Select HTML element with non-ascii attribute 3",
+					"Select both HTML and SVG elements based on mixed case attribute",
+					"Select SVG elements with refX attribute",
+					"Select SVG element with non-ascii attribute 1",
+					"svg element with XLink attribute"
+				]
+			}
+		},
+		"/domxpath/text-html-elements.html": {
+			"of": 11,
+			"fails": {
+				"document-node": [
+					"HTML elements no namespace prefix",
+					"HTML elements namespace prefix",
+					"HTML elements mixed use of prefix",
+					"SVG elements namespace prefix",
+					"HTML elements mixed case",
+					"Non-ascii HTML element",
+					"Non-ascii HTML element3"
+				]
+			}
+		},
+		"/webidl/current-realm.html": {
+			"of": 33,
+			"fails": {
+				"window-frames": "all"
+			}
+		},
+		"/webidl/ecmascript-binding/constructors.html": {
+			"of": 9,
+			"fails": {
+				"nested-iframe-stub": [
+					"Subclass constructor in child window",
+					"Subclass constructor in child window with parent class in parent window"
+				]
+			}
+		},
+		"/webidl/ecmascript-binding/es-exceptions/exceptions.html": {
+			"of": 12,
+			"fails": {
+				"host-realm-objects": [
+					"Object.getPrototypeOf(exception) === DOMException.prototype"
+				]
+			}
+		},
+		"/webidl/ecmascript-binding/global-object-implicit-this-value.any.html": {
+			"of": 9,
+			"fails": {
+				"patched-function-bugs": [
+					"Global object's getter throws when called on incompatible object"
+				]
+			}
+		},
+		"/webidl/ecmascript-binding/has-instance.html": {
+			"of": 3,
+			"fails": {
+				"window-frames": [
+					"instanceof must return false across different globals, for platform objects",
+					"platform objects do not have Symbol.hasInstance installed"
+				]
+			}
+		},
+		"/webidl/ecmascript-binding/invalid-this-value-cross-realm.html": {
+			"of": 3,
+			"fails": {
+				"nested-iframe-stub": "all"
+			}
+		},
+		"/webidl/ecmascript-binding/legacy-callback-interface-object.html": {
+			"of": 8,
+			"fails": {
+				"host-realm-objects": [
+					"instanceof must throw but only when we don't bail out early"
+				]
+			}
+		},
+		"/webidl/ecmascript-binding/legacy-platform-object/GetOwnProperty.html": {
+			"of": 3,
+			"fails": {
+				"get-elements-by": [
+					"[[GetOwnProperty]] with getters and no setters"
+				]
+			}
+		}
+	}
+}

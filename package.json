@@ -10,6 +10,7 @@
 		"types:check": "pnpm --filter '*' types:check",
 		"prettier:check": "pnpm run prettier --check",
 		"prettier:fix": "pnpm run prettier --write",
+		"wpt": "pnpm -C packages/web-fragments/test/wpt wpt",
 		"release": "pnpm build && pnpm changeset publish"
 	},
 	"devDependencies": {

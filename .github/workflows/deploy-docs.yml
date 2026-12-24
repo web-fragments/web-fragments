@@ -4,6 +4,9 @@ on:
   push:
     paths:
       - 'docs/**'
+      # the page about compatibility shows these
+      - 'packages/web-fragments/test/wpt/known-failures/**'
+      - 'packages/web-fragments/test/wpt/causes.ts'
       - '.github/workflows/deploy-docs.yml'
       - 'pnpm-lock.yaml'
     branches:
