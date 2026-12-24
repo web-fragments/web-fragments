@@ -1,0 +1,50 @@
+{
+	"tests": 512,
+	"failures": {
+		"/dom/idlharness.window.html?exclude=Node": {
+			"of": 1342,
+			"fails": {
+				"uninvestigated": [
+					"EventTarget interface: operation addEventListener(DOMString, EventListener?, optional (AddEventListenerOptions or boolean))",
+					"EventTarget interface: operation removeEventListener(DOMString, EventListener?, optional (EventListenerOptions or boolean))",
+					"Element interface: operation insertAdjacentElement(DOMString, Element)",
+					"Element interface: operation prepend((Node or DOMString)...)",
+					"Element interface: operation append((Node or DOMString)...)",
+					"Element interface: operation replaceChildren((Node or DOMString)...)",
+					"Element interface: operation before((Node or DOMString)...)",
+					"Element interface: operation after((Node or DOMString)...)",
+					"Element interface: operation replaceWith((Node or DOMString)...)",
+					"CharacterData interface: operation before((Node or DOMString)...)",
+					"CharacterData interface: operation after((Node or DOMString)...)",
+					"CharacterData interface: operation replaceWith((Node or DOMString)...)"
+				]
+			}
+		},
+		"/dom/idlharness.window.html?include=Node": {
+			"of": 613,
+			"fails": {
+				"uninvestigated": [
+					"Node interface: attribute ownerDocument",
+					"Node interface: operation getRootNode(optional GetRootNodeOptions)",
+					"Node interface: operation insertBefore(Node, Node?)"
+				]
+			}
+		},
+		"/dom/nodes/Node-insertBefore.html": {
+			"of": 40,
+			"fails": {
+				"uninvestigated": [
+					"If node is a host-including inclusive ancestor of parent, then throw a HierarchyRequestError DOMException.",
+					"If node is not a DocumentFragment, DocumentType, Element, Text, ProcessingInstruction, or Comment node, then throw a HierarchyRequestError DOMException.",
+					"If node is a Text node and parent is a document, then throw a HierarchyRequestError DOMException.",
+					"If node is a doctype and parent is not a document, then throw a HierarchyRequestError DOMException.",
+					"If node is a DocumentFragment with multiple elements and parent is a document, then throw a HierarchyRequestError DOMException.",
+					"If node is a DocumentFragment with an element and parent is a document with another element, then throw a HierarchyRequestError DOMException.",
+					"If node is an Element and parent is a document with another element, then throw a HierarchyRequestError DOMException.",
+					"If node is a doctype and parent is a document with another doctype, then throw a HierarchyRequestError DOMException.",
+					"If node is a doctype and parent is a document with an element, then throw a HierarchyRequestError DOMException."
+				]
+			}
+		}
+	}
+}
