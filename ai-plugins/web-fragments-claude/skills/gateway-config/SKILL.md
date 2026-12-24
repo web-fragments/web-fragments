@@ -24,7 +24,7 @@ For each registered fragment, check and flag:
 **Required fields:**
 
 - [ ] `fragmentId` is present and unique across all registrations
-- [ ] `routePatterns` is non-empty and uses valid path-to-regexp v6 syntax (e.g. `/path/:param`, `/path/:_*` for catch-all)
+- [ ] `routePatterns` is non-empty and uses valid URL Pattern syntax (e.g. `/path/:param`, `/path/:_*` for catch-all). At most one parameter per path segment can match any text (`/:from([^\\/\\-]+)-:to`, not `/:from-:to`), and only one part can match several path segments, see https://web-fragments.dev/documentation/gateway#route-patterns
 - [ ] `endpoint` is set (not the deprecated `upstream`)
 
 **Deprecated fields (warn and suggest migration):**
@@ -49,6 +49,7 @@ For each registered fragment, check and flag:
 - [ ] For Express/Connect: `app.use(getNodeMiddleware(...))` must come BEFORE static file middleware and route handlers
 - [ ] For Cloudflare Workers: `getWebMiddleware` wraps the `ASSETS.fetch` call, and `next()` fetches the request it is given: `middleware(request, (shellRequest = request) => env.ASSETS.fetch(shellRequest))`
 - [ ] `mode` is set to `'production'` for deployed environments (disables miniflare workarounds and verbose error responses)
+- [ ] On Node.js 22, `urlpattern-polyfill` is installed: the gateway loads it to match route patterns, since Node.js 22 has no built-in `URLPattern` (Node.js 24+, Cloudflare Workers, Deno and Bun don't need it). Without it, requests fail with an error that says to install it
 
 **Piercing styles:**
 

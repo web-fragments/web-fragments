@@ -21,6 +21,7 @@
 		"express": "^5.3.0",
 		"rxjs": "catalog:",
 		"tslib": "^2.8.1",
+		"urlpattern-polyfill": "^10.1.0",
 		"web-fragments": "workspace:*"
 	},
 	"devDependencies": {

@@ -14,7 +14,7 @@ Work through each category below. For each check, inspect actual project files �
 
 **Gateway routing:**
 
-- Does the request URL match any `routePatterns`? Patterns use path-to-regexp v6. A common mistake: `/products` does NOT match `/products/123` — use `/products/:_*` to match sub-paths.
+- Does the request URL match any `routePatterns`? Patterns use the URL Pattern syntax. A common mistake: `/products` does NOT match `/products/123` — use `/products/:_*` to match sub-paths.
 - Is `matchRequestToFragment` being reached? Add `console.log` to the middleware to verify.
 - Is the middleware placed before static file serving? If Express/Connect serves `index.html` before the fragment middleware runs, the gateway never sees the request.
 

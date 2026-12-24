@@ -3,6 +3,7 @@ import type { Duplex } from 'node:stream';
 
 import { FragmentGateway, FragmentMiddlewareOptions } from 'web-fragments/gateway';
 import { getWebMiddleware } from './web';
+import { urlPatternLoader } from '../url-pattern';
 import { webToNodeMiddleware, nodeRequestToUrl } from './web-to-node-adapter';
 import { tunnelHandshake } from './node-upgrade';
 import { parseUrlTag } from '../../url-tag';
@@ -19,9 +20,22 @@ export function getNodeMiddleware(gateway: FragmentGateway, options: FragmentMid
 	const middleware = async (
 		nodeRequest: http.IncomingMessage,
 		nodeResponse: http.ServerResponse,
-		nodeNext: () => void,
+		nodeNext: (error?: unknown) => void,
 	) => {
-		if (!(nodeRequest.url && isGatewayRequest(gateway, nodeRequest))) {
+		let matchesFragment: boolean;
+		try {
+			// On Node.js 22, wait for the URLPattern polyfill that route patterns are matched with.
+			const urlPatternLoading = urlPatternLoader.load();
+			if (urlPatternLoading) await urlPatternLoading;
+
+			matchesFragment = Boolean(nodeRequest.url && isGatewayRequest(gateway, nodeRequest));
+		} catch (error) {
+			// The polyfill isn't installed, or a route pattern is invalid. Express 4 and connect don't handle rejected
+			// promises, so a rejection would terminate the process instead of failing the request.
+			return nodeNext(error);
+		}
+
+		if (!matchesFragment) {
 			nodeResponse.setHeader('x-web-fragment-id', '<app-shell>');
 			return nodeNext();
 		}

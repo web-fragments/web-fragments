@@ -1,5 +1,56 @@
-import { MatchFunction, match } from 'path-to-regexp';
 import { isUrlTagging, type UrlTagging } from '../url-tag';
+import {
+	assertSafePattern,
+	getLiteralPrefix,
+	ROUTE_PATTERN_DOCS,
+	toComparablePathname,
+	toURLPatternInput,
+} from './route-pattern';
+import { urlPatternLoader } from './url-pattern';
+
+/**
+ * Compiles a route pattern (or a search param value pattern) into a function that tests a string against it.
+ *
+ * Matches the way route patterns have always matched: case-insensitively, and with an optional trailing slash
+ * (`/foo` matches `/foo/` too).
+ *
+ * On Node.js 22, URLPattern comes from a polyfill that the gateway middleware loads asynchronously, so the pattern is
+ * compiled right away only if URLPattern is already available, and otherwise when it's first tested.
+ *
+ * @param pattern the pattern to compile
+ * @param source where the pattern comes from, for the error that's thrown if it needs a change
+ */
+function compilePattern(
+	pattern: string,
+	source: { fragmentId: string; routePattern: string },
+): (value: string) => boolean {
+	const patternError = (reason: string, cause: unknown) =>
+		new Error(
+			`web-fragments: route pattern "${source.routePattern}" of fragment "${source.fragmentId}" needs a small change before it can be used: ${reason}. See ${ROUTE_PATTERN_DOCS}`,
+			{ cause },
+		);
+
+	try {
+		assertSafePattern(pattern);
+	} catch (error) {
+		throw patternError((error as Error).message, error);
+	}
+
+	const compile = () => {
+		const URLPattern = urlPatternLoader.get();
+		try {
+			return new URLPattern({ pathname: `${pattern}{/}?` }, { ignoreCase: true });
+		} catch (error) {
+			// Runtimes don't say what's invalid
+			throw patternError(
+				"its syntax is wrong, or a custom regular expression in it isn't valid with the `v` flag, which needs `/` and `-` to be escaped inside `[...]`, like in `[^\\/]+`",
+				error,
+			);
+		}
+	};
+	let urlPattern = urlPatternLoader.isReady() ? compile() : undefined;
+	return (value) => (urlPattern ??= compile()).test({ pathname: toURLPatternInput(value) });
+}
 
 const MAX_ROUTING_WARNINGS = 100;
 
@@ -8,11 +59,22 @@ function quote(value: string): string {
 	return JSON.stringify(value.length > 100 ? `${value.slice(0, 100)}…` : value);
 }
 
+/** The parts of a request's URL that route patterns are matched with. */
+interface RequestUrl {
+	pathname: string;
+	/** The pathname to compare with literal prefixes of route patterns, if that's possible. */
+	comparablePathname?: string;
+	search: string;
+}
+
 export class FragmentGateway {
 	private fragmentConfigs: Map<string, FragmentConfig> = new Map();
-	private routeMap: Map<(url: string) => boolean, FragmentConfig> = new Map();
+	private routeMap: Map<(url: RequestUrl) => boolean, FragmentConfig> = new Map();
 	#piercingStyles?: string;
 	#routingWarnings = new Set<string>();
+	// The last lookup. The Node middleware matches a request before handing it to the web middleware, which matches it
+	// again right away, so remembering one result saves matching every fragment request twice.
+	#lastMatch?: { urlPath: string; requestFragmentId?: string; fragment: FragmentConfig | null };
 
 	constructor(config?: FragmentGatewayConfig) {
 		if (config?.prePiercingStyles) {
@@ -85,41 +147,35 @@ export class FragmentGateway {
 		}
 
 		this.fragmentConfigs.set(fragmentConfig.fragmentId, fragmentConfig);
+		this.#lastMatch = undefined;
 
 		// create a reverse mapping of route patterns to fragment configs
 		// used for lookup when finding a route match.
 		fragmentConfig.routePatterns.forEach((routePattern) => {
 			const [pathnamePattern, searchPattern] = routePattern.split('?');
 
-			const pathMatcher = match(pathnamePattern, {
-				decode: globalThis.decodeURIComponent,
-			});
+			const source = { fragmentId: fragmentConfig.fragmentId, routePattern };
+
+			const pathMatcher = compilePattern(pathnamePattern, source);
+			const literalPrefix = getLiteralPrefix(pathnamePattern);
+
+			// The search params that a request must have, and the patterns that their decoded values must match
+			const searchParamMatchers = [...new URLSearchParams(searchPattern)].map(
+				([key, valuePattern]) => [key, compilePattern(valuePattern, source)] as const,
+			);
 
 			const searchMatcher = (search: string) => {
 				// If there is no search param pattern rule in the route pattern, match the request
-				if (!searchPattern) return true;
+				if (!searchParamMatchers.length) return true;
 
-				// Compare the request search params with the search params in th route pattern
-				const searchParamsPattern = new URLSearchParams(searchPattern);
+				// Only match the request if all search params match their patterns
 				const searchParams = new URLSearchParams(search);
-
-				// For every search params pattern specified in the route config,
-				// Check against the decoded search param from the request.
-				// Only match the request if all search params match the pattern.
-				for (const [searchKey, searchValue] of searchParamsPattern) {
-					const matcher = match(searchValue, {
-						decode: globalThis.decodeURIComponent,
-					});
-
-					if (!matcher(searchParams.get(searchKey) || '')) return false;
-				}
-
-				return true;
+				return searchParamMatchers.every(([key, matches]) => matches(searchParams.get(key) || ''));
 			};
 
-			// The url parameter is only the pathname and search param (i.e /foo?search=value)
-			const matcher = (url: string) => {
-				const [pathname, search = ''] = url.split('?');
+			const matcher = ({ pathname, comparablePathname, search }: RequestUrl) => {
+				// Most patterns don't match a request, and comparing text is many times faster than URLPattern
+				if (comparablePathname !== undefined && !comparablePathname.startsWith(literalPrefix)) return false;
 				return pathMatcher(pathname) && searchMatcher(search);
 			};
 
@@ -148,11 +204,22 @@ export class FragmentGateway {
 	 * @returns the config of the matched fragment, or null if the request should be served by the app shell
 	 */
 	matchRequestToFragment(urlPath: string, requestFragmentId?: string): FragmentConfig | null {
+		const last = this.#lastMatch;
+		if (last && last.urlPath === urlPath && last.requestFragmentId === requestFragmentId) return last.fragment;
+
+		const fragment = this.#findFragment(urlPath, requestFragmentId);
+		this.#lastMatch = { urlPath, requestFragmentId, fragment };
+		return fragment;
+	}
+
+	#findFragment(urlPath: string, requestFragmentId?: string): FragmentConfig | null {
 		// TODO: path matching needs to take pattern specificity into account
 		// such that more specific patterns are matched before less specific ones
 		//   e.g. given route patterns `['/:accountId', '/:accountId/workers']` and a request path of `/abc123/workers/foo`,
 		//   the matched pattern should be `/:accountId/workers` since it is the more specific pattern.
-		const matches = [...this.routeMap.keys()].filter((matcher) => matcher(urlPath));
+		const [pathname, search = ''] = urlPath.split('?');
+		const url = { pathname, comparablePathname: toComparablePathname(pathname), search };
+		const matches = [...this.routeMap.keys()].filter((matcher) => matcher(url));
 		const matchedFragments = [...new Set(matches.map((matcher) => this.routeMap.get(matcher)!))];
 
 		if (!matchedFragments.length) return null;
@@ -233,8 +300,27 @@ export interface FragmentConfig {
 	prePiercingClassNames?: string[];
 
 	/**
-	 * An array of route patterns this fragment should handle serving.
-	 * Pattern format must adhere to https://github.com/pillarjs/path-to-regexp#parameters syntax
+	 * An array of route patterns this fragment should handle serving, for example `/products/:_*`.
+	 *
+	 * A pattern uses the [URL Pattern syntax](https://developer.mozilla.org/en-US/docs/Web/API/URL_Pattern_API#pattern_syntax)
+	 * for the path, optionally followed by `?` and search params whose values are patterns too, for example
+	 * `/search?q=:term`. Patterns match case-insensitively, and a path matches with or without a trailing slash.
+	 *
+	 * Some patterns require special care. Most of them because a crafted request path could make them so slow to match that
+	 * it degrades the performance of the gateway or stalls it, which is a denial-of-service (DoS) attack. They throw an
+	 * error until they're written slightly differently. For example, if several parameters in a path segment can match any
+	 * text, keep the first one from matching the text between them:
+	 *
+	 * ```ts
+	 * routePatterns: ['/flights/:from([^\\/\\-]+)-:to'], // instead of '/flights/:from-:to'
+	 * ```
+	 *
+	 * See https://web-fragments.dev/documentation/gateway#route-patterns for all of them, why they need it, and how
+	 * to write them.
+	 *
+	 * Patterns are matched with the built-in `URLPattern` API. Node.js 22 doesn't have it, so there the gateway middleware
+	 * loads the optional `urlpattern-polyfill` peer dependency, which must be installed (`npm install urlpattern-polyfill`).
+	 * Node.js 24+, Cloudflare Workers, Deno and Bun don't need it.
 	 */
 	routePatterns: string[];
 
