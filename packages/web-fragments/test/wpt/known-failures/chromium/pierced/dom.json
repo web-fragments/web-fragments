@@ -492,7 +492,10 @@
 					"Removed iframe"
 				]
 			},
-			"timesOut": true
+			"timesOut": true,
+			"leaks": [
+				"inline script or event handler"
+			]
 		},
 		"/dom/nodes/Node-properties.html": {
 			"of": 726,
@@ -751,7 +754,10 @@
 			"fails": {
 				"inline-event-handlers": "all"
 			},
-			"timesOut": true
+			"timesOut": true,
+			"leaks": [
+				"inline script or event handler"
+			]
 		},
 		"/dom/nodes/moveBefore/custom-element-move-reactions.html": {
 			"of": 7,
@@ -1035,7 +1041,10 @@
 			"of": 1,
 			"fails": {
 				"scripts-escape-to-host": "all"
-			}
+			},
+			"leaks": [
+				"global: shadowTreeScriptExecutions"
+			]
 		},
 		"/dom/nodes/processing-instruction-attributes.html": {
 			"of": 546,
@@ -1088,7 +1097,12 @@
 			"of": 6,
 			"fails": {
 				"inline-event-handlers": "all"
-			}
+			},
+			"leaks": [
+				"global: result1",
+				"global: result2",
+				"inline script or event handler"
+			]
 		},
 		"/dom/nodes/rootNode.html": {
 			"of": 5,
@@ -1377,6 +1391,12 @@
 					"platform objects do not have Symbol.hasInstance installed"
 				]
 			}
+		},
+		"/webidl/ecmascript-binding/interface-prototype-constructor-set-receiver.html": {
+			"of": 2,
+			"leaks": [
+				"added: navigator.constructor"
+			]
 		},
 		"/webidl/ecmascript-binding/invalid-this-value-cross-realm.html": {
 			"of": 3,

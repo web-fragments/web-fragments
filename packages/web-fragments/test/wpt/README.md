@@ -53,6 +53,26 @@ Every failure has a cause, and the causes are in [`causes.ts`](./causes.ts) with
 
 A cause is a `gap` that we want to fix, or `wont-fix` with a reason. The maintainers decide what we won't fix, for example because the fix would slow down every fragment.
 
+### Leaks
+
+A fragment must not touch the page that contains it. The app shell contains nothing but the fragment, so the runner can check after each test that these are still the same:
+
+- the globals of the app shell, all built-in objects, and everything else that can be reached from its `window`
+- its custom elements
+- its document outside of `<web-fragment>`, including attributes and adopted stylesheets
+- in Chromium, which scripts, modules and event handlers ran in its realm: none of them may come from the fragment
+
+What a test changes there is listed in its `leaks`, and CI enforces it in both directions, like failures:
+
+```json
+"/html/semantics/scripting-1/the-script-element/nomodule-set-on-synchronously-loaded-classic-scripts.html": {
+	"of": 2,
+	"leaks": ["global: loaded", "inline script or event handler"]
+}
+```
+
+A test can pass and still leak, so leaks don't count for the score. `pnpm wpt score` shows how many tests have some. What Web Fragments itself patches in the app shell is listed in [`host-page.ts`](./host-page.ts), and so are the things that fragments are meant to change, such as the title of the page.
+
 ### Flaky tests
 
 A test that does something new runs two more times. If a subtest doesn't do the same each time, it's flaky: CI lists it in the summary of the job, but doesn't fail. `--update` adds it to the `flaky` list of the test, where it stays until somebody removes it. To look for flaky tests, run them several times:

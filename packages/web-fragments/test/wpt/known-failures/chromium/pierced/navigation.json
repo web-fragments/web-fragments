@@ -184,20 +184,29 @@
 			"of": 1,
 			"fails": {
 				"inline-event-handlers": "all"
-			}
+			},
+			"leaks": [
+				"inline script or event handler"
+			]
 		},
 		"/html/browsers/browsing-the-web/navigating-across-documents/008.html": {
 			"of": 1,
 			"fails": {
 				"inline-event-handlers": "all"
-			}
+			},
+			"leaks": [
+				"inline script or event handler"
+			]
 		},
 		"/html/browsers/browsing-the-web/navigating-across-documents/011.html": {
 			"of": 1,
 			"fails": {
 				"inline-event-handlers": "all"
 			},
-			"timesOut": true
+			"timesOut": true,
+			"leaks": [
+				"inline script or event handler"
+			]
 		},
 		"/html/browsers/browsing-the-web/navigating-across-documents/013.html": {
 			"of": 1,
@@ -209,37 +218,55 @@
 			"of": 1,
 			"fails": {
 				"inline-event-handlers": "all"
-			}
+			},
+			"leaks": [
+				"inline script or event handler"
+			]
 		},
 		"/html/browsers/browsing-the-web/navigating-across-documents/015.html": {
 			"of": 1,
 			"fails": {
 				"inline-event-handlers": "all"
-			}
+			},
+			"leaks": [
+				"inline script or event handler"
+			]
 		},
 		"/html/browsers/browsing-the-web/navigating-across-documents/anchor-fragment-form-submit-longfragment.html": {
 			"of": 1,
 			"fails": {
 				"inline-event-handlers": "all"
-			}
+			},
+			"leaks": [
+				"inline script or event handler"
+			]
 		},
 		"/html/browsers/browsing-the-web/navigating-across-documents/anchor-fragment-form-submit-withpath.html": {
 			"of": 1,
 			"fails": {
 				"inline-event-handlers": "all"
-			}
+			},
+			"leaks": [
+				"inline script or event handler"
+			]
 		},
 		"/html/browsers/browsing-the-web/navigating-across-documents/anchor-fragment-form-submit.html": {
 			"of": 1,
 			"fails": {
 				"inline-event-handlers": "all"
-			}
+			},
+			"leaks": [
+				"inline script or event handler"
+			]
 		},
 		"/html/browsers/browsing-the-web/navigating-across-documents/anchor-jsurl-form-submit.html": {
 			"of": 1,
 			"fails": {
 				"inline-event-handlers": "all"
-			}
+			},
+			"leaks": [
+				"inline script or event handler"
+			]
 		},
 		"/html/browsers/browsing-the-web/navigating-across-documents/child-navigates-parent-same-origin.window.html": {
 			"of": 2,
@@ -354,7 +381,10 @@
 			"fails": {
 				"nested-iframe-parent": "all"
 			},
-			"timesOut": true
+			"timesOut": true,
+			"leaks": [
+				"global: javascriptURLRan"
+			]
 		},
 		"/html/browsers/browsing-the-web/navigating-across-documents/multiple-globals/context-for-location-assign.html": {
 			"of": 1,
@@ -643,7 +673,10 @@
 			"fails": {
 				"inline-event-handlers": "all"
 			},
-			"timesOut": true
+			"timesOut": true,
+			"leaks": [
+				"inline script or event handler"
+			]
 		},
 		"/html/browsers/browsing-the-web/read-text/load-text-plain.html": {
 			"of": 3,
@@ -896,13 +929,19 @@
 			"of": 40,
 			"fails": {
 				"inline-event-handlers": "all"
-			}
+			},
+			"leaks": [
+				"inline script or event handler"
+			]
 		},
 		"/html/browsers/history/the-history-interface/002.html": {
 			"of": 38,
 			"fails": {
 				"inline-event-handlers": "all"
-			}
+			},
+			"leaks": [
+				"inline script or event handler"
+			]
 		},
 		"/html/browsers/history/the-history-interface/004.html": {
 			"of": 4,
@@ -1259,28 +1298,40 @@
 			"fails": {
 				"inline-event-handlers": "all"
 			},
-			"timesOut": true
+			"timesOut": true,
+			"leaks": [
+				"inline script or event handler"
+			]
 		},
 		"/html/browsers/sandboxing/sandbox-allow-scripts.html": {
 			"of": 1,
 			"fails": {
 				"inline-event-handlers": "all"
 			},
-			"timesOut": true
+			"timesOut": true,
+			"leaks": [
+				"inline script or event handler"
+			]
 		},
 		"/html/browsers/sandboxing/sandbox-disallow-same-origin.html": {
 			"of": 1,
 			"fails": {
 				"inline-event-handlers": "all"
 			},
-			"timesOut": true
+			"timesOut": true,
+			"leaks": [
+				"inline script or event handler"
+			]
 		},
 		"/html/browsers/sandboxing/sandbox-disallow-scripts.html": {
 			"of": 1,
 			"fails": {
 				"inline-event-handlers": "all"
 			},
-			"timesOut": true
+			"timesOut": true,
+			"leaks": [
+				"inline script or event handler"
+			]
 		},
 		"/html/browsers/sandboxing/sandbox-document-open-mutation.window.html": {
 			"of": 1,
@@ -1322,7 +1373,10 @@
 			"fails": {
 				"inline-event-handlers": "all"
 			},
-			"timesOut": true
+			"timesOut": true,
+			"leaks": [
+				"inline script or event handler"
+			]
 		},
 		"/html/browsers/the-window-object/accessing-other-browsing-contexts/indexed-browsing-contexts-02.html": {
 			"of": 1,
@@ -1434,7 +1488,10 @@
 					"Check if window['d'] returns the element with id='d'"
 				]
 			},
-			"timesOut": true
+			"timesOut": true,
+			"leaks": [
+				"inline script or event handler"
+			]
 		},
 		"/html/browsers/the-window-object/named-access-on-the-window-object/nested-context.html": {
 			"of": 2,

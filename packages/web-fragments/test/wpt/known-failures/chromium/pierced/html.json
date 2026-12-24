@@ -639,7 +639,10 @@
 			"of": 1,
 			"fails": {
 				"inline-event-handlers": "all"
-			}
+			},
+			"leaks": [
+				"inline script or event handler"
+			]
 		},
 		"/html/webappapis/system-state-and-capabilities/the-navigator-object/clientinformation.window.html": {
 			"of": 2,
@@ -648,6 +651,13 @@
 					"window.clientInformation exists and equals window.navigator"
 				]
 			}
+		},
+		"/html/webappapis/system-state-and-capabilities/the-navigator-object/navigator-indexed.html": {
+			"of": 4,
+			"leaks": [
+				"added: navigator.-1",
+				"added: navigator.0"
+			]
 		},
 		"/html/webappapis/system-state-and-capabilities/the-navigator-object/protocol.https.html": {
 			"of": 244,

@@ -1007,7 +1007,10 @@
 					"document.currentScript must be set to a script element that loads an external script that was in an open shadow tree and then removed",
 					"document.currentScript must be set to a script element that loads an external script that was in a closed shadow tree and then removed"
 				]
-			}
+			},
+			"leaks": [
+				"script: /shadow-dom/resources/Document-prototype-currentScript-helper.js"
+			]
 		},
 		"/shadow-dom/DocumentOrShadowRoot-prototype-elementFromPoint.html": {
 			"of": 41,

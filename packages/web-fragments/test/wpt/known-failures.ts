@@ -25,6 +25,8 @@ export type KnownFailure = {
 	flaky?: string[] | 'all';
 	/** The page times out. The runner uses this to run more of these pages at once. */
 	timesOut?: true;
+	/** What the fragment leaves behind in the app shell. It doesn't count for the score. */
+	leaks?: string[];
 };
 
 /** A file in `known-failures/`. */
@@ -87,8 +89,11 @@ export function writeKnownFailures(browser: BrowserName, mode: Mode, area: Area,
 
 /** Returns how an outcome differs from what's known about the test. Both lists are empty if it doesn't. */
 export function findChanges(known: KnownFailure | undefined, outcome: Outcome) {
-	const newFailures: string[] = [];
-	const fixed: string[] = [];
+	const knownLeaks = known?.leaks ?? [];
+	const newFailures = outcome.leaks.filter((leak) => !knownLeaks.includes(leak)).map((leak) => `leak: ${leak}`);
+	const fixed = knownLeaks
+		.filter((leak) => !outcome.leaks.includes(leak) && !outcome.flakyLeaks.includes(leak))
+		.map((leak) => `leak: ${leak}`);
 	// nothing to compare: the browser itself doesn't pass this test here
 	if (outcome.of === 0) return { newFailures, fixed };
 
@@ -123,7 +128,10 @@ export function updateKnownFailure(
 	outcome: Outcome,
 	source: string,
 ): KnownFailure | undefined {
-	if (outcome.of === 0) return undefined;
+	const leaks = [
+		...new Set([...outcome.leaks, ...outcome.flakyLeaks.filter((leak) => known?.leaks?.includes(leak))]),
+	].sort();
+	if (outcome.of === 0) return leaks.length ? { of: 0, leaks } : undefined;
 
 	const passesSomewhere = (name: string) => !outcome.unsupported.includes(name);
 	const allFlaky = known?.flaky === 'all' || (outcome.flaky.length > longestList && outcome.failed.length === 0);
@@ -145,7 +153,7 @@ export function updateKnownFailure(
 				: findCause(message, outcome, source);
 		byCause.set(cause, [...(byCause.get(cause) ?? []), name]);
 	}
-	if (!failed.length && !flaky.size && !allFlaky) return undefined;
+	if (!failed.length && !flaky.size && !allFlaky && !leaks.length) return undefined;
 
 	const fails = [...byCause]
 		.sort(([a], [b]) => (a < b ? -1 : 1))
@@ -158,5 +166,6 @@ export function updateKnownFailure(
 		...(fails.length && { fails: Object.fromEntries(fails) }),
 		...((flaky.size || allFlaky) && { flaky: allFlaky || flaky.size === outcome.of ? 'all' : [...flaky].sort() }),
 		...(outcome.status === 'timeout' && { timesOut: true }),
+		...(leaks.length && { leaks }),
 	};
 }

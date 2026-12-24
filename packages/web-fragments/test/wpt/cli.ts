@@ -133,7 +133,7 @@ async function run(tests: Test[]): Promise<Results> {
 				options:
 					mode === 'host'
 						? { ...baselineOptions, initScript: await buildHostPatches() }
-						: { ...shared, origin: await serveFragments(files, { piercing: mode === 'pierced' }) },
+						: { ...shared, origin: await serveFragments(files, { piercing: mode === 'pierced' }), watchHostPage: true },
 			};
 		}),
 	);
@@ -215,14 +215,18 @@ function report(mode: Mode, outcomes: Map<string, Outcome>) {
 		const newlyFlaky = outcome.flaky.filter(
 			(name) => knownFailure?.flaky !== 'all' && !knownFailure?.flaky?.includes(name),
 		);
+		newlyFlaky.push(
+			...outcome.flakyLeaks.filter((leak) => !knownFailure?.leaks?.includes(leak)).map((leak) => `leak: ${leak}`),
+		);
 		if (newlyFlaky.length) flaky.push(url, ...newlyFlaky.map((name) => `  ? ${name}`));
 		if (outcome.unstable.length) unstable.push(url, ...outcome.unstable.map((name) => `  ? ${name}`));
-		if (options.verbose && outcome.failed.length) {
+		if (options.verbose && (outcome.failed.length || outcome.leaks.length)) {
 			console.log(
 				`${url}: ${outcome.of - outcome.failed.length} of ${outcome.of} subtests pass, page: ${outcome.status}`,
 			);
 			for (const error of outcome.errors) console.log(`  ! ${error}`);
 			for (const [name, message] of outcome.failed) console.log(`  ✗ ${name}${reason(message)}`);
+			for (const leak of outcome.leaks) console.log(`  ✗ leak: ${leak}`);
 		}
 	}
 
@@ -293,7 +297,7 @@ function printScore(browser: BrowserName, mode: Mode) {
 		areaNames.map((area) => [area, readKnownFailures(browser, mode, area)]),
 	);
 	const total = calculateScore([...files.values()]);
-	const row = (name: string, { tests, passing, score, gap, wontFix, flaky }: typeof total) => ({
+	const row = (name: string, { tests, passing, score, gap, wontFix, flaky, leaking }: typeof total) => ({
 		area: name,
 		tests,
 		passing,
@@ -301,6 +305,7 @@ function printScore(browser: BrowserName, mode: Mode) {
 		gap: gap.toFixed(1),
 		"won't fix": wontFix.toFixed(1),
 		flaky: flaky.toFixed(1),
+		leaking,
 	});
 	console.log(`${browser}, ${mode}`);
 	console.table([...[...files].map(([area, file]) => row(area, calculateScore([file]))), row('total', total)]);

@@ -24,7 +24,10 @@
 					"Set HTMLFrameSetElement.onresize",
 					"Forward HTMLFrameSetElement.onresize to Window"
 				]
-			}
+			},
+			"leaks": [
+				"inline script or event handler"
+			]
 		},
 		"/dom/events/CustomEvent.html": {
 			"of": 3,
@@ -105,7 +108,11 @@
 			"fails": {
 				"inline-event-handlers": "all"
 			},
-			"timesOut": true
+			"timesOut": true,
+			"leaks": [
+				"inline script or event handler",
+				"script: /dom/events/Event-dispatch-single-activation-behavior.html?"
+			]
 		},
 		"/dom/events/Event-dispatch-target-moved.html": {
 			"of": 1,
@@ -206,6 +213,16 @@
 				]
 			}
 		},
+		"/dom/events/event-handler-attribute-replace-preserves-passive.html": {
+			"of": 2,
+			"leaks": [
+				"global: _defaultPrevented1",
+				"global: _defaultPrevented2",
+				"global: _defaultPrevented3",
+				"global: _defaultPrevented4",
+				"inline script or event handler"
+			]
+		},
 		"/dom/events/event-listener-not-fully-active-adopted-node.html": {
 			"of": 5,
 			"fails": {
@@ -218,7 +235,12 @@
 				"nested-iframe-parent": [
 					"Function callback from a removed iframe, with a fully active target"
 				]
-			}
+			},
+			"leaks": [
+				"global: addListener",
+				"global: callback",
+				"global: callbackObject"
+			]
 		},
 		"/dom/events/event-listener-not-fully-active-navigated.html": {
 			"of": 3,
@@ -239,7 +261,12 @@
 					"Abort listeners on an AbortSignal from a removed iframe do not run",
 					"It is the target's global that matters, not the event's"
 				]
-			}
+			},
+			"leaks": [
+				"global: controller",
+				"global: frameEvent",
+				"global: target"
+			]
 		},
 		"/dom/events/mouse-event-retarget.html": {
 			"of": 1,

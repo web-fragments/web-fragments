@@ -19,13 +19,16 @@ export type Score = {
 	wontFix: number;
 	/** What we lose to subtests that sometimes fail. */
 	flaky: number;
+	/** How many tests leave something behind in the app shell. This says something about isolation, and isn't in the score. */
+	leaking: number;
 	/** What we lose to each cause. */
 	causes: Partial<Record<CauseId, { tests: number; loss: number }>>;
 };
 
 export function calculateScore(areas: KnownFailures[]): Score {
 	const tests = areas.reduce((sum, area) => sum + area.tests, 0);
-	const failures = areas.flatMap((area) => Object.values(area.failures));
+	const known = areas.flatMap((area) => Object.values(area.failures));
+	const failures = known.filter(({ fails, flaky }) => fails || flaky);
 	const percent = (count: number) => (tests ? (100 * count) / tests : 0);
 
 	const result: Score = {
@@ -35,6 +38,7 @@ export function calculateScore(areas: KnownFailures[]): Score {
 		gap: 0,
 		wontFix: 0,
 		flaky: 0,
+		leaking: known.filter(({ leaks }) => leaks).length,
 		causes: {},
 	};
 	for (const failure of failures) {

@@ -57,7 +57,11 @@
 			"of": 1,
 			"fails": {
 				"scripts-escape-to-host": "all"
-			}
+			},
+			"leaks": [
+				"global: script1Executed",
+				"global: script2Executed"
+			]
 		},
 		"/dom/nodes/insertion-removing-steps/later-script-removed-by-earlier-script.html": {
 			"of": 2,
@@ -69,7 +73,11 @@
 			"of": 1,
 			"fails": {
 				"scripts-escape-to-host": "all"
-			}
+			},
+			"leaks": [
+				"global: didExecute",
+				"script: /html/semantics/scripting-1/the-script-element/resources/flag-setter.js?different"
+			]
 		},
 		"/html/semantics/scripting-1/the-script-element/changing-src.html": {
 			"of": 1,
@@ -103,13 +111,22 @@
 			"of": 2,
 			"fails": {
 				"inline-event-handlers": "all"
-			}
+			},
+			"leaks": [
+				"inline script or event handler"
+			]
 		},
 		"/html/semantics/scripting-1/the-script-element/css-module/relative-urls.html": {
 			"of": 1,
 			"fails": {
 				"stylesheets-in-shadow-root": "all"
 			}
+		},
+		"/html/semantics/scripting-1/the-script-element/css-module/script-element-css-src.html": {
+			"of": 1,
+			"leaks": [
+				"inline script or event handler"
+			]
 		},
 		"/html/semantics/scripting-1/the-script-element/execution-timing/005.html": {
 			"of": 1,
@@ -503,7 +520,10 @@
 			"of": 1,
 			"fails": {
 				"scripts-escape-to-host": "all"
-			}
+			},
+			"leaks": [
+				"script: /html/semantics/scripting-1/the-script-element/execution-timing/scripts/include-2.js"
+			]
 		},
 		"/html/semantics/scripting-1/the-script-element/execution-timing/128.html": {
 			"of": 1,
@@ -678,7 +698,10 @@
 			"of": 2,
 			"fails": {
 				"inline-event-handlers": "all"
-			}
+			},
+			"leaks": [
+				"inline script or event handler"
+			]
 		},
 		"/html/semantics/scripting-1/the-script-element/json-module/json-module-service-worker-test.https.html": {
 			"of": 3,
@@ -695,6 +718,12 @@
 			},
 			"timesOut": true
 		},
+		"/html/semantics/scripting-1/the-script-element/json-module/script-element-json-src.html": {
+			"of": 1,
+			"leaks": [
+				"inline script or event handler"
+			]
+		},
 		"/html/semantics/scripting-1/the-script-element/microtasks/checkpoint-after-window-onerror-module.html": {
 			"of": 2,
 			"fails": {
@@ -709,23 +738,50 @@
 			},
 			"timesOut": true
 		},
+		"/html/semantics/scripting-1/the-script-element/microtasks/evaluation-order-1.html": {
+			"of": 4,
+			"leaks": [
+				"inline script or event handler"
+			]
+		},
+		"/html/semantics/scripting-1/the-script-element/microtasks/evaluation-order-2.html": {
+			"of": 1,
+			"leaks": [
+				"inline script or event handler"
+			]
+		},
+		"/html/semantics/scripting-1/the-script-element/microtasks/evaluation-order-4.html": {
+			"of": 1,
+			"leaks": [
+				"inline script or event handler"
+			]
+		},
 		"/html/semantics/scripting-1/the-script-element/module/choice-of-error-1.html": {
 			"of": 1,
 			"fails": {
 				"window-events": "all"
-			}
+			},
+			"leaks": [
+				"inline script or event handler"
+			]
 		},
 		"/html/semantics/scripting-1/the-script-element/module/choice-of-error-2.html": {
 			"of": 1,
 			"fails": {
 				"window-events": "all"
-			}
+			},
+			"leaks": [
+				"inline script or event handler"
+			]
 		},
 		"/html/semantics/scripting-1/the-script-element/module/choice-of-error-3.html": {
 			"of": 1,
 			"fails": {
 				"window-events": "all"
-			}
+			},
+			"leaks": [
+				"inline script or event handler"
+			]
 		},
 		"/html/semantics/scripting-1/the-script-element/module/compilation-error-1.html": {
 			"of": 1,
@@ -756,7 +812,12 @@
 			"fails": {
 				"inline-event-handlers": "all"
 			},
-			"timesOut": true
+			"timesOut": true,
+			"leaks": [
+				"global: evaluated_imports_a",
+				"inline script or event handler",
+				"module: /html/semantics/scripting-1/the-script-element/module/imports-a.js"
+			]
 		},
 		"/html/semantics/scripting-1/the-script-element/module/dynamic-import/string-compilation-base-url-external-classic.html": {
 			"of": 2,
@@ -776,13 +837,19 @@
 			"of": 2,
 			"fails": {
 				"base-element": "all"
-			}
+			},
+			"leaks": [
+				"inline script or event handler"
+			]
 		},
 		"/html/semantics/scripting-1/the-script-element/module/dynamic-import/string-compilation-base-url-inline-module.html": {
 			"of": 2,
 			"fails": {
 				"base-element": "all"
-			}
+			},
+			"leaks": [
+				"inline script or event handler"
+			]
 		},
 		"/html/semantics/scripting-1/the-script-element/module/dynamic-import/string-compilation-classic.html": {
 			"of": 5,
@@ -792,7 +859,12 @@
 					"inline event handlers triggered via UA code should successfully import"
 				]
 			},
-			"timesOut": true
+			"timesOut": true,
+			"leaks": [
+				"global: evaluated_imports_a",
+				"inline script or event handler",
+				"module: /html/semantics/scripting-1/the-script-element/module/imports-a.js?label=reflected%20inline%20event%20handlers"
+			]
 		},
 		"/html/semantics/scripting-1/the-script-element/module/dynamic-import/string-compilation-module.html": {
 			"of": 5,
@@ -802,7 +874,12 @@
 					"inline event handlers triggered via UA code should successfully import"
 				]
 			},
-			"timesOut": true
+			"timesOut": true,
+			"leaks": [
+				"global: evaluated_imports_a",
+				"inline script or event handler",
+				"module: /html/semantics/scripting-1/the-script-element/module/imports-a.js?label=reflected%20inline%20event%20handlers"
+			]
 		},
 		"/html/semantics/scripting-1/the-script-element/module/dynamic-import/string-compilation-nonce-classic.html": {
 			"of": 5,
@@ -812,7 +889,12 @@
 					"inline event handlers triggered via UA code must not inherit the nonce from the triggering script, thus fail"
 				]
 			},
-			"timesOut": true
+			"timesOut": true,
+			"leaks": [
+				"global: evaluated_imports_a",
+				"inline script or event handler",
+				"module: /html/semantics/scripting-1/the-script-element/module/imports-a.js?label=reflected%20inline%20event%20handlers"
+			]
 		},
 		"/html/semantics/scripting-1/the-script-element/module/dynamic-import/string-compilation-nonce-module.html": {
 			"of": 5,
@@ -822,7 +904,12 @@
 					"inline event handlers triggered via UA code must not inherit the nonce from the triggering script, thus fail"
 				]
 			},
-			"timesOut": true
+			"timesOut": true,
+			"leaks": [
+				"global: evaluated_imports_a",
+				"inline script or event handler",
+				"module: /html/semantics/scripting-1/the-script-element/module/imports-a.js?label=reflected%20inline%20event%20handlers"
+			]
 		},
 		"/html/semantics/scripting-1/the-script-element/module/dynamic-import/string-compilation-other-document.html": {
 			"of": 4,
@@ -835,19 +922,28 @@
 			"of": 1,
 			"fails": {
 				"window-events": "all"
-			}
+			},
+			"leaks": [
+				"inline script or event handler"
+			]
 		},
 		"/html/semantics/scripting-1/the-script-element/module/error-type-2.html": {
 			"of": 1,
 			"fails": {
 				"window-events": "all"
-			}
+			},
+			"leaks": [
+				"inline script or event handler"
+			]
 		},
 		"/html/semantics/scripting-1/the-script-element/module/error-type-3.html": {
 			"of": 1,
 			"fails": {
 				"window-events": "all"
-			}
+			},
+			"leaks": [
+				"inline script or event handler"
+			]
 		},
 		"/html/semantics/scripting-1/the-script-element/module/errorhandling.html": {
 			"of": 5,
@@ -864,25 +960,37 @@
 			"of": 1,
 			"fails": {
 				"window-events": "all"
-			}
+			},
+			"leaks": [
+				"inline script or event handler"
+			]
 		},
 		"/html/semantics/scripting-1/the-script-element/module/evaluation-error-2.html": {
 			"of": 1,
 			"fails": {
 				"window-events": "all"
-			}
+			},
+			"leaks": [
+				"inline script or event handler"
+			]
 		},
 		"/html/semantics/scripting-1/the-script-element/module/evaluation-error-3.html": {
 			"of": 1,
 			"fails": {
 				"window-events": "all"
-			}
+			},
+			"leaks": [
+				"inline script or event handler"
+			]
 		},
 		"/html/semantics/scripting-1/the-script-element/module/evaluation-error-4.html": {
 			"of": 1,
 			"fails": {
 				"window-events": "all"
-			}
+			},
+			"leaks": [
+				"inline script or event handler"
+			]
 		},
 		"/html/semantics/scripting-1/the-script-element/module/evaluation-error-5.html": {
 			"of": 1,
@@ -898,6 +1006,18 @@
 					"Interlaced module/non-module script execution (dynamic, async-ordered)"
 				]
 			}
+		},
+		"/html/semantics/scripting-1/the-script-element/module/fetch-error-1.html": {
+			"of": 1,
+			"leaks": [
+				"inline script or event handler"
+			]
+		},
+		"/html/semantics/scripting-1/the-script-element/module/fetch-error-2.html": {
+			"of": 1,
+			"leaks": [
+				"inline script or event handler"
+			]
 		},
 		"/html/semantics/scripting-1/the-script-element/module/import-meta/import-meta-resolve-multiple-scripts.html": {
 			"of": 3,
@@ -930,43 +1050,64 @@
 			"of": 1,
 			"fails": {
 				"window-events": "all"
-			}
+			},
+			"leaks": [
+				"inline script or event handler"
+			]
 		},
 		"/html/semantics/scripting-1/the-script-element/module/instantiation-error-2.html": {
 			"of": 1,
 			"fails": {
 				"window-events": "all"
-			}
+			},
+			"leaks": [
+				"inline script or event handler"
+			]
 		},
 		"/html/semantics/scripting-1/the-script-element/module/instantiation-error-3.html": {
 			"of": 1,
 			"fails": {
 				"window-events": "all"
-			}
+			},
+			"leaks": [
+				"inline script or event handler"
+			]
 		},
 		"/html/semantics/scripting-1/the-script-element/module/instantiation-error-4.html": {
 			"of": 1,
 			"fails": {
 				"window-events": "all"
-			}
+			},
+			"leaks": [
+				"inline script or event handler"
+			]
 		},
 		"/html/semantics/scripting-1/the-script-element/module/instantiation-error-5.html": {
 			"of": 1,
 			"fails": {
 				"window-events": "all"
-			}
+			},
+			"leaks": [
+				"inline script or event handler"
+			]
 		},
 		"/html/semantics/scripting-1/the-script-element/module/instantiation-error-6.html": {
 			"of": 1,
 			"fails": {
 				"window-events": "all"
-			}
+			},
+			"leaks": [
+				"inline script or event handler"
+			]
 		},
 		"/html/semantics/scripting-1/the-script-element/module/instantiation-error-7.html": {
 			"of": 1,
 			"fails": {
 				"window-events": "all"
-			}
+			},
+			"leaks": [
+				"inline script or event handler"
+			]
 		},
 		"/html/semantics/scripting-1/the-script-element/module/instantiation-error-8.html": {
 			"of": 1,
@@ -979,7 +1120,16 @@
 			"of": 3,
 			"fails": {
 				"inline-event-handlers": "all"
-			}
+			},
+			"leaks": [
+				"inline script or event handler"
+			]
+		},
+		"/html/semantics/scripting-1/the-script-element/module/load-error-events-inline.html": {
+			"of": 8,
+			"leaks": [
+				"inline script or event handler"
+			]
 		},
 		"/html/semantics/scripting-1/the-script-element/module/specifier-error.html": {
 			"of": 1,
@@ -1023,6 +1173,13 @@
 				]
 			}
 		},
+		"/html/semantics/scripting-1/the-script-element/nomodule-set-on-synchronously-loaded-classic-scripts.html": {
+			"of": 2,
+			"leaks": [
+				"global: loaded",
+				"inline script or event handler"
+			]
+		},
 		"/html/semantics/scripting-1/the-script-element/script-onerror-insertion-point-1.html": {
 			"of": 1,
 			"fails": {
@@ -1058,13 +1215,25 @@
 				"svg-scripts": [
 					"Sanity check: a normally-created SVG <script> runs when inserted"
 				]
-			}
+			},
+			"leaks": [
+				"global: svgRan"
+			]
 		},
 		"/html/semantics/scripting-1/the-script-element/text-module/integrity.html": {
 			"of": 2,
 			"fails": {
 				"inline-event-handlers": "all"
-			}
+			},
+			"leaks": [
+				"inline script or event handler"
+			]
+		},
+		"/html/semantics/scripting-1/the-script-element/text-module/script-element-json-src.html": {
+			"of": 1,
+			"leaks": [
+				"inline script or event handler"
+			]
 		},
 		"/html/semantics/scripting-1/the-script-element/text-module/service-worker-test.https.html": {
 			"of": 3,
@@ -1706,7 +1875,10 @@
 					"invalid XML: created using another iframe's parseHTMLUnsafe from that frame"
 				]
 			},
-			"timesOut": true
+			"timesOut": true,
+			"leaks": [
+				"inline script or event handler"
+			]
 		},
 		"/html/webappapis/dynamic-markup-insertion/html-unsafe-methods/Document-parseHTMLUnsafe-url-base.html": {
 			"of": 6,
@@ -1718,7 +1890,10 @@
 					"invalid XML: created using another iframe's parseHTMLUnsafe from that frame"
 				]
 			},
-			"timesOut": true
+			"timesOut": true,
+			"leaks": [
+				"inline script or event handler"
+			]
 		},
 		"/html/webappapis/dynamic-markup-insertion/html-unsafe-methods/Document-parseHTMLUnsafe-url-pushstate.html": {
 			"of": 6,
@@ -1730,7 +1905,10 @@
 					"invalid XML: created using another iframe's parseHTMLUnsafe from that frame"
 				]
 			},
-			"timesOut": true
+			"timesOut": true,
+			"leaks": [
+				"inline script or event handler"
+			]
 		},
 		"/html/webappapis/dynamic-markup-insertion/html-unsafe-methods/Document-parseHTMLUnsafe-url.html": {
 			"of": 6,
@@ -1742,7 +1920,10 @@
 					"invalid XML: created using another iframe's parseHTMLUnsafe from that frame"
 				]
 			},
-			"timesOut": true
+			"timesOut": true,
+			"leaks": [
+				"inline script or event handler"
+			]
 		},
 		"/html/webappapis/dynamic-markup-insertion/html-unsafe-methods/setHTMLUnsafe-CEReactions.html": {
 			"of": 2,
@@ -1773,7 +1954,12 @@
 					"ShadowRoot: setHTMLUnsafe script cannot observe intermediate style.",
 					"ShadowRoot: runScripts order of operations with custom element callbacks"
 				]
-			}
+			},
+			"leaks": [
+				"global: did_run",
+				"inline script or event handler",
+				"script: /html/webappapis/dynamic-markup-insertion/html-unsafe-methods/resources/did-run.js"
+			]
 		},
 		"/html/webappapis/dynamic-markup-insertion/opening-the-input-stream/011.html": {
 			"of": 1,
@@ -1955,7 +2141,10 @@
 			"fails": {
 				"inline-event-handlers": "all"
 			},
-			"timesOut": true
+			"timesOut": true,
+			"leaks": [
+				"inline script or event handler"
+			]
 		},
 		"/html/webappapis/scripting/events/body-onload.html": {
 			"of": 1,
@@ -1973,7 +2162,10 @@
 			"of": 3,
 			"fails": {
 				"inline-event-handlers": "all"
-			}
+			},
+			"leaks": [
+				"inline script or event handler"
+			]
 		},
 		"/html/webappapis/scripting/events/compile-event-handler-settings-objects.html": {
 			"of": 3,
@@ -1986,13 +2178,40 @@
 			"of": 3,
 			"fails": {
 				"inline-event-handlers": "all"
-			}
+			},
+			"leaks": [
+				"added: Element.prototype[Symbol(Symbol.unscopables)].testVariable",
+				"inline script or event handler"
+			]
 		},
 		"/html/webappapis/scripting/events/event-handler-all-global-events.html": {
 			"of": 367,
 			"fails": {
 				"inline-event-handlers": 148
-			}
+			},
+			"leaks": [
+				"129 more",
+				"global: onabortHappened",
+				"global: onabortHappened2",
+				"global: onauxclickHappened",
+				"global: onauxclickHappened2",
+				"global: onbeforeinputHappened",
+				"global: onbeforeinputHappened2",
+				"global: onbeforetoggleHappened",
+				"global: onbeforetoggleHappened2",
+				"global: onblurHappened",
+				"global: onblurHappened2",
+				"global: oncancelHappened",
+				"global: oncancelHappened2",
+				"global: oncanplayHappened",
+				"global: oncanplayHappened2",
+				"global: oncanplaythroughHappened",
+				"global: oncanplaythroughHappened2",
+				"global: onchangeHappened",
+				"global: onchangeHappened2",
+				"global: onclickHappened",
+				"global: onclickHappened2"
+			]
 		},
 		"/html/webappapis/scripting/events/event-handler-attributes-body-alt.html": {
 			"of": 110,
@@ -2102,7 +2321,10 @@
 				"inline-event-handlers": [
 					"Event handler set through content attribute should be re-activated even if content is the same."
 				]
-			}
+			},
+			"leaks": [
+				"inline script or event handler"
+			]
 		},
 		"/html/webappapis/scripting/events/event-handler-sourcetext.html": {
 			"of": 5,
@@ -2110,7 +2332,10 @@
 				"window-event-handler-properties": [
 					"error event handler on connected body, reflected to Window"
 				]
-			}
+			},
+			"leaks": [
+				"inline script or event handler"
+			]
 		},
 		"/html/webappapis/scripting/events/eventhandler-cancellation.html": {
 			"of": 15,
@@ -2122,7 +2347,10 @@
 			"of": 3,
 			"fails": {
 				"inline-event-handlers": "all"
-			}
+			},
+			"leaks": [
+				"inline script or event handler"
+			]
 		},
 		"/html/webappapis/scripting/events/invalid-uncompiled-raw-handler-compiled-late.window.html": {
 			"of": 1,
@@ -2252,7 +2480,10 @@
 			"of": 2,
 			"fails": {
 				"inline-event-handlers": "all"
-			}
+			},
+			"leaks": [
+				"inline script or event handler"
+			]
 		},
 		"/html/webappapis/scripting/processing-model-2/runtime-error-in-body-onerror.html": {
 			"of": 1,
@@ -2598,7 +2829,10 @@
 			"of": 9,
 			"fails": {
 				"named-access": "all"
-			}
+			},
+			"leaks": [
+				"inline script or event handler"
+			]
 		},
 		"/trusted-types/navigate-to-javascript-url-001.html": {
 			"of": 1,

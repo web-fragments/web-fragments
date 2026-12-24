@@ -15,6 +15,10 @@ export type Outcome = {
 	unsupported: string[];
 	/** Those of them that the browser itself passes only sometimes. */
 	unstable: string[];
+	/** What the fragment left behind in the app shell each time. */
+	leaks: string[];
+	/** What it left behind only sometimes. */
+	flakyLeaks: string[];
 	/** Errors that the page didn't catch. */
 	errors: string[];
 	status: PageResult['status'];
@@ -29,12 +33,17 @@ export function compareRuns(baseline: PageResult[], runs: PageResult[]): Outcome
 	const unsupported = [...names].filter((name) => !alwaysPasses(name, baseline));
 	const supported = [...names].filter((name) => alwaysPasses(name, baseline));
 
+	const leaks = [...new Set(runs.flatMap((run) => run.leaks))].sort();
+	const leaksEachTime = (leak: string) => runs.every((run) => run.leaks.includes(leak));
+
 	const outcome: Outcome = {
 		of: supported.length,
 		failed: [],
 		flaky: [],
 		unsupported,
 		unstable: unsupported.filter((name) => baseline.some(({ subtests }) => subtests.get(name)?.passed)),
+		leaks: leaks.filter(leaksEachTime),
+		flakyLeaks: leaks.filter((leak) => !leaksEachTime(leak)),
 		errors: [...new Set(runs.flatMap(({ errors }) => errors))],
 		status: runs.find(({ status }) => status !== 'ok')?.status ?? 'ok',
 		duration: Math.max(...runs.map(({ duration }) => duration)),

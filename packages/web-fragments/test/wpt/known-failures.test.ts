@@ -9,6 +9,7 @@ import { areaOf, selectTests } from './suite.ts';
 const page = (subtests: Record<string, boolean>, status: PageResult['status'] = 'ok'): PageResult => ({
 	status,
 	subtests: new Map(Object.entries(subtests).map(([name, passed]) => [name, { passed, message: passed ? '' : 'no' }])),
+	leaks: [],
 	errors: [],
 	duration: 1,
 });
@@ -19,6 +20,8 @@ const outcome = (changes: Partial<Outcome>): Outcome => ({
 	flaky: [],
 	unsupported: [],
 	unstable: [],
+	leaks: [],
+	flakyLeaks: [],
 	errors: [],
 	status: 'ok',
 	duration: 1,
@@ -109,6 +112,36 @@ test('skips tests that the browser itself does not pass, or not always', () => {
 		]),
 	);
 	assert.deepEqual(skipped, { unsupported: ['/b.html', '/d.html'], unstable: ['/c.html', '/e.html'] });
+});
+
+describe('leaks', () => {
+	const leaking = (...leaks: string[]) => ({ ...page({ a: true }), leaks });
+
+	test('tells what a fragment always leaves behind from what it sometimes does', () => {
+		const result = compareRuns([page({ a: true })], [leaking('global: x', 'global: y'), leaking('global: x')]);
+		assert.deepEqual(result.leaks, ['global: x']);
+		assert.deepEqual(result.flakyLeaks, ['global: y']);
+	});
+
+	test('reports new leaks and those that are fixed', () => {
+		const known: KnownFailure = { of: 3, leaks: ['global: x'] };
+		assert.deepEqual(findChanges(undefined, outcome({ leaks: ['global: x'] })).newFailures, ['leak: global: x']);
+		assert.deepEqual(findChanges(known, outcome({})).fixed, ['leak: global: x']);
+		assert.deepEqual(findChanges(known, outcome({ flakyLeaks: ['global: x'] })).fixed, []);
+	});
+
+	test('remembers leaks of tests that pass, or that the browser itself does not pass', () => {
+		const leaks = ['global: x'];
+		assert.deepEqual(updateKnownFailure(undefined, outcome({ leaks }), ''), { of: 3, leaks });
+		assert.deepEqual(updateKnownFailure(undefined, outcome({ of: 0, leaks }), ''), { of: 0, leaks });
+	});
+
+	test('do not count for the score', () => {
+		const score = calculateScore([{ tests: 1, failures: { '/a.html': { of: 3, leaks: ['global: x'] } } }]);
+		assert.equal(score.score, 100);
+		assert.equal(score.passing, 1);
+		assert.equal(score.leaking, 1);
+	});
 });
 
 describe('updateKnownFailure', () => {

@@ -524,7 +524,10 @@
 			"of": 2,
 			"fails": {
 				"inline-event-handlers": "all"
-			}
+			},
+			"leaks": [
+				"inline script or event handler"
+			]
 		},
 		"/selection/textcontrols/selectionchange-bubble.html": {
 			"of": 4,

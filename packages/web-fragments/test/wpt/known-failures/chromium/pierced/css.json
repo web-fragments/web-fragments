@@ -243,13 +243,19 @@
 			"of": 1,
 			"fails": {
 				"default-stylesheet-visible": "all"
-			}
+			},
+			"leaks": [
+				"inline script or event handler"
+			]
 		},
 		"/css/cssom/HTMLStyleElement-load-event.html": {
 			"of": 1,
 			"fails": {
 				"default-stylesheet-visible": "all"
-			}
+			},
+			"leaks": [
+				"inline script or event handler"
+			]
 		},
 		"/css/cssom/MediaList-parsing.html": {
 			"of": 13,

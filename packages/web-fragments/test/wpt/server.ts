@@ -201,12 +201,12 @@ export async function serveFragments(endpoint: string, { piercing }: { piercing:
 	</head>
 	<body>
 		<web-fragment fragment-id="wpt"></web-fragment>
-		<script type="module">
-			import { initializeWebFragments } from '/__host/elements.js';
-			initializeWebFragments();
-		</script>
+		<script type="module" src="/__host/main.js"></script>
 	</body>
 </html>`;
+
+	// not an inline script, so that every inline script that runs in the app shell comes from the fragment
+	client.set('main.js', `import { initializeWebFragments } from './elements.js';\ninitializeWebFragments();\n`);
 
 	return listen((request, response) => {
 		const file = client.get(request.url!.replace('/__host/', ''));
