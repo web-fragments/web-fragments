@@ -338,10 +338,9 @@ export function initializeIFrameContext(
 			},
 		},
 
-		// redirect getElementById to be a scoped reframedContainer.querySelector query
 		getElementById: {
 			value(id: string) {
-				return wfDocumentElement.querySelector(`[id="${id}"]`);
+				return reframedShadowRoot.getElementById(id);
 			},
 		},
 
@@ -353,7 +352,8 @@ export function initializeIFrameContext(
 
 		getElementsByName: {
 			value(name: string) {
-				return wfDocumentElement.querySelector(`[name="${name}"]`);
+				// Elements and shadow roots have no getElementsByName(). Unlike the native list, this one isn't live.
+				return wfDocumentElement.querySelectorAll(`[name="${CSS.escape(name)}"]`);
 			},
 		},
 
@@ -460,10 +460,7 @@ export function initializeIFrameContext(
 		},
 		getElementsByTagName: {
 			value(tagName: string) {
-				// The shadowRoot node itself does not have a getElementsByTagName method.
-				// For html, head, and body, rely on the patched querySelectorAll method on iframeDocument.
-				// This will return a NodeList instead of an HTMLCollection, which will suffice for most use cases.
-				return wfDocumentElement.querySelectorAll(rewriteQuerySelector(tagName));
+				return wfDocumentElement.getElementsByTagName(`${tagName}`.replace(/^(html|head|body)$/i, 'wf-$1'));
 			},
 		},
 		documentElement: {
