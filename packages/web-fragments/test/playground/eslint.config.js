@@ -21,6 +21,19 @@ export default tseslint.config(
 		},
 	},
 
+	// Scripts that run in Node.js
+	{
+		files: ['**/*.mjs'],
+		languageOptions: {
+			globals: {
+				URL: 'readonly',
+				console: 'readonly',
+				process: 'readonly',
+				setTimeout: 'readonly',
+			},
+		},
+	},
+
 	// Playwright-specific configuration for test files
 	{
 		files: ['**/spec.ts'],

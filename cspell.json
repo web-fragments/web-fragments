@@ -19,5 +19,9 @@
 	],
 	"dictionaries": ["wf-dictionary"],
 	"ignoreWords": [],
+	"ignoreRegExpList": [
+		// links to sections of specifications
+		"/(https?:\\/\\/|\\$\\{[A-Z_]+\\})[^\\s`')]+/g"
+	],
 	"import": []
 }
