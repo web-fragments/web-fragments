@@ -401,7 +401,7 @@ export function initializeIFrameContext(
 		},
 
 		hasChildNodes: {
-			value(id: string) {
+			value() {
 				return wfDocumentElement.hasChildNodes();
 			},
 		},
@@ -643,7 +643,7 @@ export function initializeIFrameContext(
 	// Weak map that maps app provided listeners to listeners actually registered with the DOM.
 	// The main purpose of this map is to facilitate deregistration of event listeners
 	const appToReframedListenerMap = new WeakMap<
-		EventListener,
+		EventListenerOrEventListenerObject,
 		{ reframedListener: EventListener; mainProxyListener: EventListener }
 	>();
 
@@ -695,19 +695,21 @@ export function initializeIFrameContext(
 				options.passive = true;
 			}
 
-			// normalize appListener
-			const appListener =
-				typeof appListenerOrObject === 'object' ? appListenerOrObject?.handleEvent : appListenerOrObject;
-
-			if (!appListener) {
+			if (typeof appListenerOrObject === 'object' && !('handleEvent' in appListenerOrObject)) {
 				// this is some kind of unknown listener, possibly feature detection for passive event support like the one performed by react
 				// https://github.com/facebook/react/blob/4a1f29079ccc61659e026bbcf205bc8d53780927/packages/react-dom-bindings/src/events/checkPassiveEvents.js#L26-L27
 				iframeRealmAddEventListener(originalListenerTarget, ...argumentsList);
 				return;
 			}
 
-			// reuse or create if needed a wrapper around the appListener that will patch the event to make it look an event the app receives in a standalone mode.
-			let { reframedListener, mainProxyListener } = appToReframedListenerMap.get(appListener) ?? {};
+			// like the browser, call handleEvent() on the listener object, and look it up only when the event happens
+			const callAppListener = (event: Event) => {
+				if (typeof appListenerOrObject === 'function') appListenerOrObject.call(originalListenerTarget, event);
+				else appListenerOrObject.handleEvent(event);
+			};
+
+			// reuse or create if needed a wrapper around the app's listener that will patch the event to make it look an event the app receives in a standalone mode.
+			let { reframedListener, mainProxyListener } = appToReframedListenerMap.get(appListenerOrObject) ?? {};
 
 			if (!reframedListener || !mainProxyListener) {
 				// create the reframed listener
@@ -774,7 +776,7 @@ export function initializeIFrameContext(
 					Object.setPrototypeOf(event, eventPatch);
 
 					try {
-						appListener.call(originalListenerTarget, event);
+						callAppListener(event);
 					} finally {
 						// unpatch the event
 						Object.setPrototypeOf(event, originalEventPrototype);
@@ -843,14 +845,14 @@ export function initializeIFrameContext(
 					Object.setPrototypeOf(event, eventPatch);
 
 					try {
-						appListener.call(originalListenerTarget, event);
+						callAppListener(event);
 					} finally {
 						// unpatch the event
 						Object.setPrototypeOf(event, originalEventPrototype);
 					}
 				};
 
-				appToReframedListenerMap.set(appListener, {
+				appToReframedListenerMap.set(appListenerOrObject, {
 					reframedListener,
 					mainProxyListener,
 				});
@@ -923,24 +925,11 @@ export function initializeIFrameContext(
 				return;
 			}
 
-			const appListener =
-				typeof appListenerOrObject === 'object' ? appListenerOrObject?.handleEvent : appListenerOrObject;
-
-			if (!appListener) {
-				// this is some kind of unknown listener, possibly feature detection for passive event support like the one performed by react
-				// https://github.com/facebook/react/blob/4a1f29079ccc61659e026bbcf205bc8d53780927/packages/react-dom-bindings/src/events/checkPassiveEvents.js#L26-L27
-				iframeRealmRemoveEventListener(
-					originalListenerTarget,
-					...(argumentsList as Parameters<EventTarget['removeEventListener']>),
-				);
-				return;
-			}
-
 			const reframedListenerTarget = iframeTargetToReframedTarget(originalListenerTarget);
-			const reframedListeners = appToReframedListenerMap.get(appListener);
+			const reframedListeners = appToReframedListenerMap.get(appListenerOrObject);
 
 			if (!reframedListeners) {
-				// we never added this listener, so it likely isn't registered, pass it through just in case
+				// we never added this listener, or it's an object without handleEvent() that we passed through when it was added
 				iframeRealmRemoveEventListener(
 					originalListenerTarget,
 					...(argumentsList as Parameters<EventTarget['removeEventListener']>),
