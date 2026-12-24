@@ -1,0 +1,16 @@
+{
+	"private": true,
+	"name": "web-fragments-wpt",
+	"type": "module",
+	"scripts": {
+		"wpt": "node cli.ts",
+		"test": "node --test",
+		"types:check": "tsc"
+	},
+	"devDependencies": {
+		"@playwright/test": "catalog:",
+		"@types/node": "^22.20.7",
+		"typescript": "catalog:",
+		"vite": "catalog:"
+	}
+}
