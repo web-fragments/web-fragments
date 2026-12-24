@@ -13,39 +13,28 @@
 				"document-node": "all"
 			}
 		},
-		"/selection/addRange-08.html": {
-			"of": 232,
-			"fails": {
-				"implied-html-head-body": [
-					"Range 8 [detachedPara1.firstChild, 0, detachedPara1.firstChild, 0] followed by Range 32 [document.documentElement, 1, document.body, 0]: first addRange() must do nothing",
-					"Range 9 [detachedPara1.firstChild, 0, detachedPara1.firstChild, 1] followed by Range 32 [document.documentElement, 1, document.body, 0]: first addRange() must do nothing",
-					"Range 10 [detachedPara1.firstChild, 2, detachedPara1.firstChild, 8] followed by Range 32 [document.documentElement, 1, document.body, 0]: first addRange() must do nothing",
-					"Range 11 [foreignPara1.firstChild, 0, foreignPara1.firstChild, 0] followed by Range 32 [document.documentElement, 1, document.body, 0]: first addRange() must do nothing"
-				]
-			}
-		},
 		"/selection/addRange-12.html": {
 			"of": 928,
 			"fails": {
-				"document-node": 814
+				"document-node": 812
 			}
 		},
 		"/selection/addRange-16.html": {
 			"of": 1276,
 			"fails": {
-				"document-node": 1219
+				"document-node": 1218
 			}
 		},
 		"/selection/addRange-20.html": {
 			"of": 928,
 			"fails": {
-				"document-node": 814
+				"document-node": 812
 			}
 		},
 		"/selection/addRange-24.html": {
 			"of": 928,
 			"fails": {
-				"document-node": 814
+				"document-node": 812
 			}
 		},
 		"/selection/addRange-28.html": {
@@ -57,66 +46,13 @@
 		"/selection/addRange-32.html": {
 			"of": 1276,
 			"fails": {
-				"document-node": 763
+				"document-node": 754
 			}
 		},
 		"/selection/addRange-36.html": {
 			"of": 1624,
 			"fails": {
-				"document-node": 1396
-			}
-		},
-		"/selection/addRange-40.html": {
-			"of": 232,
-			"fails": {
-				"implied-html-head-body": [
-					"Range 40 [foreignDoc, 0, foreignDoc, 0] followed by Range 32 [document.documentElement, 1, document.body, 0]: first addRange() must do nothing",
-					"Range 41 [foreignDoc, 1, foreignComment, 2] followed by Range 32 [document.documentElement, 1, document.body, 0]: first addRange() must do nothing",
-					"Range 42 [foreignDoc.body, 0, foreignTextNode, 36] followed by Range 32 [document.documentElement, 1, document.body, 0]: first addRange() must do nothing",
-					"Range 43 [xmlDoc, 0, xmlDoc, 0] followed by Range 32 [document.documentElement, 1, document.body, 0]: first addRange() must do nothing"
-				]
-			}
-		},
-		"/selection/addRange-44.html": {
-			"of": 232,
-			"fails": {
-				"implied-html-head-body": [
-					"Range 44 [xmlDoc, 1, xmlComment, 0] followed by Range 32 [document.documentElement, 1, document.body, 0]: first addRange() must do nothing",
-					"Range 45 [detachedTextNode, 0, detachedTextNode, 8] followed by Range 32 [document.documentElement, 1, document.body, 0]: first addRange() must do nothing",
-					"Range 46 [detachedForeignTextNode, 7, detachedForeignTextNode, 7] followed by Range 32 [document.documentElement, 1, document.body, 0]: first addRange() must do nothing",
-					"Range 47 [detachedForeignTextNode, 0, detachedForeignTextNode, 8] followed by Range 32 [document.documentElement, 1, document.body, 0]: first addRange() must do nothing"
-				]
-			}
-		},
-		"/selection/addRange-48.html": {
-			"of": 232,
-			"fails": {
-				"implied-html-head-body": [
-					"Range 48 [detachedXmlTextNode, 7, detachedXmlTextNode, 7] followed by Range 32 [document.documentElement, 1, document.body, 0]: first addRange() must do nothing",
-					"Range 49 [detachedXmlTextNode, 0, detachedXmlTextNode, 8] followed by Range 32 [document.documentElement, 1, document.body, 0]: first addRange() must do nothing",
-					"Range 50 [detachedComment, 3, detachedComment, 4] followed by Range 32 [document.documentElement, 1, document.body, 0]: first addRange() must do nothing",
-					"Range 51 [detachedComment, 5, detachedComment, 5] followed by Range 32 [document.documentElement, 1, document.body, 0]: first addRange() must do nothing"
-				]
-			}
-		},
-		"/selection/addRange-52.html": {
-			"of": 232,
-			"fails": {
-				"implied-html-head-body": [
-					"Range 52 [detachedForeignComment, 0, detachedForeignComment, 1] followed by Range 32 [document.documentElement, 1, document.body, 0]: first addRange() must do nothing",
-					"Range 53 [detachedForeignComment, 4, detachedForeignComment, 4] followed by Range 32 [document.documentElement, 1, document.body, 0]: first addRange() must do nothing",
-					"Range 54 [detachedXmlComment, 2, detachedXmlComment, 6] followed by Range 32 [document.documentElement, 1, document.body, 0]: first addRange() must do nothing",
-					"Range 55 [docfrag, 0, docfrag, 0] followed by Range 32 [document.documentElement, 1, document.body, 0]: first addRange() must do nothing"
-				]
-			}
-		},
-		"/selection/addRange-56.html": {
-			"of": 116,
-			"fails": {
-				"implied-html-head-body": [
-					"Range 56 [foreignDocfrag, 0, foreignDocfrag, 0] followed by Range 32 [document.documentElement, 1, document.body, 0]: first addRange() must do nothing",
-					"Range 57 [xmlDocfrag, 0, xmlDocfrag, 0] followed by Range 32 [document.documentElement, 1, document.body, 0]: first addRange() must do nothing"
-				]
+				"document-node": 1392
 			}
 		},
 		"/selection/addRange.htm": {

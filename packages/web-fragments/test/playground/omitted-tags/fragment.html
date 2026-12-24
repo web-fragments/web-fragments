@@ -1,0 +1,17 @@
+<!doctype html>
+<!-- The <html>, <head> and <body> tags are optional in HTML. This document leaves them out. -->
+<meta charset="utf-8" />
+<title>WF Playground: omitted-tags fragment</title>
+<style>
+	h2 {
+		color: rgb(0, 128, 0);
+	}
+</style>
+<script>
+	document.head.append(document.createElement('style'));
+</script>
+
+<h2>omitted-tags fragment</h2>
+<script>
+	document.body.append('added to the body');
+</script>

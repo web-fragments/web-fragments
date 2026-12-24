@@ -1,6 +1,7 @@
 # Custom Dictionary Words
 baselined
 bfcache
+bgsound
 Cina
 combinators
 Culveyhouse
@@ -12,6 +13,7 @@ JSCFTP
 Minar
 miniflare
 navigations
+noembed
 nonpierced
 Piotrowicz
 popstate

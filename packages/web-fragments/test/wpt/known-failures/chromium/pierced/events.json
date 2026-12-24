@@ -43,7 +43,7 @@
 		"/dom/events/Event-dispatch-bubbles-false.html": {
 			"of": 5,
 			"fails": {
-				"implied-html-head-body": [
+				"window-events": [
 					"In window.document with click event",
 					"In window.document with load event",
 					"In window.document.cloneNode(true)",
@@ -54,7 +54,7 @@
 		"/dom/events/Event-dispatch-bubbles-true.html": {
 			"of": 5,
 			"fails": {
-				"implied-html-head-body": [
+				"window-events": [
 					"In window.document with click event",
 					"In window.document with load event",
 					"In window.document.cloneNode(true)",
@@ -73,7 +73,7 @@
 		"/dom/events/Event-dispatch-handlers-changed.html": {
 			"of": 1,
 			"fails": {
-				"implied-html-head-body": "all"
+				"window-events": "all"
 			}
 		},
 		"/dom/events/Event-dispatch-multiple-cancelBubble.html": {
@@ -91,13 +91,13 @@
 		"/dom/events/Event-dispatch-omitted-capture.html": {
 			"of": 1,
 			"fails": {
-				"implied-html-head-body": "all"
+				"window-events": "all"
 			}
 		},
 		"/dom/events/Event-dispatch-reenter.html": {
 			"of": 1,
 			"fails": {
-				"implied-html-head-body": "all"
+				"window-events": "all"
 			}
 		},
 		"/dom/events/Event-dispatch-single-activation-behavior.html": {
@@ -110,13 +110,13 @@
 		"/dom/events/Event-dispatch-target-moved.html": {
 			"of": 1,
 			"fails": {
-				"implied-html-head-body": "all"
+				"window-events": "all"
 			}
 		},
 		"/dom/events/Event-dispatch-target-removed.html": {
 			"of": 1,
 			"fails": {
-				"implied-html-head-body": "all"
+				"window-events": "all"
 			}
 		},
 		"/dom/events/Event-dispatch-throwing-multiple-globals.html": {
@@ -146,13 +146,6 @@
 					"rethrows errors when getting `handleEvent`"
 				]
 			}
-		},
-		"/dom/events/EventListener-invoke-legacy.html": {
-			"of": 6,
-			"fails": {
-				"implied-html-head-body": "all"
-			},
-			"timesOut": true
 		},
 		"/dom/events/EventListenerOptions-capture.html": {
 			"of": 4,

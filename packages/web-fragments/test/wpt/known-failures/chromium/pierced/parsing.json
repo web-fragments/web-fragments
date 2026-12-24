@@ -64,9 +64,6 @@
 			"fails": {
 				"host-realm-objects": [
 					"Must throw TypeError when calling without arguments",
-					"Simple test with paragraphs",
-					"Don't auto-create <body> when applied to <html>",
-					"<script>s should be run when appended to the document (but not before)",
 					"<html> and <body> must work the same, 1",
 					"<html> and <body> must work the same, 2",
 					"Implicit <body> creation"
@@ -98,8 +95,7 @@
 					"Throws when inserting using \"beforebegin\" into an element whose parent is null",
 					"Throws when inserting using \"afterend\" into an element whose parent is null",
 					"Throws when inserting using \"beforebegin\" into an element whose parent is a document",
-					"Throws when inserting using \"afterend\" into an element whose parent is a document",
-					"Does not throw when inserting using \"afterbegin\" and \"beforeend\" into an element whose parent is a document"
+					"Throws when inserting using \"afterend\" into an element whose parent is a document"
 				]
 			}
 		},

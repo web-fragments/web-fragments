@@ -1170,7 +1170,7 @@
 		"/html/semantics/scripting-1/the-template-element/template-for/template-for-scripting-nested.html": {
 			"of": 1,
 			"fails": {
-				"implied-html-head-body": "all"
+				"script-copies": "all"
 			}
 		},
 		"/html/semantics/scripting-1/the-template-element/template-for/template-for-style-in-head.html": {
@@ -1883,14 +1883,6 @@
 			"fails": {
 				"nested-iframe-stub": [
 					"Obtaining a variable from a global whose document had open() invoked"
-				]
-			}
-		},
-		"/html/webappapis/dynamic-markup-insertion/opening-the-input-stream/quirks.window.html": {
-			"of": 4,
-			"fails": {
-				"implied-html-head-body": [
-					"document.open() sets document to no-quirks mode, not limited-quirks mode"
 				]
 			}
 		},

@@ -10,7 +10,7 @@
 		"/html/dom/documents/dom-tree-accessors/Document.body.html": {
 			"of": 26,
 			"fails": {
-				"implied-html-head-body": [
+				"document-properties": [
 					"existing document's body",
 					"Setting document.body to a string.",
 					"Setting document.body to a div element."
@@ -91,13 +91,13 @@
 		"/html/dom/documents/dom-tree-accessors/document.head-01.html": {
 			"of": 1,
 			"fails": {
-				"implied-html-head-body": "all"
+				"document-properties": "all"
 			}
 		},
 		"/html/dom/documents/dom-tree-accessors/document.head-02.html": {
 			"of": 1,
 			"fails": {
-				"implied-html-head-body": "all"
+				"document-properties": "all"
 			}
 		},
 		"/html/dom/documents/dom-tree-accessors/document.images.html": {
@@ -130,10 +130,8 @@
 		"/html/dom/documents/dom-tree-accessors/document.title-01.html": {
 			"of": 4,
 			"fails": {
-				"implied-html-head-body": [
-					"document.title with head blown away 1",
-					"document 2",
-					"PASS 3"
+				"document-properties": [
+					"document.title with head blown away 1"
 				]
 			}
 		},
@@ -183,7 +181,7 @@
 		"/html/dom/documents/dom-tree-accessors/document.title-06.html": {
 			"of": 1,
 			"fails": {
-				"implied-html-head-body": "all"
+				"document-properties": "all"
 			}
 		},
 		"/html/dom/documents/dom-tree-accessors/document.title-08.html": {
@@ -410,12 +408,6 @@
 				"named-access": "all"
 			}
 		},
-		"/html/dom/elements/global-attributes/dir-slots-directionality.html": {
-			"of": 17,
-			"fails": {
-				"implied-html-head-body": "all"
-			}
-		},
 		"/html/dom/elements/global-attributes/document-dir.html": {
 			"of": 3,
 			"fails": {
@@ -497,7 +489,7 @@
 		"/html/dom/reflection-sections.html": {
 			"of": 6189,
 			"fails": {
-				"implied-html-head-body": 258
+				"document-properties": 207
 			}
 		},
 		"/html/dom/render-blocking/link-rel-expect-document-link-shadow-target-parser.html": {

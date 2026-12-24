@@ -47,7 +47,19 @@
 		"/css/cssom/CSSKeyframeRule-keyText-edge-cases.html": {
 			"of": 14,
 			"fails": {
-				"default-stylesheet-visible": "all"
+				"default-stylesheet-visible": [
+					"setter rejects 150%",
+					"setter rejects -5%",
+					"setter accepts and normalizes .5%",
+					"setter accepts and normalizes 1e1%",
+					"setter accepts and normalizes 100.0%",
+					"setter accepts and normalizes 0.0%",
+					"setter accepts and normalizes FROM",
+					"setter accepts and normalizes To",
+					"setter accepts and normalizes mixed-case From, TO",
+					"setter trims whitespace",
+					"setter trims whitespace in comma-separated selectors"
+				]
 			}
 		},
 		"/css/cssom/CSSKeyframeRule-keyText.html": {
@@ -143,7 +155,7 @@
 		"/css/cssom/CSSStyleSheet-constructable-replace-on-regular-sheet.html": {
 			"of": 3,
 			"fails": {
-				"implied-html-head-body": "all"
+				"stylesheets-in-shadow-root": "all"
 			}
 		},
 		"/css/cssom/CSSStyleSheet-constructable.html": {
@@ -224,19 +236,19 @@
 		"/css/cssom/HTMLLinkElement-disabled-004.html": {
 			"of": 1,
 			"fails": {
-				"implied-html-head-body": "all"
+				"stylesheets-in-shadow-root": "all"
 			}
 		},
 		"/css/cssom/HTMLLinkElement-disabled-005.html": {
 			"of": 1,
 			"fails": {
-				"implied-html-head-body": "all"
+				"stylesheets-in-shadow-root": "all"
 			}
 		},
 		"/css/cssom/HTMLLinkElement-disabled-007.html": {
 			"of": 1,
 			"fails": {
-				"implied-html-head-body": "all"
+				"stylesheets-in-shadow-root": "all"
 			}
 		},
 		"/css/cssom/HTMLLinkElement-load-event.html": {
@@ -423,7 +435,7 @@
 		"/css/cssom/cssstyledeclaration-csstext-setter.window.html": {
 			"of": 9,
 			"fails": {
-				"implied-html-head-body": [
+				"stylesheets-in-shadow-root": [
 					"cssText setter should set style attribute even when there are no style changes (body)",
 					"cssText setter should set style attribute even when there are no style changes, part 2 (body)",
 					"cssText setter should set style attribute even when there are no style changes, part 3 (body)",
@@ -493,55 +505,16 @@
 				"named-access": "all"
 			}
 		},
-		"/css/cssom/getComputedStyle-insets-absolute.html": {
-			"of": 324,
-			"fails": {
-				"implied-html-head-body": 216
-			}
-		},
-		"/css/cssom/getComputedStyle-insets-fixed.html": {
-			"of": 324,
-			"fails": {
-				"implied-html-head-body": 216
-			}
-		},
-		"/css/cssom/getComputedStyle-insets-relative.html": {
-			"of": 252,
-			"fails": {
-				"implied-html-head-body": 180
-			}
-		},
 		"/css/cssom/getComputedStyle-insets-relpos-inline.html": {
 			"of": 4,
 			"fails": {
 				"named-access": "all"
 			}
 		},
-		"/css/cssom/getComputedStyle-insets-sticky-container-for-abspos.html": {
-			"of": 252,
-			"fails": {
-				"implied-html-head-body": 72
-			}
-		},
-		"/css/cssom/getComputedStyle-insets-sticky.html": {
-			"of": 252,
-			"fails": {
-				"implied-html-head-body": 72
-			}
-		},
 		"/css/cssom/getComputedStyle-margins-roundtrip.html": {
 			"of": 4,
 			"fails": {
 				"named-access": "all"
-			}
-		},
-		"/css/cssom/getComputedStyle-mutations.html": {
-			"of": 9,
-			"fails": {
-				"implied-html-head-body": [
-					"Removing an element updates the computed style",
-					"Emptying an element updates the computed style"
-				]
 			}
 		},
 		"/css/cssom/getComputedStyle-pseudo-class.html": {
@@ -553,28 +526,19 @@
 		"/css/cssom/getComputedStyle-root-variables.html": {
 			"of": 1,
 			"fails": {
-				"implied-html-head-body": "all"
+				"stylesheets-in-shadow-root": "all"
 			}
 		},
 		"/css/cssom/getComputedStyle-root.html": {
 			"of": 1,
 			"fails": {
-				"implied-html-head-body": "all"
+				"stylesheets-in-shadow-root": "all"
 			}
 		},
 		"/css/cssom/getComputedStyle-sticky-pos-percent.html": {
 			"of": 1,
 			"fails": {
 				"named-access": "all"
-			}
-		},
-		"/css/cssom/getComputedStyle-style-element-updates.html": {
-			"of": 4,
-			"fails": {
-				"implied-html-head-body": [
-					"Inserting a new CSS element that overrides the old one updates the computed style",
-					"Updating the inserted CSS element changes the computed style"
-				]
 			}
 		},
 		"/css/cssom/idlharness.html": {
@@ -714,7 +678,7 @@
 		"/css/cssom/style-attr-update-across-documents.html": {
 			"of": 1,
 			"fails": {
-				"implied-html-head-body": "all"
+				"owner-document": "all"
 			}
 		},
 		"/css/cssom/style-set-cssText.html": {
@@ -726,7 +690,7 @@
 		"/css/cssom/style-set-custom-property-priority.html": {
 			"of": 3,
 			"fails": {
-				"implied-html-head-body": [
+				"stylesheets-in-shadow-root": [
 					"Sanity check"
 				]
 			}
@@ -800,12 +764,6 @@
 			},
 			"timesOut": true
 		},
-		"/intersection-observer/clip-path.html": {
-			"of": 1,
-			"fails": {
-				"implied-html-head-body": "all"
-			}
-		},
 		"/intersection-observer/containing-block.html": {
 			"of": 5,
 			"fails": {
@@ -827,7 +785,7 @@
 		"/intersection-observer/display-none.html": {
 			"of": 1,
 			"fails": {
-				"implied-html-head-body": "all"
+				"default-body-margin": "all"
 			}
 		},
 		"/intersection-observer/document-scrolling-element-root.html": {
@@ -848,16 +806,10 @@
 				]
 			}
 		},
-		"/intersection-observer/empty-root-margin.html": {
-			"of": 1,
-			"fails": {
-				"implied-html-head-body": "all"
-			}
-		},
 		"/intersection-observer/explicit-root-different-document.html": {
 			"of": 1,
 			"fails": {
-				"uninvestigated": "all"
+				"default-body-margin": "all"
 			},
 			"timesOut": true
 		},
@@ -935,7 +887,7 @@
 		"/intersection-observer/inline-client-rect.html": {
 			"of": 3,
 			"fails": {
-				"implied-html-head-body": [
+				"default-body-margin": [
 					"First rAF",
 					"scroller.scrollLeft = 90"
 				]
@@ -978,7 +930,7 @@
 		"/intersection-observer/multiple-thresholds.html": {
 			"of": 10,
 			"fails": {
-				"implied-html-head-body": [
+				"default-body-margin": [
 					"First rAF.",
 					"document.scrollingElement.scrollTop = 120",
 					"document.scrollingElement.scrollTop = 160",
@@ -1012,12 +964,6 @@
 			},
 			"timesOut": true
 		},
-		"/intersection-observer/reinsert-element.html": {
-			"of": 1,
-			"fails": {
-				"implied-html-head-body": "all"
-			}
-		},
 		"/intersection-observer/remove-element.html": {
 			"of": 6,
 			"fails": {
@@ -1044,7 +990,7 @@
 		"/intersection-observer/root-margin-root-element.html": {
 			"of": 7,
 			"fails": {
-				"implied-html-head-body": [
+				"default-body-margin": [
 					"First rAF",
 					"root.scrollTop = 50, putting target into root margin",
 					"root.scrollTop = 0",
@@ -1055,7 +1001,7 @@
 		"/intersection-observer/root-margin-rounding.html": {
 			"of": 1,
 			"fails": {
-				"implied-html-head-body": "all"
+				"default-body-margin": "all"
 			}
 		},
 		"/intersection-observer/root-margin.html": {
@@ -1078,7 +1024,7 @@
 		"/intersection-observer/same-document-no-root.html": {
 			"of": 4,
 			"fails": {
-				"implied-html-head-body": [
+				"default-body-margin": [
 					"First rAF.",
 					"document.scrollingElement.scrollTop = 300",
 					"document.scrollingElement.scrollTop = 100"
@@ -1088,7 +1034,7 @@
 		"/intersection-observer/same-document-root.html": {
 			"of": 7,
 			"fails": {
-				"implied-html-head-body": [
+				"default-body-margin": [
 					"First rAF",
 					"root.scrollTop = 150 with root scrolled into view.",
 					"root.scrollTop = 0",
@@ -1108,7 +1054,7 @@
 		"/intersection-observer/same-document-zero-size-target.html": {
 			"of": 4,
 			"fails": {
-				"implied-html-head-body": [
+				"default-body-margin": [
 					"First rAF",
 					"document.scrollingElement.scrollTop = 300",
 					"document.scrollingElement.scrollTop = 100"
@@ -1221,7 +1167,7 @@
 		"/intersection-observer/shadow-content.html": {
 			"of": 2,
 			"fails": {
-				"implied-html-head-body": [
+				"default-body-margin": [
 					"First rAF after creating shadow DOM."
 				]
 			}
@@ -1229,7 +1175,7 @@
 		"/intersection-observer/svg-clipped-rect-target.html": {
 			"of": 4,
 			"fails": {
-				"implied-html-head-body": [
+				"default-body-margin": [
 					"First rAF.",
 					"document.scrollingElement.scrollTop = 300",
 					"document.scrollingElement.scrollTop = 100"
@@ -1239,7 +1185,7 @@
 		"/intersection-observer/svg-container-element.html": {
 			"of": 3,
 			"fails": {
-				"implied-html-head-body": [
+				"default-body-margin": [
 					"First rAF.",
 					"Change inner svg element"
 				]
@@ -1248,7 +1194,7 @@
 		"/intersection-observer/svg-group-target.html": {
 			"of": 4,
 			"fails": {
-				"implied-html-head-body": [
+				"default-body-margin": [
 					"First rAF.",
 					"descendant rect translated down by 150 units (out of SVG viewport)",
 					"descendant rect translated down by 100 units"
@@ -1258,7 +1204,7 @@
 		"/intersection-observer/svg-image.html": {
 			"of": 3,
 			"fails": {
-				"implied-html-head-body": [
+				"default-body-margin": [
 					"First rAF.",
 					"change image location"
 				]
@@ -1273,7 +1219,7 @@
 		"/intersection-observer/svg-intersection-with-fractional-bounds.html": {
 			"of": 4,
 			"fails": {
-				"implied-html-head-body": [
+				"default-body-margin": [
 					"Initial Observation",
 					"Intersection observation after scrolling 300",
 					"Intersection observation after scrolling 100"
@@ -1283,7 +1229,7 @@
 		"/intersection-observer/svg-rect-target.html": {
 			"of": 4,
 			"fails": {
-				"implied-html-head-body": [
+				"default-body-margin": [
 					"First rAF.",
 					"document.scrollingElement.scrollTop = 300",
 					"document.scrollingElement.scrollTop = 100"
@@ -1293,7 +1239,7 @@
 		"/intersection-observer/svg-stroke-change.html": {
 			"of": 3,
 			"fails": {
-				"implied-html-head-body": [
+				"default-body-margin": [
 					"First rAF.",
 					"change stroke"
 				]
@@ -1302,7 +1248,7 @@
 		"/intersection-observer/svg-target-changes-position.html": {
 			"of": 3,
 			"fails": {
-				"implied-html-head-body": [
+				"default-body-margin": [
 					"First rAF.",
 					"Move SVG element up"
 				]
@@ -1311,7 +1257,7 @@
 		"/intersection-observer/svg-transformed-rect-target.html": {
 			"of": 4,
 			"fails": {
-				"implied-html-head-body": [
+				"default-body-margin": [
 					"First rAF.",
 					"translated down by 150 units (out of SVG viewport)",
 					"translated down by 50 units"
@@ -1327,7 +1273,7 @@
 		"/intersection-observer/target-in-detached-document.html": {
 			"of": 3,
 			"fails": {
-				"implied-html-head-body": [
+				"default-body-margin": [
 					"Adopt target."
 				]
 			}
@@ -1335,7 +1281,7 @@
 		"/intersection-observer/text-target.html": {
 			"of": 4,
 			"fails": {
-				"implied-html-head-body": [
+				"default-body-margin": [
 					"First rAF.",
 					"document.scrollingElement.scrollTop = 300",
 					"document.scrollingElement.scrollTop = 100"
@@ -1385,17 +1331,9 @@
 		"/intersection-observer/v2/3d-transform-occlusion.html": {
 			"of": 1,
 			"fails": {
-				"implied-html-head-body": "all"
+				"uninvestigated": "all"
 			},
 			"timesOut": true
-		},
-		"/intersection-observer/v2/animated-occlusion.html": {
-			"of": 2,
-			"fails": {
-				"implied-html-head-body": [
-					"First rAF."
-				]
-			}
 		},
 		"/intersection-observer/v2/scaled-target.html": {
 			"of": 1,
@@ -1413,8 +1351,7 @@
 		"/intersection-observer/visibility-hidden.html": {
 			"of": 3,
 			"fails": {
-				"implied-html-head-body": [
-					"First rAF.",
+				"default-body-margin": [
 					"document.scrollingElement.scrollTop = 300"
 				]
 			}
@@ -1422,7 +1359,7 @@
 		"/intersection-observer/zero-area-element-hidden.html": {
 			"of": 2,
 			"fails": {
-				"implied-html-head-body": [
+				"default-body-margin": [
 					"First rAF."
 				]
 			}
@@ -1430,7 +1367,7 @@
 		"/intersection-observer/zoom-scaled-target.html": {
 			"of": 2,
 			"fails": {
-				"implied-html-head-body": [
+				"default-body-margin": [
 					"Validate intersection rect"
 				]
 			}
@@ -1451,7 +1388,7 @@
 		"/resize-observer/eventloop.html": {
 			"of": 5,
 			"fails": {
-				"implied-html-head-body": [
+				"window-event-handler-properties": [
 					"guard",
 					"test0: multiple notifications inside same event loop",
 					"test1: depths of shadow roots",
@@ -1463,22 +1400,9 @@
 		"/resize-observer/idlharness.window.html": {
 			"of": 49,
 			"fails": {
-				"implied-html-head-body": [
-					"ResizeObserverEntry creator",
+				"host-realm-objects": [
 					"ResizeObserver interface: existence and properties of interface object",
 					"ResizeObserver interface: existence and properties of interface prototype object"
-				]
-			}
-		},
-		"/resize-observer/notify.html": {
-			"of": 15,
-			"fails": {
-				"implied-html-head-body": [
-					"test2: remove/appendChild trigger notification",
-					"test3: dimensions match",
-					"test6: inline element notifies once with 0x0.",
-					"test7: unobserve inside notify callback",
-					"test10: element notifies when parent removed"
 				]
 			}
 		},
@@ -1499,8 +1423,7 @@
 			"of": 20,
 			"fails": {
 				"stylesheets-in-shadow-root": [
-					"test15: observe svg:text content and border box",
-					"test17: observe g:rect content, border and device-pixel-content boxes with zoom"
+					"test15: observe svg:text content and border box"
 				]
 			}
 		}

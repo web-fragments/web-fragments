@@ -56,14 +56,6 @@
 				]
 			}
 		},
-		"/dom/collections/HTMLCollection-live-item-removal.html": {
-			"of": 2,
-			"fails": {
-				"implied-html-head-body": [
-					"document.body.getElementsByClassName collection should update live when removing item(0)"
-				]
-			}
-		},
 		"/dom/collections/HTMLCollection-own-props.html": {
 			"of": 8,
 			"fails": {
@@ -498,13 +490,11 @@
 			"of": 726,
 			"fails": {
 				"owner-document": [
-					"testDiv.nextSibling",
 					"detachedDiv.ownerDocument",
 					"detachedPara1.ownerDocument",
 					"detachedPara2.ownerDocument",
 					"document.childNodes[1]",
 					"document.firstChild",
-					"document.lastChild",
 					"detachedTextNode.ownerDocument",
 					"detachedComment.ownerDocument",
 					"docfrag.ownerDocument",
@@ -566,17 +556,6 @@
 				"host-realm-objects": [
 					"If node is a host-including inclusive ancestor of parent, then throw a HierarchyRequestError DOMException.",
 					"If node is a doctype and parent is not a document, then throw a HierarchyRequestError DOMException."
-				]
-			}
-		},
-		"/dom/nodes/ParentNode-properties.html": {
-			"of": 12,
-			"fails": {
-				"implied-html-head-body": [
-					"Document.children",
-					"Document.firstElementChild",
-					"Document.lastElementChild",
-					"Document.childElementCount"
 				]
 			}
 		},
@@ -782,7 +761,10 @@
 		"/dom/nodes/moveBefore/focus-within.html": {
 			"of": 5,
 			"fails": {
-				"implied-html-head-body": "all"
+				"named-access": [
+					"focus-within should be updated when reparenting focused element directly",
+					"focus-within should be updated when reparenting an element that has focus within"
+				]
 			}
 		},
 		"/dom/nodes/moveBefore/form-associated-custom-element-reset.html": {
@@ -836,14 +818,6 @@
 				"custom-element-registry": [
 					"An element with the global registry keeps it when moved into a shadow root with a scoped registry",
 					"An element with the global registry isn't upgraded by a scoped registry when moved into its shadow root"
-				]
-			}
-		},
-		"/dom/nodes/moveBefore/moveBefore-dir-auto-shadow-host.html": {
-			"of": 2,
-			"fails": {
-				"implied-html-head-body": [
-					"moveBefore() from a dir=auto parent into a different shadow host updates slot assignment"
 				]
 			}
 		},
@@ -1117,16 +1091,6 @@
 				"owner-document": 31
 			}
 		},
-		"/dom/ranges/Range-collapse.html": {
-			"of": 186,
-			"fails": {
-				"implied-html-head-body": [
-					"Range 16 [document.body, 4, document.body, 5], toStart true",
-					"Range 16 [document.body, 4, document.body, 5], toStart false",
-					"Range 16 [document.body, 4, document.body, 5], toStart omitted"
-				]
-			}
-		},
 		"/dom/ranges/Range-commonAncestorContainer-2.html": {
 			"of": 6,
 			"fails": {
@@ -1135,18 +1099,10 @@
 				]
 			}
 		},
-		"/dom/ranges/Range-commonAncestorContainer.html": {
-			"of": 63,
-			"fails": {
-				"implied-html-head-body": [
-					"17: range [document.body, 4, document.body, 5]"
-				]
-			}
-		},
 		"/dom/ranges/Range-compareBoundaryPoints.html": {
 			"of": 9313,
 			"fails": {
-				"host-realm-objects": 4610
+				"host-realm-objects": 4398
 			}
 		},
 		"/dom/ranges/Range-comparePoint-2.html": {
@@ -1158,7 +1114,7 @@
 		"/dom/ranges/Range-comparePoint.html": {
 			"of": 5580,
 			"fails": {
-				"host-realm-objects": 4092
+				"host-realm-objects": 4030
 			}
 		},
 		"/dom/ranges/Range-deleteContents.html": {
@@ -1193,16 +1149,10 @@
 				"host-realm-objects": "all"
 			}
 		},
-		"/dom/ranges/Range-intersectsNode-shadow.html": {
-			"of": 1,
-			"fails": {
-				"implied-html-head-body": "all"
-			}
-		},
 		"/dom/ranges/Range-isPointInRange.html": {
 			"of": 5733,
 			"fails": {
-				"host-realm-objects": 462
+				"host-realm-objects": 356
 			}
 		},
 		"/dom/ranges/Range-selectNode.html": {
@@ -1214,7 +1164,7 @@
 		"/dom/ranges/Range-set.html": {
 			"of": 10920,
 			"fails": {
-				"host-realm-objects": 2321
+				"host-realm-objects": 2262
 			}
 		},
 		"/dom/ranges/Range-surroundContents.html": {

@@ -317,7 +317,7 @@
 		"/html/browsers/browsing-the-web/navigating-across-documents/javascript-url-object-embed-history.html": {
 			"of": 1,
 			"fails": {
-				"implied-html-head-body": "all"
+				"window-frames": "all"
 			},
 			"timesOut": true
 		},
@@ -1339,13 +1339,6 @@
 					"Child browsing context has a child browsing context"
 				]
 			}
-		},
-		"/html/browsers/the-window-object/focus.window.html": {
-			"of": 1,
-			"fails": {
-				"implied-html-head-body": "all"
-			},
-			"timesOut": true
 		},
 		"/html/browsers/the-window-object/garbage-collection-and-browsing-contexts/discard_iframe_history_1.html": {
 			"of": 1,

@@ -4,6 +4,7 @@
 
 import { FragmentGateway, FragmentMiddlewareOptions, FragmentConfig, FragmentGatewayConfig } from '../fragment-gateway';
 import { HTMLRewriter } from '@web-fragments/html-rewriter';
+import { addImpliedTags } from './implied-tags';
 import { WF_DOCUMENT_STYLES, WF_HOST_STYLES } from '../default-styles';
 import { FragmentRequestType, identifyRequestType, isServiceWorker } from '../request-type';
 import { isBoundFragment } from '../../is-bound-fragment';
@@ -214,6 +215,7 @@ export function getWebMiddleware(
 					piercedFragmentHeaders = piercedResponse.headers;
 					return piercedResponse;
 				})
+				.then(addImpliedTags)
 				.then(stripDoctype)
 				.then(prefixHtmlHeadBody)
 				.then(neutralizeScriptAndLinkTags)
@@ -253,8 +255,8 @@ export function getWebMiddleware(
 		 * Handle SSR request from a soft navigation
 		 * ----------------------------
 		 *
-		 * Pass through the fragment response with its <html>, <head> and <body> tags prefixed, and append the vary
-		 * header to prevent BFCache issues.
+		 * Pass through the fragment response with its <html>, <head> and <body> tags added if they're missing, and prefixed,
+		 * and append the vary header to prevent BFCache issues.
 		 */
 		if (requestType === 'soft-navigation') {
 			let softNavResponse = fragmentResponse;
@@ -293,7 +295,7 @@ export function getWebMiddleware(
 				);
 			}
 
-			return rewriteHtml ? prefixHtmlHeadBody(fragmentSoftNavResponse) : fragmentSoftNavResponse;
+			return rewriteHtml ? prefixHtmlHeadBody(addImpliedTags(fragmentSoftNavResponse)) : fragmentSoftNavResponse;
 		}
 
 		/**
