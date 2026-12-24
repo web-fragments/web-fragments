@@ -76,6 +76,10 @@ Servers for development, samples and tests listen on `127.0.0.1`, and their URLs
 
 CI: `pull-request.yml` runs build, Oxfmt, lint, types, cspell, and the docs' ESLint and `astro check`, on every PR (check `checks`). `ci.yml` runs the unit, gateway, playground, samples and web-platform-tests (`wpt`) jobs only when their paths change, and its `commit-messages` job on every PR; its `ci-passed` job gates them; `checks`, `ci-passed` and `fixups` are the required checks. `fixup-commits.yml` sets the `fixups` status on every PR; it's a `pull_request_target` workflow, so it runs from `main` with write access to statuses and must never check out or run code from the PR. `docs-preview-build.yml` builds the docs of PRs that change them, without secrets, and `docs-preview-deploy.yml` (a `workflow_run` workflow, so it always runs from `main`) uploads that build as a Cloudflare Workers preview and comments its URL; it must never run code from the PR. The `wpt` jobs fail when a test does something else than what `packages/web-fragments/test/wpt/known-failures` says, also when a known failure passes: commit the updated files with the change that fixes it. The playground job runs on `ubuntu-latest`; Playwright's browser versions come from the `@playwright/test` version in the `catalog` of `pnpm-workspace.yaml`.
 
+## Updating dependencies, browsers and Node.js
+
+[MAINTENANCE.md](./MAINTENANCE.md) says what we update regularly and how often, which updates need a PR of their own, and what to change when a Node.js version is added or reaches end of life. Follow it when you update a version, and keep its Node.js table current.
+
 ## Code conventions
 
 - TypeScript, ES modules. Tabs, single quotes, semicolons, trailing commas, 120 columns (`.editorconfig`, `.oxfmtrc.json`).

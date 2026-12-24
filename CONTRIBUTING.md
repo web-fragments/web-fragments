@@ -83,6 +83,8 @@ Commits that only change formatting are listed in [`.git-blame-ignore-revs`](./.
 git config blame.ignoreRevsFile .git-blame-ignore-revs
 ```
 
+[MAINTENANCE.md](./MAINTENANCE.md) says how often we update dependencies, browsers and Node.js, and when we drop old versions.
+
 ### Submitting a Pull Request (PR)
 
 Before you submit your Pull Request (PR) consider the following guidelines:
