@@ -1,0 +1,30 @@
+<!doctype html>
+<html>
+	<head>
+		<meta charset="UTF-8" />
+		<title>named-access fragment</title>
+	</head>
+	<body>
+		<h2>named-access fragment</h2>
+		<div id="cart"></div>
+		<form name="checkout"></form>
+		<input name="quantity" />
+		<div id="twice"></div>
+		<div id="twice"></div>
+		<div id="App"></div>
+		<div id="fetch"></div>
+		<div id="toString"></div>
+		<script>
+			// scripts see the elements before them, but not those after them
+			window.inScript = [typeof cart, cart === document.getElementById('cart'), typeof later];
+		</script>
+		<div id="later"></div>
+		<script>
+			window.afterScript = later === document.getElementById('later');
+
+			// the variables of the fragment win, also before they have a value
+			var App = App || 'my app';
+			cart = 'assigned';
+		</script>
+	</body>
+</html>

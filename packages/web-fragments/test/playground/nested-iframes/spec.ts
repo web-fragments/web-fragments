@@ -87,6 +87,25 @@ describe('nested iframes', () => {
 		await expect(fragment.locator('#note')).toHaveCount(1);
 	});
 
+	test('the name of an iframe wins over the id of an element', async ({ page }) => {
+		const fragmentContext = await getFragmentContext(page.locator('web-fragment'));
+		const result = await fragmentContext.evaluate(async () => {
+			const frames = window.frames as unknown as Record<string, unknown>;
+			const isWindow = (value: unknown) => (value as Window | undefined)?.frameElement?.localName === 'iframe';
+
+			const element = document.createElement('div');
+			element.id = 'checkout';
+			document.body.append(element);
+			await Promise.resolve();
+			const before = frames.checkout === element;
+			const iframe = document.createElement('iframe');
+			iframe.name = 'checkout';
+			element.append(iframe);
+			return { static: isWindow(frames['static-frame']), before, after: isWindow(frames.checkout) };
+		});
+		expect(result).toEqual({ static: true, before: true, after: true });
+	});
+
 	test('named iframes inserted together with other nodes can be found by name', async ({ page }) => {
 		const fragment = page.locator('web-fragment');
 		await expect(fragment.locator('#frame-mounted')).toBeChecked();

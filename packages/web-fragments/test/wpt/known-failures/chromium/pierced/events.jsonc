@@ -374,12 +374,6 @@
 				]
 			}
 		},
-		"/dom/events/scrolling/scroll-event-not-fired-on-ancestor-style-change.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
-			}
-		},
 		"/dom/events/scrolling/scrollend-event-fired-after-instant-scroll-in-microtask.html": {
 			"of": 1,
 			"fails": {
@@ -394,20 +388,6 @@
 					"Document: scrollend fires once, at the final position, when a smooth scroll is interrupted by another smooth scroll",
 					"The page finishes without a timeout or an error"
 				]
-			},
-			"timesOut": true
-		},
-		"/dom/events/scrolling/scrollend-with-snap-on-fractional-offset.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
-			},
-			"timesOut": true
-		},
-		"/dom/events/shadow-relatedTarget.html": {
-			"of": 2,
-			"fails": {
-				"named-access": "all"
 			},
 			"timesOut": true
 		},
@@ -523,28 +503,10 @@
 			},
 			"timesOut": true
 		},
-		"/focus/focus-centers-element.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
-			}
-		},
 		"/focus/focus-contenteditable-element-in-iframe-scroll-into-view.html": {
 			"of": 1,
 			"fails": {
 				"viewport": "all"
-			}
-		},
-		"/focus/focus-double-sync-calls.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
-			}
-		},
-		"/focus/focus-sync-when-blur.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
 			}
 		},
 		"/focus/iframe-focuses-parent-same-site.html": {
@@ -553,12 +515,6 @@
 				"nested-iframe-stub": "all"
 			},
 			"timesOut": true
-		},
-		"/focus/nested-focus-within-iframe-focus-event.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
-			}
 		},
 		"/uievents/idlharness.window.html": {
 			"of": 163,
