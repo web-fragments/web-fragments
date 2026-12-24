@@ -653,6 +653,69 @@ export const alreadyExecutedScriptsAndLinks = new WeakSet<HTMLScriptElement | HT
 const emptyInlineScripts = new WeakSet<HTMLScriptElement>();
 
 /**
+ * The setters and methods that give a script its text or its `src` without going through the insertion methods.
+ */
+const scriptContentMembers = ['text', 'textContent', 'innerText', 'innerHTML', 'src', 'setAttribute'] as const;
+
+/**
+ * For each script in `emptyInlineScripts`, functions that undo what `runOnceFilled()` defined on it.
+ */
+const contentMemberRestorers = new WeakMap<HTMLScriptElement, (() => void)[]>();
+
+/**
+ * Makes an inline script that was inserted without any content run once it gets its text or its `src` through a setter
+ * or `setAttribute()`, as browsers do.
+ *
+ * The browser can't run such a script itself, because it's marked as already started (see `prepareScript()`). So until
+ * the script runs, it has these members as properties of its own, which trigger the copy that runs in the reframed
+ * context. They are defined on the script and not on a prototype, so that no other node is affected.
+ *
+ * Members that the fragment's code defined on the script itself keep working: ours call them, and put them back once the
+ * script runs. If they can't be redefined, they stay as they are, and calling them doesn't make the script run.
+ */
+function runOnceFilled(inertScript: HTMLScriptElement, iframeDocument: Document) {
+	// the script can be inserted again while it's still empty
+	if (contentMemberRestorers.has(inertScript)) return;
+
+	const restorers: (() => void)[] = [];
+	contentMemberRestorers.set(inertScript, restorers);
+
+	for (const member of scriptContentMembers) {
+		const ownDescriptor = Object.getOwnPropertyDescriptor(inertScript, member);
+		// the fragment's code locked the script or this member, so leave it alone
+		if (ownDescriptor ? !ownDescriptor.configurable : !Object.isExtensible(inertScript)) continue;
+
+		// a member that the fragment's code defined on the script itself, as consent managers do, keeps working
+		let owner: object = inertScript;
+		while (!Object.hasOwn(owner, member)) {
+			owner = Object.getPrototypeOf(owner);
+		}
+		const descriptor = Object.getOwnPropertyDescriptor(owner, member)!;
+		const key = 'value' in descriptor ? 'value' : 'set';
+		const original: unknown = descriptor[key];
+		if (typeof original !== 'function') continue;
+
+		const patched = function (this: unknown, ...args: unknown[]) {
+			// a script that isn't in the fragment's DOM runs when it's inserted again
+			return inertScript.getRootNode() === iframeDocument
+				? insertIntoEmptyInlineScript(inertScript, () => original.apply(this, args), iframeDocument)
+				: original.apply(this, args);
+		};
+		Object.defineProperty(inertScript, member, { ...descriptor, [key]: patched });
+
+		restorers.push(() => {
+			// the fragment's code replaced the member in the meantime, so it's not ours to remove
+			if (Object.getOwnPropertyDescriptor(inertScript, member)?.[key] !== patched) return;
+			if (ownDescriptor) {
+				Object.defineProperty(inertScript, member, ownDescriptor);
+			} else {
+				Reflect.deleteProperty(inertScript, member);
+			}
+		});
+	}
+}
+
+/**
  * Inserts content into an inline script that was inserted without any content, and executes it in the reframed context.
  *
  * Browsers run such a script once content is inserted into it. The script is marked as already started, so it doesn't
@@ -664,24 +727,8 @@ function insertIntoEmptyInlineScript(
 	iframeDocument: Document,
 ) {
 	const returnVal = doInsertTheNode();
-	const execCopy = execCopies.get(inertScript);
 
-	if (execCopy && !isEmptyInlineScript(inertScript)) {
-		emptyInlineScripts.delete(inertScript);
-
-		// the script could have changed since it was copied
-		for (const { name } of [...execCopy.attributes]) {
-			if (!inertScript.hasAttribute(name)) execCopy.removeAttribute(name);
-		}
-		for (const { name, value } of inertScript.attributes) {
-			if (name !== 'nonce') execCopy.setAttribute(name, value);
-		}
-		// Browsers hide the nonce attribute of connected elements, so read the property.
-		if (inertScript.nonce) execCopy.nonce = inertScript.nonce;
-		for (const child of inertScript.childNodes) {
-			nativeAppendChild.call(execCopy, iframeDocument.importNode(child, true));
-		}
-
+	if (execCopies.has(inertScript) && !isEmptyInlineScript(inertScript)) {
 		executeInertScript(inertScript, iframeDocument);
 	}
 	return returnVal;
@@ -712,7 +759,13 @@ export function executeInertScript(
 	// for example when its text arrives in a later chunk of a streamed fragment response.
 	if (isEmptyInlineScript(inertScript)) {
 		emptyInlineScripts.add(inertScript);
+		runOnceFilled(inertScript, iframeDocument);
 		return;
+	}
+
+	if (emptyInlineScripts.delete(inertScript)) {
+		contentMemberRestorers.get(inertScript)?.forEach((restore) => restore());
+		contentMemberRestorers.delete(inertScript);
 	}
 
 	const parsingState = parserInsertedScripts.has(inertScript) ? documentsBeingParsed.get(iframeDocument) : undefined;
@@ -776,6 +829,22 @@ function createExecScript(inertScript: HTMLScriptElement): HTMLScriptElement {
 	const execScript = execCopies.get(inertScript);
 	assert(execScript !== undefined, 'The script has not been prepared, or has already run!');
 	execCopies.delete(inertScript);
+
+	// a script that was copied without any content got its content and maybe other attributes since then
+	if (isEmptyInlineScript(execScript)) {
+		for (const { name } of [...execScript.attributes]) {
+			if (!inertScript.hasAttribute(name)) execScript.removeAttribute(name);
+		}
+		for (const { name, value } of inertScript.attributes) {
+			if (name !== 'nonce') execScript.setAttribute(name, value);
+		}
+		// Browsers hide the nonce attribute of connected elements, so read the property.
+		if (inertScript.nonce) execScript.nonce = inertScript.nonce;
+		for (const child of inertScript.childNodes) {
+			nativeAppendChild.call(execScript, execScript.ownerDocument.importNode(child, true));
+		}
+	}
+
 	connectExecScript(inertScript, execScript);
 	return execScript;
 }
