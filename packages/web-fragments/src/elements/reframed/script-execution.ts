@@ -650,7 +650,7 @@ export const alreadyExecutedScriptsAndLinks = new WeakSet<HTMLScriptElement | HT
 /**
  * Inline scripts in the reframed DOM that were inserted without any content, and so haven't executed yet.
  */
-const emptyInlineScripts = new WeakSet<HTMLScriptElement>();
+export const emptyInlineScripts = new WeakSet<HTMLScriptElement>();
 
 /**
  * Inserts content into an inline script that was inserted without any content, and executes it in the reframed context.
@@ -658,30 +658,15 @@ const emptyInlineScripts = new WeakSet<HTMLScriptElement>();
  * Browsers run such a script once content is inserted into it. The script is marked as already started, so it doesn't
  * execute in the main context; its copy gets the same content and attributes and executes in the iframe.
  */
-function insertIntoEmptyInlineScript(
+export function insertIntoEmptyInlineScript(
 	inertScript: HTMLScriptElement,
 	doInsertTheNode: Function,
 	iframeDocument: Document,
 ) {
 	const returnVal = doInsertTheNode();
-	const execCopy = execCopies.get(inertScript);
 
-	if (execCopy && !isEmptyInlineScript(inertScript)) {
+	if (execCopies.has(inertScript) && !isEmptyInlineScript(inertScript)) {
 		emptyInlineScripts.delete(inertScript);
-
-		// the script could have changed since it was copied
-		for (const { name } of [...execCopy.attributes]) {
-			if (!inertScript.hasAttribute(name)) execCopy.removeAttribute(name);
-		}
-		for (const { name, value } of inertScript.attributes) {
-			if (name !== 'nonce') execCopy.setAttribute(name, value);
-		}
-		// Browsers hide the nonce attribute of connected elements, so read the property.
-		if (inertScript.nonce) execCopy.nonce = inertScript.nonce;
-		for (const child of inertScript.childNodes) {
-			nativeAppendChild.call(execCopy, iframeDocument.importNode(child, true));
-		}
-
 		executeInertScript(inertScript, iframeDocument);
 	}
 	return returnVal;
@@ -776,6 +761,22 @@ function createExecScript(inertScript: HTMLScriptElement): HTMLScriptElement {
 	const execScript = execCopies.get(inertScript);
 	assert(execScript !== undefined, 'The script has not been prepared, or has already run!');
 	execCopies.delete(inertScript);
+
+	// a script that was copied without any content got its content and maybe other attributes since then
+	if (isEmptyInlineScript(execScript)) {
+		for (const { name } of [...execScript.attributes]) {
+			if (!inertScript.hasAttribute(name)) execScript.removeAttribute(name);
+		}
+		for (const { name, value } of inertScript.attributes) {
+			if (name !== 'nonce') execScript.setAttribute(name, value);
+		}
+		// Browsers hide the nonce attribute of connected elements, so read the property.
+		if (inertScript.nonce) execScript.nonce = inertScript.nonce;
+		for (const child of inertScript.childNodes) {
+			nativeAppendChild.call(execScript, execScript.ownerDocument.importNode(child, true));
+		}
+	}
+
 	connectExecScript(inertScript, execScript);
 	return execScript;
 }
