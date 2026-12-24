@@ -9,8 +9,18 @@
 			}
 		</style>
 		<script>
-			// counters for listeners that the fragment registers on its window, which reframed moves to the main window
-			window.__wfListenerCalls = { resize: 0, resizeWithSignal: 0, resizeAbortedByApp: 0, popstate: 0 };
+			// counters for listeners and callbacks of the fragment that reframed registers on the main window
+			window.__wfListenerCalls = {
+				resize: 0,
+				resizeWithSignal: 0,
+				resizeAbortedByApp: 0,
+				popstate: 0,
+				mediaQueryChange: 0,
+				mediaQueryAddListener: 0,
+				mediaQueryOnchange: 0,
+				mediaQueryRemovedByApp: 0,
+				animationFrame: 0,
+			};
 		</script>
 	</head>
 	<body>
