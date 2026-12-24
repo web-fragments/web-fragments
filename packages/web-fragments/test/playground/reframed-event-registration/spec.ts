@@ -755,4 +755,40 @@ describe('reframed: event registration', () => {
 			await fragmentContext.evaluate(() => (window as unknown as { removeTest: RemoveTest }).removeTest.calls),
 		).toEqual([]);
 	});
+
+	test('listener objects get their handleEvent() called like in a standalone page', async ({ page }) => {
+		type ListenerObjectTest = { calls: string[] };
+		await fragmentContext.evaluate(() => {
+			const calls: string[] = [];
+			(window as unknown as { listenerObjectTest: ListenerObjectTest }).listenerObjectTest = { calls };
+
+			class KeyListener {
+				constructor(private name: string) {}
+				handleEvent(event: Event) {
+					calls.push(`${this.name}: ${event.currentTarget === window ? 'window' : 'other'}`);
+				}
+			}
+
+			// all of these share a single handleEvent() function
+			const removed = new KeyListener('removed');
+			window.addEventListener('keydown', new KeyListener('first'));
+			window.addEventListener('keydown', removed);
+			window.addEventListener('keydown', new KeyListener('second'));
+			window.removeEventListener('keydown', removed);
+
+			// handleEvent() is looked up when the event happens
+			const replaced = new KeyListener('replaced');
+			window.addEventListener('keydown', replaced);
+			replaced.handleEvent = () => calls.push('replacement');
+		});
+
+		await page.keyboard.press('x');
+		await expect.poll(() => page.evaluate(() => window.eventLog.length)).toBeGreaterThan(0);
+
+		expect(
+			await fragmentContext.evaluate(
+				() => (window as unknown as { listenerObjectTest: ListenerObjectTest }).listenerObjectTest.calls,
+			),
+		).toEqual(['first: window', 'second: window', 'replacement']);
+	});
 });
