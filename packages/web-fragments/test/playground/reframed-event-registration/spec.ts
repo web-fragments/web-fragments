@@ -734,6 +734,226 @@ describe('reframed: event registration', () => {
 		});
 	});
 
+	test('a listener registered with { once: true } runs once, whichever target the event reaches first', async ({
+		page,
+	}) => {
+		type OnceTest = Record<
+			'keydown' | 'click' | 'hashchange' | 'removed' | 'addedTwice' | 'onceThenPlain' | 'plainThenOnce',
+			number
+		>;
+		const getCalls = () => fragmentContext.evaluate(() => (window as unknown as { onceTest: OnceTest }).onceTest);
+
+		// reframed registers a listener of the fragment's window or document on more than one target
+		await fragmentContext.evaluate(() => {
+			const onceTest: OnceTest = {
+				keydown: 0,
+				click: 0,
+				hashchange: 0,
+				removed: 0,
+				addedTwice: 0,
+				onceThenPlain: 0,
+				plainThenOnce: 0,
+			};
+			(window as unknown as { onceTest: OnceTest }).onceTest = onceTest;
+			window.addEventListener('keydown', () => onceTest.keydown++, { once: true });
+			document.addEventListener('click', () => onceTest.click++, { once: true });
+			window.addEventListener('hashchange', () => onceTest.hashchange++, { once: true });
+
+			const removed = () => onceTest.removed++;
+			window.addEventListener('keydown', removed, { once: true });
+			window.removeEventListener('keydown', removed);
+
+			const addedTwice = () => onceTest.addedTwice++;
+			window.addEventListener('keydown', addedTwice, { once: true });
+			window.addEventListener('keydown', addedTwice, { once: true });
+
+			// A browser ignores the second call for the same listener, event and phase, so the first call decides.
+			const onceThenPlain = () => onceTest.onceThenPlain++;
+			window.addEventListener('keydown', onceThenPlain, { once: true });
+			window.addEventListener('keydown', onceThenPlain);
+
+			const plainThenOnce = () => onceTest.plainThenOnce++;
+			window.addEventListener('keydown', plainThenOnce);
+			window.addEventListener('keydown', plainThenOnce, { once: true });
+		});
+
+		await step('an event of the main document, and then one of the fragment', async () => {
+			// a keydown on the main <body> is retargeted to the fragment's window
+			await page.keyboard.press('x');
+			// a click on the main <html> is retargeted to the fragment's document
+			await page.locator('html').click({ position: { x: 0, y: 0 } });
+			expect(await getCalls()).toEqual({
+				keydown: 1,
+				click: 1,
+				hashchange: 0,
+				removed: 0,
+				addedTwice: 1,
+				onceThenPlain: 1,
+				plainThenOnce: 1,
+			});
+
+			await fragment.locator('h2').click();
+			await fragment.locator('#wfFocusableInput').press('y');
+			expect(await getCalls()).toEqual({
+				keydown: 1,
+				click: 1,
+				hashchange: 0,
+				removed: 0,
+				addedTwice: 1,
+				onceThenPlain: 1,
+				plainThenOnce: 2,
+			});
+		});
+
+		await step('an event of the fragment, and then one of the main window', async () => {
+			await fragmentContext.evaluate(() => {
+				location.hash = 'from-the-fragment';
+			});
+			await expect.poll(async () => (await getCalls()).hashchange).toBe(1);
+			await page.evaluate(() => {
+				location.hash = 'from-the-app-shell';
+			});
+			// eslint-disable-next-line playwright/no-wait-for-timeout
+			await page.waitForTimeout(200);
+			expect((await getCalls()).hashchange).toBe(1);
+		});
+	});
+
+	test("an error that a listener of the fragment's window or document throws is reported to the fragment's window", async ({
+		page,
+	}) => {
+		type ErrorTest = { heard: string[] };
+		const getAppShellErrors = () =>
+			page.evaluate(() => (window as unknown as { appShellErrors: string[] }).appShellErrors);
+		const getFragmentErrors = () =>
+			fragmentContext.evaluate(() => (window as unknown as { errorTest: ErrorTest }).errorTest.heard);
+
+		await page.evaluate(() => {
+			const appShellErrors: string[] = [];
+			(window as unknown as { appShellErrors: string[] }).appShellErrors = appShellErrors;
+			window.addEventListener('error', (event) => {
+				appShellErrors.push(event.error?.message ?? event.message);
+				event.preventDefault();
+			});
+		});
+		await fragmentContext.evaluate(() => {
+			const errorTest: ErrorTest = { heard: [] };
+			(window as unknown as { errorTest: ErrorTest }).errorTest = errorTest;
+			window.addEventListener('error', (event) => {
+				errorTest.heard.push(`listener: ${event.error.message}`);
+				event.preventDefault();
+			});
+			window.onerror = (_message, _source, _line, _column, error) =>
+				void errorTest.heard.push(`onerror: ${error!.message}`);
+
+			const failIn = (name: string) => () => {
+				throw new Error(name);
+			};
+			window.addEventListener('keydown', failIn('keydown listener of window'));
+			document.addEventListener('keydown', failIn('keydown listener of document with once'), { once: true });
+			document.onkeydown = failIn('document.onkeydown');
+			window.addEventListener('message', failIn('message listener of window with once'), { once: true });
+			window.onmessage = failIn('window.onmessage');
+		});
+
+		await step("an event of the app shell's document, which listeners on its document and window pass on", async () => {
+			// a keydown on the app shell's <body> is retargeted to the fragment's document and window
+			await page.keyboard.press('x');
+			await expect
+				.poll(getFragmentErrors)
+				.toEqual([
+					'listener: keydown listener of document with once',
+					'onerror: keydown listener of document with once',
+					'listener: document.onkeydown',
+					'onerror: document.onkeydown',
+					'listener: keydown listener of window',
+					'onerror: keydown listener of window',
+				]);
+		});
+
+		await step("an event of the fragment's DOM", async () => {
+			await fragmentContext.evaluate(() => (window as unknown as { errorTest: ErrorTest }).errorTest.heard.splice(0));
+			await fragment.locator('#wfFocusableInput').press('y');
+			await expect
+				.poll(getFragmentErrors)
+				.toEqual([
+					'listener: document.onkeydown',
+					'onerror: document.onkeydown',
+					'listener: keydown listener of window',
+					'onerror: keydown listener of window',
+				]);
+		});
+
+		await step("an event of the fragment's own window", async () => {
+			await fragmentContext.evaluate(() => {
+				(window as unknown as { errorTest: ErrorTest }).errorTest.heard.splice(0);
+				window.postMessage('to the fragment itself', '*');
+			});
+			await expect
+				.poll(getFragmentErrors)
+				.toEqual([
+					'listener: message listener of window with once',
+					'onerror: message listener of window with once',
+					'listener: window.onmessage',
+					'onerror: window.onmessage',
+				]);
+		});
+
+		await step("ensure the app shell's window got none of them", async () => {
+			expect(await getAppShellErrors()).toEqual([]);
+		});
+	});
+
+	test('storage listeners get what other documents store, such as the app shell, and not what the fragment stores', async ({
+		page,
+	}) => {
+		type StorageTest = { log: string[] };
+		const getLog = () =>
+			fragmentContext.evaluate(() => (window as unknown as { storageTest: StorageTest }).storageTest.log);
+
+		await fragmentContext.evaluate(() => {
+			const storageTest: StorageTest = { log: [] };
+			(window as unknown as { storageTest: StorageTest }).storageTest = storageTest;
+			const keyAndArea = (event: StorageEvent) => `${event.key} ${event.storageArea === localStorage}`;
+			window.addEventListener('storage', (event) => storageTest.log.push(`listener ${keyAndArea(event)}`));
+			window.onstorage = (event) => storageTest.log.push(`onstorage ${keyAndArea(event)}`);
+			// like every page, the fragment doesn't get an event for what it stores itself
+			localStorage.setItem('stored-by-the-fragment', '1');
+		});
+		await page.evaluate(() => localStorage.setItem('stored-by-the-app-shell', '1'));
+
+		await expect
+			.poll(getLog)
+			.toEqual(['listener stored-by-the-app-shell true', 'onstorage stored-by-the-app-shell true']);
+
+		await step('another fragment stores', async () => {
+			// an unbound copy of the fragment, which is a document of its own
+			await page.evaluate(() => {
+				const copy = document.createElement('web-fragment');
+				copy.id = 'another-fragment';
+				copy.setAttribute('fragment-id', 'reframed-event-registration');
+				copy.setAttribute('src', '/reframed-event-registration/');
+				document.body.append(copy);
+			});
+			await expect(page.locator('#another-fragment h2')).toHaveText('reframed-event-registration fragment');
+			const isAnotherFragment = (frame: Frame) => frame !== fragmentContext && frame.name() === fragmentContext.name();
+			await expect.poll(() => page.frames().filter(isAnotherFragment).length).toBe(1);
+
+			await page
+				.frames()
+				.find(isAnotherFragment)!
+				.evaluate(() => localStorage.setItem('stored-by-another-fragment', '1'));
+			await expect
+				.poll(getLog)
+				.toEqual([
+					'listener stored-by-the-app-shell true',
+					'onstorage stored-by-the-app-shell true',
+					'listener stored-by-another-fragment true',
+					'onstorage stored-by-another-fragment true',
+				]);
+		});
+	});
+
 	test('removeEventListener removes listeners from the window, document, <html> and <body>', async ({ page }) => {
 		type RemoveTest = { calls: string[] };
 		await fragmentContext.evaluate(() => {

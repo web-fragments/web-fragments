@@ -215,7 +215,8 @@ test('streaming: a fragment whose response fails does not continue after the sty
 	const theme = await fragment.locator('#theme').elementHandle();
 
 	await response.fail();
-	await expect(fragment.locator('#theme')).toHaveCount(0);
+	// what has arrived stays, like in a page
+	await expect(fragment.locator('#theme')).toBeAttached();
 	await expect(fragment.locator('#before')).toBeVisible();
 	await expect(fragment.locator('#after')).toHaveCount(0);
 

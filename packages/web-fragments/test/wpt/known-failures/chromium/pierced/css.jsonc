@@ -177,7 +177,7 @@
 			}
 		},
 		"/css/cssom/CSSStyleSheet-constructable.html": {
-			"of": 32,
+			"of": 33,
 			"fails": {
 				"named-access": [
 					"Stylesheet constructed on iframe cannot be used in the main Document",
@@ -199,7 +199,8 @@
 					"Adopting a shadow host's ancestor will empty adoptedStyleSheets if adopting to a different document",
 					"Forcing a style update after adding an adopted stylesheet on a disconnected shadow root should not crash.",
 					"Modifying an adopted stylesheet on a disconnected shadow root should not crash.",
-					"Constructing a sheet with the default base URL uses the constructor document's base URL for CSS rules"
+					"Constructing a sheet with the default base URL uses the constructor document's base URL for CSS rules",
+					"The page finishes without a timeout or an error"
 				]
 			}
 		},
@@ -207,12 +208,6 @@
 			"of": 2,
 			"fails": {
 				"named-access": "all"
-			}
-		},
-		"/css/cssom/CSSStyleSheet-template-adoption.html": {
-			"of": 1,
-			"fails": {
-				"owner-document": "all"
 			}
 		},
 		"/css/cssom/CSSStyleSheet.html": {
@@ -331,15 +326,13 @@
 			"of": 12,
 			"fails": {
 				"named-access": "all"
-			},
-			"timesOut": true
+			}
 		},
 		"/css/cssom/adoptedstylesheets-observablearray.html": {
 			"of": 5,
 			"fails": {
 				"named-access": "all"
-			},
-			"timesOut": true
+			}
 		},
 		"/css/cssom/at-namespace.html": {
 			"of": 1,
@@ -383,6 +376,14 @@
 				"named-access": "all"
 			}
 		},
+		"/css/cssom/computed-style-001.html": {
+			"of": 4,
+			"fails": {
+				"host-realm-objects": [
+					"read_only"
+				]
+			}
+		},
 		"/css/cssom/computed-style-002.html": {
 			"of": 1,
 			"fails": {
@@ -393,15 +394,22 @@
 			"of": 1,
 			"fails": {
 				"named-access": "all"
-			},
-			"timesOut": true
+			}
 		},
 		"/css/cssom/computed-style-004.html": {
 			"of": 2,
 			"fails": {
 				"named-access": "all"
-			},
-			"timesOut": true
+			}
+		},
+		"/css/cssom/computed-style-set-property.html": {
+			"of": 5,
+			"fails": {
+				"host-realm-objects": [
+					"Exception thrown when trying to change a computed style declaration via setProperty",
+					"Exception thrown when trying to change a computed style alias via setProperty"
+				]
+			}
 		},
 		"/css/cssom/css-rule-selector-text.html": {
 			"of": 2,
@@ -485,11 +493,21 @@
 				"named-access": "all"
 			}
 		},
+		"/css/cssom/getComputedStyle-basic.html": {
+			"of": 4,
+			"fails": {
+				"host-realm-objects": [
+					"setProperty",
+					"removeProperty"
+				]
+			}
+		},
 		"/css/cssom/getComputedStyle-detached-subtree.html": {
-			"of": 2,
+			"of": 3,
 			"fails": {
 				"named-access": [
-					"getComputedStyle returns no style for shadow tree outside of flattened tree"
+					"getComputedStyle returns no style for shadow tree outside of flattened tree",
+					"The page finishes without a timeout or an error"
 				]
 			}
 		},
@@ -580,6 +598,14 @@
 				"default-body-margin": "all"
 			}
 		},
+		"/css/cssom/getComputedStyle-realm.html": {
+			"of": 3,
+			"fails": {
+				"host-realm-objects": [
+					"getComputedStyle preserves receiver realm when receiver iframe is detached during argument conversion"
+				]
+			}
+		},
 		"/css/cssom/getComputedStyle-root-variables.html": {
 			"of": 1,
 			"fails": {
@@ -624,6 +650,7 @@
 					"CSSPageRule must be primary interface of sheet.cssRules[2]",
 					"CSSMarginRule must be primary interface of sheet.cssRules[2].cssRules[0]",
 					"CSSNamespaceRule must be primary interface of sheet.cssRules[1]",
+					"Window interface: operation getComputedStyle(Element, optional CSSOMString?)",
 					"Document interface: document must inherit property \"styleSheets\" with the proper type",
 					"Document interface: document must inherit property \"adoptedStyleSheets\" with the proper type"
 				]
@@ -731,8 +758,7 @@
 			"of": 2,
 			"fails": {
 				"named-access": "all"
-			},
-			"timesOut": true
+			}
 		},
 		"/css/cssom/set-selector-text-attachment.html": {
 			"of": 1,
@@ -862,13 +888,6 @@
 				"implied-html-head-body": "all"
 			}
 		},
-		"/intersection-observer/explicit-root-different-document.html": {
-			"of": 1,
-			"fails": {
-				"uninvestigated": "all"
-			},
-			"timesOut": true
-		},
 		"/intersection-observer/fixed-position-child-scroll.html": {
 			"of": 3,
 			"fails": {
@@ -879,8 +898,7 @@
 			"of": 3,
 			"fails": {
 				"named-access": "all"
-			},
-			"timesOut": true
+			}
 		},
 		"/intersection-observer/fixed-position-scroll.html": {
 			"of": 3,
@@ -892,14 +910,14 @@
 			"of": 3,
 			"fails": {
 				"named-access": "all"
-			},
-			"timesOut": true
+			}
 		},
 		"/intersection-observer/idlharness.window.html": {
 			"of": 49,
 			"fails": {
 				"host-realm-objects": [
 					"IntersectionObserver interface: existence and properties of interface object",
+					"IntersectionObserver interface object length",
 					"IntersectionObserver interface: existence and properties of interface prototype object",
 					"IntersectionObserver interface: attribute root",
 					"IntersectionObserver interface: attribute rootMargin",
@@ -1025,8 +1043,7 @@
 			"of": 3,
 			"fails": {
 				"named-access": "all"
-			},
-			"timesOut": true
+			}
 		},
 		"/intersection-observer/root-margin-in-same-origin-iframe.html": {
 			"of": 1,
@@ -1373,8 +1390,7 @@
 			"of": 1,
 			"fails": {
 				"implied-html-head-body": "all"
-			},
-			"timesOut": true
+			}
 		},
 		"/intersection-observer/v2/animated-occlusion.html": {
 			"of": 2,
@@ -1383,6 +1399,10 @@
 					"First rAF."
 				]
 			}
+		},
+		"/intersection-observer/v2/delay-without-track-visibility.html": {
+			"of": 1,
+			"flaky": "all"
 		},
 		"/intersection-observer/v2/z-index-changes.html": {
 			"of": 1,

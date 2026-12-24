@@ -1,0 +1,19 @@
+<!doctype html>
+<html>
+	<head>
+		<meta charset="UTF-8" />
+		<title>host-named-elements fragment</title>
+	</head>
+	<body>
+		<h2>host-named-elements fragment</h2>
+		<script>
+			const added = document.createElement('p');
+			added.textContent = 'added by the fragment';
+			document.body.appendChild(added);
+
+			const script = document.createElement('script');
+			script.textContent = `document.querySelector('h2').dataset.scriptRanIn = window.name;`;
+			document.body.appendChild(script);
+		</script>
+	</body>
+</html>

@@ -101,8 +101,11 @@ test('streaming: a fragment whose response fails does not continue after the scr
 	});
 
 	await step('the stream is aborted while it waits for the script', async () => {
+		const failed = await fragment.evaluateHandle((element) => ({
+			error: new Promise((resolve) => element.addEventListener('error', () => resolve(true), { once: true })),
+		}));
 		await response.fail();
-		await expect(waitingFor).toHaveCount(0);
+		expect(await failed.evaluate(({ error }) => error)).toBe(true);
 	});
 
 	await step('the script still loads, but the html after it is not rendered', async () => {

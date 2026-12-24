@@ -1,7 +1,7 @@
 /**
  * The browser loads an iframe only once the parser-blocking scripts above it have run, so these can listen for the
- * iframe's first message. In a pierced fragment those scripts run late, after its html is parsed. The gateway therefore
- * holds back the nested iframes below them: it moves `src` and `srcdoc` to these attributes (see
+ * iframe's first message. In a pierced fragment those scripts run late, after the browser has parsed their html. The
+ * gateway therefore holds back the nested iframes below them: it moves `src` and `srcdoc` to these attributes (see
  * neutralizeScriptAndLinkTags() in the gateway), and reframed puts them back when it's the iframe's turn. It does the same
  * with `onload`, which would otherwise also run for the empty page that the iframe shows until then.
  */
@@ -11,21 +11,13 @@ const heldBackAttributes = [
 	['data-inert-src', 'src'],
 ] as const;
 
-export const heldBackNestedIframeSelector = 'iframe[data-inert-srcdoc],iframe[data-inert-src]';
+const loadingNestedIframes = new WeakMap<ShadowRoot, Set<HTMLIFrameElement>>();
 
-/**
- * How long the fragment's load event waits for a nested iframe, in milliseconds. In a document, a download, a 204
- * response or a refused connection don't hold up the load event. A page can't tell these apart from an iframe that is
- * still loading, because browsers don't fire an event for all of them.
- */
-const maxLoadDelay = 10_000;
+export function isHeldBackNestedIframe(element: Element): element is HTMLIFrameElement {
+	return element.localName === 'iframe' && heldBackAttributes.some(([inertName]) => element.hasAttribute(inertName));
+}
 
-const loadingNestedIframes = new WeakMap<ShadowRoot, Promise<void>[]>();
-
-/**
- * Loads a nested iframe that the gateway held back. The fragment's load event waits for it, see
- * `heldBackNestedIframesLoaded()`.
- */
+/** Loads a nested iframe that the gateway held back. */
 export function loadHeldBackNestedIframe(iframe: HTMLIFrameElement, root: ShadowRoot) {
 	// a script that already ran may have given the iframe something else to load
 	const isLoadedByScript = iframe.hasAttribute('src') || iframe.hasAttribute('srcdoc');
@@ -35,24 +27,24 @@ export function loadHeldBackNestedIframe(iframe: HTMLIFrameElement, root: Shadow
 		return value === null ? [] : [{ name, value }];
 	});
 	for (const { name, value } of attributes) {
-		if (name === 'onload' || !isLoadedByScript) iframe.setAttribute(name, value);
+		if (name === 'onload') iframe.setAttribute(name, value);
 	}
 	if (isLoadedByScript || attributes.length === 0) return;
 
-	// like in a document, an iframe with loading="lazy" doesn't delay the load event
-	if (iframe.isConnected && iframe.loading !== 'lazy' && loadsDocument(iframe)) {
-		const loading = loadingNestedIframes.get(root) ?? [];
-		loading.push(loadedOrRemoved(iframe, root));
-		loadingNestedIframes.set(root, loading);
+	const loading = loadingNestedIframes.get(root) ?? new Set();
+	loadingNestedIframes.set(root, loading.add(iframe));
+	iframe.addEventListener('load', () => loading.delete(iframe), { once: true });
+	for (const { name, value } of attributes) {
+		if (name !== 'onload') iframe.setAttribute(name, value);
 	}
 }
 
 /**
- * Whether an iframe loads a document that we can wait for. One with a `javascript:` url often has no load event, because
- * most of these urls return nothing.
+ * The nested iframes that were held back and haven't loaded yet. Unlike for other iframes, we know this also for those
+ * that show a cross-origin page. A named iframe can be outside of the shadow root, see nested-iframes.ts.
  */
-function loadsDocument(iframe: HTMLIFrameElement): boolean {
-	return iframe.hasAttribute('srcdoc') || /^(https?|blob|data):/.test(iframe.src);
+export function getLoadingHeldBackNestedIframes(root: ShadowRoot): HTMLIFrameElement[] {
+	return [...(loadingNestedIframes.get(root) ?? [])].filter((iframe) => iframe.isConnected);
 }
 
 /**
@@ -63,43 +55,14 @@ export async function nestedIframesReadyToLoad() {
 	if (document.readyState === 'loading') await new Promise((resolve) => setTimeout(resolve));
 }
 
-function loadedOrRemoved(iframe: HTMLIFrameElement, root: ShadowRoot): Promise<void> {
-	return new Promise((resolve) => {
-		const done = () => {
-			clearTimeout(timeout);
-			observer.disconnect();
-			iframe.removeEventListener('load', done);
-			resolve();
-		};
-		const timeout = setTimeout(done, maxLoadDelay);
-		// a fragment that is moved with replaceChildren() disconnects the iframe only for a moment
-		const observer = new MutationObserver(() => {
-			if (!iframe.isConnected) done();
-		});
-		// a named iframe can be outside of the shadow root, see nested-iframes.ts
-		for (const node of new Set([root, iframe.getRootNode()]))
-			observer.observe(node, { childList: true, subtree: true });
-		iframe.addEventListener('load', done);
-	});
-}
-
-/** Resolves once the nested iframes that were held back have loaded, or the fragment is destroyed. */
-export async function heldBackNestedIframesLoaded(root: ShadowRoot, signal: AbortSignal): Promise<void> {
-	if (signal.aborted) return;
-	const destroyed = new Promise((resolve) => signal.addEventListener('abort', resolve, { once: true }));
-	await Promise.race([destroyed, Promise.all(loadingNestedIframes.get(root) ?? [])]);
-}
-
 /**
- * Loads the held back nested iframes that stream in after reframed looked for them. Scripts that arrive that late never
- * run (https://github.com/web-fragments/web-fragments/issues/535), so there is nothing that they have to wait for.
+ * Loads the held back nested iframes that arrive after the fragment's scripts were looked for. Scripts that arrive that
+ * late never run (https://github.com/web-fragments/web-fragments/issues/535), so there is nothing to wait for.
  */
-export function loadLateNestedIframes(root: ShadowRoot) {
+export function loadLateNestedIframes(root: ShadowRoot, load: (iframe: HTMLIFrameElement) => void) {
 	const loadAll = async () => {
 		await nestedIframesReadyToLoad();
-		root
-			.querySelectorAll<HTMLIFrameElement>(heldBackNestedIframeSelector)
-			.forEach((iframe) => loadHeldBackNestedIframe(iframe, root));
+		[...root.querySelectorAll('iframe')].filter(isHeldBackNestedIframe).forEach(load);
 	};
 
 	void loadAll();

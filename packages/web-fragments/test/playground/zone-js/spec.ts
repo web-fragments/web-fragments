@@ -7,7 +7,11 @@ beforeEach(failOnBrowserErrors);
 declare global {
 	interface Window {
 		zoneLog: string[];
+		zoneErrors: string[];
 		mediaQueryList: MediaQueryList;
+		scriptZone: string;
+		scriptLoadZone: string;
+		observeInZone(target: Element): Promise<string[]>;
 	}
 }
 
@@ -34,6 +38,11 @@ test('fragment event listeners run in the zone that registered them (zone.js)', 
 	await expect(fragment.getByRole('heading')).toHaveText('zone.js fragment');
 	const fragmentContext = await getFragmentContext(fragment);
 	await expect.poll(() => fragmentContext.evaluate(() => Array.isArray(window.zoneLog))).toBe(true);
+
+	await step('the onload property of a script', async () => {
+		await expect.poll(() => fragmentContext.evaluate(() => window.scriptLoadZone)).toBe('app');
+		expect(await fragmentContext.evaluate(() => window.scriptZone)).toBe('<root>');
+	});
 
 	await step('listeners on elements created with createElement() and createElementNS()', async () => {
 		await clearZoneLog(fragmentContext);
@@ -87,11 +96,26 @@ test('fragment event listeners run in the zone that registered them (zone.js)', 
 		expect(await getZoneLog(fragmentContext)).toEqual(['media query: app']);
 	});
 
+	await step('the callbacks of observers', async () => {
+		const log = await fragmentContext.evaluate(() => window.observeInZone(document.getElementById('parsed-button')!));
+		expect(log).toEqual(['mutation observer: app 1', 'intersection observer: app true']);
+	});
+
 	await step('listeners on the window and document', async () => {
 		await clearZoneLog(fragmentContext);
 		// a keydown on the main <body> is retargeted to the fragment's window and document
 		await page.keyboard.press('x');
 		expect(await getZoneLog(fragmentContext)).toEqual(['document keydown: app', 'window keydown: app']);
+	});
+
+	await step('a zone handles what the listeners on the window and document throw', async () => {
+		// the keyup of the key that the step before pressed on the main <body>
+		expect(await fragmentContext.evaluate(() => window.zoneErrors)).toEqual([
+			'document keyup: errors',
+			'window keyup: errors',
+			'window keyup with once: errors',
+			'window.onkeyup: errors',
+		]);
 	});
 
 	await step('removeEventListener removes listeners that zone.js registered', async () => {

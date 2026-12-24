@@ -77,9 +77,13 @@
 					"NodeList must be primary interface of document.querySelectorAll(\"script\")",
 					"HTMLCollection must be primary interface of document.body.children",
 					"MutationObserver interface: existence and properties of interface object",
+					"MutationObserver interface object length",
 					"MutationObserver interface: existence and properties of interface prototype object",
+					"MutationObserver interface: operation observe(Node, optional MutationObserverInit)",
+					"DocumentFragment interface: operation prepend((Node or DOMString)...)",
+					"DocumentFragment interface: operation append((Node or DOMString)...)",
+					"DocumentFragment interface: operation replaceChildren((Node or DOMString)...)",
 					"DocumentFragment must be primary interface of document.createDocumentFragment()",
-					"Element interface: operation insertAdjacentElement(DOMString, Element)",
 					"Element interface: operation prepend((Node or DOMString)...)",
 					"Element interface: operation append((Node or DOMString)...)",
 					"Element interface: operation replaceChildren((Node or DOMString)...)",
@@ -92,12 +96,17 @@
 					"CharacterData interface: operation replaceWith((Node or DOMString)...)",
 					"Text must be primary interface of document.createTextNode(\"abc\")",
 					"Comment must be primary interface of document.createComment(\"abc\")",
-					"Range must be primary interface of document.createRange()",
-					"Range must be primary interface of detachedRange",
+					"Range interface: operation insertNode(Node)",
+					"Range interface: operation surroundContents(Node)",
+					"Range interface: calling insertNode(Node) on document.createRange() with too few arguments must throw TypeError",
+					"Range interface: calling surroundContents(Node) on document.createRange() with too few arguments must throw TypeError",
+					"Range interface: calling insertNode(Node) on detachedRange with too few arguments must throw TypeError",
+					"Range interface: calling surroundContents(Node) on detachedRange with too few arguments must throw TypeError",
 					"NodeIterator must be primary interface of document.createNodeIterator(document.body, NodeFilter.SHOW_ALL, null, false)",
 					"TreeWalker must be primary interface of document.createTreeWalker(document.body, NodeFilter.SHOW_ALL, null, false)",
 					"DOMTokenList must be primary interface of document.body.classList",
-					"XPathExpression must be primary interface of document.createExpression(\"//*\")"
+					"XPathExpression must be primary interface of document.createExpression(\"//*\")",
+					"Window interface: attribute event"
 				]
 			}
 		},
@@ -190,19 +199,11 @@
 				]
 			}
 		},
-		"/dom/nodes/Document-contentType/contentType/contenttype_datauri_02.html": {
-			"of": 1,
-			"fails": {
-				"window-event-handler-properties": "all"
-			},
-			"timesOut": true
-		},
 		"/dom/nodes/Document-createCDATASection.html": {
 			"of": 1,
 			"fails": {
 				"host-realm-objects": "all"
-			},
-			"timesOut": true
+			}
 		},
 		"/dom/nodes/Document-createComment.html": {
 			"of": 6,
@@ -369,8 +370,7 @@
 			"of": 1,
 			"fails": {
 				"window-frames": "all"
-			},
-			"timesOut": true
+			}
 		},
 		"/dom/nodes/Element-getElementsByTagName.html": {
 			"of": 19,
@@ -466,6 +466,20 @@
 				]
 			}
 		},
+		"/dom/nodes/Node-contains.html": {
+			"of": 1482,
+			"fails": {
+				"document-node": [
+					"document.contains(paras[0])",
+					"document.contains(paras[0].firstChild)",
+					"document.contains(paras[1].firstChild)",
+					"document.contains(paras[5].firstChild)",
+					"document.contains(comment)",
+					"document.contains(paras[1])",
+					"document.contains(testDiv)"
+				]
+			}
+		},
 		"/dom/nodes/Node-insertBefore.html": {
 			"of": 40,
 			"fails": {
@@ -537,12 +551,10 @@
 			}
 		},
 		"/dom/nodes/Node-parentNode.html": {
-			"of": 6,
+			"of": 5,
 			"fails": {
 				"document-node": [
-					"Root element",
-					"Removed iframe",
-					"The page finishes without a timeout or an error"
+					"Root element"
 				]
 			}
 		},
@@ -1173,61 +1185,12 @@
 				"named-access": "all"
 			}
 		},
-		"/dom/nodes/remove-unscopable.html": {
-			"of": 6,
-			"fails": {
-				"inline-event-handlers": "all"
-			}
-		},
-		"/dom/nodes/rootNode.html": {
-			"of": 5,
-			"fails": {
-				"owner-document": [
-					"getRootNode() must return context object's shadow-including root if options's composed is true, and context object's root otherwise"
-				]
-			}
-		},
-		"/dom/ranges/Range-attributes.html": {
-			"of": 1,
-			"fails": {
-				"owner-document": "all"
-			}
-		},
 		"/dom/ranges/Range-cloneRange.html": {
 			"of": 62,
 			"fails": {
 				"owner-document": [
-					"Range 0 [paras[0].firstChild, 0, paras[0].firstChild, 0]",
-					"Range 1 [paras[0].firstChild, 0, paras[0].firstChild, 1]",
-					"Range 2 [paras[0].firstChild, 2, paras[0].firstChild, 8]",
-					"Range 3 [paras[0].firstChild, 2, paras[0].firstChild, 9]",
-					"Range 4 [paras[1].firstChild, 0, paras[1].firstChild, 0]",
-					"Range 5 [paras[1].firstChild, 2, paras[1].firstChild, 9]",
-					"Range 6 [paras[5].firstChild, 2, paras[5].lastChild, 4]",
-					"Range 7 [paras[5].firstChild, 1, paras[5].firstChild, 3]",
-					"Range 12 [document.documentElement, 0, document.documentElement, 1]",
-					"Range 13 [document.documentElement, 0, document.documentElement, 2]",
-					"Range 14 [document.documentElement, 1, document.documentElement, 2]",
-					"Range 15 [document.head, 1, document.head, 1]",
 					"Range 16 [document.body, 4, document.body, 5]",
-					"Range 18 [paras[0], 0, paras[0], 1]",
-					"Range 20 [paras[0].firstChild, 0, paras[1].firstChild, 0]",
-					"Range 21 [paras[0].firstChild, 0, paras[1].firstChild, 8]",
-					"Range 22 [paras[0].firstChild, 3, paras[3], 1]",
-					"Range 23 [paras[0], 0, paras[0].firstChild, 7]",
-					"Range 24 [testDiv, 2, paras[4], 1]",
-					"Range 25 [document, 0, document, 1]",
-					"Range 26 [document, 0, document, 2]",
-					"Range 27 [comment, 2, comment, 3]",
-					"Range 28 [testDiv, 0, comment, 5]",
-					"Range 40 [paras[1].firstChild, 0, paras[1].firstChild, 1]",
-					"Range 41 [paras[1].firstChild, 2, paras[1].firstChild, 8]",
-					"Range 46 [paras[0], 0, paras[0], 0]",
-					"Range 48 [testDiv, 1, paras[2].firstChild, 5]",
-					"Range 49 [document.documentElement, 1, document.body, 0]",
-					"Range 51 [document, 1, document, 2]",
-					"Range 52 [paras[2].firstChild, 4, comment, 2]",
-					"Range 53 [paras[3], 1, comment, 8]"
+					"Range 49 [document.documentElement, 1, document.body, 0]"
 				]
 			}
 		},
@@ -1238,14 +1201,6 @@
 					"Range 16 [document.body, 4, document.body, 5], toStart true",
 					"Range 16 [document.body, 4, document.body, 5], toStart false",
 					"Range 16 [document.body, 4, document.body, 5], toStart omitted"
-				]
-			}
-		},
-		"/dom/ranges/Range-commonAncestorContainer-2.html": {
-			"of": 6,
-			"fails": {
-				"owner-document": [
-					"Detached Range"
 				]
 			}
 		},
@@ -1260,31 +1215,21 @@
 		"/dom/ranges/Range-compareBoundaryPoints.html": {
 			"of": 9313,
 			"fails": {
-				"host-realm-objects": 4610
+				"host-realm-objects": 1240
 			}
 		},
 		"/dom/ranges/Range-comparePoint-2.html": {
 			"of": 3,
 			"fails": {
-				"host-realm-objects": "all"
-			}
-		},
-		"/dom/ranges/Range-comparePoint.html": {
-			"of": 5580,
-			"fails": {
-				"host-realm-objects": 4092
+				"host-realm-objects": [
+					"Range.comparePoint"
+				]
 			}
 		},
 		"/dom/ranges/Range-extractContents-dynamic-end.html": {
 			"of": 1,
 			"fails": {
 				"named-access": "all"
-			}
-		},
-		"/dom/ranges/Range-intersectsNode-binding.html": {
-			"of": 1,
-			"fails": {
-				"host-realm-objects": "all"
 			}
 		},
 		"/dom/ranges/Range-intersectsNode-shadow.html": {
@@ -1296,19 +1241,19 @@
 		"/dom/ranges/Range-isPointInRange.html": {
 			"of": 5733,
 			"fails": {
-				"host-realm-objects": 462
+				"host-realm-objects": 96
 			}
 		},
 		"/dom/ranges/Range-selectNode.html": {
 			"of": 292,
 			"fails": {
-				"document-node": 134
+				"document-node": 124
 			}
 		},
 		"/dom/ranges/Range-set.html": {
 			"of": 10920,
 			"fails": {
-				"host-realm-objects": 2321
+				"host-realm-objects": 481
 			}
 		},
 		"/dom/traversal/NodeIterator.html": {
@@ -1417,15 +1362,6 @@
 				]
 			}
 		},
-		"/domxpath/resolver-callback-interface.html": {
-			"of": 8,
-			"fails": {
-				"window-events": [
-					"callable resolver: abrupt completion from Call",
-					"object resolver: abrupt completion from Get"
-				]
-			}
-		},
 		"/domxpath/result-iterateNext.html": {
 			"of": 7,
 			"fails": {
@@ -1485,7 +1421,9 @@
 			"of": 9,
 			"fails": {
 				"patched-function-bugs": [
-					"Global object's getter throws when called on incompatible object"
+					"Global object's getter throws when called on incompatible object",
+					"Global object's setter throws when called on incompatible object",
+					"Global object's setter works when called on null / undefined"
 				]
 			}
 		},

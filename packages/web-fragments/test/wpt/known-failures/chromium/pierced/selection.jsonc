@@ -24,13 +24,13 @@
 		"/selection/addRange-00.html": {
 			"of": 1624,
 			"fails": {
-				"document-node": "all"
+				"document-node": 1396
 			}
 		},
 		"/selection/addRange-04.html": {
 			"of": 1624,
 			"fails": {
-				"document-node": "all"
+				"document-node": 1396
 			}
 		},
 		"/selection/addRange-08.html": {
@@ -47,31 +47,31 @@
 		"/selection/addRange-12.html": {
 			"of": 928,
 			"fails": {
-				"document-node": 814
+				"document-node": 700
 			}
 		},
 		"/selection/addRange-16.html": {
 			"of": 1276,
 			"fails": {
-				"document-node": 1219
+				"document-node": 1048
 			}
 		},
 		"/selection/addRange-20.html": {
 			"of": 928,
 			"fails": {
-				"document-node": 814
+				"document-node": 700
 			}
 		},
 		"/selection/addRange-24.html": {
 			"of": 928,
 			"fails": {
-				"document-node": 814
+				"document-node": 700
 			}
 		},
 		"/selection/addRange-28.html": {
 			"of": 1624,
 			"fails": {
-				"document-node": "all"
+				"document-node": 1396
 			}
 		},
 		"/selection/addRange-32.html": {
@@ -83,7 +83,7 @@
 		"/selection/addRange-36.html": {
 			"of": 1624,
 			"fails": {
-				"document-node": 1396
+				"document-node": 1225
 			}
 		},
 		"/selection/addRange-40.html": {
@@ -167,6 +167,30 @@
 			"of": 1,
 			"fails": {
 				"named-access": "all"
+			}
+		},
+		"/selection/collapse-00.html": {
+			"of": 2655,
+			"fails": {
+				"selection": 690
+			}
+		},
+		"/selection/collapse-15.html": {
+			"of": 2655,
+			"fails": {
+				"selection": 690
+			}
+		},
+		"/selection/collapse-30.html": {
+			"of": 5133,
+			"fails": {
+				"selection": 1334
+			}
+		},
+		"/selection/collapse-45.html": {
+			"of": 2655,
+			"fails": {
+				"selection": 690
 			}
 		},
 		"/selection/collapse.htm": {
@@ -254,21 +278,19 @@
 			"of": 2024,
 			"fails": {
 				"document-node": "all"
-			},
-			"timesOut": true
+			}
 		},
 		"/selection/extend-20.html": {
 			"of": 2376,
 			"fails": {
-				"document-node": 1848
+				"document-node": 2058
 			}
 		},
 		"/selection/extend-40.html": {
 			"of": 176,
 			"fails": {
 				"document-node": "all"
-			},
-			"timesOut": true
+			}
 		},
 		"/selection/extend-exception.html": {
 			"of": 1,
@@ -286,8 +308,18 @@
 			"of": 4,
 			"fails": {
 				"selection": [
-					"Returns the same range object when with no selection change",
 					"Returns a different range object when with selection change"
+				]
+			}
+		},
+		"/selection/idlharness.window.html": {
+			"of": 112,
+			"fails": {
+				"window-event-handler-properties": [
+					"Window interface: attribute onselectstart",
+					"Window interface: attribute onselectionchange",
+					"Document interface: document must inherit property \"onselectstart\" with the proper type",
+					"Document interface: document must inherit property \"onselectionchange\" with the proper type"
 				]
 			}
 		},
@@ -295,20 +327,16 @@
 			"of": 29,
 			"fails": {
 				"document-node": [
-					"Range 0 [paras[0].firstChild, 0, paras[0].firstChild, 0]",
 					"Range 1 [paras[0].firstChild, 0, paras[0].firstChild, 1]",
 					"Range 2 [paras[0].firstChild, 2, paras[0].firstChild, 8]",
 					"Range 3 [paras[0].firstChild, 2, paras[0].firstChild, 9]",
-					"Range 4 [paras[1].firstChild, 0, paras[1].firstChild, 0]",
 					"Range 5 [paras[1].firstChild, 0, paras[1].firstChild, 1]",
 					"Range 6 [paras[1].firstChild, 2, paras[1].firstChild, 8]",
 					"Range 7 [paras[1].firstChild, 2, paras[1].firstChild, 9]",
 					"Range 14 [document.documentElement, 0, document.documentElement, 1]",
 					"Range 15 [document.documentElement, 0, document.documentElement, 2]",
 					"Range 16 [document.documentElement, 1, document.documentElement, 2]",
-					"Range 17 [document.head, 1, document.head, 1]",
 					"Range 18 [document.body, 0, document.body, 1]",
-					"Range 22 [paras[0], 0, paras[0], 0]",
 					"Range 23 [paras[0], 0, paras[0], 1]",
 					"Range 26 [paras[0].firstChild, 0, paras[1].firstChild, 0]",
 					"Range 27 [paras[0].firstChild, 0, paras[1].firstChild, 8]",
@@ -371,6 +399,12 @@
 					"removeRange() with Range 38",
 					"removeRange() with Range 39"
 				]
+			}
+		},
+		"/selection/selectAllChildren.html": {
+			"of": 2242,
+			"fails": {
+				"selection": 354
 			}
 		},
 		"/selection/selection-modify-across-minimum-table.html?granularity=character&editable=false": {
@@ -607,6 +641,63 @@
 				"selection": "all"
 			}
 		},
+		"/selection/setBaseAndExtent.html": {
+			"of": 119,
+			"fails": {
+				"selection": [
+					"Range 0 [paras[0].firstChild, 0, paras[0].firstChild, 0] setBaseAndExtent()",
+					"Reverse range 0 [paras[0].firstChild, 0, paras[0].firstChild, 0] setBaseAndExtent()",
+					"Range 1 [paras[0].firstChild, 0, paras[0].firstChild, 1] setBaseAndExtent()",
+					"Reverse range 1 [paras[0].firstChild, 0, paras[0].firstChild, 1] setBaseAndExtent()",
+					"Range 2 [paras[0].firstChild, 2, paras[0].firstChild, 8] setBaseAndExtent()",
+					"Reverse range 2 [paras[0].firstChild, 2, paras[0].firstChild, 8] setBaseAndExtent()",
+					"Range 3 [paras[0].firstChild, 2, paras[0].firstChild, 9] setBaseAndExtent()",
+					"Reverse range 3 [paras[0].firstChild, 2, paras[0].firstChild, 9] setBaseAndExtent()",
+					"Range 4 [paras[1].firstChild, 0, paras[1].firstChild, 0] setBaseAndExtent()",
+					"Reverse range 4 [paras[1].firstChild, 0, paras[1].firstChild, 0] setBaseAndExtent()",
+					"Range 5 [paras[1].firstChild, 0, paras[1].firstChild, 1] setBaseAndExtent()",
+					"Reverse range 5 [paras[1].firstChild, 0, paras[1].firstChild, 1] setBaseAndExtent()",
+					"Range 6 [paras[1].firstChild, 2, paras[1].firstChild, 8] setBaseAndExtent()",
+					"Reverse range 6 [paras[1].firstChild, 2, paras[1].firstChild, 8] setBaseAndExtent()",
+					"Range 7 [paras[1].firstChild, 2, paras[1].firstChild, 9] setBaseAndExtent()",
+					"Reverse range 7 [paras[1].firstChild, 2, paras[1].firstChild, 9] setBaseAndExtent()",
+					"Range 14 [document.documentElement, 0, document.documentElement, 1] setBaseAndExtent()",
+					"Reverse range 14 [document.documentElement, 0, document.documentElement, 1] setBaseAndExtent()",
+					"Range 15 [document.documentElement, 0, document.documentElement, 2] setBaseAndExtent()",
+					"Reverse range 15 [document.documentElement, 0, document.documentElement, 2] setBaseAndExtent()",
+					"Range 16 [document.documentElement, 1, document.documentElement, 2] setBaseAndExtent()",
+					"Reverse range 16 [document.documentElement, 1, document.documentElement, 2] setBaseAndExtent()",
+					"Range 17 [document.head, 1, document.head, 1] setBaseAndExtent()",
+					"Reverse range 17 [document.head, 1, document.head, 1] setBaseAndExtent()",
+					"Range 18 [document.body, 0, document.body, 1] setBaseAndExtent()",
+					"Reverse range 18 [document.body, 0, document.body, 1] setBaseAndExtent()",
+					"Range 22 [paras[0], 0, paras[0], 0] setBaseAndExtent()",
+					"Reverse range 22 [paras[0], 0, paras[0], 0] setBaseAndExtent()",
+					"Range 23 [paras[0], 0, paras[0], 1] setBaseAndExtent()",
+					"Reverse range 23 [paras[0], 0, paras[0], 1] setBaseAndExtent()",
+					"Range 26 [paras[0].firstChild, 0, paras[1].firstChild, 0] setBaseAndExtent()",
+					"Reverse range 26 [paras[0].firstChild, 0, paras[1].firstChild, 0] setBaseAndExtent()",
+					"Range 27 [paras[0].firstChild, 0, paras[1].firstChild, 8] setBaseAndExtent()",
+					"Reverse range 27 [paras[0].firstChild, 0, paras[1].firstChild, 8] setBaseAndExtent()",
+					"Range 28 [paras[0].firstChild, 3, paras[3], 1] setBaseAndExtent()",
+					"Reverse range 28 [paras[0].firstChild, 3, paras[3], 1] setBaseAndExtent()",
+					"Range 29 [paras[0], 0, paras[0].firstChild, 7] setBaseAndExtent()",
+					"Reverse range 29 [paras[0], 0, paras[0].firstChild, 7] setBaseAndExtent()",
+					"Range 30 [testDiv, 2, paras[4], 1] setBaseAndExtent()",
+					"Reverse range 30 [testDiv, 2, paras[4], 1] setBaseAndExtent()",
+					"Range 31 [testDiv, 1, paras[2].firstChild, 5] setBaseAndExtent()",
+					"Reverse range 31 [testDiv, 1, paras[2].firstChild, 5] setBaseAndExtent()",
+					"Range 32 [document.documentElement, 1, document.body, 0] setBaseAndExtent()",
+					"Reverse range 32 [document.documentElement, 1, document.body, 0] setBaseAndExtent()",
+					"Range 37 [testDiv, 0, comment, 5] setBaseAndExtent()",
+					"Reverse range 37 [testDiv, 0, comment, 5] setBaseAndExtent()",
+					"Range 38 [paras[2].firstChild, 4, comment, 2] setBaseAndExtent()",
+					"Reverse range 38 [paras[2].firstChild, 4, comment, 2] setBaseAndExtent()",
+					"Range 39 [paras[3], 1, comment, 8] setBaseAndExtent()",
+					"Reverse range 39 [paras[3], 1, comment, 8] setBaseAndExtent()"
+				]
+			}
+		},
 		"/selection/shadow-dom/cross-shadow-boundary-extend.html": {
 			"of": 1,
 			"fails": {
@@ -640,22 +731,22 @@
 		"/selection/textcontrols/onselectionchange-content-attribute.html": {
 			"of": 2,
 			"fails": {
-				"inline-event-handlers": "all"
+				"inline-event-handlers": [
+					"handler set from parser"
+				]
 			}
 		},
 		"/selection/textcontrols/selectionchange-bubble.html": {
 			"of": 4,
 			"fails": {
 				"named-access": "all"
-			},
-			"timesOut": true
+			}
 		},
 		"/selection/textcontrols/selectionchange.html": {
 			"of": 60,
 			"fails": {
 				"named-access": "all"
-			},
-			"timesOut": true
+			}
 		},
 		"/selection/toString-ff-bug-001.html": {
 			"of": 1,

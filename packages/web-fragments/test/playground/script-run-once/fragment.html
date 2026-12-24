@@ -17,7 +17,7 @@
 			window.__runs.push('static-data-block');
 		</script>
 
-		<!-- a data block, because whitespace is ignored only around JavaScript MIME types; the fragment must still finish loading -->
+		<!-- a data block (except in Firefox), because whitespace is ignored only around JavaScript MIME types; the fragment must still finish loading -->
 		<script type=" module ">
 			window.__runs.push('static-padded-module');
 		</script>
