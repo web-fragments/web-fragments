@@ -73,6 +73,11 @@ export function parseUrlTag({ pathname, search }: { pathname: string; search: st
 	return { fragmentId, tagging: 'query', pathAndSearch: pathname + (ownSearch && `?${ownSearch}`) };
 }
 
+/** Returns the id in a path under `/__wf/<fragmentId>/`, or null if there is none. */
+export function fragmentIdOfDirectory(pathname: string): string | null {
+	return pathname.startsWith(WF_DIRECTORY) ? decodeId(pathname.slice(WF_DIRECTORY.length).split('/', 1)[0]) : null;
+}
+
 function decodeId(encodedId: string): string | null {
 	try {
 		return decodeURIComponent(encodedId);

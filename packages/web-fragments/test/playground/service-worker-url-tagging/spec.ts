@@ -47,6 +47,25 @@ process.env.PIERCING !== 'false' &&
 					expect(await fragment.evaluate(openEventSource, '/events-moved')).toMatchObject({ name, url: '/events' });
 				});
 
+				await step('several EventSources can use the same url at once', async () => {
+					const names = await fragment.evaluate(async () => {
+						const sources = [new EventSource('/events?same'), new EventSource('/events?same')];
+						const messages = sources.map(
+							(source) =>
+								new Promise<string>((resolve) => (source.onmessage = ({ data }) => resolve(JSON.parse(data).name))),
+						);
+						const names = await Promise.all(messages);
+						for (const source of sources) source.close();
+						return names;
+					});
+					expect(names).toEqual([name, name]);
+				});
+
+				await step("the fragment's directory also works with an id that isn't encoded", async () => {
+					const url = `/__wf/${name.replace('-', '%2D')}/updates`;
+					expect(await fragment.evaluate(openSocket, url)).toMatchObject({ name, url });
+				});
+
 				await step('beacons go through the Service Worker', async () => {
 					const body = `${tagging} ${piercing} ${Math.random()}`;
 					expect(await fragment.evaluate((body) => navigator.sendBeacon('/log', body), body)).toBe(true);

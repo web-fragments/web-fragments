@@ -776,6 +776,9 @@ async function serviceWorkerFragmentRequestInit(request: Request): Promise<Reque
 		body: isBodilessMethod(request.method) ? null : await request.blob(),
 		mode: 'cors',
 		credentials: 'same-origin',
+		// An EventSource uses 'no-store'. Without it, Firefox makes a second one with the same url wait for the first to end.
+		// 'only-if-cached' isn't allowed for CORS requests.
+		cache: request.cache === 'only-if-cached' ? 'default' : request.cache,
 		signal: request.signal,
 	};
 }

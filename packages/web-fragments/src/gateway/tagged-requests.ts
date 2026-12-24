@@ -1,4 +1,11 @@
-import { parseUrlTag, RESERVED_WF_DIRECTORY, tagUrl, WF_DIRECTORY, type UrlTag } from '../url-tag';
+import {
+	fragmentIdOfDirectory,
+	parseUrlTag,
+	RESERVED_WF_DIRECTORY,
+	tagUrl,
+	WF_DIRECTORY,
+	type UrlTag,
+} from '../url-tag';
 import type { FragmentConfig, FragmentGateway } from './fragment-gateway';
 
 /**
@@ -21,7 +28,7 @@ export function routeHandshake(gateway: FragmentGateway, url: URL): FragmentRout
 
 	// A handshake in a fragment's own directory, which the fragment addresses itself. The id in the path decides, and not
 	// the route patterns, so that a handshake can't reach another fragment than the one it names.
-	const fragment = gateway.getFragment(fragmentIdOfDirectory(url.pathname));
+	const fragment = gateway.getFragment(fragmentIdOfDirectory(url.pathname) ?? '');
 	return fragment ? { type: 'fragment', fragment, url } : { type: 'unknown' };
 }
 
@@ -48,14 +55,6 @@ function routeTag(gateway: FragmentGateway, url: URL, kind: UrlTag['kind']): Fra
 	// `//host/path` is a url on another host when it's resolved against an origin, as endpoint functions often do
 	if (tag.pathAndSearch.startsWith('//')) return { type: 'unknown' };
 	return { type: 'fragment', fragment, url: withPathAndSearch(url, tag.pathAndSearch), tag };
-}
-
-function fragmentIdOfDirectory(pathname: string): string {
-	try {
-		return decodeURIComponent(pathname.slice(WF_DIRECTORY.length).split('/', 1)[0]);
-	} catch {
-		return '';
-	}
 }
 
 /**

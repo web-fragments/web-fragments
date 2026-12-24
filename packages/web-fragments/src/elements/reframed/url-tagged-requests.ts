@@ -1,4 +1,4 @@
-import { tagUrl, WF_DIRECTORY, type TaggedRequestKind, type UrlTagging } from '../../url-tag';
+import { fragmentIdOfDirectory, tagUrl, WF_DIRECTORY, type TaggedRequestKind, type UrlTagging } from '../../url-tag';
 
 export type FragmentUrlTag = {
 	fragmentId: string;
@@ -51,8 +51,9 @@ export function patchUrlTaggedRequests(
 		if (requested.host !== mainWindow.location.host || requested.protocol !== sameOriginProtocol) return null;
 
 		if (kind === 'ws' && urlTag.webSocketOrigin) {
-			const ownDirectory = `${WF_DIRECTORY}${encodeURIComponent(urlTag.fragmentId)}/`;
-			if (requested.pathname.startsWith(WF_DIRECTORY) && !requested.pathname.startsWith(ownDirectory)) return null;
+			const directoryId = fragmentIdOfDirectory(requested.pathname);
+			// another fragment's directory
+			if (directoryId !== null && directoryId !== urlTag.fragmentId) return null;
 			const direct = urlTag.webSocketOrigin.replace(/^http/, 'ws') + requested.pathname + requested.search;
 			return { tagged: direct, requested: requested.href };
 		}
