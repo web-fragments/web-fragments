@@ -1,0 +1,28 @@
+<!doctype html>
+<html>
+	<head>
+		<meta charset="UTF-8" />
+		<title>WF Playground: selection</title>
+	</head>
+	<body>
+		<h1>WF Playground: selection</h1>
+		<p id="outside">Text of the app shell</p>
+		<p id="outside-editor" contenteditable>Editor of the app shell</p>
+		<!-- document.host is this form, which is easy to confuse with the host of a shadow root -->
+		<form name="host"></form>
+
+		<script type="module">
+			import { initializeWebFragments } from 'web-fragments';
+			initializeWebFragments();
+		</script>
+
+		<web-fragment id="fragment" fragment-id="selection"></web-fragment>
+		<web-fragment id="other-fragment" fragment-id="selection-other" src="/selection/other"></web-fragment>
+		<script>
+			window.appShell = 'The text of a script is not visible';
+		</script>
+		<p id="not-selectable" style="user-select: none">Not selectable</p>
+		<p id="after">More text of the app shell</p>
+		<input id="outside-input" value="Input of the app shell" />
+	</body>
+</html>

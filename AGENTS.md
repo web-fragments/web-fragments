@@ -18,9 +18,11 @@ pnpm workspace monorepo.
   - `src/gateway/` — `FragmentGateway` and `registerFragment()` (export `./gateway`); `middleware/web.ts` for fetch-API runtimes such as Cloudflare Workers (`getWebMiddleware`), `middleware/node.ts` for Express/Connect (`getNodeMiddleware`, export `./gateway/node`)
   - `test/playground/` — Playwright browser tests, one scenario per directory (see `.claude/skills/fragment-test/SKILL.md`)
   - `test/gateway/` — gateway integration tests (vitest)
+  - `test/wpt/` — runs web-platform-tests as fragments, our compatibility benchmark (see its [README](./packages/web-fragments/test/wpt/README.md))
   - unit tests live next to the source as `*.spec.ts`
 - `docs/` — the web-fragments.dev site (Astro), deployed to Cloudflare Workers
 - `samples/` — sample apps: `pierced-react` (Cloudflare), `node-servers` (Express/Connect), `angular` (Angular SSR host and fragments on several Angular versions); `samples/tests/` tests them end to end with Playwright
+- `third_party/wpt/` — web-platform-tests, a git submodule that stays empty until `pnpm wpt setup`. Never change its files
 - `.changeset/` — pending release notes (changesets)
 
 The package depends on `writable-dom` from npm. reframed patches `ownerDocument`, so `reframed.ts` creates the writable-dom stream with the main `document` as owner.
@@ -46,6 +48,14 @@ pnpm -C test/playground install-browsers   # once
 pnpm test:playground       # Playwright, all browsers, PIERCING=true then PIERCING=false
 ```
 
+Compatibility with the web platform, from the root of the repo:
+
+```sh
+pnpm wpt setup             # once: checks out the part of web-platform-tests that we run (about 100 MB)
+pnpm wpt scripts           # runs one area; without an area it runs all tests, which takes several minutes
+pnpm wpt scripts --update  # updates the known failures after a change that fixes tests
+```
+
 To iterate on one playground scenario: `cd test/playground && PIERCING=true pnpm exec playwright test <scenario> --project=chromium`.
 
 The samples' tests build every sample and run each host app with the fragments: `pnpm -C samples/tests test`, or `pnpm -C samples/tests exec playwright test --project='express:chromium'` for one host and browser once the samples are built.
@@ -54,13 +64,13 @@ Servers that tests or other servers depend on listen on port 0, so that several 
 
 ## What to run for a change
 
-- `src/elements/**` (including reframed): `test:unit` and the relevant playground scenarios in both piercing modes; the full `test:playground` before opening a PR
+- `src/elements/**` (including reframed): `test:unit`, the relevant playground scenarios in both piercing modes, and the areas of `pnpm wpt` that your change is about (`scripts` for script execution, for example); the full `test:playground` before opening a PR
 - `src/gateway/**`: `test:unit` and `test:gateway`; playground too if piercing or the iframe stub changes
 - `samples/**`: `pnpm -C samples/tests test`
 - `docs/**`: `pnpm -C docs build`; the PR gets a docs preview link (see `docs/README.md`)
 - Always: `pnpm types:check`, `pnpm prettier:check`, `pnpm cspell:check`
 
-CI: `pull-request.yml` runs build, prettier and types on every PR (check `checks`). `ci.yml` runs the unit, gateway, playground and samples jobs only when their paths change, and its `ci-passed` job gates them; `checks` and `ci-passed` are the required checks. `docs-preview-build.yml` builds the docs of PRs that change them, without secrets, and `docs-preview-deploy.yml` (a `workflow_run` workflow, so it always runs from `main`) uploads that build as a Cloudflare Workers preview and comments its URL; it must never run code from the PR. The playground job runs on `ubuntu-latest`; Playwright's browser versions come from the `@playwright/test` version in the `catalog` of `pnpm-workspace.yaml`.
+CI: `pull-request.yml` runs build, prettier and types on every PR (check `checks`). `ci.yml` runs the unit, gateway, playground, samples and web-platform-tests (`wpt`) jobs only when their paths change, and its `ci-passed` job gates them; `checks` and `ci-passed` are the required checks. `docs-preview-build.yml` builds the docs of PRs that change them, without secrets, and `docs-preview-deploy.yml` (a `workflow_run` workflow, so it always runs from `main`) uploads that build as a Cloudflare Workers preview and comments its URL; it must never run code from the PR. The `wpt` jobs fail when a test does something else than what `packages/web-fragments/test/wpt/known-failures` says, also when a known failure passes: commit the updated files with the change that fixes it. The playground job runs on `ubuntu-latest`; Playwright's browser versions come from the `@playwright/test` version in the `catalog` of `pnpm-workspace.yaml`.
 
 ## Code conventions
 
@@ -93,7 +103,7 @@ CI: `pull-request.yml` runs build, prettier and types on every PR (check `checks
 ## Guardrails for agents
 
 - Never create branches on the upstream repo (`web-fragments/web-fragments`). It holds only `main` and, eventually, stable release branches. Push work branches to your fork and open pull requests from the fork.
-- Don't skip, disable or loosen tests to get CI green; find the root cause.
+- Don't skip, disable or loosen tests to get CI green; find the root cause. That includes adding new failures to the known failures of `pnpm wpt`: a change that makes fragments less compatible needs a maintainer's approval. Only maintainers decide that a cause is `wont-fix`.
 - Don't add dependencies, change CI workflows, or touch release config unless the task asks for it.
 - New public API, changes to existing public API, and new or changed terms in the [glossary](./docs/src/pages/documentation/glossary.md) need sign-off from both Igor Minar (@IgorMinar) and Natalia Venditto (@anfibiacreativa) before they land. Public API is any observable behavior that users, apps, libraries and tools might reasonably depend on. That includes package entry points and exports, functions, classes and types, options and config fields, element attributes, events and DOM structure, request and response headers, URLs and routing, error messages and timing, and not only what is declared in the type definitions. Call out every such change in the PR description, with its documentation and a short code example, so it can be reviewed. Keep the API surface as small and self-consistent as possible: reuse an existing API, or a native web API, where one fits, and follow contemporary conventions and the design of native web APIs.
 - Breaking changes (to the public API, gateway config, element attributes, or runtime behavior apps rely on) need explicit approval from a maintainer before they are made. Document every breaking change in its changeset and the docs, and ship it with a clear migration strategy that makes upgrading as smooth and painless as possible: prefer deprecating with a warning and a compatibility path over removing outright, and give exact before/after steps.

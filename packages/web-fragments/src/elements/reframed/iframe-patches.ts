@@ -1,5 +1,6 @@
 import { initializeMainContextPatchesInFrame, registerFragmentRealm } from './main-patches';
 import { ReframedShadowRoot, reframedMetadataSymbol } from './reframed';
+import { initializeSelection } from './selection';
 import { execToInertScriptMap } from './script-execution';
 import { assert } from './utils/assert';
 import { rewriteQuerySelector } from './utils/selector-helpers';
@@ -363,6 +364,15 @@ export function initializeIFrameContext(
 			},
 		},
 
+		// jQuery runs the scripts that it inserts only if the document contains them.
+		contains: {
+			value: function contains(...args: [Node | null]) {
+				const [node] = args;
+				if (node && (node === iframeDocument || node === iframeDocument.doctype)) return true;
+				return iframeWindow.Node.prototype.contains.apply(reframedShadowRoot, args);
+			},
+		},
+
 		// redirect to mainDocument
 		activeElement: {
 			get: () => {
@@ -370,6 +380,13 @@ export function initializeIFrameContext(
 					reframedShadowRoot.activeElement ??
 					(mainDocument.activeElement === mainDocument.body ? iframeDocument.body : null)
 				);
+			},
+		},
+
+		// some editors only show the selection while this is true
+		hasFocus: {
+			value: function hasFocus() {
+				return mainDocument.hasFocus() && iframeDocument.activeElement !== null;
 			},
 		},
 
@@ -482,6 +499,8 @@ export function initializeIFrameContext(
 			},
 		},
 	} satisfies Partial<Record<keyof Document, any>>);
+
+	initializeSelection(iframeWindow, mainDocument, reframedShadowRoot);
 
 	// document.createElement & friends patches
 	const domCreateProperties: (keyof Pick<

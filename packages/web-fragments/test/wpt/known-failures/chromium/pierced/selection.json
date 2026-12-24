@@ -1,0 +1,594 @@
+{
+	"tests": 100,
+	"failures": {
+		"/selection/addRange-00.html": {
+			"of": 1624,
+			"fails": {
+				"document-node": 28
+			}
+		},
+		"/selection/addRange-04.html": {
+			"of": 1624,
+			"fails": {
+				"document-node": 28
+			}
+		},
+		"/selection/addRange-08.html": {
+			"of": 232,
+			"fails": {
+				"implied-html-head-body": [
+					"Range 8 [detachedPara1.firstChild, 0, detachedPara1.firstChild, 0] followed by Range 32 [document.documentElement, 1, document.body, 0]: first addRange() must do nothing",
+					"Range 9 [detachedPara1.firstChild, 0, detachedPara1.firstChild, 1] followed by Range 32 [document.documentElement, 1, document.body, 0]: first addRange() must do nothing",
+					"Range 10 [detachedPara1.firstChild, 2, detachedPara1.firstChild, 8] followed by Range 32 [document.documentElement, 1, document.body, 0]: first addRange() must do nothing",
+					"Range 11 [foreignPara1.firstChild, 0, foreignPara1.firstChild, 0] followed by Range 32 [document.documentElement, 1, document.body, 0]: first addRange() must do nothing"
+				]
+			}
+		},
+		"/selection/addRange-12.html": {
+			"of": 928,
+			"fails": {
+				"document-node": [
+					"Range 12 [foreignPara1.firstChild, 0, foreignPara1.firstChild, 1] followed by Range 32 [document.documentElement, 1, document.body, 0]: first addRange() must do nothing",
+					"Range 13 [foreignPara1.firstChild, 2, foreignPara1.firstChild, 8] followed by Range 32 [document.documentElement, 1, document.body, 0]: first addRange() must do nothing",
+					"Range 14 [document.documentElement, 0, document.documentElement, 1] followed by Range 32 [document.documentElement, 1, document.body, 0]: first addRange() must not throw exceptions or modify the range it's given",
+					"Range 14 [document.documentElement, 0, document.documentElement, 1] followed by Range 32 [document.documentElement, 1, document.body, 0]: first addRange() must result in rangeCount being 1",
+					"Range 14 [document.documentElement, 0, document.documentElement, 1] followed by Range 32 [document.documentElement, 1, document.body, 0]: first addRange() must result in the selection's last range having the specified endpoints",
+					"Range 14 [document.documentElement, 0, document.documentElement, 1] followed by Range 32 [document.documentElement, 1, document.body, 0]: first addRange() must result in the selection's last range being the same object we added",
+					"Range 14 [document.documentElement, 0, document.documentElement, 1] followed by Range 32 [document.documentElement, 1, document.body, 0]: modifying the first added range must modify the Selection's last Range",
+					"Range 14 [document.documentElement, 0, document.documentElement, 1] followed by Range 32 [document.documentElement, 1, document.body, 0]: modifying the Selection's last Range must modify the first added Range",
+					"Range 14 [document.documentElement, 0, document.documentElement, 1] followed by Range 32 [document.documentElement, 1, document.body, 0]: second addRange() must do nothing",
+					"Range 15 [document.documentElement, 0, document.documentElement, 2] followed by Range 32 [document.documentElement, 1, document.body, 0]: first addRange() must not throw exceptions or modify the range it's given",
+					"Range 15 [document.documentElement, 0, document.documentElement, 2] followed by Range 32 [document.documentElement, 1, document.body, 0]: first addRange() must result in rangeCount being 1",
+					"Range 15 [document.documentElement, 0, document.documentElement, 2] followed by Range 32 [document.documentElement, 1, document.body, 0]: first addRange() must result in the selection's last range having the specified endpoints",
+					"Range 15 [document.documentElement, 0, document.documentElement, 2] followed by Range 32 [document.documentElement, 1, document.body, 0]: first addRange() must result in the selection's last range being the same object we added",
+					"Range 15 [document.documentElement, 0, document.documentElement, 2] followed by Range 32 [document.documentElement, 1, document.body, 0]: modifying the first added range must modify the Selection's last Range",
+					"Range 15 [document.documentElement, 0, document.documentElement, 2] followed by Range 32 [document.documentElement, 1, document.body, 0]: modifying the Selection's last Range must modify the first added Range",
+					"Range 15 [document.documentElement, 0, document.documentElement, 2] followed by Range 32 [document.documentElement, 1, document.body, 0]: second addRange() must do nothing"
+				]
+			}
+		},
+		"/selection/addRange-16.html": {
+			"of": 1276,
+			"fails": {
+				"document-node": 22
+			}
+		},
+		"/selection/addRange-20.html": {
+			"of": 928,
+			"fails": {
+				"document-node": [
+					"Range 20 [foreignDoc.head, 1, foreignDoc.head, 1] followed by Range 32 [document.documentElement, 1, document.body, 0]: first addRange() must do nothing",
+					"Range 21 [foreignDoc.body, 0, foreignDoc.body, 0] followed by Range 32 [document.documentElement, 1, document.body, 0]: first addRange() must do nothing",
+					"Range 22 [paras[0], 0, paras[0], 0] followed by Range 32 [document.documentElement, 1, document.body, 0]: first addRange() must not throw exceptions or modify the range it's given",
+					"Range 22 [paras[0], 0, paras[0], 0] followed by Range 32 [document.documentElement, 1, document.body, 0]: first addRange() must result in rangeCount being 1",
+					"Range 22 [paras[0], 0, paras[0], 0] followed by Range 32 [document.documentElement, 1, document.body, 0]: first addRange() must result in the selection's last range having the specified endpoints",
+					"Range 22 [paras[0], 0, paras[0], 0] followed by Range 32 [document.documentElement, 1, document.body, 0]: first addRange() must result in the selection's last range being the same object we added",
+					"Range 22 [paras[0], 0, paras[0], 0] followed by Range 32 [document.documentElement, 1, document.body, 0]: modifying the first added range must modify the Selection's last Range",
+					"Range 22 [paras[0], 0, paras[0], 0] followed by Range 32 [document.documentElement, 1, document.body, 0]: modifying the Selection's last Range must modify the first added Range",
+					"Range 22 [paras[0], 0, paras[0], 0] followed by Range 32 [document.documentElement, 1, document.body, 0]: second addRange() must do nothing",
+					"Range 23 [paras[0], 0, paras[0], 1] followed by Range 32 [document.documentElement, 1, document.body, 0]: first addRange() must not throw exceptions or modify the range it's given",
+					"Range 23 [paras[0], 0, paras[0], 1] followed by Range 32 [document.documentElement, 1, document.body, 0]: first addRange() must result in rangeCount being 1",
+					"Range 23 [paras[0], 0, paras[0], 1] followed by Range 32 [document.documentElement, 1, document.body, 0]: first addRange() must result in the selection's last range having the specified endpoints",
+					"Range 23 [paras[0], 0, paras[0], 1] followed by Range 32 [document.documentElement, 1, document.body, 0]: first addRange() must result in the selection's last range being the same object we added",
+					"Range 23 [paras[0], 0, paras[0], 1] followed by Range 32 [document.documentElement, 1, document.body, 0]: modifying the first added range must modify the Selection's last Range",
+					"Range 23 [paras[0], 0, paras[0], 1] followed by Range 32 [document.documentElement, 1, document.body, 0]: modifying the Selection's last Range must modify the first added Range",
+					"Range 23 [paras[0], 0, paras[0], 1] followed by Range 32 [document.documentElement, 1, document.body, 0]: second addRange() must do nothing"
+				]
+			}
+		},
+		"/selection/addRange-24.html": {
+			"of": 928,
+			"fails": {
+				"document-node": [
+					"Range 24 [detachedPara1, 0, detachedPara1, 0] followed by Range 32 [document.documentElement, 1, document.body, 0]: first addRange() must do nothing",
+					"Range 25 [detachedPara1, 0, detachedPara1, 1] followed by Range 32 [document.documentElement, 1, document.body, 0]: first addRange() must do nothing",
+					"Range 26 [paras[0].firstChild, 0, paras[1].firstChild, 0] followed by Range 32 [document.documentElement, 1, document.body, 0]: first addRange() must not throw exceptions or modify the range it's given",
+					"Range 26 [paras[0].firstChild, 0, paras[1].firstChild, 0] followed by Range 32 [document.documentElement, 1, document.body, 0]: first addRange() must result in rangeCount being 1",
+					"Range 26 [paras[0].firstChild, 0, paras[1].firstChild, 0] followed by Range 32 [document.documentElement, 1, document.body, 0]: first addRange() must result in the selection's last range having the specified endpoints",
+					"Range 26 [paras[0].firstChild, 0, paras[1].firstChild, 0] followed by Range 32 [document.documentElement, 1, document.body, 0]: first addRange() must result in the selection's last range being the same object we added",
+					"Range 26 [paras[0].firstChild, 0, paras[1].firstChild, 0] followed by Range 32 [document.documentElement, 1, document.body, 0]: modifying the first added range must modify the Selection's last Range",
+					"Range 26 [paras[0].firstChild, 0, paras[1].firstChild, 0] followed by Range 32 [document.documentElement, 1, document.body, 0]: modifying the Selection's last Range must modify the first added Range",
+					"Range 26 [paras[0].firstChild, 0, paras[1].firstChild, 0] followed by Range 32 [document.documentElement, 1, document.body, 0]: second addRange() must do nothing",
+					"Range 27 [paras[0].firstChild, 0, paras[1].firstChild, 8] followed by Range 32 [document.documentElement, 1, document.body, 0]: first addRange() must not throw exceptions or modify the range it's given",
+					"Range 27 [paras[0].firstChild, 0, paras[1].firstChild, 8] followed by Range 32 [document.documentElement, 1, document.body, 0]: first addRange() must result in rangeCount being 1",
+					"Range 27 [paras[0].firstChild, 0, paras[1].firstChild, 8] followed by Range 32 [document.documentElement, 1, document.body, 0]: first addRange() must result in the selection's last range having the specified endpoints",
+					"Range 27 [paras[0].firstChild, 0, paras[1].firstChild, 8] followed by Range 32 [document.documentElement, 1, document.body, 0]: first addRange() must result in the selection's last range being the same object we added",
+					"Range 27 [paras[0].firstChild, 0, paras[1].firstChild, 8] followed by Range 32 [document.documentElement, 1, document.body, 0]: modifying the first added range must modify the Selection's last Range",
+					"Range 27 [paras[0].firstChild, 0, paras[1].firstChild, 8] followed by Range 32 [document.documentElement, 1, document.body, 0]: modifying the Selection's last Range must modify the first added Range",
+					"Range 27 [paras[0].firstChild, 0, paras[1].firstChild, 8] followed by Range 32 [document.documentElement, 1, document.body, 0]: second addRange() must do nothing"
+				]
+			}
+		},
+		"/selection/addRange-28.html": {
+			"of": 1624,
+			"fails": {
+				"document-node": 28
+			}
+		},
+		"/selection/addRange-32.html": {
+			"of": 1276,
+			"fails": {
+				"document-node": 1105
+			}
+		},
+		"/selection/addRange-36.html": {
+			"of": 1624,
+			"fails": {
+				"document-node": 370
+			}
+		},
+		"/selection/addRange-40.html": {
+			"of": 232,
+			"fails": {
+				"implied-html-head-body": [
+					"Range 40 [foreignDoc, 0, foreignDoc, 0] followed by Range 32 [document.documentElement, 1, document.body, 0]: first addRange() must do nothing",
+					"Range 41 [foreignDoc, 1, foreignComment, 2] followed by Range 32 [document.documentElement, 1, document.body, 0]: first addRange() must do nothing",
+					"Range 42 [foreignDoc.body, 0, foreignTextNode, 36] followed by Range 32 [document.documentElement, 1, document.body, 0]: first addRange() must do nothing",
+					"Range 43 [xmlDoc, 0, xmlDoc, 0] followed by Range 32 [document.documentElement, 1, document.body, 0]: first addRange() must do nothing"
+				]
+			}
+		},
+		"/selection/addRange-44.html": {
+			"of": 232,
+			"fails": {
+				"implied-html-head-body": [
+					"Range 44 [xmlDoc, 1, xmlComment, 0] followed by Range 32 [document.documentElement, 1, document.body, 0]: first addRange() must do nothing",
+					"Range 45 [detachedTextNode, 0, detachedTextNode, 8] followed by Range 32 [document.documentElement, 1, document.body, 0]: first addRange() must do nothing",
+					"Range 46 [detachedForeignTextNode, 7, detachedForeignTextNode, 7] followed by Range 32 [document.documentElement, 1, document.body, 0]: first addRange() must do nothing",
+					"Range 47 [detachedForeignTextNode, 0, detachedForeignTextNode, 8] followed by Range 32 [document.documentElement, 1, document.body, 0]: first addRange() must do nothing"
+				]
+			}
+		},
+		"/selection/addRange-48.html": {
+			"of": 232,
+			"fails": {
+				"implied-html-head-body": [
+					"Range 48 [detachedXmlTextNode, 7, detachedXmlTextNode, 7] followed by Range 32 [document.documentElement, 1, document.body, 0]: first addRange() must do nothing",
+					"Range 49 [detachedXmlTextNode, 0, detachedXmlTextNode, 8] followed by Range 32 [document.documentElement, 1, document.body, 0]: first addRange() must do nothing",
+					"Range 50 [detachedComment, 3, detachedComment, 4] followed by Range 32 [document.documentElement, 1, document.body, 0]: first addRange() must do nothing",
+					"Range 51 [detachedComment, 5, detachedComment, 5] followed by Range 32 [document.documentElement, 1, document.body, 0]: first addRange() must do nothing"
+				]
+			}
+		},
+		"/selection/addRange-52.html": {
+			"of": 232,
+			"fails": {
+				"implied-html-head-body": [
+					"Range 52 [detachedForeignComment, 0, detachedForeignComment, 1] followed by Range 32 [document.documentElement, 1, document.body, 0]: first addRange() must do nothing",
+					"Range 53 [detachedForeignComment, 4, detachedForeignComment, 4] followed by Range 32 [document.documentElement, 1, document.body, 0]: first addRange() must do nothing",
+					"Range 54 [detachedXmlComment, 2, detachedXmlComment, 6] followed by Range 32 [document.documentElement, 1, document.body, 0]: first addRange() must do nothing",
+					"Range 55 [docfrag, 0, docfrag, 0] followed by Range 32 [document.documentElement, 1, document.body, 0]: first addRange() must do nothing"
+				]
+			}
+		},
+		"/selection/addRange-56.html": {
+			"of": 116,
+			"fails": {
+				"implied-html-head-body": [
+					"Range 56 [foreignDocfrag, 0, foreignDocfrag, 0] followed by Range 32 [document.documentElement, 1, document.body, 0]: first addRange() must do nothing",
+					"Range 57 [xmlDocfrag, 0, xmlDocfrag, 0] followed by Range 32 [document.documentElement, 1, document.body, 0]: first addRange() must do nothing"
+				]
+			}
+		},
+		"/selection/caret/empty-elements.html": {
+			"of": 1,
+			"fails": {
+				"named-access": "all"
+			}
+		},
+		"/selection/collapse-00.html": {
+			"of": 2655,
+			"fails": {
+				"document-node": 90
+			}
+		},
+		"/selection/collapse-15.html": {
+			"of": 2655,
+			"fails": {
+				"document-node": 90
+			}
+		},
+		"/selection/collapse-30.html": {
+			"of": 5133,
+			"fails": {
+				"document-node": 174
+			}
+		},
+		"/selection/collapse-45.html": {
+			"of": 2655,
+			"fails": {
+				"document-node": 90
+			}
+		},
+		"/selection/collapseToStartEnd.html": {
+			"of": 57,
+			"fails": {
+				"document-node": [
+					"Range 32 [document.documentElement, 1, document.body, 0] collapseToStart()",
+					"Range 32 [document.documentElement, 1, document.body, 0] collapseToEnd()",
+					"Range 34 [document, 0, document, 1] collapseToStart()",
+					"Range 34 [document, 0, document, 1] collapseToEnd()",
+					"Range 35 [document, 0, document, 2] collapseToStart()",
+					"Range 35 [document, 0, document, 2] collapseToEnd()",
+					"Range 36 [document, 1, document, 2] collapseToStart()",
+					"Range 36 [document, 1, document, 2] collapseToEnd()"
+				]
+			}
+		},
+		"/selection/contenteditable/cefalse-on-boundaries.html": {
+			"of": 4,
+			"fails": {
+				"named-access": "all"
+			}
+		},
+		"/selection/contenteditable/collapse.html": {
+			"of": 1,
+			"fails": {
+				"named-access": "all"
+			}
+		},
+		"/selection/deleteFromDocument.html": {
+			"of": 60,
+			"fails": {
+				"nested-iframe-stub": 59
+			}
+		},
+		"/selection/extend-00.html": {
+			"of": 2024,
+			"fails": {
+				"document-node": 504
+			}
+		},
+		"/selection/extend-20.html": {
+			"of": 2376,
+			"fails": {
+				"document-node": 696
+			}
+		},
+		"/selection/extend-40.html": {
+			"of": 176,
+			"fails": {
+				"document-node": [
+					"extend() forwards with range 40 [paras[3], 1, comment, 8] and point 45 [document, -1]",
+					"extend() backwards with range 40 [paras[3], 1, comment, 8] and point 45 [document, -1]",
+					"extend() forwards with range 40 [paras[3], 1, comment, 8] and point 46 [document, 0]",
+					"extend() backwards with range 40 [paras[3], 1, comment, 8] and point 46 [document, 0]",
+					"extend() forwards with range 40 [paras[3], 1, comment, 8] and point 47 [document, 1]",
+					"extend() backwards with range 40 [paras[3], 1, comment, 8] and point 47 [document, 1]",
+					"extend() forwards with range 40 [paras[3], 1, comment, 8] and point 48 [document, 2]",
+					"extend() backwards with range 40 [paras[3], 1, comment, 8] and point 48 [document, 2]",
+					"extend() forwards with range 40 [paras[3], 1, comment, 8] and point 49 [document, 3]",
+					"extend() backwards with range 40 [paras[3], 1, comment, 8] and point 49 [document, 3]",
+					"extend() forwards with range 40 [paras[3], 1, comment, 8] and point 83 [doctype, 0]",
+					"extend() backwards with range 40 [paras[3], 1, comment, 8] and point 83 [doctype, 0]",
+					"extend() forwards with range 40 [paras[3], 1, comment, 8] and point 84 [doctype, -17]",
+					"extend() backwards with range 40 [paras[3], 1, comment, 8] and point 84 [doctype, -17]",
+					"extend() forwards with range 40 [paras[3], 1, comment, 8] and point 85 [doctype, 1]",
+					"extend() backwards with range 40 [paras[3], 1, comment, 8] and point 85 [doctype, 1]"
+				]
+			}
+		},
+		"/selection/fire-selectionchange-event-on-document-if-textcontrol-element-is-in-shadow-tree.html": {
+			"of": 1,
+			"fails": {
+				"document-node": "all"
+			}
+		},
+		"/selection/getRangeAt.html": {
+			"of": 4,
+			"fails": {
+				"document-node": [
+					"Returns the same range object when with no selection change",
+					"Returns a different range object when with selection change"
+				]
+			}
+		},
+		"/selection/isCollapsed.html": {
+			"of": 29,
+			"fails": {
+				"document-node": [
+					"Range 32 [document.documentElement, 1, document.body, 0]",
+					"Range 34 [document, 0, document, 1]",
+					"Range 35 [document, 0, document, 2]",
+					"Range 36 [document, 1, document, 2]"
+				]
+			}
+		},
+		"/selection/onselectionchange-on-distinct-text-controls.html": {
+			"of": 2,
+			"fails": {
+				"named-access": "all"
+			}
+		},
+		"/selection/onselectionchange-on-document.html": {
+			"of": 4,
+			"fails": {
+				"named-access": "all"
+			}
+		},
+		"/selection/removeRange.html": {
+			"of": 29,
+			"fails": {
+				"document-node": [
+					"removeRange() with Range 15",
+					"removeRange() with Range 16",
+					"removeRange() with Range 34",
+					"removeRange() with Range 35",
+					"removeRange() with Range 36"
+				]
+			}
+		},
+		"/selection/selectAllChildren.html": {
+			"of": 2242,
+			"fails": {
+				"document-node": 59
+			}
+		},
+		"/selection/selection-modify-across-minimum-table.html?granularity=character&editable=false": {
+			"of": 2,
+			"fails": {
+				"implied-html-head-body": "all"
+			}
+		},
+		"/selection/selection-modify-across-minimum-table.html?granularity=character&editable=true": {
+			"of": 2,
+			"fails": {
+				"implied-html-head-body": "all"
+			}
+		},
+		"/selection/selection-modify-across-minimum-table.html?granularity=line&editable=false": {
+			"of": 2,
+			"fails": {
+				"implied-html-head-body": "all"
+			}
+		},
+		"/selection/selection-modify-across-minimum-table.html?granularity=line&editable=true": {
+			"of": 2,
+			"fails": {
+				"implied-html-head-body": "all"
+			}
+		},
+		"/selection/selection-modify-across-minimum-table.html?granularity=word&editable=false": {
+			"of": 2,
+			"fails": {
+				"implied-html-head-body": "all"
+			}
+		},
+		"/selection/selection-modify-across-minimum-table.html?granularity=word&editable=true": {
+			"of": 2,
+			"fails": {
+				"implied-html-head-body": "all"
+			}
+		},
+		"/selection/selection-modify-across-table-containing-caption.html?granularity=character&editable=false": {
+			"of": 2,
+			"fails": {
+				"implied-html-head-body": "all"
+			}
+		},
+		"/selection/selection-modify-across-table-containing-caption.html?granularity=character&editable=true": {
+			"of": 2,
+			"fails": {
+				"implied-html-head-body": "all"
+			}
+		},
+		"/selection/selection-modify-across-table-containing-caption.html?granularity=line&editable=false": {
+			"of": 2,
+			"fails": {
+				"implied-html-head-body": "all"
+			}
+		},
+		"/selection/selection-modify-across-table-containing-caption.html?granularity=line&editable=true": {
+			"of": 2,
+			"fails": {
+				"implied-html-head-body": "all"
+			}
+		},
+		"/selection/selection-modify-across-table-containing-caption.html?granularity=word&editable=false": {
+			"of": 2,
+			"fails": {
+				"implied-html-head-body": "all"
+			}
+		},
+		"/selection/selection-modify-across-table-containing-caption.html?granularity=word&editable=true": {
+			"of": 2,
+			"fails": {
+				"implied-html-head-body": "all"
+			}
+		},
+		"/selection/selection-modify-across-table-containing-col.html?granularity=character&editable=false": {
+			"of": 2,
+			"fails": {
+				"implied-html-head-body": "all"
+			}
+		},
+		"/selection/selection-modify-across-table-containing-col.html?granularity=character&editable=true": {
+			"of": 2,
+			"fails": {
+				"implied-html-head-body": "all"
+			}
+		},
+		"/selection/selection-modify-across-table-containing-col.html?granularity=line&editable=false": {
+			"of": 2,
+			"fails": {
+				"implied-html-head-body": "all"
+			}
+		},
+		"/selection/selection-modify-across-table-containing-col.html?granularity=line&editable=true": {
+			"of": 2,
+			"fails": {
+				"implied-html-head-body": "all"
+			}
+		},
+		"/selection/selection-modify-across-table-containing-col.html?granularity=word&editable=false": {
+			"of": 2,
+			"fails": {
+				"implied-html-head-body": "all"
+			}
+		},
+		"/selection/selection-modify-across-table-containing-col.html?granularity=word&editable=true": {
+			"of": 2,
+			"fails": {
+				"implied-html-head-body": "all"
+			}
+		},
+		"/selection/selection-modify-across-table-containing-tfoot-after-tbody.html?granularity=character&editable=false": {
+			"of": 2,
+			"fails": {
+				"implied-html-head-body": "all"
+			}
+		},
+		"/selection/selection-modify-across-table-containing-tfoot-after-tbody.html?granularity=character&editable=true": {
+			"of": 2,
+			"fails": {
+				"implied-html-head-body": "all"
+			}
+		},
+		"/selection/selection-modify-across-table-containing-tfoot-after-tbody.html?granularity=line&editable=false": {
+			"of": 2,
+			"fails": {
+				"implied-html-head-body": "all"
+			}
+		},
+		"/selection/selection-modify-across-table-containing-tfoot-after-tbody.html?granularity=line&editable=true": {
+			"of": 2,
+			"fails": {
+				"implied-html-head-body": "all"
+			}
+		},
+		"/selection/selection-modify-across-table-containing-tfoot-after-tbody.html?granularity=word&editable=false": {
+			"of": 2,
+			"fails": {
+				"implied-html-head-body": "all"
+			}
+		},
+		"/selection/selection-modify-across-table-containing-tfoot-after-tbody.html?granularity=word&editable=true": {
+			"of": 2,
+			"fails": {
+				"implied-html-head-body": "all"
+			}
+		},
+		"/selection/selection-modify-across-table-containing-tfoot-before-tbody.html?granularity=character&editable=false": {
+			"of": 2,
+			"fails": {
+				"implied-html-head-body": "all"
+			}
+		},
+		"/selection/selection-modify-across-table-containing-tfoot-before-tbody.html?granularity=character&editable=true": {
+			"of": 2,
+			"fails": {
+				"implied-html-head-body": "all"
+			}
+		},
+		"/selection/selection-modify-across-table-containing-tfoot-before-tbody.html?granularity=line&editable=false": {
+			"of": 2,
+			"fails": {
+				"implied-html-head-body": "all"
+			}
+		},
+		"/selection/selection-modify-across-table-containing-tfoot-before-tbody.html?granularity=line&editable=true": {
+			"of": 2,
+			"fails": {
+				"implied-html-head-body": "all"
+			}
+		},
+		"/selection/selection-modify-across-table-containing-tfoot-before-tbody.html?granularity=word&editable=false": {
+			"of": 2,
+			"fails": {
+				"implied-html-head-body": "all"
+			}
+		},
+		"/selection/selection-modify-across-table-containing-tfoot-before-tbody.html?granularity=word&editable=true": {
+			"of": 2,
+			"fails": {
+				"implied-html-head-body": "all"
+			}
+		},
+		"/selection/selection-modify-across-table-containing-thead.html?granularity=character&editable=false": {
+			"of": 2,
+			"fails": {
+				"implied-html-head-body": "all"
+			}
+		},
+		"/selection/selection-modify-across-table-containing-thead.html?granularity=character&editable=true": {
+			"of": 2,
+			"fails": {
+				"implied-html-head-body": "all"
+			}
+		},
+		"/selection/selection-modify-across-table-containing-thead.html?granularity=line&editable=false": {
+			"of": 2,
+			"fails": {
+				"implied-html-head-body": "all"
+			}
+		},
+		"/selection/selection-modify-across-table-containing-thead.html?granularity=line&editable=true": {
+			"of": 2,
+			"fails": {
+				"implied-html-head-body": "all"
+			}
+		},
+		"/selection/selection-modify-across-table-containing-thead.html?granularity=word&editable=false": {
+			"of": 2,
+			"fails": {
+				"implied-html-head-body": "all"
+			}
+		},
+		"/selection/selection-modify-across-table-containing-thead.html?granularity=word&editable=true": {
+			"of": 2,
+			"fails": {
+				"implied-html-head-body": "all"
+			}
+		},
+		"/selection/selection-nested-video.html": {
+			"of": 1,
+			"fails": {
+				"named-access": "all"
+			}
+		},
+		"/selection/setBaseAndExtent.html": {
+			"of": 119,
+			"fails": {
+				"document-node": [
+					"Range 34 [document, 0, document, 1] setBaseAndExtent()",
+					"Reverse range 34 [document, 0, document, 1] setBaseAndExtent()",
+					"Range 35 [document, 0, document, 2] setBaseAndExtent()",
+					"Reverse range 35 [document, 0, document, 2] setBaseAndExtent()",
+					"Range 36 [document, 1, document, 2] setBaseAndExtent()",
+					"Reverse range 36 [document, 1, document, 2] setBaseAndExtent()"
+				]
+			}
+		},
+		"/selection/textcontrols/onselectionchange-content-attribute.html": {
+			"of": 2,
+			"fails": {
+				"inline-event-handlers": "all"
+			}
+		},
+		"/selection/textcontrols/selectionchange-bubble.html": {
+			"of": 4,
+			"fails": {
+				"named-access": "all"
+			},
+			"timesOut": true
+		},
+		"/selection/textcontrols/selectionchange.html": {
+			"of": 60,
+			"fails": {
+				"named-access": "all"
+			},
+			"timesOut": true
+		},
+		"/selection/type.html": {
+			"of": 29,
+			"fails": {
+				"document-node": [
+					"[document.documentElement, 1, document.body, 0]",
+					"[document, 0, document, 1]",
+					"[document, 0, document, 2]",
+					"[document, 1, document, 2]"
+				]
+			}
+		}
+	}
+}

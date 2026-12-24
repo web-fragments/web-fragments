@@ -1,5 +1,8 @@
 pnpm-lock.yaml
 
+# web-platform-tests
+third_party
+
 # wrangler tmp directory
 .wrangler
 
@@ -14,3 +17,6 @@ build
 
 # React Router generated types
 .react-router
+
+# written by `pnpm wpt --update`
+packages/web-fragments/test/wpt/known-failures
