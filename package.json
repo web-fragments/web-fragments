@@ -6,6 +6,8 @@
 	"scripts": {
 		"build": "pnpm --filter web-fragments build",
 		"prettier": "prettier . --ignore-unknown",
+		"lint": "oxlint --deny-warnings",
+		"lint:fix": "oxlint --fix",
 		"cspell:check": "cspell . --config cspell.json",
 		"types:check": "pnpm --filter '*' types:check",
 		"prettier:check": "pnpm run prettier --check",
@@ -13,10 +15,12 @@
 		"release": "pnpm build && pnpm changeset publish"
 	},
 	"devDependencies": {
-		"prettier": "^3.10.2",
-		"cspell": "^10.7.0",
 		"@changesets/changelog-github": "^2.0.1",
-		"@changesets/cli": "^3.1.0"
+		"@changesets/cli": "^3.1.0",
+		"cspell": "^10.7.0",
+		"oxlint": "^1.99.0",
+		"oxlint-tsgolint": "^7.1.2000",
+		"prettier": "^3.10.2"
 	},
 	"engines": {
 		"pnpm": ">=12",

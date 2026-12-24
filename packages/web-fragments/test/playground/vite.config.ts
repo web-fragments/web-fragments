@@ -183,7 +183,7 @@ async function configureGatewayMiddleware(server: ViteDevServer | PreviewServer)
 
 	// Construct the middleware and configure it with Vite.
 	const fragmentGatewayMiddleware = await getFragmentGatewayMiddleware(getServerUrl);
-	server.middlewares.use(fragmentGatewayMiddleware);
+	server.middlewares.use((req, res, next) => void fragmentGatewayMiddleware(req, res, next));
 }
 
 async function getFragmentGatewayMiddleware(getServerUrl: () => string) {

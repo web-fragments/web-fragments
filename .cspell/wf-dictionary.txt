@@ -67,3 +67,4 @@ scriptless
 controllerchange
 statechange
 updatefound
+tsgolint
