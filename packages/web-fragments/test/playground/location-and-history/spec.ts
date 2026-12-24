@@ -48,6 +48,16 @@ let unbound: {
 };
 
 /**
+ * Runs history.back() or history.forward() in a context, and waits until the url of that context has changed. Both only
+ * start a traversal, which the browser finishes a moment later, so a test that reads the url right away races with it.
+ */
+async function traverse(context: { locationHref: () => Promise<string> }, startTraversal: () => Promise<void>) {
+	const href = await context.locationHref();
+	await startTraversal();
+	await expect.poll(context.locationHref).not.toBe(href);
+}
+
+/**
  * Waits until both fragments have loaded, which can be after the page's load event. Before that, a fragment has no
  * listeners yet, so it misses navigations of the host app. And if the page navigates away while a fragment is loading,
  * the browser cancels the fragment's requests, which fails the test.
@@ -73,8 +83,8 @@ beforeEach(async ({ page, browserName, navigationApi }) => {
 		locationHref: async () => await page.evaluate(() => location.href),
 		historyLength: async () => await page.evaluate(() => history.length),
 		popstateCount: async () => await page.locator('#mainPopstate').textContent(),
-		back: () => page.evaluate(() => history.back()),
-		forward: () => page.evaluate(() => history.forward()),
+		back: () => traverse(main, () => page.evaluate(() => history.back())),
+		forward: () => traverse(main, () => page.evaluate(() => history.forward())),
 		softNavToFooButton: mainSection.locator('button#softNavToFoo'),
 		softNavToBarButton: mainSection.locator('button#softNavToBar'),
 		hardNavToBazButton: mainSection.locator('button#hardNavToBaz'),
@@ -91,8 +101,8 @@ beforeEach(async ({ page, browserName, navigationApi }) => {
 		locationHref: async () => (await getFragmentContext(boundFragment)).evaluate(() => location.href),
 		historyLength: async () => (await getFragmentContext(boundFragment)).evaluate(() => history.length),
 		popstateCount: () => boundFragment.locator('#popstate').textContent(),
-		back: () => boundContext.evaluate(() => history.back()),
-		forward: () => boundContext.evaluate(() => history.forward()),
+		back: () => traverse(bound, () => boundContext.evaluate(() => history.back())),
+		forward: () => traverse(bound, () => boundContext.evaluate(() => history.forward())),
 		softNavToFooButton: boundFragment.locator('button#softNavToFoo'),
 		softNavToBarButton: boundFragment.locator('button#softNavToBar'),
 		hardNavToBazButton: boundFragment.locator('button#hardNavToBaz'),
@@ -103,8 +113,8 @@ beforeEach(async ({ page, browserName, navigationApi }) => {
 		locationHref: async () => (await getFragmentContext(unboundFragment)).evaluate(() => location.href),
 		historyLength: async () => (await getFragmentContext(unboundFragment)).evaluate(() => history.length),
 		popstateCount: () => unboundFragment.locator('#popstate').textContent(),
-		back: () => unboundContext.evaluate(() => history.back()),
-		forward: () => unboundContext.evaluate(() => history.forward()),
+		back: () => traverse(unbound, () => unboundContext.evaluate(() => history.back())),
+		forward: () => traverse(unbound, () => unboundContext.evaluate(() => history.forward())),
 		softNavToFooButton: unboundFragment.locator('button#softNavToFoo'),
 		softNavToBarButton: unboundFragment.locator('button#softNavToBar'),
 		hardNavToBazButton: unboundFragment.locator('button#hardNavToBaz'),

@@ -5,7 +5,10 @@
 		<title>pierced-nested-iframe-order fragment</title>
 		<script>
 			window.events = [];
-			window.addEventListener('load', () => events.push('window load'));
+			window.addEventListener('load', () => {
+				events.push('window load');
+				window.framesOnLoad = window.length;
+			});
 		</script>
 	</head>
 	<body>
@@ -14,10 +17,13 @@
 		<!-- listens for the messages of the iframes, which send theirs only once, while they load -->
 		<script vite-ignore src="/pierced-nested-iframe-order/listener.js"></script>
 
-		<!-- counts how often it loads -->
+		<!-- counts how often it loads, and in which realm -->
 		<iframe
 			id="embed"
-			onload="this.dataset.loads = Number(this.dataset.loads ?? 0) + 1"
+			onload="
+				this.dataset.loads = Number(this.dataset.loads ?? 0) + 1;
+				this.dataset.realm = window.events ? 'fragment' : 'host';
+			"
 			src="/pierced-nested-iframe-order/child.html?name=embed&amp;theme=dark"
 		></iframe>
 		<iframe id="inline" srcdoc="<script>parent.postMessage({ from: 'inline' }, '*')</script>"></iframe>

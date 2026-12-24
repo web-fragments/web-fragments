@@ -322,7 +322,11 @@ export function createGatewayMiddleware(
 		 */
 		if (isReframedIframeRequest(requestType, search) || (stubAllIframes && requestType === 'iframe')) {
 			// The title below is used be reframed to detect gateway misconfiguration. See reframed.ts
-			return new Response('<!doctype html><title>Web Fragments: reframed</title>', {
+			const fragmentRealmHeaders = matchedFragment.fragmentRealmHeaders ?? matchedFragment.iframeHeaders;
+			// Tells reframed not to load a script of its own that the policy could block, see fragment-document.ts
+			const hasPolicy = Object.keys(fragmentRealmHeaders ?? {}).some((name) => /^content-security-policy/i.test(name));
+			const policyMark = hasPolicy ? '<meta name="web-fragments:csp">' : '';
+			return new Response(`<!doctype html><title>Web Fragments: reframed</title>${policyMark}`, {
 				// !!! Important: the header name must be Camel-Cased for overriding via fragmentRealmHeaders to work !!!
 				headers: {
 					'Content-Type': 'text/html;charset=UTF-8',
@@ -330,7 +334,7 @@ export function createGatewayMiddleware(
 					'X-Web-Fragment-Id': matchedFragment.fragmentId,
 					// cache the response for 1 hour and then revalidate in the background just in case we need to make some changes to the served content in the future
 					'Cache-Control': 'max-age=3600, public, stale-while-revalidate=31536000',
-					...(matchedFragment.fragmentRealmHeaders ?? matchedFragment.iframeHeaders),
+					...fragmentRealmHeaders,
 				},
 			});
 		}
@@ -1211,8 +1215,15 @@ export function neutralizeScriptAndLinkTags(fragmentResponse: Response): Respons
 		.on('link', {
 			element(element: any) {
 				const linkType = element.getAttribute('rel');
-				if (linkType && (linkType === 'preload' || linkType === 'prefetch' || linkType === 'modulepreload')) {
-					element.setAttribute('rel', 'inert-' + linkType);
+				// what the fragment's DOM shows is loaded by the main document, so that needs no change
+				const as = element.getAttribute('as')?.toLowerCase();
+				if (linkType?.toLowerCase() === 'preload' && ['font', 'image', 'style', 'track'].includes(as)) return;
+				const linkTypes = linkType?.toLowerCase().split(/\s+/) ?? [];
+				if (['preload', 'prefetch', 'modulepreload'].some((type) => linkTypes.includes(type))) {
+					element.setAttribute(
+						'rel',
+						linkType.replace(/(^|\s)(preload|prefetch|modulepreload)(?=\s|$)/gi, '$1inert-$2'),
+					);
 				}
 			},
 		})
@@ -1225,7 +1236,7 @@ export function neutralizeScriptAndLinkTags(fragmentResponse: Response): Respons
 				if (isClassicScript && !runsLater && !element.hasAttribute('nomodule') && inertDepth === 0) {
 					afterBlockingScript = true;
 				}
-				if (scriptType) {
+				if (scriptType !== null) {
 					element.setAttribute('data-script-type', scriptType);
 				}
 				element.setAttribute('type', 'inert');

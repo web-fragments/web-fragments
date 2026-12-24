@@ -286,16 +286,6 @@
 				]
 			}
 		},
-		"/custom-elements/parser/parser-constructs-custom-element-in-document-write.html": {
-			"of": 3,
-			"fails": {
-				"document-write": [
-					"HTML parser must instantiate custom elements inside document.write",
-					"The page finishes without a timeout or an error"
-				]
-			},
-			"timesOut": true
-		},
 		"/custom-elements/parser/parser-constructs-custom-element-synchronously.html": {
 			"of": 1,
 			"fails": {
@@ -347,17 +337,6 @@
 			"fails": {
 				"custom-element-registry": "all"
 			}
-		},
-		"/custom-elements/parser/parser-uses-registry-of-owner-document.html": {
-			"of": 11,
-			"fails": {
-				"document-write": [
-					"HTML parser must not instantiate custom elements inside template elements",
-					"HTML parser must not instantiate a custom element defined inside an frame in frame element's owner document",
-					"The page finishes without a timeout or an error"
-				]
-			},
-			"timesOut": true
 		},
 		"/custom-elements/parser/serializing-html-fragments-customized-builtins.html": {
 			"of": 3,
@@ -457,7 +436,17 @@
 		"/custom-elements/reactions/Range.html": {
 			"of": 10,
 			"fails": {
-				"custom-element-registry": "all"
+				"custom-element-registry": [
+					"deleteContents on Range must enqueue a disconnected reaction",
+					"extractContents on Range must enqueue a disconnected reaction",
+					"cloneContents on Range must enqueue an attributeChanged reaction when cloning an element with an observed attribute",
+					"cloneContents on Range must not enqueue an attributeChanged reaction when cloning an element with an unobserved attribute",
+					"cloneContents on Range must enqueue an attributeChanged reaction when cloning an element only for observed attributes",
+					"insertNode on Range must enqueue a connected reaction",
+					"insertNode on Range must enqueue a disconnected reaction, an adopted reaction, and a connected reaction when the custom element was in another document",
+					"surroundContents on Range must enqueue a connected reaction",
+					"surroundContents on Range must enqueue a disconnected reaction, an adopted reaction, and a connected reaction when the custom element was in another document"
+				]
 			}
 		},
 		"/custom-elements/reactions/Selection.html": {
@@ -982,47 +971,11 @@
 				]
 			}
 		},
-		"/custom-elements/throw-on-dynamic-markup-insertion-counter-construct.html": {
-			"of": 12,
-			"fails": {
-				"nested-iframe-stub": [
-					"document.open(URL) must NOT throw an InvalidStateError when synchronously constructing a custom element",
-					"document.close() must throw an InvalidStateError when synchronously constructing a custom element",
-					"document.write must throw an InvalidStateError when synchronously constructing a custom element",
-					"document.writeln must throw an InvalidStateError when synchronously constructing a custom element",
-					"document.open() of another document must not throw an InvalidStateError when synchronously constructing a custom element",
-					"document.open(\"text/html\") of another document must not throw an InvalidStateError when synchronously constructing a custom element",
-					"document.close() of another document must not throw an InvalidStateError when synchronously constructing a custom element",
-					"document.write of another document must not throw an InvalidStateError when synchronously constructing a custom element",
-					"document.writeln of another document must not throw an InvalidStateError when synchronously constructing a custom element",
-					"The page finishes without a timeout or an error"
-				]
-			},
-			"timesOut": true
-		},
 		"/custom-elements/throw-on-dynamic-markup-insertion-counter-cross-document.html": {
 			"of": 16,
 			"fails": {
 				"nested-iframe-parent": "all"
 			}
-		},
-		"/custom-elements/throw-on-dynamic-markup-insertion-counter-reactions.html": {
-			"of": 12,
-			"fails": {
-				"nested-iframe-stub": [
-					"document.open(URL) must NOT throw an InvalidStateError when processing custom element reactions for a synchronous constructed custom element",
-					"document.close() must throw an InvalidStateError when processing custom element reactions for a synchronous constructed custom element",
-					"document.write must throw an InvalidStateError when processing custom element reactions for a synchronous constructed custom element",
-					"document.writeln must throw an InvalidStateError when processing custom element reactions for a synchronous constructed custom element",
-					"document.open() of another document must not throw an InvalidStateError when processing custom element reactions for a synchronous constructed custom element",
-					"document.open(\"text/html\") of another document must not throw an InvalidStateError when processing custom element reactions for a synchronous constructed custom element",
-					"document.close() of another document must not throw an InvalidStateError when processing custom element reactions for a synchronous constructed custom element",
-					"document.write of another document must not throw an InvalidStateError when processing custom element reactions for a synchronous constructed custom element",
-					"document.writeln of another document must not throw an InvalidStateError when processing custom element reactions for a synchronous constructed custom element",
-					"The page finishes without a timeout or an error"
-				]
-			},
-			"timesOut": true
 		},
 		"/custom-elements/upgrading.html": {
 			"of": 28,
@@ -1033,7 +986,6 @@
 					"Creating an element in a cloned document and adopting back to a document with browsing context must enqueue a custom element upgrade reaction",
 					"Creating an element in a document created by createHTMLDocument and adopting back to a document with browsing context must enqueue a custom element upgrade reaction",
 					"Creating an element in an HTML document created by createDocument and adopting back to a document with browsing context must enqueue a custom element upgrade reaction",
-					"If definition's disable shadow is true and element's shadow root is non-null, then throw a \"NotSupportedError\" DOMException.",
 					"Infinite constructor recursion with upgrade(this) should not be possible",
 					"Infinite constructor recursion with appendChild should not be possible"
 				]
@@ -1053,12 +1005,6 @@
 				]
 			}
 		},
-		"/custom-elements/upgrading/upgrade-custom-element-error-event.html": {
-			"of": 1,
-			"fails": {
-				"events-in-shadow-tree": "all"
-			}
-		},
 		"/custom-elements/upgrading/upgrading-parser-created-element.html": {
 			"of": 6,
 			"fails": {
@@ -1075,7 +1021,8 @@
 					"document.currentScript must be set to a script element that loads an external script that was in a closed shadow tree and then removed",
 					"The page finishes without a timeout or an error"
 				]
-			}
+			},
+			"timesOut": true
 		},
 		"/shadow-dom/DocumentOrShadowRoot-prototype-elementFromPoint.html": {
 			"of": 41,
@@ -1173,12 +1120,6 @@
 				"custom-element-registry": "all"
 			}
 		},
-		"/shadow-dom/declarative/innerhtml-before-closing-tag.html": {
-			"of": 1,
-			"fails": {
-				"scripts-run-after-parsing": "all"
-			}
-		},
 		"/shadow-dom/declarative/innerhtml-on-ordinary-template.html": {
 			"of": 1,
 			"fails": {
@@ -1190,14 +1131,6 @@
 			"fails": {
 				"scripts-run-after-parsing": [
 					"Moving the template node from invalid parent to valid parent should still not attach"
-				]
-			}
-		},
-		"/shadow-dom/declarative/script-access.html": {
-			"of": 2,
-			"fails": {
-				"scripts-run-after-parsing": [
-					"Streaming Declarative Shadow DOM: template .content() should be null"
 				]
 			}
 		},
@@ -1265,8 +1198,7 @@
 			"of": 16,
 			"fails": {
 				"named-access": "all"
-			},
-			"timesOut": true
+			}
 		},
 		"/shadow-dom/event-target-during-activation-behavior.html": {
 			"of": 2,
@@ -1280,8 +1212,7 @@
 			"of": 20,
 			"fails": {
 				"named-access": "all"
-			},
-			"timesOut": true
+			}
 		},
 		"/shadow-dom/focus/focus-shadowhost-display-none.html": {
 			"of": 2,
@@ -1305,12 +1236,7 @@
 			"of": 8,
 			"fails": {
 				"document-properties": [
-					"document.forms should not contain shadow nodes",
-					"document.images should not contain shadow nodes",
-					"document.links should not contain shadow nodes",
-					"document.anchors should not contain shadow nodes",
-					"document.embeds should not contain shadow nodes",
-					"document.plugins should not contain shadow nodes"
+					"document.anchors should not contain shadow nodes"
 				]
 			}
 		},
@@ -1367,8 +1293,7 @@
 			"of": 2,
 			"fails": {
 				"named-access": "all"
-			},
-			"timesOut": true
+			}
 		},
 		"/shadow-dom/slots-fallback.html": {
 			"of": 13,

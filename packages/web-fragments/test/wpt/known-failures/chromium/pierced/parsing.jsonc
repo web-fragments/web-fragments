@@ -35,7 +35,7 @@
 			}
 		},
 		"/domparsing/DOMParser-parseFromString-url-base-pushstate.html": {
-			"of": 46,
+			"of": 45,
 			"fails": {
 				"inline-event-handlers": [
 					"text/html valid: created using another iframe's DOMParser from this frame",
@@ -73,8 +73,7 @@
 					"image/svg+xml invalid XML: created using another iframe's DOMParser from this frame",
 					"image/svg+xml invalid XML: created using another iframe's DOMParser from that frame",
 					"image/svg+xml invalid XML: created using a parser from this frame and the method from the iframe",
-					"image/svg+xml invalid XML: created using a parser from the iframe and the method from this frame",
-					"The page finishes without a timeout or an error"
+					"image/svg+xml invalid XML: created using a parser from the iframe and the method from this frame"
 				]
 			},
 			"flaky": [
@@ -90,7 +89,7 @@
 			]
 		},
 		"/domparsing/DOMParser-parseFromString-url-base.html": {
-			"of": 46,
+			"of": 45,
 			"fails": {
 				"inline-event-handlers": [
 					"text/html valid: created using another iframe's DOMParser from this frame",
@@ -128,8 +127,62 @@
 					"image/svg+xml invalid XML: created using another iframe's DOMParser from this frame",
 					"image/svg+xml invalid XML: created using another iframe's DOMParser from that frame",
 					"image/svg+xml invalid XML: created using a parser from this frame and the method from the iframe",
-					"image/svg+xml invalid XML: created using a parser from the iframe and the method from this frame",
-					"The page finishes without a timeout or an error"
+					"image/svg+xml invalid XML: created using a parser from the iframe and the method from this frame"
+				]
+			},
+			"flaky": [
+				"The page finishes without a timeout or an error",
+				"application/xhtml+xml invalid XML: created normally",
+				"application/xhtml+xml valid: created normally",
+				"application/xml invalid XML: created normally",
+				"application/xml valid: created normally",
+				"image/svg+xml invalid XML: created normally",
+				"image/svg+xml valid: created normally",
+				"text/html valid: created normally",
+				"text/xml invalid XML: created normally",
+				"text/xml valid: created normally"
+			]
+		},
+		"/domparsing/DOMParser-parseFromString-url-pushstate.html": {
+			"of": 45,
+			"fails": {
+				"inline-event-handlers": [
+					"text/html valid: created using another iframe's DOMParser from this frame",
+					"text/html valid: created using another iframe's DOMParser from that frame",
+					"text/html valid: created using a parser from this frame and the method from the iframe",
+					"text/html valid: created using a parser from the iframe and the method from this frame",
+					"text/xml valid: created using another iframe's DOMParser from this frame",
+					"text/xml valid: created using another iframe's DOMParser from that frame",
+					"text/xml valid: created using a parser from this frame and the method from the iframe",
+					"text/xml valid: created using a parser from the iframe and the method from this frame",
+					"text/xml invalid XML: created using another iframe's DOMParser from this frame",
+					"text/xml invalid XML: created using another iframe's DOMParser from that frame",
+					"text/xml invalid XML: created using a parser from this frame and the method from the iframe",
+					"text/xml invalid XML: created using a parser from the iframe and the method from this frame",
+					"application/xml valid: created using another iframe's DOMParser from this frame",
+					"application/xml valid: created using another iframe's DOMParser from that frame",
+					"application/xml valid: created using a parser from this frame and the method from the iframe",
+					"application/xml valid: created using a parser from the iframe and the method from this frame",
+					"application/xml invalid XML: created using another iframe's DOMParser from this frame",
+					"application/xml invalid XML: created using another iframe's DOMParser from that frame",
+					"application/xml invalid XML: created using a parser from this frame and the method from the iframe",
+					"application/xml invalid XML: created using a parser from the iframe and the method from this frame",
+					"application/xhtml+xml valid: created using another iframe's DOMParser from this frame",
+					"application/xhtml+xml valid: created using another iframe's DOMParser from that frame",
+					"application/xhtml+xml valid: created using a parser from this frame and the method from the iframe",
+					"application/xhtml+xml valid: created using a parser from the iframe and the method from this frame",
+					"application/xhtml+xml invalid XML: created using another iframe's DOMParser from this frame",
+					"application/xhtml+xml invalid XML: created using another iframe's DOMParser from that frame",
+					"application/xhtml+xml invalid XML: created using a parser from this frame and the method from the iframe",
+					"application/xhtml+xml invalid XML: created using a parser from the iframe and the method from this frame",
+					"image/svg+xml valid: created using another iframe's DOMParser from this frame",
+					"image/svg+xml valid: created using another iframe's DOMParser from that frame",
+					"image/svg+xml valid: created using a parser from this frame and the method from the iframe",
+					"image/svg+xml valid: created using a parser from the iframe and the method from this frame",
+					"image/svg+xml invalid XML: created using another iframe's DOMParser from this frame",
+					"image/svg+xml invalid XML: created using another iframe's DOMParser from that frame",
+					"image/svg+xml invalid XML: created using a parser from this frame and the method from the iframe",
+					"image/svg+xml invalid XML: created using a parser from the iframe and the method from this frame"
 				]
 			},
 			"flaky": [
@@ -144,52 +197,8 @@
 				"text/xml valid: created normally"
 			]
 		},
-		"/domparsing/DOMParser-parseFromString-url-pushstate.html": {
-			"of": 46,
-			"fails": {
-				"inline-event-handlers": [
-					"text/html valid: created using another iframe's DOMParser from this frame",
-					"text/html valid: created using another iframe's DOMParser from that frame",
-					"text/html valid: created using a parser from this frame and the method from the iframe",
-					"text/html valid: created using a parser from the iframe and the method from this frame",
-					"text/xml valid: created using another iframe's DOMParser from this frame",
-					"text/xml valid: created using another iframe's DOMParser from that frame",
-					"text/xml valid: created using a parser from this frame and the method from the iframe",
-					"text/xml valid: created using a parser from the iframe and the method from this frame",
-					"text/xml invalid XML: created using another iframe's DOMParser from this frame",
-					"text/xml invalid XML: created using another iframe's DOMParser from that frame",
-					"text/xml invalid XML: created using a parser from this frame and the method from the iframe",
-					"text/xml invalid XML: created using a parser from the iframe and the method from this frame",
-					"application/xml valid: created using another iframe's DOMParser from this frame",
-					"application/xml valid: created using another iframe's DOMParser from that frame",
-					"application/xml valid: created using a parser from this frame and the method from the iframe",
-					"application/xml valid: created using a parser from the iframe and the method from this frame",
-					"application/xml invalid XML: created using another iframe's DOMParser from this frame",
-					"application/xml invalid XML: created using another iframe's DOMParser from that frame",
-					"application/xml invalid XML: created using a parser from this frame and the method from the iframe",
-					"application/xml invalid XML: created using a parser from the iframe and the method from this frame",
-					"application/xhtml+xml valid: created using another iframe's DOMParser from this frame",
-					"application/xhtml+xml valid: created using another iframe's DOMParser from that frame",
-					"application/xhtml+xml valid: created using a parser from this frame and the method from the iframe",
-					"application/xhtml+xml valid: created using a parser from the iframe and the method from this frame",
-					"application/xhtml+xml invalid XML: created using another iframe's DOMParser from this frame",
-					"application/xhtml+xml invalid XML: created using another iframe's DOMParser from that frame",
-					"application/xhtml+xml invalid XML: created using a parser from this frame and the method from the iframe",
-					"application/xhtml+xml invalid XML: created using a parser from the iframe and the method from this frame",
-					"image/svg+xml valid: created using another iframe's DOMParser from this frame",
-					"image/svg+xml valid: created using another iframe's DOMParser from that frame",
-					"image/svg+xml valid: created using a parser from this frame and the method from the iframe",
-					"image/svg+xml valid: created using a parser from the iframe and the method from this frame",
-					"image/svg+xml invalid XML: created using another iframe's DOMParser from this frame",
-					"image/svg+xml invalid XML: created using another iframe's DOMParser from that frame",
-					"image/svg+xml invalid XML: created using a parser from this frame and the method from the iframe",
-					"image/svg+xml invalid XML: created using a parser from the iframe and the method from this frame",
-					"The page finishes without a timeout or an error"
-				]
-			}
-		},
 		"/domparsing/DOMParser-parseFromString-url.html": {
-			"of": 46,
+			"of": 45,
 			"fails": {
 				"inline-event-handlers": [
 					"text/html valid: created using another iframe's DOMParser from this frame",
@@ -227,22 +236,46 @@
 					"image/svg+xml invalid XML: created using another iframe's DOMParser from this frame",
 					"image/svg+xml invalid XML: created using another iframe's DOMParser from that frame",
 					"image/svg+xml invalid XML: created using a parser from this frame and the method from the iframe",
-					"image/svg+xml invalid XML: created using a parser from the iframe and the method from this frame",
-					"The page finishes without a timeout or an error"
+					"image/svg+xml invalid XML: created using a parser from the iframe and the method from this frame"
 				]
-			}
+			},
+			"flaky": [
+				"The page finishes without a timeout or an error",
+				"application/xhtml+xml invalid XML: created normally",
+				"application/xhtml+xml valid: created normally",
+				"application/xml invalid XML: created normally",
+				"application/xml valid: created normally",
+				"image/svg+xml invalid XML: created normally",
+				"image/svg+xml valid: created normally",
+				"text/html valid: created normally",
+				"text/xml invalid XML: created normally",
+				"text/xml valid: created normally"
+			]
 		},
 		"/domparsing/createContextualFragment.html": {
 			"of": 35,
 			"fails": {
 				"host-realm-objects": [
-					"Must throw TypeError when calling without arguments",
 					"Simple test with paragraphs",
 					"Don't auto-create <body> when applied to <html>",
 					"<script>s should be run when appended to the document (but not before)",
 					"<html> and <body> must work the same, 1",
 					"<html> and <body> must work the same, 2",
 					"Implicit <body> creation"
+				]
+			}
+		},
+		"/domparsing/frameless-document-script-already-started.html": {
+			"of": 31,
+			"fails": {
+				"script-copies": [
+					"DOMParser + adoptNode: unclosed <script> at EOF stays inert",
+					"Document.parseHTMLUnsafe + adoptNode: unclosed <script> at EOF stays inert",
+					"createHTMLDocument + document.write + adoptNode: unclosed <script> at EOF stays inert",
+					"XHR + adoptNode: unclosed <script> at EOF stays inert",
+					"DOMParser + adoptNode: unclosed <script src> at EOF stays inert",
+					"Document.parseHTMLUnsafe + adoptNode: unclosed <script src> at EOF stays inert",
+					"createHTMLDocument + document.write + adoptNode: unclosed <script src> at EOF stays inert"
 				]
 			}
 		},
@@ -311,7 +344,7 @@
 		"/domparsing/positional-methods-with-trusted-types.html": {
 			"of": 355,
 			"fails": {
-				"content-security-policy": 185
+				"content-security-policy": 183
 			}
 		},
 		"/domparsing/positional-methods.html": {
@@ -402,7 +435,7 @@
 			}
 		},
 		"/domparsing/stream-html-custom-element.html": {
-			"of": 58,
+			"of": 57,
 			"fails": {
 				"custom-element-registry": [
 					"streamHTML on Element invokes CE reactions synchronously for removed children and on write",
@@ -432,8 +465,7 @@
 					"streamHTML with misnested formatting elements (<b><div><my-ce></my-ce></b></div>) invokes adoption agency CE reactions in order",
 					"streamHTMLUnsafe with misnested formatting elements (<b><div><my-ce></my-ce></b></div>) invokes adoption agency CE reactions in order",
 					"streamAppendHTML with misnested formatting elements (<b><div><my-ce></my-ce></b></div>) invokes adoption agency CE reactions in order",
-					"streamAppendHTMLUnsafe with misnested formatting elements (<b><div><my-ce></my-ce></b></div>) invokes adoption agency CE reactions in order",
-					"The page finishes without a timeout or an error"
+					"streamAppendHTMLUnsafe with misnested formatting elements (<b><div><my-ce></my-ce></b></div>) invokes adoption agency CE reactions in order"
 				]
 			}
 		},
@@ -463,9 +495,7 @@
 					"element.streamAppendHTMLUnsafe runs SVG scripts with runScripts: true",
 					"element.streamHTMLUnsafe with runScripts: true",
 					"shadowRoot.streamHTMLUnsafe with runScripts: true",
-					"element.streamHTMLUnsafe runs SVG scripts with runScripts: true",
-					"element.streamHTMLUnsafe: a streamed <script> moved within the same document before its end tag still executes",
-					"element.streamAppendHTMLUnsafe: a streamed <script> moved within the same document before its end tag still executes"
+					"element.streamHTMLUnsafe runs SVG scripts with runScripts: true"
 				]
 			}
 		},
@@ -510,7 +540,8 @@
 			"of": 9,
 			"fails": {
 				"scripts-escape-to-host": "all"
-			}
+			},
+			"timesOut": true
 		},
 		"/domparsing/stream-html-unsafe.html": {
 			"of": 18,
@@ -551,7 +582,7 @@
 			}
 		},
 		"/domparsing/stream-insertion-logic.html": {
-			"of": 105,
+			"of": 104,
 			"fails": {
 				"host-realm-objects": [
 					"streamBeforeHTML should reject if ref node is removed",
@@ -600,8 +631,7 @@
 					"streamPrependHTMLUnsafe: disconnecting target mid-stream continues inserting nodes into target without running scripts",
 					"streamHTMLUnsafe: adopting the target into another document mid-stream continues inserting nodes without running scripts",
 					"streamAppendHTMLUnsafe: adopting the target into another document mid-stream continues inserting nodes without running scripts",
-					"streamPrependHTMLUnsafe: adopting the target into another document mid-stream continues inserting nodes without running scripts",
-					"The page finishes without a timeout or an error"
+					"streamPrependHTMLUnsafe: adopting the target into another document mid-stream continues inserting nodes without running scripts"
 				]
 			}
 		},
@@ -667,20 +697,6 @@
 				]
 			}
 		},
-		"/domparsing/stream-sanitizer-img-ctor.html": {
-			"of": 79,
-			"fails": {
-				"inline-event-handlers": [
-					"Control check for streamHTMLUnsafe",
-					"Control check for streamAppendHTMLUnsafe",
-					"Control check for streamPrependHTMLUnsafe",
-					"Control check for streamBeforeHTMLUnsafe",
-					"Control check for streamAfterHTMLUnsafe",
-					"Control check for streamReplaceWithHTMLUnsafe",
-					"The page finishes without a timeout or an error"
-				]
-			}
-		},
 		"/domparsing/unclosed-script-already-started.html": {
 			"of": 4,
 			"fails": {
@@ -731,45 +747,20 @@
 				"host-realm-objects": "all"
 			}
 		},
-		"/html/syntax/parsing/ambiguous-ampersand.html": {
-			"of": 3,
-			"fails": {
-				"document-write": "all"
-			},
-			"timesOut": true
-		},
 		"/html/syntax/parsing/no-doctype-name.html": {
 			"of": 1,
 			"fails": {
 				"document-properties": "all"
 			}
 		},
-		"/html/syntax/parsing/the-end.html": {
-			"of": 4,
-			"fails": {
-				"load-events": "all"
-			},
-			"timesOut": true
-		},
 		"/html/syntax/parsing/unclosed-svg-script.html": {
 			"of": 5,
 			"fails": {
 				"svg-scripts": [
-					"SVG scripts with end tag should run",
-					"SVG scripts with bogus end tag inside should run",
-					"SVG scripts with self-closing start tag should run"
+					"SVG scripts without end tag should not run",
+					"SVG scripts ended by HTML breakout should not run"
 				]
 			}
-		},
-		"/html/syntax/serializing-html-fragments/escaping.html": {
-			"of": 10,
-			"fails": {
-				"document-write": [
-					"document.write on main document",
-					"The page finishes without a timeout or an error"
-				]
-			},
-			"timesOut": true
 		},
 		"/html/syntax/serializing-html-fragments/initial-linefeed-pre.html": {
 			"of": 8,

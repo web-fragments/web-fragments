@@ -1,0 +1,35 @@
+<!doctype html>
+<html>
+	<head>
+		<meta charset="UTF-8" />
+		<title>fragment-pictures fragment</title>
+	</head>
+	<body>
+		<h2>fragment-pictures fragment</h2>
+		<p id="events"></p>
+		<script>
+			for (const type of ['load', 'error']) {
+				const log = ({ target }) => target.localName === 'img' && events.append(`${type} ${target.id};`);
+				const events = document.getElementById('events');
+				document.addEventListener(type, log, true);
+			}
+		</script>
+		<div>
+			<picture>
+				<source media="(min-width: 1px)" srcset="/fragment-pictures/before-large.svg" />
+				<img id="before" src="/fragment-pictures/before-small.svg" alt="before the script" />
+			</picture>
+			<img
+				id="density"
+				src="/fragment-pictures/density-1x.svg"
+				srcset="/fragment-pictures/density-2x.svg 2x"
+				alt="not in a picture"
+			/>
+		</div>
+		<script src="/fragment-pictures/slow.js"></script>
+		<picture>
+			<source media="(min-width: 1px)" srcset="/fragment-pictures/after-large.svg" />
+			<img id="after" src="/fragment-pictures/after-small.svg" alt="after the script" />
+		</picture>
+	</body>
+</html>

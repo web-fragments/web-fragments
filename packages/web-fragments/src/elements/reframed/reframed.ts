@@ -1,15 +1,8 @@
-import writableDOM from 'writable-dom';
 import { initializeIFrameContext } from './iframe-patches';
-import { heldBackNestedIframesLoaded } from './held-back-nested-iframes';
 import { initializeMainContext, unpatchedNodeProto } from './main-patches';
-import {
-	executeDeferredScripts,
-	executeScriptsInPiercedFragment,
-	getInertElements,
-	isParserBlockingScript,
-	markParserInserted,
-	startParsing,
-} from './script-execution';
+import { initializeEventHandlerAttributes } from './event-handler-attributes';
+import { FragmentDocument } from './fragment-document';
+import { executeScriptsInPiercedFragment } from './script-execution';
 import { warnAboutNamedIframes } from './named-iframes-warning';
 import { WebFragmentError } from './utils/web-fragment-error';
 import {
@@ -93,7 +86,6 @@ export function reframed(
 	document.body.appendChild(iframe);
 
 	const reframeMetadata: ReframedMetadata = {
-		iframeDocumentReadyState: 'loading',
 		iframe,
 	};
 
@@ -116,7 +108,7 @@ export function reframed(
 	 * We need to know when monkeyPatchIFrameDocument resolves so we can return from reframe()
 	 * since this happens after the iframe loads.
 	 */
-	let { promise: iframeReady, resolve: resolveIframeReady } = Promise.withResolvers<HTMLIFrameElement>();
+	let { promise: iframeReady, resolve: resolveIframeReady } = Promise.withResolvers<FragmentDocument>();
 
 	/**
 	 * Settles once the fragment finished loading (resolves right after the fragment's own window load event)
@@ -129,9 +121,13 @@ export function reframed(
 
 	let alreadyLoaded = false;
 	let markedReloadAttempted = false;
+	let loadedDocument: Document | null = null;
 	let pendingHardNavigationHref: string | null = null;
 
 	iframe.addEventListener('load', () => {
+		// The iframe also loads whenever the parser of its document is closed, which doesn't replace the document.
+		if (loadedDocument && iframe.contentDocument === loadedDocument) return;
+
 		if (alreadyLoaded) {
 			// iframe reload detected!
 			// this means that the fragment app attempted to reload or hard navigate to a different url
@@ -212,87 +208,59 @@ export function reframed(
 		updateNavigationActivation(iframeWindow);
 		keepReframedIframeMarkerOnNavigations(iframeWindow);
 
-		initializeIFrameContext(
-			iframe,
-			reframedShadowRoot,
+		loadedDocument = iframe.contentDocument!;
+		const fragmentDocument = new FragmentDocument(iframe, {
+			root: reframedShadowRoot,
 			wfDocumentElement,
-			options.bound,
-			fragmentAbortController,
-			options.name,
-		);
-		startParsing(iframe.contentDocument!);
-		resolveIframeReady(iframe);
+			signal: fragmentAbortController.signal,
+		});
+		fragmentDocument.onOpen = () => {
+			nativeAddEventListener.call(fragmentDocument.window, 'load', () => {
+				// Let the listeners of the fragment run first.
+				setTimeout(() => {
+					if (import.meta.env.DEV) {
+						console.debug('web-fragment loaded', { source: reframedSrc, shadowRoot: reframedShadowRoot });
+					}
+					resolveLoaded();
+				});
+			});
+		};
+		fragmentDocument.open().then(() => {
+			initializeIFrameContext(
+				iframe,
+				reframedShadowRoot,
+				wfDocumentElement,
+				options.bound,
+				fragmentAbortController,
+				fragmentDocument,
+				options.name,
+			);
+			initializeEventHandlerAttributes(reframedShadowRoot, fragmentDocument);
+			reframeMetadata.fragmentDocument = fragmentDocument;
+			resolveIframeReady(fragmentDocument);
+		}, rejectLoaded);
 	});
 
-	let reframingDone: Promise<void>;
 	let ready: Promise<void>;
+	let parsed: Promise<void>;
 
 	if (options.pierced) {
 		const reframing = reframeFromTarget(reframedShadowRoot, iframeReady);
-		reframingDone = reframing.then(({ scriptsRun }) => scriptsRun);
+		parsed = reframing.then(({ scriptsRun }) => scriptsRun);
 		// Don't make portaling wait for parser-blocking scripts, which can take long to load.
 		ready = reframing.then(() => {});
-		ready.catch(() => {}); // reported via reframingDone
+		ready.catch(() => {}); // reported via parsed
 	} else {
-		reframingDone = reframeWithFetch(reframedSrc, options, iframeReady, rejectLoaded);
-		ready = reframingDone;
+		parsed = reframeWithFetch(reframedSrc, options, iframeReady, rejectLoaded);
+		ready = parsed;
 	}
 
-	const parsed = reframingDone.then(() => {
-		// The fragment's html has been parsed.
-		reframedShadowRoot[reframedMetadataSymbol].iframeDocumentReadyState = 'interactive';
-		wfDocumentElement.dispatchEvent(
-			new Event('readystatechange', {
-				bubbles: false,
-				cancelable: false,
-			}),
-		);
-	});
-
+	// The fragment's html has been parsed, so the browser can do the rest: it runs the module and defer scripts, and fires
+	// DOMContentLoaded and load. A fragment that failed to load must be closed too, because the load event of the page waits
+	// for it, as for any iframe.
 	parsed
-		.then(async () => {
-			// Like the browser, run the module and defer scripts of the fragment's html, and only then fire DOMContentLoaded.
-			await executeDeferredScripts(iframe.contentDocument!);
-
-			wfDocumentElement.dispatchEvent(
-				new Event('DOMContentLoaded', {
-					bubbles: true,
-					cancelable: false,
-				}),
-			);
-
-			// In order to fire window.load event we need to wait for all the images to load.
-			// By now all styles and scripts have loaded, so images are the main kind of resources to wait for.
-			// Other kind of resources should be rare, and we can add them as we discover them causing the event to fire too early.
-			await allImagesLoaded(wfDocumentElement);
-			await heldBackNestedIframesLoaded(reframedShadowRoot, fragmentAbortController.signal);
-
-			// Wrap the event into a task so we don't execute too early in case there are no images.
-			setTimeout(() => {
-				reframedShadowRoot[reframedMetadataSymbol].iframeDocumentReadyState = 'complete';
-				wfDocumentElement.dispatchEvent(
-					new Event('readystatechange', {
-						bubbles: false,
-						cancelable: false,
-					}),
-				);
-				iframe.contentWindow?.dispatchEvent(
-					new Event('load', {
-						bubbles: false,
-						cancelable: false,
-					}),
-				);
-
-				if (import.meta.env.DEV) {
-					console.debug('web-fragment loaded', {
-						source: reframedSrc,
-						shadowRoot: reframedShadowRoot,
-					});
-				}
-
-				resolveLoaded();
-			});
-		})
+		.catch(rejectLoaded)
+		.then(async () => (await iframeReady).close())
 		.catch(rejectLoaded);
 
 	return {
@@ -306,7 +274,7 @@ export function reframed(
 async function reframeWithFetch(
 	reframedSrc: string,
 	options: ReframedOptions,
-	iframeReady: Promise<HTMLIFrameElement>,
+	iframeReady: Promise<FragmentDocument>,
 	reportLoadError: (error: WebFragmentError) => void,
 ): Promise<void> {
 	let reframedHtmlResponse: Response;
@@ -373,25 +341,28 @@ async function reframeWithFetch(
 	const nestedIframesReady = root[reframedMetadataSymbol].exportNamedIframes ? enableNestedIframes(root) : undefined;
 
 	// Wait for both at once, so that a failure to load the code is handled even if the iframe isn't ready yet.
-	const [iframe] = await Promise.all([iframeReady, nestedIframesReady]);
+	const [fragmentDocument] = await Promise.all([iframeReady, nestedIframesReady]);
 
 	if (redirect && !redirect.leavesFragment) {
 		// Like a browser that follows a redirect, replace the fragment's location with the redirect target,
 		// without adding a history entry. We do it via the fragment's own (patched) history so that a bound fragment
 		// updates the host's location too, and an unbound fragment updates only its own location.
-		const fragmentHistory = iframe.contentWindow!.history;
+		const fragmentHistory = fragmentDocument.window.history;
 		fragmentHistory.replaceState(fragmentHistory.state, '', redirect.url);
 	}
 
+	const input = fragmentDocument.stream();
 	try {
 		await reframedHtmlStream
 			.pipeThrough(new TextDecoderStream())
-			.pipeTo(createWritableDOMStream(options.wfDocumentElement));
+			.pipeTo(new WritableStream({ write: (chunk) => input.append(chunk) }));
 	} catch (error) {
 		// The response can fail after it started, for example when the connection is lost, or when the browser
 		// cancels it because the page is navigating away. What was streamed so far stays in the fragment.
+		input.abort();
 		reportLoadError(new WebFragmentError(`Failed to stream fragment from ${reframedSrc}`, { cause: error }));
 	}
+	await input.end();
 }
 
 /**
@@ -400,219 +371,18 @@ async function reframeWithFetch(
  */
 async function reframeFromTarget(
 	source: ShadowRoot,
-	iframeReady: Promise<HTMLIFrameElement>,
+	iframeReady: Promise<FragmentDocument>,
 ): Promise<{ scriptsRun: Promise<void> }> {
-	const iframe = await iframeReady;
+	const fragmentDocument = await iframeReady;
 	const root = source as ReframedShadowRoot;
-	let inertElements = getInertElements(source);
 	if (root[reframedMetadataSymbol].exportNamedIframes) {
 		// Named iframes in the pierced html need to be in the document tree before the fragment's scripts run.
 		// (When the html is streamed in, they are handled as they are inserted.)
 		await enableNestedIframes(root);
-		// this moves the named iframes out of the shadow root, so look for the held back ones first
-		inertElements = getInertElements(source);
-		root[reframedMetadataSymbol].nestedIframes!.projectExisting();
 	}
-	return { scriptsRun: executeScriptsInPiercedFragment(source, iframe, inertElements) };
-}
-
-/**
- * Creates a writable-dom stream that streams html into `target`.
- *
- * writable-dom creates the streamed nodes via `target.ownerDocument`. Within the reframed DOM, `ownerDocument` is
- * patched to return the iframe document, which would create the nodes in the iframe's JS realm. We want the nodes to
- * be created by the main document (just like any other node in the reframed DOM), so we temporarily shadow the patched
- * getter while writable-dom initializes.
- *
- * writable-dom creates every node of the streamed html with `ownerDocument.importNode()`, so we also mark the scripts it
- * creates as part of the fragment's html, which tells them apart from scripts that the fragment's code inserts.
- */
-function createWritableDOMStream(target: HTMLElement): WritableStream<string> {
-	let aborted = false;
-
-	const owner = new Proxy(document, {
-		get(document, property) {
-			if (property === 'importNode') {
-				return (node: Node, deep?: boolean) => {
-					const importedNode = document.importNode(node, deep);
-					if (importedNode instanceof HTMLScriptElement) {
-						markParserInserted(importedNode);
-						if (isParserBlockingScript(importedNode)) {
-							continueStreamAfterRemoved(importedNode, () => aborted);
-						} else {
-							continueStreamAfter(importedNode);
-						}
-					} else if (importedNode instanceof HTMLLinkElement) {
-						continueStreamAfterStylesheet(importedNode, target, () => aborted);
-					}
-					return importedNode;
-				};
-			}
-			const value = Reflect.get(document, property, document);
-			return typeof value === 'function' ? value.bind(document) : value;
-		},
-	});
-	Object.defineProperty(target, 'ownerDocument', { value: owner, configurable: true });
-	let writer: ReturnType<typeof writableDOM>;
-	try {
-		writer = writableDOM(target);
-	} finally {
-		Reflect.deleteProperty(target, 'ownerDocument');
-	}
-
-	return new WritableStream({
-		write: (chunk) => writer.write(chunk),
-		close: () => writer.close(),
-		abort(reason) {
-			aborted = true;
-			writer.abort(reason);
-		},
-	});
-}
-
-/**
- * Makes writable-dom go on with the html after a script, instead of waiting for the script to load.
- *
- * writable-dom waits for every `<script src>` without `async`, `defer`, `nomodule` or an exact `type="module"`. That
- * includes scripts that the browser's parser doesn't wait for: data blocks such as `type="text/plain"`, which never
- * load, and module scripts whose type is written differently, which run only once all the html has been parsed. Waiting
- * for those would stop the stream forever.
- *
- * writable-dom reads `noModule` of every external script once, right after it created it, to decide whether to wait.
- * So we answer `true` to that one read, after which the script has its native `noModule` again.
- *
- * Drop this override when updating to a writable-dom release that includes
- * https://github.com/marko-js/writable-dom/pull/23. It waits only for the scripts that the parser waits for, and no
- * longer reads `noModule` of the others, so the fragment's code would get the `true` instead.
- */
-function continueStreamAfter(script: HTMLScriptElement) {
-	if (!script.src) return;
-	Object.defineProperty(script, 'noModule', {
-		configurable: true,
-		get() {
-			Reflect.deleteProperty(script, 'noModule');
-			return true;
-		},
-	});
-}
-
-/**
- * Makes writable-dom go on with the html after a parser-blocking script that isn't in the DOM anymore once it has loaded
- * or failed to load, for example because it ran `document.currentScript.remove()`. The browser's html parser goes on too.
- *
- * writable-dom goes on only if the script still has a parent, because it removes the script itself to stop when the
- * stream is aborted. It reads `parentNode` once, in its own load and error handlers. Our listeners run right before
- * those, because we add them before writable-dom gets the script. So unless the stream was aborted, we answer that one
- * read with a node, after which the script has its native `parentNode` again.
- *
- * Drop this override when updating to a writable-dom release that includes
- * https://github.com/marko-js/writable-dom/pull/23. It goes on after removed scripts, and no longer reads `parentNode`,
- * so the fragment's code would get our answer instead.
- */
-function continueStreamAfterRemoved(script: HTMLScriptElement, isAborted: () => boolean) {
-	const answerParentNode = () => {
-		if (!script.parentNode && !isAborted()) answerParentNodeOnce(script);
-	};
-	script.addEventListener('load', answerParentNode, { once: true });
-	script.addEventListener('error', answerParentNode, { once: true });
-}
-
-/**
- * Makes writable-dom go on with the html after a stylesheet when it has loaded or failed to load, or when the browser
- * won't load it, whichever comes first. After that, the stylesheet can't make writable-dom go on again.
- *
- * writable-dom waits for the load or error event of a stylesheet, but browsers fire neither for a stylesheet that isn't
- * in the DOM anymore, or that they don't load, for example because it's disabled (see `isLoadableStylesheet()`). So we
- * watch the fragment's DOM while writable-dom waits, and when there is nothing left to wait for, we call writable-dom's
- * handler ourselves. We don't dispatch an event, because the fragment's code would see it.
- *
- * A stylesheet that is only moved loads again in its new place, so writable-dom keeps waiting for it.
- *
- * writable-dom sets `onload` and `onerror`, and never clears them. The fragment's code can replace them, which stops the
- * stream, and if the stylesheet loads again later, they end the wait for the next stylesheet, or resume an aborted
- * stream. So we take the handler off the stylesheet, and call it from our own listeners, which we remove afterwards.
- *
- * When updating to a writable-dom release that includes https://github.com/marko-js/writable-dom/pull/23, keep this
- * override, but drop its call to `answerParentNodeOnce()`. That release goes on without reading `parentNode`, so the
- * fragment's code would get our answer instead. It still waits for stylesheets that are removed or never load, so drop
- * the whole override only when writable-dom handles those too.
- */
-function continueStreamAfterStylesheet(link: HTMLLinkElement, target: HTMLElement, isAborted: () => boolean) {
-	// writable-dom doesn't wait for other links
-	if (link.rel !== 'stylesheet' || (link.media && !matchMedia(link.media).matches)) return;
-
-	let continueStream: () => void;
-	let waiting = true;
-
-	const stopWaiting = () => {
-		if (!waiting) return;
-		waiting = false;
-		observer.disconnect();
-		link.removeEventListener('load', stopWaiting);
-		link.removeEventListener('error', stopWaiting);
-
-		// writable-dom removes the stylesheet itself when the stream is aborted
-		if (isAborted()) return;
-		// writable-dom goes on only if the stylesheet has a parent
-		if (!link.parentNode) answerParentNodeOnce(link);
-		continueStream();
-	};
-	const stopWaitingIfNotLoading = () => {
-		if (!target.contains(link) || !isLoadableStylesheet(link)) stopWaiting();
-	};
-	const observer = new MutationObserver(stopWaitingIfNotLoading);
-
-	// writable-dom sets the same function as onerror and then as onload, right before it inserts the stylesheet. We take
-	// it at that moment, because inserting the stylesheet can already run code that replaces the handlers or removes the
-	// stylesheet, such as the connectedCallback() of a custom element.
-	Object.defineProperty(link, 'onload', {
-		configurable: true,
-		set(handler: () => void) {
-			Reflect.deleteProperty(link, 'onload');
-			continueStream = handler;
-			link.onload = link.onerror = null;
-			link.addEventListener('load', stopWaiting);
-			link.addEventListener('error', stopWaiting);
-
-			observer.observe(target, {
-				childList: true,
-				subtree: true,
-				attributeFilter: ['disabled', 'href', 'rel', 'type'],
-			});
-			// The observer doesn't see a stylesheet that is inserted into an element that was already removed, or one that
-			// the browser doesn't load in the first place.
-			queueMicrotask(stopWaitingIfNotLoading);
-		},
-	});
-}
-
-/**
- * @returns whether browsers load the stylesheet, and fire its load or error event, while it's in the DOM
- */
-function isLoadableStylesheet(link: HTMLLinkElement) {
-	const type = link.getAttribute('type');
-	return (
-		link.relList.contains('stylesheet') &&
-		!link.disabled &&
-		// `href` is the url of the document if the attribute is empty, and the attribute's value if it isn't a valid url
-		!!link.getAttribute('href')?.trim() &&
-		URL.canParse(link.href) &&
-		// WebKit doesn't load a stylesheet with an empty type
-		(type === null || /^\s*text\/css\s*(;|$)/i.test(type))
-	);
-}
-
-/**
- * Answers the next read of the element's `parentNode` with a node, after which it has its native `parentNode` again.
- */
-function answerParentNodeOnce(element: HTMLElement) {
-	Object.defineProperty(element, 'parentNode', {
-		configurable: true,
-		get() {
-			Reflect.deleteProperty(element, 'parentNode');
-			return document;
-		},
-	});
+	const { nestedIframes } = root[reframedMetadataSymbol];
+	// this moves the named iframes out of the shadow root, so the held back ones must be found first
+	return executeScriptsInPiercedFragment(source, fragmentDocument, () => nestedIframes?.projectExisting());
 }
 
 /**
@@ -649,13 +419,8 @@ const stringToStream = (str: string): ReadableStream => {
 };
 
 type ReframedMetadata = {
-	/**
-	 * Indicates what the value the iframe's document readyState should be.
-	 *
-	 * Note that we can't simply monkey patch this to the main document (since the iframe needs to have its own behavior regarding this state),
-	 * so we need to directly manage this state ourselves.
-	 */
-	iframeDocumentReadyState: DocumentReadyState;
+	/** The document that the fragment's scripts run in, once it's ready. */
+	fragmentDocument?: FragmentDocument;
 	iframe: HTMLIFrameElement;
 	/**
 	 * The fragment's `exportNamedIframes` config, or undefined if it isn't set.
@@ -711,30 +476,7 @@ export type ReframedShadowRoot = ShadowRoot & {
 	[reframedMetadataSymbol]: ReframedMetadata;
 };
 
-/**
- * Returns a promise indicated when all images in the shadow root have loaded.
- */
-function allImagesLoaded(wfDocumentElement: HTMLElement): Promise<void> {
-	const images = wfDocumentElement.querySelectorAll('img');
-	if (images.length === 0) {
-		return Promise.resolve();
-	}
-
-	const imagePromises = [...images].map((image) => {
-		return new Promise<void>((resolve) => {
-			if (image.complete) {
-				// if the image is already loaded, resolve immediately
-				resolve();
-			} else {
-				// otherwise register load and error listeners
-				image.addEventListener('load', () => resolve());
-				image.addEventListener('error', () => resolve());
-			}
-		});
-	});
-
-	return Promise.all(imagePromises).then(() => {});
-}
+const nativeAddEventListener = EventTarget.prototype.addEventListener;
 
 /**
  * Makes `navigation.activation.entry` the current history entry, like in a document that just loaded.

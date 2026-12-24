@@ -1,5 +1,6 @@
 import { type NestedIframes, ReframedShadowRoot, reframedMetadataSymbol } from './reframed';
-import { reframedDomInsertion, reframedMultiNodeDomInsertion } from './script-execution';
+import type { FragmentDocument } from './fragment-document';
+import { reframedDomInsertion } from './script-execution';
 
 export function initializeMainContext() {
 	if (!(reframedInitializedSymbol in window)) {
@@ -62,6 +63,28 @@ export function initializeMainContextPatchesInFrame(iframeWindow: Window & typeo
 	}
 }
 
+/**
+ * Makes the ranges that the fragment's code creates run the scripts they insert in the fragment's realm.
+ *
+ * `document.createRange()` and `new Range()` return a range of the iframe's realm, so the host's prototype stays as it is.
+ */
+export function patchRangeInFrame(iframeWindow: Window & typeof globalThis) {
+	const { prototype } = iframeWindow.Range;
+	for (const method of ['insertNode', 'surroundContents'] as const) {
+		const unpatchedMethod = prototype[method];
+		prototype[method] = function (this: Range, node: Node) {
+			const { fragmentDocument, nestedIframes } = getFragmentInsertion(this.startContainer);
+			reframedDomInsertion(
+				[node],
+				([nodeToInsert]) => unpatchedMethod.call(this, nodeToInsert as Node),
+				fragmentDocument,
+				this.startContainer,
+				nestedIframes,
+			);
+		};
+	}
+}
+
 const reframedInitializedSymbol = Symbol('reframed:initialized');
 
 export const unpatchedNodeProto = {
@@ -76,88 +99,118 @@ const unpatchedElementProto = {
 };
 
 /**
- * Returns the document of the reframed iframe associated with a fragment if the `node` passed is part of the fragment.
- *
- * The `includeShadowRoot` flag is useful because when `node` is the fragment's shadowroot, there are times when we want to consider it to be part of the fragment and other times when when we want it to be considered outside of the fragment's dom.
- *
- * Because the fragment's shadowroot is a boundary between the virtualized and non-virtualized DOM, it is being interacted with by both the code running in the iframe and the code running in the main frame. This is why we need to be able to treat it correctly in both contexts.
- *
- * Good example of shadowroot being considered to be part of the fragment is when we are appending a new child to the shadowroot, and we need to get hold of the iframe document so that we execute any scripts being appended in the iframe.
- *
- * On the other hand if a code executing in the main frame is checking `ownerDocument` of the shadowroot, we don't want to expose the iframe document.
- *
- * @param node
- * @param includeShadowRoot  If true, consider the shadow root node to be part of the fragment and return the iframe document, otherwise return undefined.
- * @returns
+ * Returns the metadata of the fragment that the node is part of, including nodes in shadow roots inside of the fragment.
  */
-function getIframeDocumentIfWithinReframedDom(node: Node, includeShadowRoot = true) {
-	const root = unpatchedNodeProto.getRootNode.call(node) as ReframedShadowRoot;
-	// if the node is a shadowroot then return nothing.
-	if (root === node && !includeShadowRoot) {
-		return undefined;
+function getFragmentMetadata(node: Node) {
+	let root = unpatchedNodeProto.getRootNode.call(node);
+	// Most nodes are in the app shell's document, which is recognized without reading a property of it, because that's
+	// slow in Firefox.
+	while (root !== document) {
+		// first, because the root of most other nodes is the shadow root of a fragment
+		const metadata = (root as ReframedShadowRoot)[reframedMetadataSymbol];
+		if (metadata) return metadata;
+		// Only a shadow root has a host to go on with, so no other root is asked for one. A document answers `host` with
+		// its image, form or iframe of that name, a form that isn't attached with its control of that name, and an <a>
+		// without a parent with a string. They are their own roots.
+		if (root.nodeType !== DOCUMENT_FRAGMENT_NODE) return undefined;
+		const { host } = root as ShadowRoot;
+		// a document fragment that isn't a shadow root has no host, unless code set a property of that name on it
+		if (!host) return undefined;
+		let hostRoot;
+		try {
+			hostRoot = unpatchedNodeProto.getRootNode.call(host);
+		} catch {
+			// such a property isn't a node
+			return undefined;
+		}
+		// such a property is a node inside of the document fragment itself
+		if (hostRoot === root) return undefined;
+		root = hostRoot;
 	}
-	return root?.[reframedMetadataSymbol]?.iframe.contentDocument ?? undefined;
+	return undefined;
 }
 
+const DOCUMENT_FRAGMENT_NODE = 11;
+
 /**
- * Returns the named-iframe handling of the fragment that `node` is part of, if the fragment opted in to it.
+ * Returns the iframe document associated with a fragment if the `node` passed is part of the fragment.
+ *
+ * The fragment's shadow root is the boundary between the fragment's DOM and the host's, and code of both interacts with
+ * it. Its `ownerDocument` is the host's document, because we don't want to expose the iframe document to the host.
  */
-function getNestedIframes(node: Node): NestedIframes | undefined {
-	return (unpatchedNodeProto.getRootNode.call(node) as ReframedShadowRoot)?.[reframedMetadataSymbol]?.nestedIframes;
+function getIframeDocumentIfWithinReframedDom(node: Node) {
+	if ((node as ReframedShadowRoot)[reframedMetadataSymbol]) return undefined;
+	return getFragmentMetadata(node)?.iframe.contentDocument ?? undefined;
+}
+
+type FragmentInsertion = {
+	fragmentDocument: FragmentDocument | undefined;
+	nestedIframes: NestedIframes | undefined;
+};
+
+/**
+ * Returns what's needed to insert into the parent, if it's part of a fragment.
+ */
+function getFragmentInsertion(parent: Node): FragmentInsertion {
+	const metadata = getFragmentMetadata(parent);
+	return { fragmentDocument: metadata?.fragmentDocument, nestedIframes: metadata?.nestedIframes };
 }
 
 function monkeyPatchDOMInsertionMethods() {
 	Node.prototype.appendChild = function appendChild<T extends Node>(this: Node, childNode: T): T {
-		const args = [...arguments] as [T, ...any[]];
-		const doInsertTheNode = (replacement?: Node) =>
-			unpatchedNodeProto.appendChild.apply(this, (replacement ? [replacement, ...args.slice(1)] : args) as any) as T;
-		const iframeDocument = getIframeDocumentIfWithinReframedDom(this);
-		return reframedDomInsertion(
-			childNode,
-			doInsertTheNode,
-			iframeDocument,
+		const { fragmentDocument, nestedIframes } = getFragmentInsertion(this);
+		if (!fragmentDocument) return unpatchedNodeProto.appendChild.apply(this, arguments as any) as T;
+		reframedDomInsertion(
+			[childNode],
+			([node]) => unpatchedNodeProto.appendChild.call(this, node as Node),
+			fragmentDocument,
 			this,
-			iframeDocument && getNestedIframes(this),
+			nestedIframes,
 		);
+		return childNode;
 	};
 
 	Node.prototype.insertBefore = function insertBefore<T extends Node>(this: Node, childNode: T): T {
-		const args = [...arguments] as [T, ...any[]];
-		const doInsertTheNode = (replacement?: Node) =>
-			unpatchedNodeProto.insertBefore.apply(this, (replacement ? [replacement, ...args.slice(1)] : args) as any) as T;
-		const iframeDocument = getIframeDocumentIfWithinReframedDom(this);
-		return reframedDomInsertion(
-			childNode,
-			doInsertTheNode,
-			iframeDocument,
+		const { fragmentDocument, nestedIframes } = getFragmentInsertion(this);
+		if (!fragmentDocument) return unpatchedNodeProto.insertBefore.apply(this, arguments as any) as T;
+		const args = [...arguments].slice(1);
+		reframedDomInsertion(
+			[childNode],
+			([node]) => unpatchedNodeProto.insertBefore.apply(this, [node, ...args] as any),
+			fragmentDocument,
 			this,
-			iframeDocument && getNestedIframes(this),
+			nestedIframes,
 		);
+		return childNode;
 	};
 
 	Node.prototype.replaceChild = function replaceChild<T extends Node>(this: Node, childNode: Node, oldChildNode: T): T {
-		const doInsertTheNode = (replacement?: Node) =>
-			unpatchedNodeProto.replaceChild.call(this, replacement ?? childNode, oldChildNode) as T;
-		const iframeDocument = getIframeDocumentIfWithinReframedDom(this);
-		reframedDomInsertion(childNode, doInsertTheNode, iframeDocument, this, iframeDocument && getNestedIframes(this));
+		const { fragmentDocument, nestedIframes } = getFragmentInsertion(this);
+		reframedDomInsertion(
+			[childNode],
+			([node]) => unpatchedNodeProto.replaceChild.call(this, node as Node, oldChildNode),
+			fragmentDocument,
+			this,
+			nestedIframes,
+		);
 		return oldChildNode;
 	};
 
-	Element.prototype.insertAdjacentElement = function after<T extends Element>(
+	Element.prototype.insertAdjacentElement = function insertAdjacentElement<T extends Element>(
 		this: Element,
 		where: InsertPosition,
 		element: T,
 	): T | null {
-		const doInsertTheNode = (replacement?: Node) =>
-			unpatchedElementProto.insertAdjacentElement.call(this, where, (replacement as T) ?? element) as T;
-		const iframeDocument = getIframeDocumentIfWithinReframedDom(this);
-		return reframedDomInsertion(
-			element,
-			doInsertTheNode,
-			iframeDocument,
+		const { fragmentDocument, nestedIframes } = getFragmentInsertion(this);
+		const insertedElement = reframedDomInsertion(
+			[element],
+			([node]) => unpatchedElementProto.insertAdjacentElement.call(this, where, node as T) as T | null,
+			fragmentDocument,
 			undefined,
-			iframeDocument && getNestedIframes(this),
+			nestedIframes,
 		);
+		// like the native method, return the element the caller inserted, even if we inserted a placeholder instead
+		return insertedElement && element;
 	} satisfies typeof Element.prototype.insertAdjacentElement;
 
 	// These methods insert any number of nodes in one call. before(), after() and replaceWith() insert into this node's
@@ -175,13 +228,13 @@ function monkeyPatchDOMInsertionMethods() {
 			Object.defineProperty(proto, method, {
 				...Object.getOwnPropertyDescriptor(proto, method),
 				value: function patchedMultiNodeInsertion(this: Node, ...nodes: (Node | string)[]) {
-					const iframeDocument = getIframeDocumentIfWithinReframedDom(this);
-					reframedMultiNodeDomInsertion(
+					const { fragmentDocument, nestedIframes } = getFragmentInsertion(this);
+					reframedDomInsertion(
 						nodes,
 						(nodesToInsert) => unpatchedMethod.apply(this, nodesToInsert),
-						iframeDocument,
+						fragmentDocument,
 						insertsIntoParent.includes(method) ? this.parentNode : this,
-						iframeDocument && getNestedIframes(this),
+						nestedIframes,
 					);
 				},
 			});
@@ -196,7 +249,7 @@ function monkeyPatchMiscNodeMethods() {
 		configurable: true,
 		enumerable: true,
 		get() {
-			const iframeDocument = getIframeDocumentIfWithinReframedDom(this, false);
+			const iframeDocument = getIframeDocumentIfWithinReframedDom(this);
 			if (iframeDocument) {
 				return iframeDocument;
 			}
@@ -208,7 +261,7 @@ function monkeyPatchMiscNodeMethods() {
 	const _Node_getRootNode = Node.prototype.getRootNode;
 	Node.prototype.getRootNode = function getRootNode(options) {
 		const realRoot = _Node_getRootNode.call(this);
-		const iframeDocument = getIframeDocumentIfWithinReframedDom(realRoot);
+		const iframeDocument = (realRoot as ReframedShadowRoot)[reframedMetadataSymbol]?.iframe.contentDocument;
 		if (iframeDocument) {
 			return iframeDocument;
 		}

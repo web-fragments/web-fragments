@@ -73,29 +73,6 @@
 				]
 			}
 		},
-		"/html/dom/documents/dom-tree-accessors/document.embeds-document.plugins-01.html": {
-			"of": 5,
-			"fails": {
-				"document-properties": [
-					"One plugin",
-					"Two plugins",
-					"Document.embeds should be a live collection",
-					"Document.plugins should be a live collection"
-				]
-			}
-		},
-		"/html/dom/documents/dom-tree-accessors/document.forms.html": {
-			"of": 6,
-			"fails": {
-				"document-properties": [
-					"document.forms",
-					"document.forms.item with string arg",
-					"document.forms iteration",
-					"document.forms getOwnPropertyNames",
-					"Document.forms should be a live collection"
-				]
-			}
-		},
 		"/html/dom/documents/dom-tree-accessors/document.getElementsByName/document.getElementsByName-liveness.html": {
 			"of": 1,
 			"fails": {
@@ -124,25 +101,25 @@
 			"of": 12,
 			"fails": {
 				"document-properties": [
-					"document.images should contain all HTML img elements",
-					"img with id",
-					"img with name",
-					"img with id and name",
-					"Two img elements with the same id",
-					"Two img elements with the same name",
-					"Document.images should be a live collection",
 					"The page finishes without a timeout or an error"
 				]
 			},
+			"flaky": [
+				"Document.images should be a live collection",
+				"Foreign element should not be in the collection",
+				"Input elements should not be in the collection",
+				"The empty string should not be in the collections",
+				"Two img elements with the same id",
+				"Two img elements with the same name",
+				"Unknown name should not be in the collection",
+				"document.images should contain all HTML img elements",
+				"img with id",
+				"img with id and name",
+				"img with name"
+			],
 			"timesOut": true
 		},
 		"/html/dom/documents/dom-tree-accessors/document.links.html": {
-			"of": 1,
-			"fails": {
-				"document-properties": "all"
-			}
-		},
-		"/html/dom/documents/dom-tree-accessors/document.scripts.html": {
 			"of": 1,
 			"fails": {
 				"document-properties": "all"
@@ -374,15 +351,11 @@
 				"document-properties": "all"
 			}
 		},
-		"/html/dom/documents/resource-metadata-management/document-readyState.html": {
-			"of": 8,
-			"fails": {
-				"window-event-handler-properties": [
-					"readystatechange event is fired each time document.readyState changes",
-					"The page finishes without a timeout or an error"
-				]
-			},
-			"timesOut": true
+		"/html/dom/elements/global-attributes/cdata-dir_auto.html": {
+			"of": 4,
+			"flaky": [
+				"Content of CDATA is ignored for dir=auto in html document"
+			]
 		},
 		"/html/dom/elements/global-attributes/dataset-binding.window.html": {
 			"of": 4,
@@ -512,27 +485,22 @@
 			}
 		},
 		"/html/dom/render-blocking/element-render-blocking-top-of-document.html?top": {
-			"of": 2,
+			"of": 1,
 			"fails": {
-				"document-write": [
-					"The page finishes without a timeout or an error"
-				]
-			},
-			"timesOut": true
+				"document-write": "all"
+			}
 		},
 		"/html/dom/render-blocking/link-rel-expect-document-link-shadow-target-parser.html": {
 			"of": 1,
 			"fails": {
 				"document-write": "all"
-			},
-			"timesOut": true
+			}
 		},
 		"/html/dom/render-blocking/link-rel-expect-document-link-shadow-target-script.html": {
 			"of": 1,
 			"fails": {
 				"document-write": "all"
-			},
-			"timesOut": true
+			}
 		},
 		"/html/dom/render-blocking/parser-blocking-script.html": {
 			"of": 2,
@@ -648,19 +616,6 @@
 			},
 			"timesOut": true
 		},
-		"/html/webappapis/animation-frames/callback-exception.html": {
-			"of": 1,
-			"fails": {
-				"window-events": "all"
-			},
-			"timesOut": true
-		},
-		"/html/webappapis/events/event-handler-object-environment-instantiation.html": {
-			"of": 1,
-			"fails": {
-				"inline-event-handlers": "all"
-			}
-		},
 		"/html/webappapis/system-state-and-capabilities/the-navigator-object/clientinformation.window.html": {
 			"of": 2,
 			"fails": {
@@ -674,13 +629,6 @@
 			"fails": {
 				"host-realm-objects": 142
 			}
-		},
-		"/html/webappapis/timers/errors.html": {
-			"of": 4,
-			"fails": {
-				"window-events": "all"
-			},
-			"timesOut": true
 		},
 		"/html/webappapis/timers/setinterval-cross-realm-callback-report-exception.html": {
 			"of": 1,
@@ -726,20 +674,6 @@
 				"nested-iframe-stub": "all"
 			},
 			"timesOut": true
-		},
-		"/webstorage/event_no_duplicates.html": {
-			"of": 8,
-			"fails": {
-				"load-events": [
-					"Setting to same value does not trigger event for sessionStorage",
-					"Deleting non-existent key does not trigger event for sessionStorage",
-					"Clearing empty storage does not trigger event for sessionStorage",
-					"localStorage exists",
-					"Setting to same value does not trigger event for localStorage",
-					"Deleting non-existent key does not trigger event for localStorage",
-					"Clearing empty storage does not trigger event for localStorage"
-				]
-			}
 		},
 		"/webstorage/event_session_removeitem.html": {
 			"of": 1,

@@ -47,20 +47,6 @@
 			},
 			"timesOut": true
 		},
-		"/html/browsers/browsing-the-web/history-traversal/event-order/after-load-hash-twice.html": {
-			"of": 1,
-			"fails": {
-				"window-events": "all"
-			},
-			"timesOut": true
-		},
-		"/html/browsers/browsing-the-web/history-traversal/event-order/after-load-hash.html": {
-			"of": 1,
-			"fails": {
-				"window-events": "all"
-			},
-			"timesOut": true
-		},
 		"/html/browsers/browsing-the-web/history-traversal/event-order/same-document-traverse-wait.html": {
 			"of": 1,
 			"fails": {
@@ -73,13 +59,6 @@
 			"fails": {
 				"named-access": "all"
 			}
-		},
-		"/html/browsers/browsing-the-web/history-traversal/hashchange-same-fragment-does-not-fire.html": {
-			"of": 1,
-			"fails": {
-				"window-events": "all"
-			},
-			"timesOut": true
 		},
 		"/html/browsers/browsing-the-web/history-traversal/history-traversal-navigates-multiple-frames.html": {
 			"of": 1,
@@ -170,53 +149,7 @@
 			"of": 1,
 			"fails": {
 				"window-events": "all"
-			},
-			"timesOut": true
-		},
-		"/html/browsers/browsing-the-web/navigating-across-documents/003.html": {
-			"of": 1,
-			"fails": {
-				"nested-iframe-stub": "all"
-			},
-			"timesOut": true
-		},
-		"/html/browsers/browsing-the-web/navigating-across-documents/004.html": {
-			"of": 1,
-			"fails": {
-				"nested-iframe-stub": "all"
-			},
-			"timesOut": true
-		},
-		"/html/browsers/browsing-the-web/navigating-across-documents/005.html": {
-			"of": 1,
-			"fails": {
-				"document-properties": "all"
 			}
-		},
-		"/html/browsers/browsing-the-web/navigating-across-documents/006.html": {
-			"of": 1,
-			"fails": {
-				"document-properties": "all"
-			}
-		},
-		"/html/browsers/browsing-the-web/navigating-across-documents/007.html": {
-			"of": 1,
-			"fails": {
-				"inline-event-handlers": "all"
-			}
-		},
-		"/html/browsers/browsing-the-web/navigating-across-documents/008.html": {
-			"of": 1,
-			"fails": {
-				"inline-event-handlers": "all"
-			}
-		},
-		"/html/browsers/browsing-the-web/navigating-across-documents/011.html": {
-			"of": 1,
-			"fails": {
-				"inline-event-handlers": "all"
-			},
-			"timesOut": true
 		},
 		"/html/browsers/browsing-the-web/navigating-across-documents/013.html": {
 			"of": 1,
@@ -231,30 +164,6 @@
 			}
 		},
 		"/html/browsers/browsing-the-web/navigating-across-documents/015.html": {
-			"of": 1,
-			"fails": {
-				"inline-event-handlers": "all"
-			}
-		},
-		"/html/browsers/browsing-the-web/navigating-across-documents/anchor-fragment-form-submit-longfragment.html": {
-			"of": 1,
-			"fails": {
-				"inline-event-handlers": "all"
-			}
-		},
-		"/html/browsers/browsing-the-web/navigating-across-documents/anchor-fragment-form-submit-withpath.html": {
-			"of": 1,
-			"fails": {
-				"inline-event-handlers": "all"
-			}
-		},
-		"/html/browsers/browsing-the-web/navigating-across-documents/anchor-fragment-form-submit.html": {
-			"of": 1,
-			"fails": {
-				"inline-event-handlers": "all"
-			}
-		},
-		"/html/browsers/browsing-the-web/navigating-across-documents/anchor-jsurl-form-submit.html": {
 			"of": 1,
 			"fails": {
 				"inline-event-handlers": "all"
@@ -283,8 +192,7 @@
 			"of": 1,
 			"fails": {
 				"window-events": "all"
-			},
-			"timesOut": true
+			}
 		},
 		"/html/browsers/browsing-the-web/navigating-across-documents/initial-empty-document/window-open-204.html": {
 			"of": 2,
@@ -307,12 +215,6 @@
 			},
 			"timesOut": true
 		},
-		"/html/browsers/browsing-the-web/navigating-across-documents/javascript-url-global-scope.html": {
-			"of": 1,
-			"fails": {
-				"inline-event-handlers": "all"
-			}
-		},
 		"/html/browsers/browsing-the-web/navigating-across-documents/javascript-url-no-beforeunload.window.html": {
 			"of": 8,
 			"fails": {
@@ -327,28 +229,11 @@
 			},
 			"timesOut": true
 		},
-		"/html/browsers/browsing-the-web/navigating-across-documents/javascript-url-referrer.window.html": {
-			"of": 3,
-			"fails": {
-				"window-events": "all"
-			},
-			"timesOut": true
-		},
 		"/html/browsers/browsing-the-web/navigating-across-documents/javascript-url-return-value-handling.html": {
 			"of": 1,
 			"fails": {
 				"window-frames": "all"
 			}
-		},
-		"/html/browsers/browsing-the-web/navigating-across-documents/javascript-url-side-effects.html": {
-			"of": 4,
-			"fails": {
-				"window-events": [
-					"A javascript: URL with invalid code reports a SyntaxError",
-					"The page finishes without a timeout or an error"
-				]
-			},
-			"timesOut": true
 		},
 		"/html/browsers/browsing-the-web/navigating-across-documents/javascript-url-src-removes-container.html": {
 			"of": 2,
@@ -409,8 +294,7 @@
 			"of": 1,
 			"fails": {
 				"nested-iframe-parent": "all"
-			},
-			"timesOut": true
+			}
 		},
 		"/html/browsers/browsing-the-web/navigating-across-documents/replace-before-load/form-submit-popup.html": {
 			"of": 1,
@@ -460,45 +344,11 @@
 				"response-content-headers": "all"
 			}
 		},
-		"/html/browsers/browsing-the-web/read-media/pageload-image.html": {
-			"of": 1,
-			"fails": {
-				"inline-event-handlers": "all"
-			}
-		},
 		"/html/browsers/browsing-the-web/scroll-to-fragid/003.html": {
 			"of": 1,
 			"fails": {
 				"hash-target": "all"
 			}
-		},
-		"/html/browsers/browsing-the-web/scroll-to-fragid/004.html": {
-			"of": 1,
-			"fails": {
-				"window-events": "all"
-			},
-			"timesOut": true
-		},
-		"/html/browsers/browsing-the-web/scroll-to-fragid/005.html": {
-			"of": 1,
-			"fails": {
-				"window-events": "all"
-			},
-			"timesOut": true
-		},
-		"/html/browsers/browsing-the-web/scroll-to-fragid/006.html": {
-			"of": 1,
-			"fails": {
-				"window-events": "all"
-			},
-			"timesOut": true
-		},
-		"/html/browsers/browsing-the-web/scroll-to-fragid/007.html": {
-			"of": 1,
-			"fails": {
-				"window-events": "all"
-			},
-			"timesOut": true
 		},
 		"/html/browsers/browsing-the-web/scroll-to-fragid/focus-changes-after-scroll-to-fragment.html": {
 			"of": 1,
@@ -644,13 +494,6 @@
 			},
 			"timesOut": true
 		},
-		"/html/browsers/browsing-the-web/unloading-documents/beforeunload-sticky-activation-iframe.html": {
-			"of": 1,
-			"fails": {
-				"nested-iframe-stub": "all"
-			},
-			"timesOut": true
-		},
 		"/html/browsers/browsing-the-web/unloading-documents/beforeunload-sticky-activation-popup.html": {
 			"of": 1,
 			"fails": {
@@ -694,13 +537,29 @@
 		"/html/browsers/history/the-history-interface/001.html": {
 			"of": 40,
 			"fails": {
-				"inline-event-handlers": "all"
+				"inline-event-handlers": [
+					"pushState must not be allowed to create invalid URLs",
+					"pushState must not be allowed to create cross-origin URLs",
+					"pushState must not be allowed to create cross-origin URLs (about:blank)",
+					"pushState must not be allowed to create cross-origin URLs (data:URI)",
+					"pushState must not be able to use a function as data",
+					"pushState must not be able to use a DOM node as data",
+					"pushState must be able to use an error object as data"
+				]
 			}
 		},
 		"/html/browsers/history/the-history-interface/002.html": {
 			"of": 38,
 			"fails": {
-				"inline-event-handlers": "all"
+				"inline-event-handlers": [
+					"replaceState must not be allowed to create invalid URLs",
+					"replaceState must not be allowed to create cross-origin URLs",
+					"replaceState must not be allowed to create cross-origin URLs (about:blank)",
+					"replaceState must not be allowed to create cross-origin URLs (data:URI)",
+					"replaceState must not be able to use a function as data",
+					"replaceState must not be able to use a DOM node as data",
+					"replaceState must be able to use an error object as data"
+				]
 			}
 		},
 		"/html/browsers/history/the-history-interface/004.html": {
@@ -710,23 +569,6 @@
 					".go commands should be queued until the thread has ended"
 				]
 			}
-		},
-		"/html/browsers/history/the-history-interface/005.html": {
-			"of": 3,
-			"fails": {
-				"window-event-handler-properties": [
-					"<body onpopstate=\"...\"> should register a listener for the popstate event"
-				]
-			}
-		},
-		"/html/browsers/history/the-history-interface/008.html": {
-			"of": 3,
-			"fails": {
-				"document-write": [
-					"The page finishes without a timeout or an error"
-				]
-			},
-			"timesOut": true
 		},
 		"/html/browsers/history/the-history-interface/009.html": {
 			"of": 2,
@@ -806,13 +648,6 @@
 			"fails": {
 				"host-realm-objects": "all"
 			}
-		},
-		"/html/browsers/history/the-history-interface/history_pushstate_url.html": {
-			"of": 1,
-			"fails": {
-				"window-events": "all"
-			},
-			"timesOut": true
 		},
 		"/html/browsers/history/the-history-interface/history_replacestate_err.html": {
 			"of": 1,
@@ -985,8 +820,7 @@
 			"of": 1,
 			"fails": {
 				"window-event-handler-properties": "all"
-			},
-			"timesOut": true
+			}
 		},
 		"/html/browsers/origin/origin-keyed-agent-clusters/getter-special-cases/data-to-javascript-no.https.html": {
 			"of": 1,
@@ -1040,25 +874,7 @@
 				]
 			}
 		},
-		"/html/browsers/sandboxing/sandbox-allow-same-origin.html": {
-			"of": 1,
-			"fails": {
-				"inline-event-handlers": "all"
-			}
-		},
 		"/html/browsers/sandboxing/sandbox-allow-scripts.html": {
-			"of": 1,
-			"fails": {
-				"inline-event-handlers": "all"
-			}
-		},
-		"/html/browsers/sandboxing/sandbox-disallow-same-origin.html": {
-			"of": 1,
-			"fails": {
-				"inline-event-handlers": "all"
-			}
-		},
-		"/html/browsers/sandboxing/sandbox-disallow-scripts.html": {
 			"of": 1,
 			"fails": {
 				"inline-event-handlers": "all"
@@ -1088,15 +904,10 @@
 		"/html/browsers/the-window-object/accessing-other-browsing-contexts/indexed-browsing-contexts-01.html": {
 			"of": 3,
 			"fails": {
-				"inline-event-handlers": "all"
+				"inline-event-handlers": [
+					"The window's length must return the number of child browsing contexts"
+				]
 			}
-		},
-		"/html/browsers/the-window-object/accessing-other-browsing-contexts/indexed-browsing-contexts-02.html": {
-			"of": 1,
-			"fails": {
-				"window-event-handler-properties": "all"
-			},
-			"timesOut": true
 		},
 		"/html/browsers/the-window-object/accessing-other-browsing-contexts/window_length.html": {
 			"of": 7,
@@ -1185,15 +996,13 @@
 			}
 		},
 		"/html/browsers/the-window-object/named-access-on-the-window-object/named-objects.html": {
-			"of": 7,
+			"of": 6,
 			"fails": {
 				"named-access": [
 					"Check if the first nested browsing context is returned by window['c']",
 					"Check if window['a'] contains all embed, form, img, and object elements, and their order",
-					"Check that window['fs'] does not return the frameset element with name='fs' (historical)",
 					"Check if window['b'] returns the elements with the id='b'",
-					"Check if window['d'] returns the element with id='d'",
-					"The page finishes without a timeout or an error"
+					"Check if window['d'] returns the element with id='d'"
 				]
 			}
 		},
@@ -1483,7 +1292,7 @@
 			"timesOut": true
 		},
 		"/html/browsers/the-window-object/window-properties.https.html": {
-			"of": 178,
+			"of": 179,
 			"fails": {
 				"named-access": [
 					"EventTarget method: addEventListener",
@@ -1494,7 +1303,8 @@
 					"Window readonly getter: self",
 					"Window readonly getter in iframe: self",
 					"Window readonly getter: frames",
-					"Window readonly getter in iframe: frames"
+					"Window readonly getter in iframe: frames",
+					"The page finishes without a timeout or an error"
 				]
 			}
 		},
@@ -1509,20 +1319,6 @@
 			"of": 1,
 			"fails": {
 				"window-parent-top": "all"
-			},
-			"timesOut": true
-		},
-		"/html/browsers/windows/auxiliary-browsing-contexts/opener-noopener.html": {
-			"of": 1,
-			"fails": {
-				"window-event-handler-properties": "all"
-			},
-			"timesOut": true
-		},
-		"/html/browsers/windows/auxiliary-browsing-contexts/opener-noreferrer.html": {
-			"of": 1,
-			"fails": {
-				"window-event-handler-properties": "all"
 			},
 			"timesOut": true
 		},
@@ -1632,14 +1428,17 @@
 					"The page finishes without a timeout or an error"
 				]
 			},
+			"flaky": [
+				"Targeting a rel=noreferrer link at an existing named subframe should work",
+				"Targeting a rel=noreferrer link at an existing named window should work"
+			],
 			"timesOut": true
 		},
 		"/html/browsers/windows/targeting-with-embedded-null-in-target.html": {
 			"of": 1,
 			"fails": {
 				"nested-iframe-stub": "all"
-			},
-			"timesOut": true
+			}
 		},
 		"/navigation-api/currententrychange-event/anchor-click.html": {
 			"of": 1,
@@ -1654,12 +1453,6 @@
 			}
 		},
 		"/navigation-api/currententrychange-event/history-pushState.html": {
-			"of": 1,
-			"fails": {
-				"navigation-api": "all"
-			}
-		},
-		"/navigation-api/currententrychange-event/location-api.html": {
 			"of": 1,
 			"fails": {
 				"navigation-api": "all"
@@ -1718,13 +1511,6 @@
 			"fails": {
 				"named-access": "all"
 			}
-		},
-		"/navigation-api/currententrychange-event/not-on-load.html": {
-			"of": 1,
-			"fails": {
-				"load-events": "all"
-			},
-			"timesOut": true
 		},
 		"/navigation-api/focus-reset/autofocus.html?delayed-checkpoint": {
 			"of": 7,
@@ -1976,12 +1762,6 @@
 			"of": 1,
 			"fails": {
 				"named-access": "all"
-			}
-		},
-		"/navigation-api/navigate-event/navigate-location.html": {
-			"of": 1,
-			"fails": {
-				"navigation-api": "all"
 			}
 		},
 		"/navigation-api/navigate-event/navigate-meta-refresh.html": {
@@ -2307,8 +2087,7 @@
 			"of": 1,
 			"fails": {
 				"named-access": "all"
-			},
-			"timesOut": true
+			}
 		},
 		"/navigation-api/navigation-history-entry/sameDocument-after-fragment-navigate.html": {
 			"of": 1,
@@ -2500,8 +2279,7 @@
 			"of": 1,
 			"fails": {
 				"named-access": "all"
-			},
-			"timesOut": true
+			}
 		},
 		"/navigation-api/navigation-methods/return-value/back-forward-out-of-bounds.html": {
 			"of": 1,
@@ -2555,8 +2333,7 @@
 			"of": 1,
 			"fails": {
 				"named-access": "all"
-			},
-			"timesOut": true
+			}
 		},
 		"/navigation-api/navigation-methods/return-value/navigate-pagehide.html": {
 			"of": 1,
@@ -2726,12 +2503,6 @@
 				"named-access": "all"
 			}
 		},
-		"/navigation-api/navigation-methods/traverseTo-after-data-url.html": {
-			"of": 1,
-			"fails": {
-				"load-events": "all"
-			}
-		},
 		"/navigation-api/navigation-methods/traverseTo-cross-document.html": {
 			"of": 1,
 			"fails": {
@@ -2819,6 +2590,14 @@
 			"fails": {
 				"navigation-api": [
 					"redirect() traverse"
+				]
+			}
+		},
+		"/navigation-api/precommit-handler/precommitHandler-traversal-commit-new-navigation-before-commit.html": {
+			"of": 2,
+			"fails": {
+				"navigation-api": [
+					"The page finishes without a timeout or an error"
 				]
 			}
 		},
@@ -3090,8 +2869,7 @@
 			"of": 1,
 			"fails": {
 				"named-access": "all"
-			},
-			"timesOut": true
+			}
 		},
 		"/navigation-api/updateCurrentEntry-method/reentrancy-on-serialize.html": {
 			"of": 1,

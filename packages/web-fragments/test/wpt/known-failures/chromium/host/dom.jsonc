@@ -37,7 +37,6 @@
 				"uninvestigated": [
 					"EventTarget interface: operation addEventListener(DOMString, EventListener?, optional (AddEventListenerOptions or boolean))",
 					"EventTarget interface: operation removeEventListener(DOMString, EventListener?, optional (EventListenerOptions or boolean))",
-					"Element interface: operation insertAdjacentElement(DOMString, Element)",
 					"Element interface: operation prepend((Node or DOMString)...)",
 					"Element interface: operation append((Node or DOMString)...)",
 					"Element interface: operation replaceChildren((Node or DOMString)...)",

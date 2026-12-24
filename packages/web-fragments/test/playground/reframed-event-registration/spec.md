@@ -61,12 +61,19 @@ Depending on the event type, event target, and target of the listener registrati
 
 - [x] if a listener is registered on `window`
 
-  - [x] if the `eventType` is `load`, `unload`, `onbeforeunload`, or `popstate` register the listener on `iframeWindow`
+  - [x] if the browser dispatches the `eventType` on the window that runs the fragment's scripts, register the listener on `iframeWindow` only: `load`, `DOMContentLoaded`, `beforeunload`, `unload`, `pagehide`, `pageshow`, `popstate`, `error`, `unhandledrejection`, `rejectionhandled`, and `storage`, which the browser dispatches on every window of the origin but the one that stored
+  - [x] if the `eventType` is `message`, `messageerror` or `hashchange`, register the listener on `iframeWindow` too: the fragment posts messages to itself, an embedded page answers them through `event.source`, and an embedded page posts to its parent, which is the main `window`
   - [x] register a native listener on web-fragment-host's `shadowRoot` (passing along all the registration options) — this ensures that any capturing or bubbling events dispatched within the fragment pass through the listener
   - [x] register a special retargeting proxy listener (described below), on main `window`
   - [x] additionally, also monkey patch `window.dispatchEvent` in the iframe to dispatch events on the shadowRoot instead of the iframe window
 
 - [x] for all listener wrappers or retargeting proxy listeners, ensure that listener unregistration works correctly for both capturing and bubbling listeners
+
+- [x] if a listener is registered with `once: true` on more than one target, remove it from all of them before it runs for the first time, so that it runs once and not once for each target
+
+- [x] like the browser, ignore a call for a listener that is registered already on the same target for the same `eventType` and phase, whatever the options of the two calls are: the first call decides, so a listener that is added with and then without `once: true` runs once, and one that is added without and then with it stays
+
+- [x] register every listener wrapper and retargeting proxy listener as the `handleEvent()` of an object of the fragment's realm: the browser reports what a listener throws to the window of the listener's realm, so the fragment's `error` listeners and `window.onerror` get what the fragment's listener throws, and those of the app shell's window don't
 
 ## Retargeting proxy listeners for Window, Document, `<html>`, `<body>` targets
 

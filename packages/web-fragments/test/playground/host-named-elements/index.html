@@ -1,0 +1,40 @@
+<!doctype html>
+<html>
+	<head>
+		<meta charset="UTF-8" />
+		<title>WF Playground: host-named-elements</title>
+	</head>
+	<body>
+		<h1>WF Playground: host-named-elements</h1>
+
+		<script>
+			// The document has a property for each of its images, forms, iframes, embeds and objects with a name:
+			// https://html.spec.whatwg.org/multipage/dom.html#dom-document-nameditem
+			// So here `document.host` is an element, or the window of the iframe.
+			const named = document.createElement(location.hash.slice(1));
+			named.setAttribute('name', 'host');
+			document.body.append(named);
+		</script>
+
+		<script type="module">
+			import { initializeWebFragments } from 'web-fragments';
+			initializeWebFragments();
+		</script>
+
+		<web-fragment fragment-id="host-named-elements"></web-fragment>
+
+		<button id="add">add an element to the app shell</button>
+		<script type="module">
+			document.querySelector('#add').addEventListener('click', () => {
+				const added = document.createElement('p');
+				added.id = 'added';
+				added.textContent = 'added by the app shell';
+				document.body.appendChild(added);
+				const before = document.createElement('p');
+				before.id = 'added-before';
+				before.textContent = 'added before it by the app shell';
+				document.body.insertBefore(before, added);
+			});
+		</script>
+	</body>
+</html>

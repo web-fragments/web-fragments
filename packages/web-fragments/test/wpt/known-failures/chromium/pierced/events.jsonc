@@ -92,31 +92,10 @@
 				]
 			}
 		},
-		"/dom/events/Event-dispatch-click.html": {
-			"of": 34,
-			"fails": {
-				"inline-event-handlers": [
-					"pick the first with activation behavior <a href>",
-					"The page finishes without a timeout or an error"
-				]
-			}
-		},
 		"/dom/events/Event-dispatch-handlers-changed.html": {
 			"of": 1,
 			"fails": {
 				"implied-html-head-body": "all"
-			}
-		},
-		"/dom/events/Event-dispatch-multiple-cancelBubble.html": {
-			"of": 1,
-			"fails": {
-				"patched-function-bugs": "all"
-			}
-		},
-		"/dom/events/Event-dispatch-multiple-stopPropagation.html": {
-			"of": 1,
-			"fails": {
-				"patched-function-bugs": "all"
 			}
 		},
 		"/dom/events/Event-dispatch-omitted-capture.html": {
@@ -131,13 +110,6 @@
 				"implied-html-head-body": "all"
 			}
 		},
-		"/dom/events/Event-dispatch-single-activation-behavior.html": {
-			"of": 125,
-			"fails": {
-				"inline-event-handlers": "all"
-			},
-			"timesOut": true
-		},
 		"/dom/events/Event-dispatch-target-moved.html": {
 			"of": 1,
 			"fails": {
@@ -150,12 +122,6 @@
 				"implied-html-head-body": "all"
 			}
 		},
-		"/dom/events/Event-dispatch-throwing-multiple-globals.html": {
-			"of": 2,
-			"fails": {
-				"events-in-shadow-tree": "all"
-			}
-		},
 		"/dom/events/Event-initEvent.html": {
 			"of": 12,
 			"fails": {
@@ -164,27 +130,10 @@
 				]
 			}
 		},
-		"/dom/events/Event-stopPropagation-cancel-bubbling.html": {
-			"of": 3,
-			"fails": {
-				"window-events": [
-					"The page finishes without a timeout or an error"
-				]
-			},
-			"timesOut": true
-		},
 		"/dom/events/EventListener-handleEvent-cross-realm.html": {
 			"of": 2,
 			"fails": {
 				"named-access": "all"
-			}
-		},
-		"/dom/events/EventListener-handleEvent.html": {
-			"of": 4,
-			"fails": {
-				"window-events": [
-					"rethrows errors when getting `handleEvent`"
-				]
 			}
 		},
 		"/dom/events/EventListener-invoke-legacy.html": {
@@ -208,8 +157,7 @@
 			"of": 1,
 			"fails": {
 				"custom-element-registry": "all"
-			},
-			"timesOut": true
+			}
 		},
 		"/dom/events/EventTarget-dispatchEvent.html": {
 			"of": 25,
@@ -395,85 +343,22 @@
 					"The page finishes without a timeout or an error"
 				]
 			},
+			"flaky": [
+				"Element: scrollend fires once, at the final position, when a smooth scroll is interrupted by another smooth scroll"
+			],
 			"timesOut": true
 		},
 		"/dom/events/scrolling/scrollend-with-snap-on-fractional-offset.html": {
 			"of": 1,
 			"fails": {
 				"named-access": "all"
-			},
-			"timesOut": true
+			}
 		},
 		"/dom/events/shadow-relatedTarget.html": {
 			"of": 2,
 			"fails": {
 				"named-access": "all"
-			},
-			"timesOut": true
-		},
-		"/dom/events/webkit-animation-end-event.html": {
-			"of": 14,
-			"fails": {
-				"window-event-handler-properties": [
-					"onwebkitanimationend event handler should not trigger if an unprefixed listener also exists",
-					"event types for prefixed and unprefixed animationend event handlers should be named appropriately",
-					"webkitAnimationEnd event listener should trigger for an animation",
-					"webkitAnimationEnd event listener should not trigger if an unprefixed listener also exists",
-					"webkitAnimationEnd event listener should not trigger if an unprefixed event handler also exists",
-					"event types for prefixed and unprefixed animationend event listeners should be named appropriately",
-					"webkitAnimationEnd event listener is case sensitive",
-					"The page finishes without a timeout or an error"
-				]
-			},
-			"timesOut": true
-		},
-		"/dom/events/webkit-animation-iteration-event.html": {
-			"of": 14,
-			"fails": {
-				"window-event-handler-properties": [
-					"onwebkitanimationiteration event handler should not trigger if an unprefixed listener also exists",
-					"event types for prefixed and unprefixed animationiteration event handlers should be named appropriately",
-					"webkitAnimationIteration event listener should trigger for an animation",
-					"webkitAnimationIteration event listener should not trigger if an unprefixed listener also exists",
-					"webkitAnimationIteration event listener should not trigger if an unprefixed event handler also exists",
-					"event types for prefixed and unprefixed animationiteration event listeners should be named appropriately",
-					"webkitAnimationIteration event listener is case sensitive",
-					"The page finishes without a timeout or an error"
-				]
-			},
-			"timesOut": true
-		},
-		"/dom/events/webkit-animation-start-event.html": {
-			"of": 14,
-			"fails": {
-				"window-event-handler-properties": [
-					"onwebkitanimationstart event handler should not trigger if an unprefixed listener also exists",
-					"event types for prefixed and unprefixed animationstart event handlers should be named appropriately",
-					"webkitAnimationStart event listener should trigger for an animation",
-					"webkitAnimationStart event listener should not trigger if an unprefixed listener also exists",
-					"webkitAnimationStart event listener should not trigger if an unprefixed event handler also exists",
-					"event types for prefixed and unprefixed animationstart event listeners should be named appropriately",
-					"webkitAnimationStart event listener is case sensitive",
-					"The page finishes without a timeout or an error"
-				]
-			},
-			"timesOut": true
-		},
-		"/dom/events/webkit-transition-end-event.html": {
-			"of": 14,
-			"fails": {
-				"window-event-handler-properties": [
-					"onwebkittransitionend event handler should not trigger if an unprefixed listener also exists",
-					"event types for prefixed and unprefixed transitionend event handlers should be named appropriately",
-					"webkitTransitionEnd event listener should trigger for an animation",
-					"webkitTransitionEnd event listener should not trigger if an unprefixed listener also exists",
-					"webkitTransitionEnd event listener should not trigger if an unprefixed event handler also exists",
-					"event types for prefixed and unprefixed transitionend event listeners should be named appropriately",
-					"webkitTransitionEnd event listener is case sensitive",
-					"The page finishes without a timeout or an error"
-				]
-			},
-			"timesOut": true
+			}
 		},
 		"/dom/events/window-event-restored-after-throwing-onerror.html": {
 			"of": 1,
@@ -572,12 +457,6 @@
 			"of": 1,
 			"fails": {
 				"host-realm-objects": "all"
-			}
-		},
-		"/uievents/legacy-domevents-tests/submissions/Microsoft/converted/EventListener.dispatch.new.event.html": {
-			"of": 1,
-			"fails": {
-				"patched-function-bugs": "all"
 			}
 		},
 		"/uievents/textInput/api.html": {
