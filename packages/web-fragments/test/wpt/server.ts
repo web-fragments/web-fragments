@@ -131,14 +131,15 @@ async function serveFile(request: http.IncomingMessage, response: http.ServerRes
 type Handler = (request: http.IncomingMessage, response: http.ServerResponse) => unknown;
 
 async function listen(handler: Handler): Promise<string> {
-	const server = http.createServer(async (request, response) => {
+	const respond = async (request: http.IncomingMessage, response: http.ServerResponse) => {
 		try {
 			await handler(request, response);
 		} catch {
 			// such as a url that can't be decoded
 			response.destroy();
 		}
-	});
+	};
+	const server = http.createServer((request, response) => void respond(request, response));
 	server.unref();
 	await new Promise<void>((resolve) => server.listen(0, 'localhost', resolve));
 	return `http://localhost:${(server.address() as AddressInfo).port}`;

@@ -89,3 +89,4 @@ uninvestigated
 webappapis
 webidl
 currententrychange
+tsgolint

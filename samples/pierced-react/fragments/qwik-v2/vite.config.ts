@@ -9,8 +9,8 @@ import pkg from './package.json';
 
 type PkgDep = Record<string, string>;
 const { dependencies = {}, devDependencies = {} } = pkg as any as {
-	dependencies: PkgDep;
-	devDependencies: PkgDep;
+	dependencies?: PkgDep;
+	devDependencies?: PkgDep;
 	[key: string]: unknown;
 };
 errorOnDuplicatesPkgDeps(devDependencies, dependencies);
@@ -18,7 +18,7 @@ errorOnDuplicatesPkgDeps(devDependencies, dependencies);
 /**
  * Note that Vite normally starts from `index.html` but the qwikRouter plugin makes start at `src/entry.ssr.tsx` instead.
  */
-export default defineConfig(({ command, mode }): UserConfig => {
+export default defineConfig((): UserConfig => {
 	return {
 		// mode: "development",
 		build: {
