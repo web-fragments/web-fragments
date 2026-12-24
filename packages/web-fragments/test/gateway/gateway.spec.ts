@@ -2028,6 +2028,7 @@ for (const environment of environments) {
 				expect(response.status).toBe(200);
 				const html = await response.text();
 				expect(html).toContain('Failed to fetch fragment!');
+				expect(html).toContain('Endpoint: a fetch function<br>');
 				expect(html).toContain(`couldn't decode content-encoding "gzip": `);
 			});
 
@@ -3052,7 +3053,7 @@ for (const environment of environments) {
 					);
 
 					// fallback middleware to serve the app shell
-					app.use(async (req, resp, next) => {
+					app.use(async (req, resp) => {
 						if (req.method !== 'GET' && req.method !== 'HEAD') {
 							// read the body a little later, like an app that looks up a session first
 							await new Promise((resolve) => setTimeout(resolve, 50));
@@ -3153,7 +3154,7 @@ function mockFragmentBarResponse(pathname: string, response: Response) {
 	fetchMock.doMockIf('http://bar.test:4321' + pathname, response);
 }
 
-async function mockShellAppResponse(response: Response) {
+function mockShellAppResponse(response: Response) {
 	mockShellAppResponse.response = response;
 }
 
