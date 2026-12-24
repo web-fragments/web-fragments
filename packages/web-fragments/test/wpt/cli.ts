@@ -1,0 +1,323 @@
+import { appendFileSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { parseArgs } from 'node:util';
+import { causes, type Cause, type CauseId } from './causes.ts';
+import { checkOutTests } from './checkout.ts';
+import {
+	findChanges,
+	modes,
+	readKnownFailures,
+	readSkipped,
+	updateKnownFailure,
+	updateSkipped,
+	writeKnownFailures,
+	writeSkipped,
+	type KnownFailure,
+	type Mode,
+} from './known-failures.ts';
+import { compareRuns, type Outcome } from './outcome.ts';
+import { browsers, runTests, type BrowserName, type PageResult, type RunOptions } from './run.ts';
+import { calculateScore } from './score.ts';
+import { buildHostPatches, serveFragments, serveTests } from './server.ts';
+import { areaNames, areaOf, findTests, selectTests, wptRoot, type Area, type Test } from './suite.ts';
+
+const usage = `Usage:
+  pnpm wpt setup [--latest]       check out web-platform-tests, or its newest commit
+  pnpm wpt [area|path...]         run all tests, or those of an area, a directory or a test
+  pnpm wpt score                  print the score, from the known failures
+
+Areas: ${areaNames.join(', ')}
+
+Options:
+  --mode <mode>                   ${modes.join(', ')} (default: pierced). Repeat it to run several
+  --browser <browser>             ${browsers.join(', ')} (default: chromium)
+  --all                           also run tests that the browser itself doesn't pass, or not always
+  --update                        update the known failures with the results
+  --from <directory>              don't run the tests, use the results that were written there, for example by CI
+  --repeat <n>                    run every test n times, to find flaky ones
+  --shard <i>/<n>                 run one of n parts of the tests
+  --workers <n>                   how many pages are open at the same time
+  --verbose                       print why every test fails, also the known failures
+`;
+
+const { values: options, positionals } = parseArgs({
+	allowPositionals: true,
+	options: {
+		all: { type: 'boolean', default: false },
+		browser: { type: 'string', default: 'chromium' },
+		from: { type: 'string' },
+		help: { type: 'boolean', short: 'h' },
+		latest: { type: 'boolean' },
+		mode: { type: 'string', multiple: true, default: ['pierced'] },
+		repeat: { type: 'string', default: '1' },
+		shard: { type: 'string', default: '1/1' },
+		update: { type: 'boolean', default: false },
+		verbose: { type: 'boolean', default: false },
+		workers: { type: 'string' },
+	},
+});
+const resultsDirectory = path.join(import.meta.dirname, 'node_modules/.wpt-results');
+const browser = oneOf(browsers, options.browser);
+const selectedModes = options.mode.map((mode) => oneOf(modes, mode));
+
+if (options.help) {
+	console.log(usage);
+} else if (positionals[0] === 'setup') {
+	checkOutTests({ latest: options.latest });
+} else if (positionals[0] === 'score') {
+	for (const mode of selectedModes) printScore(browser, mode);
+} else {
+	await main();
+	// The servers and the browsers keep some connections open. The output can be a pipe, which takes a moment.
+	process.stdout.write('', () => process.exit());
+}
+
+function oneOf<T extends string>(allowed: readonly T[], value: string): T {
+	if (!allowed.includes(value as T)) throw new Error(`"${value}" isn't one of ${allowed.join(', ')}.\n\n${usage}`);
+	return value as T;
+}
+
+async function main() {
+	const { unsupported, unstable } = readSkipped(browser);
+	const skipped = new Set(options.all ? [] : [...unsupported, ...unstable]);
+	const selected = selectTests(findTests().tests, positionals);
+	const tests = selected.filter(({ url }) => !skipped.has(url));
+	if (tests.length < selected.length && !options.from) {
+		const count = selected.length - tests.length;
+		console.log(`Skipping ${count} tests that ${browser} itself doesn't pass, or not always. Use --all to run them.`);
+	}
+
+	const results = options.from ? readOutcomes(options.from) : await run(takeShard(tests));
+	if (options.update) {
+		const update = [...results.values()].reduce(updateSkipped, readSkipped(browser));
+		const existing = new Set(findTests().tests.map(({ url }) => url));
+		writeSkipped(browser, {
+			unsupported: update.unsupported.filter((url) => existing.has(url)),
+			unstable: update.unstable.filter((url) => existing.has(url)),
+		});
+	}
+	for (const [mode, outcomes] of results) {
+		if (options.update) {
+			update(mode, outcomes);
+			printScore(browser, mode);
+		} else {
+			report(mode, outcomes);
+		}
+	}
+}
+
+function takeShard(tests: Test[]) {
+	const [index, count] = options.shard.split('/').map(Number);
+	if (!(index >= 1 && index <= count)) throw new Error(`"${options.shard}" isn't a shard, such as 1/4.`);
+	// slow tests are often next to each other, so every shard takes one test at a time
+	return tests.filter((_, position) => position % count === index - 1);
+}
+
+type Results = Map<Mode, Map<string, Outcome>>;
+
+/** Runs the tests with and without Web Fragments, and again if a test doesn't do what's known about it. */
+async function run(tests: Test[]): Promise<Results> {
+	const files = await serveTests();
+	const shared = { browser, workers: Number(options.workers ?? os.availableParallelism()) };
+	const baselineOptions: RunOptions = { ...shared, origin: files };
+	const baseline = new Map<string, PageResult[]>(tests.map(({ url }) => [url, []]));
+
+	const runs = await Promise.all(
+		selectedModes.map(async (mode) => {
+			const known = new Map(areaNames.map((area) => [area, readKnownFailures(browser, mode, area).failures]));
+			return {
+				mode,
+				results: new Map<string, PageResult[]>(tests.map(({ url }) => [url, []])),
+				knownFailureOf: ({ area, url }: Test) => known.get(area)![url] as KnownFailure | undefined,
+				options:
+					mode === 'host'
+						? { ...baselineOptions, initScript: await buildHostPatches() }
+						: { ...shared, origin: await serveFragments(files, { piercing: mode === 'pierced' }), watchHostPage: true },
+			};
+		}),
+	);
+	const runOnce = async (selected: Test[], into: Map<string, PageResult[]>, runOptions: RunOptions) => {
+		for (const [url, result] of await runTests(selected, runOptions)) into.get(url)!.push(result);
+	};
+
+	console.log(
+		`Running ${tests.length} tests in ${browser} (${selectedModes.join(', ')}), ${shared.workers} at a time.`,
+	);
+	const outcomes: Results = new Map();
+	for (let i = 0; i < Number(options.repeat); i++) {
+		await runOnce(tests, baseline, baselineOptions);
+		for (const { results, knownFailureOf, options } of runs) {
+			await runOnce(tests, results, { ...options, timesOut: (test) => knownFailureOf(test)?.timesOut ?? false });
+		}
+	}
+	for (const { mode, results, knownFailureOf, options } of runs) {
+		const outcomeOf = ({ url }: Test) => compareRuns(baseline.get(url)!, results.get(url)!);
+		// A test that did something new runs again with less going on, to find out if it always does that.
+		for (let retry = 0; retry < 2; retry++) {
+			const unexpected = tests.filter((test) => {
+				const { newFailures, fixed } = findChanges(knownFailureOf(test), outcomeOf(test));
+				return newFailures.length > 0 || fixed.length > 0;
+			});
+			if (!unexpected.length) break;
+			console.log(`Running ${unexpected.length} tests again (${mode}), because they did something new.`);
+			const workers = Math.ceil(shared.workers / 2);
+			await runOnce(unexpected, baseline, { ...baselineOptions, workers });
+			await runOnce(unexpected, results, { ...options, workers });
+		}
+		outcomes.set(mode, new Map(tests.map((test) => [test.url, outcomeOf(test)])));
+	}
+	console.log(`Finished in ${Math.round(performance.now() / 1000)} seconds.\n`);
+	writeOutcomes(outcomes);
+	return outcomes;
+}
+
+/** Writes the results, so that they can be uploaded by CI and used with `--from`. */
+function writeOutcomes(results: Results) {
+	mkdirSync(resultsDirectory, { recursive: true });
+	for (const [mode, outcomes] of results) {
+		const file = path.join(resultsDirectory, `${browser}-${mode}-${options.shard.replace('/', '-of-')}.json`);
+		writeFileSync(file, JSON.stringify(Object.fromEntries(outcomes)));
+	}
+}
+
+function readOutcomes(directory: string): Results {
+	const files = readdirSync(directory, { recursive: true, encoding: 'utf8' });
+	return new Map(
+		selectedModes.map((mode) => {
+			const ofMode = files.filter((file) => path.basename(file).startsWith(`${browser}-${mode}-`));
+			if (!ofMode.length) throw new Error(`There are no results for ${browser} (${mode}) in ${directory}.`);
+			const outcomes = ofMode.flatMap((file) =>
+				Object.entries<Outcome>(JSON.parse(readFileSync(path.join(directory, file), 'utf8'))),
+			);
+			return [mode, new Map(outcomes)];
+		}),
+	);
+}
+
+/** Compares the results with the known failures, and fails if they differ. */
+function report(mode: Mode, outcomes: Map<string, Outcome>) {
+	const known = new Map(areaNames.map((area) => [area, readKnownFailures(browser, mode, area).failures]));
+	const newFailures: string[] = [];
+	const fixed: string[] = [];
+	const flaky: string[] = [];
+	const unstable: string[] = [];
+	for (const [url, outcome] of outcomes) {
+		const knownFailure = known.get(areaOf(url)!)![url];
+		const changes = findChanges(knownFailure, outcome);
+		const messages = new Map(outcome.failed);
+		if (changes.newFailures.length) {
+			newFailures.push(url, ...changes.newFailures.map((name) => `  ✗ ${name}${reason(messages.get(name))}`));
+			if (!messages.size || outcome.status !== 'ok')
+				newFailures.push(`    page: ${outcome.status}${reason(outcome.errors[0])}`);
+		}
+		if (changes.fixed.length) fixed.push(url, ...changes.fixed.map((name) => `  ✓ ${name}`));
+		const newlyFlaky = outcome.flaky.filter(
+			(name) => knownFailure?.flaky !== 'all' && !knownFailure?.flaky?.includes(name),
+		);
+		newlyFlaky.push(
+			...outcome.flakyLeaks.filter((leak) => !knownFailure?.leaks?.includes(leak)).map((leak) => `leak: ${leak}`),
+		);
+		if (newlyFlaky.length) flaky.push(url, ...newlyFlaky.map((name) => `  ? ${name}`));
+		if (outcome.unstable.length) unstable.push(url, ...outcome.unstable.map((name) => `  ? ${name}`));
+		if (options.verbose && (outcome.failed.length || outcome.leaks.length)) {
+			console.log(
+				`${url}: ${outcome.of - outcome.failed.length} of ${outcome.of} subtests pass, page: ${outcome.status}`,
+			);
+			for (const error of outcome.errors) console.log(`  ! ${error}`);
+			for (const [name, message] of outcome.failed) console.log(`  ✗ ${name}${reason(message)}`);
+			for (const leak of outcome.leaks) console.log(`  ✗ leak: ${leak}`);
+		}
+	}
+
+	const command = `pnpm wpt ${[...positionals, mode !== 'pierced' && `--mode ${mode}`, browser !== 'chromium' && `--browser ${browser}`].filter(Boolean).join(' ')}`;
+	const sections: [string, string[]][] = [
+		['New failures', newFailures],
+		['Tests that pass now', fixed],
+		['Flaky: did something else when it ran again', flaky],
+		['Unstable in the browser itself, without Web Fragments. `--update` skips them from now on', unstable],
+	];
+	const text = sections
+		.filter(([, lines]) => lines.length)
+		.map(([title, lines]) => `${title}:\n\n${lines.join('\n')}\n`)
+		.join('\n');
+	if (text) console.log(text);
+
+	const isExpected = !newFailures.length && !fixed.length;
+	const conclusion = isExpected
+		? `All ${outcomes.size} tests do what we know about them (${mode}).`
+		: `Some tests did something new (${mode}). Fix the new failures. If all changes are expected, run \`${command.trim()} --update\` and commit the known failures.`;
+	console.log(conclusion);
+	if (process.env.GITHUB_STEP_SUMMARY) {
+		const details = text ? `\n\`\`\`\n${text.slice(0, 100_000)}\n\`\`\`\n` : '';
+		appendFileSync(
+			process.env.GITHUB_STEP_SUMMARY,
+			`### web-platform-tests: ${browser}, ${mode}, part ${options.shard}\n\n${conclusion}\n${details}`,
+		);
+	}
+	if (!isExpected) process.exitCode = 1;
+}
+
+function reason(message: string | undefined) {
+	return message ? `\n      ${message.replaceAll('\n', '\n      ')}` : '';
+}
+
+/** Updates the known failures of the tests that ran, and removes those of tests that no longer run. */
+function update(mode: Mode, outcomes: Map<string, Outcome>) {
+	const { unsupported, unstable } = readSkipped(browser);
+	const skipped = new Set([...unsupported, ...unstable]);
+	const tests = findTests().tests.filter(({ url }) => !skipped.has(url));
+	const existing = new Set(tests.map(({ url }) => url));
+	for (const area of areaNames) {
+		const urls = tests.filter((test) => test.area === area).map(({ url }) => url);
+		if (!urls.some((url) => outcomes.has(url))) continue;
+		const { tests: count, failures } = readKnownFailures(browser, mode, area);
+		for (const url of Object.keys(failures)) if (!existing.has(url)) delete failures[url];
+		for (const url of urls) {
+			const outcome = outcomes.get(url);
+			if (!outcome) continue;
+			const updated = updateKnownFailure(failures[url], outcome, readSource(url));
+			if (updated) failures[url] = updated;
+			else delete failures[url];
+		}
+		const ranAll = urls.every((url) => outcomes.has(url));
+		const scored = ranAll ? urls.length : count;
+		if (!ranAll) console.log(`Only a part of ${area} ran, so its number of tests stays ${count}.`);
+		writeKnownFailures(browser, mode, area, { tests: scored, failures });
+	}
+}
+
+function readSource(url: string) {
+	const file = path.join(wptRoot, url.replace(/\?.*$/, ''));
+	return readFileSync(file.replace(/\.(window|any)\.html$/, '.$1.js'), 'utf8');
+}
+
+function printScore(browser: BrowserName, mode: Mode) {
+	const files = new Map<Area, ReturnType<typeof readKnownFailures>>(
+		areaNames.map((area) => [area, readKnownFailures(browser, mode, area)]),
+	);
+	const total = calculateScore([...files.values()]);
+	const row = (name: string, { tests, passing, score, gap, wontFix, flaky, leaking }: typeof total) => ({
+		area: name,
+		tests,
+		passing,
+		score: score.toFixed(1),
+		gap: gap.toFixed(1),
+		"won't fix": wontFix.toFixed(1),
+		flaky: flaky.toFixed(1),
+		leaking,
+	});
+	console.log(`${browser}, ${mode}`);
+	console.table([...[...files].map(([area, file]) => row(area, calculateScore([file]))), row('total', total)]);
+	console.table(
+		(Object.entries(total.causes) as [CauseId, { tests: number; loss: number }][])
+			.sort(([, a], [, b]) => b.loss - a.loss)
+			.map(([id, { tests, loss }]) => ({
+				cause: id,
+				tests,
+				'costs (points)': loss.toFixed(1),
+				status: causes[id].status,
+				issue: (causes[id] as Cause).issue ?? '',
+			})),
+	);
+}
