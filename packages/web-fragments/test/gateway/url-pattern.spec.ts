@@ -52,6 +52,7 @@ describe('requests that route patterns cannot be matched for', () => {
 		async function request(gateway: FragmentGateway) {
 			const app = createApp() as connect.Server;
 			const errors: unknown[] = [];
+			// oxlint-disable-next-line typescript/no-misused-promises -- pass it like apps do, a rejection is what we test for
 			app.use(getNodeMiddleware(gateway));
 			app.use((error: unknown, _req: unknown, res: http.ServerResponse, _next: unknown) => {
 				errors.push(error);

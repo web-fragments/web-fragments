@@ -50,7 +50,7 @@ export function reframedDomInsertion<T extends Node>(
 	if (nodeToInsert instanceof HTMLScriptElement) {
 		prepareScript(nodeToInsert, iframeDocument);
 		const returnVal = doInsertTheNode();
-		executeInertScript(nodeToInsert, iframeDocument);
+		void executeInertScript(nodeToInsert, iframeDocument);
 		return returnVal;
 	}
 
@@ -77,7 +77,7 @@ export function reframedDomInsertion<T extends Node>(
 	// otherwise, append the child and execute all nested scripts in a reframed context
 	nestedScriptsAndLinks.forEach((element) => prepareElement(element, iframeDocument));
 	const returnVal = doInsertTheNode();
-	nestedScriptsAndLinks.forEach((element) => executeElement(element, iframeDocument));
+	nestedScriptsAndLinks.forEach((element) => void executeElement(element, iframeDocument));
 	return returnVal;
 }
 
@@ -146,7 +146,7 @@ export function reframedMultiNodeDomInsertion(
 	scriptsAndLinks.forEach((element) => prepareElement(element, iframeDocument));
 	doInsertTheNodes(nodesToInsert);
 	nestedIframes?.flush();
-	scriptsAndLinks.forEach((element) => executeElement(element, iframeDocument));
+	scriptsAndLinks.forEach((element) => void executeElement(element, iframeDocument));
 }
 
 function isScriptPreloadLink(node: Node): node is HTMLLinkElement {
@@ -682,7 +682,7 @@ function insertIntoEmptyInlineScript(
 			nativeAppendChild.call(execCopy, iframeDocument.importNode(child, true));
 		}
 
-		executeInertScript(inertScript, iframeDocument);
+		void executeInertScript(inertScript, iframeDocument);
 	}
 	return returnVal;
 }

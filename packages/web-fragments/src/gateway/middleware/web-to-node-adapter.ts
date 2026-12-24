@@ -211,7 +211,6 @@ function interceptNodeResponse(
 		flushHeaders: response.flushHeaders.bind(response),
 		write: response.write.bind(response),
 		writeHead: response.writeHead.bind(response),
-		writeHeadUnbound: response.writeHead,
 		end: response.end.bind(response),
 		destroy: response.destroy.bind(response),
 	};
@@ -323,7 +322,7 @@ function interceptNodeResponse(
 	} satisfies typeof http.ServerResponse.prototype.destroy;
 
 	// call the next node middleware when/if we receive a signal to do so
-	callNodeNextPromise.then(() => {
+	void callNodeNextPromise.then(() => {
 		next();
 	});
 

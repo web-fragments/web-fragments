@@ -51,7 +51,7 @@ test('unbound copies of a fragment load next to each other and next to the bound
 	await step('every element fires load, and none is reported as a duplicate', async () => {
 		// longer than <web-fragment> waits before it reports a duplicate
 		await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 2200)));
-		const events = await page.evaluate(() => window.fragmentEvents);
+		const events: string[] = await page.evaluate(() => window.fragmentEvents);
 		expect(events.sort()).toEqual(['Featured: load', 'Product: load', 'Related: load']);
 		expect(consoleErrors).toEqual([]);
 	});
