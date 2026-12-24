@@ -5,6 +5,8 @@ import { execToInertScriptMap } from './script-execution';
 import { assert } from './utils/assert';
 import { rewriteQuerySelector } from './utils/selector-helpers';
 
+const HTML_NAMESPACE = 'http://www.w3.org/1999/xhtml';
+
 /**
  * Apply monkey-patches to the source iframe so that we trick code running in it to behave as if it
  * was running in the main frame.
@@ -342,13 +344,14 @@ export function initializeIFrameContext(
 	Object.defineProperties(iframeDocument, {
 		title: {
 			get: function () {
-				return (
-					// https://html.spec.whatwg.org/multipage/dom.html#document.title
-					wfDocumentElement.querySelector('title')?.textContent?.trim() ?? '[reframed document]'
-				);
+				// https://html.spec.whatwg.org/multipage/dom.html#document.title
+				const title = wfDocumentElement.querySelector('title')?.textContent ?? '';
+				return title.replace(/[\t\n\f\r ]+/g, ' ').replace(/^ | $/g, '');
 			},
 			set: function (newTitle: string) {
-				const titleElement = wfDocumentElement.querySelector('title');
+				const titleElement =
+					wfDocumentElement.querySelector('title') ??
+					wfDocumentElement.querySelector('wf-head')?.appendChild(mainDocument.createElement('title'));
 				if (titleElement) {
 					titleElement.textContent = newTitle;
 				}
@@ -393,6 +396,58 @@ export function initializeIFrameContext(
 		getElementsByTagNameNS: {
 			value(namespaceURI: string | null, name: string) {
 				return wfDocumentElement.getElementsByTagNameNS(namespaceURI, name);
+			},
+		},
+
+		forms: {
+			get() {
+				return wfDocumentElement.getElementsByTagNameNS(HTML_NAMESPACE, 'form');
+			},
+		},
+
+		images: {
+			get() {
+				return wfDocumentElement.getElementsByTagNameNS(HTML_NAMESPACE, 'img');
+			},
+		},
+
+		scripts: {
+			get() {
+				return wfDocumentElement.getElementsByTagNameNS(HTML_NAMESPACE, 'script');
+			},
+		},
+
+		embeds: {
+			get() {
+				return wfDocumentElement.getElementsByTagNameNS(HTML_NAMESPACE, 'embed');
+			},
+		},
+
+		plugins: {
+			get() {
+				return wfDocumentElement.getElementsByTagNameNS(HTML_NAMESPACE, 'embed');
+			},
+		},
+
+		// Browsers have no live collection for selectors, so unlike the native ones, these two aren't live.
+		links: {
+			get() {
+				return wfDocumentElement.querySelectorAll('a[href], area[href]');
+			},
+		},
+
+		anchors: {
+			get() {
+				return wfDocumentElement.querySelectorAll('a[name]');
+			},
+		},
+
+		dir: {
+			get() {
+				return iframeDocument.documentElement?.dir ?? '';
+			},
+			set(value: string) {
+				if (iframeDocument.documentElement) iframeDocument.documentElement.dir = value;
 			},
 		},
 
@@ -611,7 +666,7 @@ export function initializeIFrameContext(
 		createElementNS: {
 			value: function createElementNS(...[namespaceURI, tagName, options]: Parameters<Document['createElementNS']>) {
 				return Document.prototype.createElementNS.apply(
-					namespaceURI === 'http://www.w3.org/1999/xhtml' ? getDocumentToCreateElement(tagName, options) : mainDocument,
+					namespaceURI === HTML_NAMESPACE ? getDocumentToCreateElement(tagName, options) : mainDocument,
 					arguments as any,
 				);
 			},
