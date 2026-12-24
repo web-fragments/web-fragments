@@ -564,21 +564,21 @@ export function initializeIFrameContext(
 		...args: Parameters<EventTarget['removeEventListener']>
 	) => iframeEventTargetPrototype.removeEventListener.apply(target, args);
 
+	// Create an element within iframeDocument if it could be a custom element defined only in the iframe context: its name
+	// contains a dash, or the `is` option names the definition of a customized built-in element.
+	const getDocumentToCreateElement = (tagName: string, options?: string | ElementCreationOptions | null) =>
+		tagName.includes('-') || (typeof options === 'object' && options?.is) ? iframeDocument : mainDocument;
+
 	Object.defineProperties(iframeDocument, {
 		createElement: {
-			value: function createElement(...[tagName]: Parameters<Document['createElement']>) {
-				return Document.prototype.createElement.apply(
-					// create the element within iframeDocument if it contains a dash as it could be a custom element defined only in the iframe context
-					tagName.includes('-') ? iframeDocument : mainDocument,
-					arguments as any,
-				);
+			value: function createElement(...[tagName, options]: Parameters<Document['createElement']>) {
+				return Document.prototype.createElement.apply(getDocumentToCreateElement(tagName, options), arguments as any);
 			},
 		},
 		createElementNS: {
-			value: function createElementNS(...[namespaceURI, tagName]: Parameters<Document['createElementNS']>) {
+			value: function createElementNS(...[namespaceURI, tagName, options]: Parameters<Document['createElementNS']>) {
 				return Document.prototype.createElementNS.apply(
-					// create the element within iframeDocument if it contains a dash as it could be a custom element defined only in the iframe context
-					namespaceURI === 'http://www.w3.org/1999/xhtml' && tagName.includes('-') ? iframeDocument : mainDocument,
+					namespaceURI === 'http://www.w3.org/1999/xhtml' ? getDocumentToCreateElement(tagName, options) : mainDocument,
 					arguments as any,
 				);
 			},
