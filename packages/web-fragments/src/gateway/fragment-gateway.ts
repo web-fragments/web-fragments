@@ -66,6 +66,17 @@ interface RequestUrl {
 	search: string;
 }
 
+/** Whether an `endpoint` string is an `http:` or `https:` origin, with an optional trailing slash. */
+function isHttpOrigin(endpoint: string): boolean {
+	return /^https?:\/\/[^/\\?#@]+\/?$/i.test(endpoint) && URL.canParse(endpoint);
+}
+
+/** Removes the username and password from an `endpoint` string, which may not be a valid URL. */
+function redactCredentials(endpoint: string): string {
+	// hide everything up to the last `@`, because a password in a malformed URL can end up in any part of it
+	return endpoint.replace(/^([a-z][a-z\d+.-]*:\/\/)?.*@/is, '$1***@');
+}
+
 export class FragmentGateway {
 	private fragmentConfigs: Map<string, FragmentConfig> = new Map();
 	private routeMap: Map<(url: RequestUrl) => boolean, FragmentConfig> = new Map();
@@ -113,6 +124,20 @@ export class FragmentGateway {
 				"\x1b[31m You're using the deprecated `upstream` property" +
 					` in the fragment config for fragment with id "${fragmentConfig.fragmentId}".` +
 					' Please use `endpoint` config property instead. \x1b[0m',
+			);
+		}
+
+		// a getter is not read here, because its value may not be available until the first request
+		const descriptor = Object.getOwnPropertyDescriptor(fragmentConfig, 'endpoint');
+		const isGetter = descriptor ? descriptor.get !== undefined : 'endpoint' in fragmentConfig;
+		const endpoint: unknown = descriptor?.value;
+		if (!isGetter && (endpoint === undefined || (typeof endpoint === 'string' && !isHttpOrigin(endpoint)))) {
+			const actual = endpoint === undefined ? 'undefined' : `"${redactCredentials(endpoint)}"`;
+			console.warn(
+				`\x1b[31m Warning: The endpoint of fragment "${fragmentConfig.fragmentId}" must be an origin, such as` +
+					` "https://shop.example.com", but it's ${actual}.` +
+					' The gateway adds the path and query of each request itself. To send requests to a different path,' +
+					' use an endpoint function. This will be an error in 1.0. \x1b[0m',
 			);
 		}
 
@@ -308,7 +333,8 @@ export interface FragmentConfig {
 	routePatterns: string[];
 
 	/**
-	 * The endpoint URL of the fragment application, or a `fetch` function compatible with the standard [Fetch API](https://developer.mozilla.org/en-US/docs/Web/API/Fetch_API).
+	 * The origin of the fragment application, such as `https://shop.example.com`, without a path, query, hash or
+	 * credentials. Or a `fetch` function compatible with the standard [Fetch API](https://developer.mozilla.org/en-US/docs/Web/API/Fetch_API).
 	 * This will be fetched on any request paths matching the specified `routePatterns`
 	 */
 	endpoint: string | typeof fetch;

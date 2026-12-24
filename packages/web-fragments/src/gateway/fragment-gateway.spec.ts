@@ -1,6 +1,6 @@
-import { FragmentGateway } from './fragment-gateway';
+import { type FragmentConfig, FragmentGateway } from './fragment-gateway';
 import { urlPatternLoader } from './url-pattern';
-import { describe, test, expect, beforeAll, afterEach, vi } from 'vitest';
+import { describe, test, expect, beforeAll, beforeEach, afterEach, vi, type MockInstance } from 'vitest';
 
 // On Node.js 22, which has no URLPattern, load the polyfill the way the gateway middleware does.
 beforeAll(() => urlPatternLoader.load());
@@ -302,5 +302,90 @@ describe('route patterns before URLPattern is available', () => {
 		expect(() => fragmentGateway.matchRequestToFragment('/x')).toThrow(
 			'of fragment "f" needs a small change before it can be used',
 		);
+	});
+});
+
+describe('registerFragment() with an endpoint that is not an origin', () => {
+	let warn: MockInstance<typeof console.warn>;
+
+	beforeEach(() => {
+		warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+	});
+
+	afterEach(() => {
+		vi.restoreAllMocks();
+	});
+
+	function register(endpoint: FragmentConfig['endpoint']) {
+		new FragmentGateway().registerFragment({ fragmentId: 'cart', routePatterns: ['/cart/:_*'], endpoint });
+	}
+
+	test.each([
+		'https://shop.example.com',
+		'https://shop.example.com/',
+		'https://shop.example.com:8443',
+		'HTTP://localhost:3000',
+		'http://[::1]:3000',
+		async () => new Response('ok'),
+	])('accepts %s', (endpoint) => {
+		register(endpoint);
+		expect(warn).not.toHaveBeenCalled();
+	});
+
+	test('does not read an endpoint getter', () => {
+		const endpoint = vi.fn(() => 'https://shop.example.com');
+		new FragmentGateway().registerFragment({
+			fragmentId: 'cart',
+			routePatterns: ['/cart/:_*'],
+			get endpoint() {
+				return endpoint();
+			},
+		});
+		expect(endpoint).not.toHaveBeenCalled();
+	});
+
+	test.each([
+		'https://shop.example.com/apps/cart/',
+		'https://shop.example.com/?theme=dark',
+		'https://shop.example.com#cart',
+		'ftp://shop.example.com',
+		'localhost:3000',
+		'',
+	])('warns about "%s"', (endpoint) => {
+		register(endpoint);
+		expect(warn).toHaveBeenCalledOnce();
+		expect(warn.mock.calls[0][0]).toContain(
+			`The endpoint of fragment "cart" must be an origin, such as "https://shop.example.com", but it's "${endpoint}".`,
+		);
+	});
+
+	test('warns about an undefined endpoint', () => {
+		// such as an environment variable that is not set
+		register(undefined!);
+		expect(warn).toHaveBeenCalledOnce();
+		expect(warn.mock.calls[0][0]).toContain(
+			'The endpoint of fragment "cart" must be an origin, such as "https://shop.example.com", but it\'s undefined.',
+		);
+	});
+
+	test('hides everything up to the last "@"', () => {
+		register('https://shop.example.com/@scope/cart');
+		expect(warn).toHaveBeenCalledOnce();
+		expect(warn.mock.calls[0][0]).toContain('but it\'s "https://***@scope/cart".');
+	});
+
+	test.each([
+		'https://user:secret@shop.example.com',
+		'https://user:sec/ret@shop.example.com',
+		'https://user:sec@ret@shop.example.com',
+		'user:secret@shop.example.com',
+		' https://user:secret@shop.example.com',
+		's3://user:secret@shop.example.com',
+		'https://user:/secret@shop.example.com',
+	])('warns about "%s" without printing the password', (endpoint) => {
+		register(endpoint);
+		expect(warn).toHaveBeenCalledOnce();
+		expect(warn.mock.calls[0][0]).toContain('***@shop.example.com"');
+		expect(warn.mock.calls[0][0]).not.toMatch(/user|sec|ret/);
 	});
 });
