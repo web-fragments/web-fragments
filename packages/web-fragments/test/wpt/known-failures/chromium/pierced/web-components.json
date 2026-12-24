@@ -1250,19 +1250,6 @@
 				]
 			}
 		},
-		"/shadow-dom/leaktests/html-collection.html": {
-			"of": 8,
-			"fails": {
-				"document-properties": [
-					"document.forms should not contain shadow nodes",
-					"document.images should not contain shadow nodes",
-					"document.links should not contain shadow nodes",
-					"document.anchors should not contain shadow nodes",
-					"document.embeds should not contain shadow nodes",
-					"document.plugins should not contain shadow nodes"
-				]
-			}
-		},
 		"/shadow-dom/leaktests/window-frames.html": {
 			"of": 1,
 			"fails": {

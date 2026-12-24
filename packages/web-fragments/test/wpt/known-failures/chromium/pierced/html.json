@@ -17,29 +17,6 @@
 				]
 			}
 		},
-		"/html/dom/documents/dom-tree-accessors/document.embeds-document.plugins-01.html": {
-			"of": 5,
-			"fails": {
-				"document-properties": [
-					"One plugin",
-					"Two plugins",
-					"Document.embeds should be a live collection",
-					"Document.plugins should be a live collection"
-				]
-			}
-		},
-		"/html/dom/documents/dom-tree-accessors/document.forms.html": {
-			"of": 6,
-			"fails": {
-				"document-properties": [
-					"document.forms",
-					"document.forms.item with string arg",
-					"document.forms iteration",
-					"document.forms getOwnPropertyNames",
-					"Document.forms should be a live collection"
-				]
-			}
-		},
 		"/html/dom/documents/dom-tree-accessors/document.getElementsByName/document.getElementsByName-case.html": {
 			"of": 1,
 			"fails": {
@@ -100,28 +77,7 @@
 				"implied-html-head-body": "all"
 			}
 		},
-		"/html/dom/documents/dom-tree-accessors/document.images.html": {
-			"of": 11,
-			"fails": {
-				"document-properties": [
-					"document.images should contain all HTML img elements",
-					"img with id",
-					"img with name",
-					"img with id and name",
-					"Two img elements with the same id",
-					"Two img elements with the same name",
-					"Document.images should be a live collection"
-				]
-			},
-			"timesOut": true
-		},
 		"/html/dom/documents/dom-tree-accessors/document.links.html": {
-			"of": 1,
-			"fails": {
-				"document-properties": "all"
-			}
-		},
-		"/html/dom/documents/dom-tree-accessors/document.scripts.html": {
 			"of": 1,
 			"fails": {
 				"document-properties": "all"
@@ -137,61 +93,10 @@
 				]
 			}
 		},
-		"/html/dom/documents/dom-tree-accessors/document.title-03.html": {
-			"of": 11,
-			"fails": {
-				"document-properties": [
-					"document.title initial value",
-					"document.title after setting to \"two  spaces\"",
-					"document.title after setting to \"one\\ttab\"",
-					"document.title after setting to \"two\\t\\ttabs\"",
-					"document.title after setting to \"one\\nnewline\"",
-					"document.title after setting to \"two\\n\\nnewlines\"",
-					"document.title after setting to \"one\\fform feed\"",
-					"document.title after setting to \"two\\f\\fform feeds\"",
-					"document.title after setting to \"one\\rcarriage return\"",
-					"document.title after setting to \"two\\r\\rcarriage returns\""
-				]
-			}
-		},
-		"/html/dom/documents/dom-tree-accessors/document.title-05.html": {
-			"of": 21,
-			"fails": {
-				"document-properties": [
-					"Removing whitespace in document.title: U+b",
-					"Removing whitespace in document.title: U+a0",
-					"Removing whitespace in document.title: U+1680",
-					"Removing whitespace in document.title: U+2000",
-					"Removing whitespace in document.title: U+2001",
-					"Removing whitespace in document.title: U+2002",
-					"Removing whitespace in document.title: U+2003",
-					"Removing whitespace in document.title: U+2004",
-					"Removing whitespace in document.title: U+2005",
-					"Removing whitespace in document.title: U+2006",
-					"Removing whitespace in document.title: U+2007",
-					"Removing whitespace in document.title: U+2008",
-					"Removing whitespace in document.title: U+2009",
-					"Removing whitespace in document.title: U+200a",
-					"Removing whitespace in document.title: U+2028",
-					"Removing whitespace in document.title: U+2029",
-					"Removing whitespace in document.title: U+202f",
-					"Removing whitespace in document.title: U+205f",
-					"Removing whitespace in document.title: U+3000"
-				]
-			}
-		},
 		"/html/dom/documents/dom-tree-accessors/document.title-06.html": {
 			"of": 1,
 			"fails": {
 				"implied-html-head-body": "all"
-			}
-		},
-		"/html/dom/documents/dom-tree-accessors/document.title-08.html": {
-			"of": 2,
-			"fails": {
-				"document-properties": [
-					"No title element"
-				]
 			}
 		},
 		"/html/dom/documents/dom-tree-accessors/nameditem-01.html": {
@@ -414,12 +319,6 @@
 			"of": 17,
 			"fails": {
 				"implied-html-head-body": "all"
-			}
-		},
-		"/html/dom/elements/global-attributes/document-dir.html": {
-			"of": 3,
-			"fails": {
-				"document-properties": "all"
 			}
 		},
 		"/html/dom/elements/global-attributes/the-lang-attribute-003.html": {
