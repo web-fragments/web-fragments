@@ -145,6 +145,37 @@ test('error event reports a response that fails midway', async ({ page }) => {
 	expect(await page.evaluate(() => window.reportedErrors.map((error) => error.cause instanceof Error))).toEqual([true]);
 });
 
+test('error event reports code of Web Fragments that fails to load', async ({ page }) => {
+	// Fragments that export named iframes need a module that is loaded separately. A deploy of the app shell can replace it.
+	await page.route(/nested-iframes[^/]*\.js/, (route) =>
+		route.fulfill({ contentType: 'text/javascript', body: 'throw new Error("this module is broken")' }),
+	);
+	// Let the module fail before the fragment's iframe is ready, which must not cause an unhandled rejection either.
+	await page.route('**/nested-iframes/', async (route) => {
+		if (route.request().resourceType() === 'document') await new Promise((resolve) => setTimeout(resolve, 500));
+		await route.continue();
+	});
+	const iframeLoaded = page.waitForEvent(
+		'requestfinished',
+		(request) => request.url().endsWith('/nested-iframes/') && request.resourceType() === 'document',
+	);
+	await page.goto('/fragment-load-events/');
+
+	const event = await page.evaluate(
+		() =>
+			new Promise((resolve) => {
+				const fragment = document.createElement('web-fragment');
+				fragment.setAttribute('fragment-id', 'nested-iframes');
+				fragment.setAttribute('src', '/nested-iframes/');
+				fragment.addEventListener('load', () => resolve('load'));
+				fragment.addEventListener('error', (event) => resolve(`error: ${(event as ErrorEvent).message}`));
+				document.body.append(fragment);
+			}),
+	);
+	expect(event).toBe('error: this module is broken');
+	await iframeLoaded;
+});
+
 /**
  * Test instrumentation, not part of the usage example: records the state of each fragment when its load event fires.
  */
