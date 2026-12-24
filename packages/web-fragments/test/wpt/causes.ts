@@ -73,6 +73,11 @@ export const causes = {
 		status: 'gap',
 		issue: 231,
 	},
+	'initial-iframe-window': {
+		title: "What a script sets on an iframe's window before the iframe has loaded is lost",
+		status: 'gap',
+		issue: 468,
+	},
 	'window-frames': {
 		title: "window.length and window.frames don't contain the fragment's iframes",
 		status: 'gap',

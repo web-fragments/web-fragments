@@ -1,5 +1,6 @@
 import { callHistoryFromFragment, onHostNavigation } from './host-navigation';
 import { initializeMainContextPatchesInFrame, registerFragmentRealm, unpatchedNodeProto } from './main-patches';
+import { initializeNamedAccess } from './named-access';
 import { ReframedShadowRoot, reframedMetadataSymbol } from './reframed';
 import { execToInertScriptMap, reframedDomInsertion } from './script-execution';
 import { assert } from './utils/assert';
@@ -84,6 +85,8 @@ export function initializeIFrameContext(
 	/**
 	 * START> WINDOW: MISC PATCHES
 	 */
+	initializeNamedAccess(iframeWindow, reframedShadowRoot, wfDocumentElement, fragmentAbortController.signal);
+
 	iframeWindow.IntersectionObserver = mainWindow.IntersectionObserver;
 	iframeWindow.MutationObserver = mainWindow.MutationObserver;
 	iframeWindow.ResizeObserver = mainWindow.ResizeObserver;

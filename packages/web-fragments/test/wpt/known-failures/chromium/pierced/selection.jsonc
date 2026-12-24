@@ -332,8 +332,9 @@
 		"/selection/onselectionchange-on-document.html": {
 			"of": 4,
 			"fails": {
-				"named-access": "all"
-			}
+				"selection": "all"
+			},
+			"timesOut": true
 		},
 		"/selection/removeAllRanges.html": {
 			"of": 116,
@@ -653,9 +654,31 @@
 		"/selection/textcontrols/selectionchange.html": {
 			"of": 60,
 			"fails": {
-				"named-access": "all"
-			},
-			"timesOut": true
+				"selection": [
+					"Modifying selectionStart value of the input element",
+					"Modifying selectionEnd value of the input element",
+					"Calling setSelectionRange() on the input element",
+					"Calling select() on the input element",
+					"Calling setRangeText() on the input element",
+					"Setting the same selectionStart value twice on the input element",
+					"Setting the same selectionEnd value twice on the input element",
+					"Setting the same selection range twice on the input element",
+					"Calling select() twice on the input element",
+					"Calling setRangeText() after select() on the input element",
+					"Calling setRangeText() repeatedly on the input element",
+					"Modifying selectionStart value of the textarea element",
+					"Modifying selectionEnd value of the textarea element",
+					"Calling setSelectionRange() on the textarea element",
+					"Calling select() on the textarea element",
+					"Calling setRangeText() on the textarea element",
+					"Setting the same selectionStart value twice on the textarea element",
+					"Setting the same selectionEnd value twice on the textarea element",
+					"Setting the same selection range twice on the textarea element",
+					"Calling select() twice on the textarea element",
+					"Calling setRangeText() after select() on the textarea element",
+					"Calling setRangeText() repeatedly on the textarea element"
+				]
+			}
 		},
 		"/selection/toString-ff-bug-001.html": {
 			"of": 1,
