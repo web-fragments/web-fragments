@@ -10,7 +10,8 @@ import {
 } from './script-execution';
 import { warnAboutNamedIframes } from './named-iframes-warning';
 import { WebFragmentError } from './utils/web-fragment-error';
-import { isUrlTagging, type UrlTagging } from '../../url-tag';
+import { isUrlTagging } from '../../url-tag';
+import type { FragmentUrlTag } from './url-tagged-requests';
 
 type ReframedOptions = {
 	pierced: boolean;
@@ -29,6 +30,8 @@ type ReframedOptions = {
 	 * in the gateway's fragment config). For a fetched fragment, the gateway's response header decides instead.
 	 */
 	urlTagging?: string | null;
+	/** The origin that the fragment's WebSockets connect to directly, if the gateway runs in a Service Worker. */
+	webSocketOrigin?: string | null;
 };
 
 /**
@@ -40,6 +43,12 @@ export const EXPORT_NAMED_IFRAMES_HEADER = 'x-web-fragment-export-named-iframes'
  * Response header with which the gateway tells the browser the fragment's `urlTagging` config.
  */
 const URL_TAGGING_HEADER = 'x-web-fragment-url-tagging';
+
+/**
+ * Response header with which a gateway in a Service Worker, which never sees WebSocket handshakes, tells the browser where
+ * the fragment's WebSockets connect to directly.
+ */
+const WEBSOCKET_ORIGIN_HEADER = 'x-web-fragment-websocket-origin';
 
 /**
  * Creates a new reframed context for a fragment that virtualizes the DOM and browser APIs using a monkey-patched hidden iframe.
@@ -100,7 +109,11 @@ export function reframed(
 
 	reframeMetadata.exportNamedIframes = options.exportNamedIframes;
 	if (isUrlTagging(options.urlTagging)) {
-		reframeMetadata.urlTag = { fragmentId: options.name, tagging: options.urlTagging };
+		reframeMetadata.urlTag = {
+			fragmentId: options.name,
+			tagging: options.urlTagging,
+			webSocketOrigin: options.webSocketOrigin,
+		};
 	}
 
 	// When the fragment is destroyed, remove the iframes it inserted into the light DOM of its host (see nested-iframes.ts)
@@ -348,7 +361,11 @@ async function reframeWithFetch(
 		// The element's fragment-id can be one that the gateway doesn't know, for example for a second instance of a
 		// fragment, so use the id that the gateway answered with. It comes last if the fragment's server sent one too.
 		const fragmentId = reframedHtmlResponse.headers.get('x-web-fragment-id')?.split(',').at(-1)?.trim();
-		root[reframedMetadataSymbol].urlTag = { fragmentId: fragmentId || options.name, tagging: urlTagging };
+		root[reframedMetadataSymbol].urlTag = {
+			fragmentId: fragmentId || options.name,
+			tagging: urlTagging,
+			webSocketOrigin: reframedHtmlResponse.headers.get(WEBSOCKET_ORIGIN_HEADER),
+		};
 	}
 	const nestedIframesReady = root[reframedMetadataSymbol].exportNamedIframes ? enableNestedIframes(root) : undefined;
 
@@ -555,7 +572,7 @@ type ReframedMetadata = {
 	/**
 	 * The fragment's `urlTagging` config, with the id that the gateway knows the fragment by. Undefined if it isn't set.
 	 */
-	urlTag?: { fragmentId: string; tagging: UrlTagging };
+	urlTag?: FragmentUrlTag;
 	/**
 	 * The named-iframe handling of a fragment that opted in with `exportNamedIframes`, once it's loaded.
 	 */

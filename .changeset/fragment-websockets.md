@@ -29,6 +29,8 @@ server.on('upgrade', (request, socket, head) => {
 });
 ```
 
-On Cloudflare Workers, `getWebMiddleware()` needs no extra code. A WebSocket handshake under `/__wf/` that belongs to no fragment now gets a `404` instead of the app shell's answer.
+On Cloudflare Workers, `getWebMiddleware()` needs no extra code. With a Service Worker gateway, which never sees WebSocket handshakes, a fragment's WebSockets connect to its `endpoint` directly.
+
+A WebSocket handshake under `/__wf/<fragmentId>/` now reaches the fragment with that id, whatever its `routePatterns`. One that names no registered fragment gets a `404`.
 
 See https://web-fragments.dev/documentation/gateway#websockets-eventsource-and-beacons for all details, including what to consider for security.

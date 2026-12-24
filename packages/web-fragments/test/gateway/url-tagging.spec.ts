@@ -89,7 +89,12 @@ beforeAll(async () => {
 
 	gateway = new FragmentGateway();
 	const register = (fragmentId: string, endpoint: string | typeof fetch, urlTagging?: 'path' | 'query') =>
-		gateway.registerFragment({ fragmentId, endpoint, urlTagging, routePatterns: [`/${fragmentId}/:_*`, '/page'] });
+		gateway.registerFragment({
+			fragmentId,
+			endpoint,
+			urlTagging,
+			routePatterns: [`/${fragmentId}/:_*`, `/__wf/matched-by-${fragmentId}/:_*`, '/page'],
+		});
 	register('cart', `http://${cartHost}`, 'path');
 	register('chat', `http://${chatHost}`, 'query');
 	register('untagged', `http://${cartHost}`);
@@ -183,6 +188,8 @@ describe('WebSockets on Node.js', () => {
 		'/__wf/_/ws/nope/updates',
 		'/updates?__wf-fragment-id=nope',
 		'/__wf/nope/updates',
+		// a directory belongs to the fragment with that id, even if another fragment's routePatterns match it
+		'/__wf/matched-by-cart/updates',
 		// fragments that didn't turn on urlTagging aren't reachable on every path
 		'/__wf/_/ws/untagged/updates',
 		'/updates?__wf-fragment-id=untagged',

@@ -305,7 +305,8 @@ export interface FragmentConfig {
 	 * - unset (default): the url stays as it is, and is routed by its path.
 	 *
 	 * With this option, a client can reach every path of the fragment's `endpoint` through the gateway, and not only the
-	 * `routePatterns`. On Node.js, WebSockets also need the middleware's `upgrade()` method.
+	 * `routePatterns`. On Node.js, WebSockets also need the middleware's `upgrade()` method. If the gateway runs in a
+	 * Service Worker, which never sees WebSocket handshakes, WebSockets connect to the `endpoint` directly.
 	 *
 	 * @example
 	 * ```ts

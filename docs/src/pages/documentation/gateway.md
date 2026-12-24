@@ -190,7 +190,7 @@ server.on('upgrade', (request, socket, head) => {
 server.listen(3000);
 ```
 
-- `upgrade()` returns `true` if the gateway handles the handshake: those with a fragment's id in the URL, and those under `/__wf/<fragmentId>/`. Your app has to handle or close all others, otherwise the browser keeps waiting.
+- `upgrade()` returns `true` if the gateway handles the handshake: those with a fragment's id in the URL, and all those under `/__wf/`. There, `/__wf/<fragmentId>/` reaches the fragment with that id, whatever its `routePatterns`, and an unknown id gets a `404`. Your app has to handle or close all others, otherwise the browser keeps waiting.
 - Handle all of the server's WebSockets in this one listener. Node.js calls every `'upgrade'` listener for every handshake, so `new WebSocketServer({ server })` would interfere with the fragments' sockets.
 - With an `'upgrade'` listener, Node.js also passes it requests that merely offer another protocol, such as `Upgrade: h2c`. `shouldUpgradeCallback` keeps those as normal requests.
 - If the fragment refuses the handshake, the browser gets its answer. If the fragment's server can't be reached, it gets a `502`, and if that server doesn't answer within 5 minutes, a `504`.
@@ -212,6 +212,10 @@ gateway.registerFragment({
 ```
 
 A handshake without an id in its URL goes to the fragment whose `routePatterns` match its path. On Node.js, `upgrade()` leaves those to your app.
+
+#### WebSockets with a Service Worker gateway
+
+WebSocket handshakes never reach a Service Worker. With `urlTagging`, a fragment's WebSockets therefore connect to its `endpoint` directly, see [Service Worker gateway](/documentation/service-worker#websockets).
 
 #### Security
 

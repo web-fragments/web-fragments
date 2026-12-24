@@ -16,7 +16,7 @@ const beacons: Array<{ name: string; body: string }> = [];
 
 /** Accepts a WebSocket, unless it's for another url, such as the one of Vite's hot reload. */
 export function handleUpgrade(name: string, request: http.IncomingMessage, socket: Duplex, head: Buffer) {
-	if (!request.url?.startsWith('/updates')) return;
+	if (!new URL(request.url!, 'http://localhost').pathname.endsWith('/updates')) return;
 	wss.handleUpgrade(request, socket, head, (ws) => ws.send(JSON.stringify({ name, url: request.url })));
 }
 
@@ -52,6 +52,10 @@ export function handleRequest(name: string, request: http.IncomingMessage, respo
 /** Starts a fragment's own server, which also serves its fragment.html, and returns its origin. */
 export async function startFragmentServer(name: string, playgroundServer: { once: http.Server['once'] }) {
 	const server = http.createServer((request, response) => {
+		// a gateway in a Service Worker reaches this server from the page's origin
+		response.setHeader('Access-Control-Allow-Origin', request.headers.origin ?? '*');
+		response.setHeader('Access-Control-Allow-Headers', request.headers['access-control-request-headers'] ?? '');
+		if (request.method === 'OPTIONS') return response.writeHead(204).end();
 		if (handleRequest(name, request, response)) return;
 		response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
 		fs.createReadStream(path.join(import.meta.dirname, '..', name, 'fragment.html')).pipe(response);

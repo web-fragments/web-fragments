@@ -10,7 +10,7 @@ import { getNodeMiddleware } from '../../src/gateway/middleware/node';
 import { handleRequest, handleUpgrade, startFragmentServer } from './url-tagging/server';
 
 // These scenarios run the gateway in a Service Worker, so the server doesn't run one for them.
-const SERVICE_WORKER_SCENARIOS = ['service-worker-gateway', 'service-worker-composition'];
+const SERVICE_WORKER_SCENARIOS = ['service-worker-gateway', 'service-worker-composition', 'service-worker-url-tagging'];
 const SERVICE_WORKER_ENTRIES = SERVICE_WORKER_SCENARIOS.map((scenario) => `${scenario}/sw`);
 
 export default defineConfig({
@@ -188,8 +188,15 @@ async function configureGatewayMiddleware(server: ViteDevServer | PreviewServer)
 		'url-tagging': await startFragmentServer('url-tagging', server.httpServer!),
 		'url-tagging-query': await startFragmentServer('url-tagging-query', server.httpServer!),
 	};
+	const serviceWorkerFragmentServer = await startFragmentServer('service-worker-url-tagging', server.httpServer!);
 	server.middlewares.use((req, res, next) => {
 		if (req.url === '/url-tagging-query-server') return res.end(urlTaggingServers['url-tagging-query']);
+		if (req.url === '/service-worker-url-tagging-server') return res.end(serviceWorkerFragmentServer);
+		if (req.url?.startsWith('/service-worker-url-tagging/sw.')) {
+			// this Service Worker's gateway fetches from the fragment's own origin, which `connect-src 'self'` doesn't allow
+			const setHeader = res.setHeader.bind(res);
+			res.setHeader = (name, value) => (/^content-security-policy$/i.test(name) ? res : setHeader(name, value));
+		}
 		if (!isTagged(req) && handleRequest('host', req, res)) return;
 		next();
 	});

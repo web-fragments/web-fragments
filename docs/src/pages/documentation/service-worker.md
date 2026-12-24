@@ -68,6 +68,24 @@ The browser fetches the fragments, not your server:
 - **Preflight requests.** Those headers make the browser send a preflight request first, so set `Access-Control-Max-Age` to cache it.
 - **Cookies** are only sent to an endpoint on your application's origin. If a fragment needs them, serve it from your origin, for example with your host's or CDN's proxy rewrites.
 
+### WebSockets
+
+A Service Worker never sees WebSocket handshakes, so the gateway can't connect them. If you set [`urlTagging`](/documentation/gateway#websockets-eventsource-and-beacons), a fragment's WebSockets connect to its endpoint directly instead, and the fragment's code stays the same:
+
+```
+the cart calls       new WebSocket('/updates')
+the browser requests wss://mycart.example.com/updates
+```
+
+`EventSource` requests and beacons do go through the Service Worker. Most fragments with WebSockets work well this way. Check these points:
+
+- **Origin.** The fragment's server must accept your application's origin in the `Origin` header.
+- **Content Security Policy.** If the fragment has a policy in its `iframeHeaders`, its `connect-src` must allow the endpoint's `wss:` origin.
+- **Cookies.** If the endpoint is on another site than your application, browsers may not send its cookies, depending on the browser and the cookie's `SameSite` attribute. Use an endpoint on the same site, or a token.
+- **Endpoint functions.** The gateway doesn't know the server behind a function, so these sockets go to your own host, at `/__wf/_/ws/<fragmentId>/` with `urlTagging: 'path'`. Forward that path to a server that runs the gateway as middleware.
+
+If your host can't forward a path, and the fragment uses an endpoint function, needs cookies from another site, or has a server that browsers can't reach, use edge or server middleware.
+
 **The gateway's configuration is public.** Everything you pass to the gateway ships to the browser in `sw.js`, so don't put API keys or other secrets in `additionalHeaders` or endpoint URLs. The gateway's routing runs on your visitors' devices, so it can't be used for access control either.
 
 ## Updating the gateway

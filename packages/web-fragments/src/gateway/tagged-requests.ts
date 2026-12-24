@@ -19,13 +19,10 @@ export function routeHandshake(gateway: FragmentGateway, url: URL): FragmentRout
 	if (tagRoute) return tagRoute;
 	if (!url.pathname.startsWith(WF_DIRECTORY)) return null;
 
-	// a handshake in a fragment's own directory, which the fragment addresses itself
+	// A handshake in a fragment's own directory, which the fragment addresses itself. The id in the path decides, and not
+	// the route patterns, so that a handshake can't reach another fragment than the one it names.
 	const fragment = gateway.getFragment(fragmentIdOfDirectory(url.pathname));
-	if (fragment) return { type: 'fragment', fragment, url };
-	// the route patterns may use a directory that isn't named after the fragment's id
-	const matchedFragment = gateway.matchRequestToFragment(url.pathname + url.search);
-	if (matchedFragment) return { type: 'fragment', fragment: matchedFragment, url };
-	return { type: 'unknown' };
+	return fragment ? { type: 'fragment', fragment, url } : { type: 'unknown' };
 }
 
 /**
@@ -59,6 +56,14 @@ function fragmentIdOfDirectory(pathname: string): string {
 	} catch {
 		return '';
 	}
+}
+
+/**
+ * The origin that the fragment's WebSockets connect to directly, for a gateway in a Service Worker: handshakes never reach
+ * a Service Worker, so the gateway can't connect them. Returns null for an endpoint function, whose server isn't known.
+ */
+export function directWebSocketOrigin({ endpoint, urlTagging }: FragmentConfig): string | null {
+	return urlTagging && typeof endpoint !== 'function' ? new URL(endpoint).origin : null;
 }
 
 /** Returns a copy of the url with another path and search, on the same origin. */

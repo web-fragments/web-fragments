@@ -39,8 +39,9 @@ export function failOnBrowserErrors({ page }: { page: Page }) {
 				if (request.url().endsWith('/missing.js')) return;
 				break;
 			case 'WF Playground: url-tagging':
+			case 'WF Playground: service-worker-url-tagging':
 				// browsers report an EventSource that the page closes as a failed request
-				if (new URL(request.url()).pathname.endsWith('/events')) return;
+				if (/\/events(-moved)?$/.test(new URL(request.url()).pathname)) return;
 				break;
 			case 'WF Playground: fragment-load-events':
 				// the tests abort requests for this fragment, or cut their responses off, to simulate network failures

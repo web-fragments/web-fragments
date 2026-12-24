@@ -1,5 +1,12 @@
 import { tagUrl, WF_DIRECTORY, type TaggedRequestKind, type UrlTagging } from '../../url-tag';
 
+export type FragmentUrlTag = {
+	fragmentId: string;
+	tagging: UrlTagging;
+	/** Where the fragment's WebSockets connect to directly. Set only if the gateway runs in a Service Worker. */
+	webSocketOrigin?: string | null;
+};
+
 /**
  * Names the fragment in the urls of its same-origin WebSocket, EventSource and sendBeacon() requests, if the fragment's
  * `urlTagging` config asks for it. These can't carry the X-Web-Fragment-Id header, so without the tag the gateway only
@@ -7,6 +14,9 @@ import { tagUrl, WF_DIRECTORY, type TaggedRequestKind, type UrlTagging } from '.
  *
  * The fragment doesn't see the tag: `url` returns the url it asked for. Requests to other origins, and those to a
  * directory under /__wf/, which already names its owner, stay as they are.
+ *
+ * A gateway in a Service Worker never sees WebSocket handshakes. There, the fragment's WebSockets connect to its own
+ * server directly, without a tag.
  *
  * Web Workers have their own globals, which aren't patched: https://github.com/web-fragments/web-fragments/issues/447
  *
@@ -17,9 +27,9 @@ import { tagUrl, WF_DIRECTORY, type TaggedRequestKind, type UrlTagging } from '.
 export function patchUrlTaggedRequests(
 	iframeWindow: Window & typeof globalThis,
 	mainWindow: Window,
-	getUrlTag: () => { fragmentId: string; tagging: UrlTagging } | undefined,
+	getUrlTag: () => FragmentUrlTag | undefined,
 ): { getNavigator: () => Navigator } {
-	/** Returns the tagged url and the url as the fragment sees it, or null if the request should stay as it is. */
+	/** Returns the url to request and the url as the fragment sees it, or null if the request should stay as it is. */
 	function tagRequest(url: unknown, kind: TaggedRequestKind): { tagged: string; requested: string } | null {
 		const urlTag = getUrlTag();
 		if (!urlTag) return null;
@@ -38,13 +48,16 @@ export function patchUrlTaggedRequests(
 
 		const pageProtocol = mainWindow.location.protocol;
 		const sameOriginProtocol = kind === 'ws' ? pageProtocol.replace(/^http/, 'ws') : pageProtocol;
-		if (
-			requested.host !== mainWindow.location.host ||
-			requested.protocol !== sameOriginProtocol ||
-			requested.pathname.startsWith(WF_DIRECTORY)
-		) {
-			return null;
+		if (requested.host !== mainWindow.location.host || requested.protocol !== sameOriginProtocol) return null;
+
+		if (kind === 'ws' && urlTag.webSocketOrigin) {
+			const ownDirectory = `${WF_DIRECTORY}${encodeURIComponent(urlTag.fragmentId)}/`;
+			if (requested.pathname.startsWith(WF_DIRECTORY) && !requested.pathname.startsWith(ownDirectory)) return null;
+			const direct = urlTag.webSocketOrigin.replace(/^http/, 'ws') + requested.pathname + requested.search;
+			return { tagged: direct, requested: requested.href };
 		}
+
+		if (requested.pathname.startsWith(WF_DIRECTORY)) return null;
 		return {
 			tagged: tagUrl(requested, urlTag.fragmentId, urlTag.tagging, kind).href,
 			requested: requested.href,

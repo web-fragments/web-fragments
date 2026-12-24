@@ -7,7 +7,7 @@ import { HTMLRewriter } from '@web-fragments/html-rewriter';
 import { WF_DOCUMENT_STYLES, WF_HOST_STYLES } from '../default-styles';
 import { FragmentRequestType, identifyRequestType, isServiceWorker } from '../request-type';
 import { isBoundFragment } from '../../is-bound-fragment';
-import { routeHandshake, routeTaggedHttpRequest, tagRedirect } from '../tagged-requests';
+import { directWebSocketOrigin, routeHandshake, routeTaggedHttpRequest, tagRedirect } from '../tagged-requests';
 
 // workerd re-encodes outgoing bodies to match their Content-Encoding header; Node.js sends the body as is.
 // navigator.userAgent needs the global_navigator compat flag (default since 2022-03-21); without it
@@ -45,6 +45,9 @@ const APP_SHELL_VALIDATOR_HEADERS = ['etag', 'last-modified'];
 let warnedAboutAppShell304 = false;
 
 const MAX_DUPLICATE_ERRORS = 100;
+
+/** Statuses of responses that can't have a body, see https://fetch.spec.whatwg.org/#null-body-status. */
+const NULL_BODY_STATUSES = [101, 204, 205, 304];
 
 function isWebSocketHandshake(request: Request): boolean {
 	return request.headers.get('upgrade')?.toLowerCase() === 'websocket';
@@ -116,7 +119,10 @@ export function getWebMiddleware(
 			: routeTaggedHttpRequest(gateway, requestUrl, canCarryUrlTag(request, requestType));
 		if (route?.type === 'unknown') return unknownFragmentResponse();
 		// the fragment gets the url that its own code asked for
-		if (route?.tag) request = new Request(route.url, request);
+		if (route?.tag) {
+			// in a browser, a Request can't be copied to another url together with its body
+			request = new Request(route.url, inServiceWorker ? await serviceWorkerFragmentRequestInit(request) : request);
+		}
 
 		const requestFragmentId = request.headers.get('x-web-fragment-id') ?? undefined;
 		const matchedFragment =
@@ -166,7 +172,7 @@ export function getWebMiddleware(
 		const fragmentResponsePromise =
 			// but only if we are about to pierce, or are proxying the request to the fragment endpoint
 			matchedFragment.piercing || requestType !== 'navigation'
-				? fetchFragment(request, requestType, matchedFragment, additionalHeaders, mode)
+				? fetchFragment(request, requestType, matchedFragment, additionalHeaders, mode, !!route?.tag)
 				: undefined; //Promise.reject('Unexpected fragment request');
 
 		/**
@@ -334,6 +340,12 @@ export function getWebMiddleware(
 			} else {
 				fragmentSoftNavResponse.headers.set('x-web-fragment-url-tagging', matchedFragment.urlTagging);
 			}
+			const webSocketOrigin = inServiceWorker ? directWebSocketOrigin(matchedFragment) : null;
+			if (webSocketOrigin === null) {
+				fragmentSoftNavResponse.headers.delete('x-web-fragment-websocket-origin');
+			} else {
+				fragmentSoftNavResponse.headers.set('x-web-fragment-websocket-origin', webSocketOrigin);
+			}
 
 			return rewriteHtml ? prefixHtmlHeadBody(fragmentSoftNavResponse) : fragmentSoftNavResponse;
 		}
@@ -346,7 +358,9 @@ export function getWebMiddleware(
 		 * Server-Sent Events stream or html that the fragment fetches itself, isn't rewritten, whatever its type.
 		 * See https://github.com/web-fragments/web-fragments/issues/405
 		 */
-		const fragmentAssetResponse = new Response(fragmentResponse.body, fragmentResponse);
+		// In a Service Worker, a 204 comes with an empty body instead of null, which the Response constructor rejects.
+		const hasNullBody = NULL_BODY_STATUSES.includes(fragmentResponse.status);
+		const fragmentAssetResponse = new Response(hasNullBody ? null : fragmentResponse.body, fragmentResponse);
 		fragmentAssetResponse.headers.append('x-web-fragment-id', matchedFragment.fragmentId);
 		const redirectLocation = fragmentAssetResponse.headers.get('location');
 		if (route?.tag && redirectLocation) {
@@ -445,6 +459,7 @@ export function getWebMiddleware(
 	 * @param {FragmentConfig} fragmentConfig - Configuration containing the fragment endpoint.
 	 * @param {Record<string, string>} additionalHeaders - Additional headers to include in the request.
 	 * @param {string} mode - The environment mode (e.g., 'development').
+	 * @param {boolean} isTagged - Whether the request named the fragment in its url, see url-tag.ts.
 	 * @returns {Promise<Response>} - The fetched fragment response.
 	 */
 	async function fetchFragment(
@@ -453,6 +468,7 @@ export function getWebMiddleware(
 		fragmentConfig: FragmentConfig,
 		additionalHeaders: HeadersInit = {},
 		mode: string = 'development',
+		isTagged: boolean = false,
 	): Promise<Response> {
 		const { endpoint } = fragmentConfig;
 		const requestUrl = new URL(originalRequest.url);
@@ -552,7 +568,10 @@ export function getWebMiddleware(
 			redirect: inServiceWorker ? originalRequest.redirect : 'manual',
 		});
 
-		if (inServiceWorker && fragmentResponse.redirected) {
+		// A request that names its fragment in its url stays with that fragment, so it doesn't have to be routed again.
+		const staysWithFragment =
+			isTagged && new URL(fragmentResponse.url || fragmentReqUrl).origin === fragmentReqUrl.origin;
+		if (inServiceWorker && fragmentResponse.redirected && !staysWithFragment) {
 			return redirectThroughServiceWorker(fragmentResponse, fragmentReqUrl, requestUrl);
 		}
 
@@ -593,7 +612,10 @@ export function getWebMiddleware(
 		const exportNamedIframesAttr =
 			exportNamedIframes === undefined ? '' : ` export-named-iframes="${exportNamedIframes}"`;
 		// and its urlTagging config
-		const urlTaggingAttr = urlTagging === undefined ? '' : ` url-tagging="${urlTagging}"`;
+		const webSocketOrigin = inServiceWorker ? directWebSocketOrigin(fragmentConfig) : null;
+		const urlTaggingAttr =
+			(urlTagging === undefined ? '' : ` url-tagging="${urlTagging}"`) +
+			(webSocketOrigin === null ? '' : ` websocket-origin="${webSocketOrigin}"`);
 
 		// HTMLRewriter takes the fragment's body as a stream, and writes it into the app shell as it arrives. The page
 		// starts with the app shell's first bytes, and the gateway never holds a whole response in memory.
