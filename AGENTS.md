@@ -62,6 +62,10 @@ Servers that tests or other servers depend on listen on port 0, so that several 
 
 CI: `pull-request.yml` runs build, prettier and types on every PR (check `checks`). `ci.yml` runs the unit, gateway, playground and samples jobs only when their paths change, and its `ci-passed` job gates them; `checks` and `ci-passed` are the required checks. `docs-preview-build.yml` builds the docs of PRs that change them, without secrets, and `docs-preview-deploy.yml` (a `workflow_run` workflow, so it always runs from `main`) uploads that build as a Cloudflare Workers preview and comments its URL; it must never run code from the PR. The playground job runs on `ubuntu-latest`; Playwright's browser versions come from the `@playwright/test` version in the `catalog` of `pnpm-workspace.yaml`.
 
+## Updating dependencies, browsers and Node.js
+
+[MAINTENANCE.md](./MAINTENANCE.md) says what we update regularly and how often, which updates need a PR of their own, and what to change when a Node.js version is added or reaches end of life. Follow it when you update a version, and keep its Node.js table current.
+
 ## Code conventions
 
 - TypeScript, ES modules. Tabs, single quotes, semicolons, trailing commas, 120 columns (`.editorconfig`, `.prettierrc`).
