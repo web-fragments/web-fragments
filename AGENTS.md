@@ -14,7 +14,7 @@ pnpm workspace monorepo.
 
 - `packages/web-fragments/` — the published package
   - `src/elements/` — `<web-fragment>`, `<web-fragment-host>`, `initializeWebFragments()` (export `.`)
-  - `src/elements/reframed/` — JS isolation: `reframed.ts`, `main-patches.ts` (main window), `iframe-patches.ts` (fragment context), `script-execution.ts`
+  - `src/elements/reframed/` — JS isolation: `reframed.ts`, `main-patches.ts` (main window), `iframe-patches.ts` (fragment context), `fragment-document.ts` and `script-execution.ts` (how scripts run)
   - `src/gateway/` — `FragmentGateway` and `registerFragment()` (export `./gateway`); `middleware/web.ts` for fetch-API runtimes such as Cloudflare Workers (`getWebMiddleware`), `middleware/node.ts` for Express/Connect (`getNodeMiddleware`, export `./gateway/node`)
   - `test/playground/` — Playwright browser tests, one scenario per directory (see `.claude/skills/fragment-test/SKILL.md`)
   - `test/gateway/` — gateway integration tests (vitest)
@@ -23,7 +23,7 @@ pnpm workspace monorepo.
 - `samples/` — sample apps: `pierced-react` (Cloudflare), `node-servers` (Express/Connect), `angular` (Angular SSR host and fragments on several Angular versions); `samples/tests/` tests them end to end with Playwright
 - `.changeset/` — pending release notes (changesets)
 
-The package depends on `writable-dom` from npm. reframed patches `ownerDocument`, so `reframed.ts` creates the writable-dom stream with the main `document` as owner.
+How a fragment's scripts run is the hardest part of the library. Read [SCRIPT-EXECUTION.md](./packages/web-fragments/src/elements/reframed/SCRIPT-EXECUTION.md) before you change anything in `src/elements/reframed/`, and keep it up to date. [SCRIPT-EXECUTION-COVERAGE.md](./packages/web-fragments/src/elements/reframed/SCRIPT-EXECUTION-COVERAGE.md) lists every way to run a script, whether it works in a fragment, and its test. It's generated: run `pnpm generate:coverage` in `test/playground` after you change a case or a known gap.
 
 ## Setup and commands
 
