@@ -161,6 +161,14 @@ A script can read styles, so the parser doesn't run it until the stylesheets bef
 
 **Trusted Types.** The library writes HTML and script text that comes from the fragment's own page. It uses a policy with the name `web-fragments` in the realm of the fragment. If the fragment's Content Security Policy has a `trusted-types` directive, then the directive has to include the name. What the fragment's own code passes to `document.write()` is checked by its own policies.
 
+## Removing a fragment
+
+When a `<web-fragment>` is removed, the library removes its iframe. The browser then stops the timers of the fragment and the scripts that are still loading, and releases the memory of the realm.
+
+That only works if nothing in the host realm refers to the fragment's realm anymore. Some APIs of the fragment are those of the main window, because the hidden iframe has no size and renders no frames: its events (such as `resize`), `requestAnimationFrame()` and `matchMedia()`. All of them end when the fragment's `AbortSignal` is aborted. If you add another API of the main window that calls back into the fragment, do the same, and extend the `fragment-destruction` scenario, which also checks that the memory is released.
+
+A development build logs the shadow root of each fragment, and the browser's console keeps it in memory. So look for memory leaks with a production build, or clear the console first.
+
 ## Differences between browsers
 
 The code has workarounds for these. Remove them when the browsers have changed.

@@ -135,7 +135,12 @@ describe('fragment destruction', () => {
 		await expect.poll(async () => (await calls()).resize).toBeGreaterThan(0);
 		await expect.poll(async () => (await calls()).popstate).toBeGreaterThan(0);
 		await expect.poll(async () => (await calls()).resizeWithSignal).toBeGreaterThan(0);
+		await expect.poll(async () => (await calls()).mediaQueryChange).toBeGreaterThan(0);
+		await expect.poll(async () => (await calls()).mediaQueryAddListener).toBeGreaterThan(0);
+		await expect.poll(async () => (await calls()).mediaQueryOnchange).toBeGreaterThan(0);
+		await expect.poll(async () => (await calls()).animationFrame).toBeGreaterThan(1);
 		expect((await calls()).resizeAbortedByApp).toBe(0);
+		expect((await calls()).mediaQueryRemovedByApp).toBe(0);
 
 		await page.locator('button#remove').click();
 		expect(await fragments.count()).toBe(0);
@@ -170,6 +175,8 @@ describe('fragment destruction', () => {
 
 		await step('removing a fragment should cause any fragment related memory to be released', async () => {
 			await page.locator('button#remove').click();
+			// the callback for the next animation frame is released in that frame
+			await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(resolve)));
 			await page.requestGC();
 			expect(await page.evaluate(() => globalThis.garbageArrayWeakRef.deref())).toBeUndefined();
 			expect(await page.evaluate(() => globalThis.garbageH2WeakRef.deref())).toBeUndefined();
