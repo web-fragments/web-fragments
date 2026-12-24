@@ -119,4 +119,13 @@ describe('fragment request tagging', () => {
 			expect(headers['x-web-fragment-id']).toBeUndefined();
 		}
 	});
+
+	test('a same-origin fetch() that redirects to another origin still works', async () => {
+		// /fragment-request-tagging/download redirects to a file host on another origin, which allows simple CORS
+		// requests but rejects CORS preflight requests, as many file hosts do. The tagged request fails there, so
+		// reframed sends it again without the header.
+		const body = await fragmentContext.evaluate(async () => (await fetch('/fragment-request-tagging/download')).text());
+
+		expect(body).toBe('file contents');
+	});
 });

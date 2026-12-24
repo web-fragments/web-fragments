@@ -155,6 +155,7 @@ This middleware sits in front of the legacy application, identifies requests ori
 
 - Cross-origin calls aren't tagged: a custom header would make the browser send a CORS preflight request, which third-party APIs often reject.
 - On a same-origin call, a value of `X-Web-Fragment-Id` that the fragment's code set itself is replaced with the fragment's id.
+- If the server redirects a same-origin call to another origin, such as a file host, the browser sends a CORS preflight request there because of the header. If that origin rejects it, a `GET` or `HEAD` `fetch()` call is sent again once without the header. Other redirected calls, including all `XMLHttpRequest` calls, need the other origin to allow `X-Web-Fragment-Id` in `Access-Control-Allow-Headers`.
 - Requests the browser makes on its own, such as for scripts, styles and images, and calls from Web Workers, `navigator.sendBeacon()`, `EventSource` and `WebSocket` can't carry the header. The gateway routes them by their url alone.
 
 Learn more about middleware in the [gateway](/documentation/gateway) section.

@@ -45,6 +45,10 @@ export function failOnBrowserErrors({ page }: { page: Page }) {
 				// these scripts don't exist on purpose
 				if (/\/missing-(import|module)\.js$/.test(request.url())) return;
 				break;
+			case 'WF Playground: fragment-request-tagging':
+				// the file host rejects the CORS preflight that the tagged request triggers after the redirect, on purpose
+				if (/\/download\.txt$/.test(request.url())) return;
+				break;
 			case 'WF Playground: reframed-script-order':
 				// this script doesn't exist on purpose
 				if (request.url().endsWith('/missing.js')) return;

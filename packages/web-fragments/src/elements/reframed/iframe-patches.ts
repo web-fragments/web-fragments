@@ -188,11 +188,29 @@ export function initializeIFrameContext(
 			// invalid input: let the original fetch() reject with its own error
 			return originalFetch.call(iframeWindow, input, init);
 		}
-		if (isSameOrigin(request.url)) {
-			// a no-cors request silently drops custom headers, which is fine
-			request.headers.set(fragmentIdHeader, fragmentId);
+		if (!isSameOrigin(request.url)) {
+			return originalFetch.call(iframeWindow, request);
 		}
-		return originalFetch.call(iframeWindow, request);
+
+		// If the server redirects a same-origin request to another origin, such as a file host, the header makes the
+		// browser send a CORS preflight request there, which many such hosts reject. The browser can't drop the header
+		// after the redirect, so a GET or HEAD request that fails is sent again once without it, as it would be sent
+		// without reframed. A retry is safe for these methods, and costs one extra request only when a request fails.
+		const untaggedRequest = request.method === 'GET' || request.method === 'HEAD' ? request.clone() : null;
+
+		// a no-cors request silently drops custom headers, which is fine
+		request.headers.set(fragmentIdHeader, fragmentId);
+		const response = originalFetch.call(iframeWindow, request);
+		if (!untaggedRequest) {
+			return response;
+		}
+		return response.catch((error: unknown) => {
+			// fetch() reports network and CORS errors as a TypeError, from the fragment's realm; an abort isn't retried
+			if ((error as Error)?.name !== 'TypeError' || untaggedRequest.signal.aborted) {
+				throw error;
+			}
+			return originalFetch.call(iframeWindow, untaggedRequest);
+		});
 	};
 
 	const xhrPrototype = iframeWindow.XMLHttpRequest.prototype;
