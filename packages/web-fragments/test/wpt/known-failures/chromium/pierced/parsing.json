@@ -380,20 +380,6 @@
 				"response-content-headers": "all"
 			}
 		},
-		"/html/syntax/parsing/Document.getElementsByTagName-foreign-01.html": {
-			"of": 37,
-			"fails": {
-				"get-elements-by": 36
-			}
-		},
-		"/html/syntax/parsing/Document.getElementsByTagName-foreign-02.html": {
-			"of": 2,
-			"fails": {
-				"get-elements-by": [
-					"Upper-case font"
-				]
-			}
-		},
 		"/html/syntax/parsing/Object-prototype-names.html": {
 			"of": 2,
 			"fails": {

@@ -1241,15 +1241,6 @@
 				"named-access": "all"
 			}
 		},
-		"/shadow-dom/leaktests/get-elements.html": {
-			"of": 5,
-			"fails": {
-				"get-elements-by": [
-					"getElementsByName() should not leak nodes in shadow tree",
-					"getElementsByTagNameNS() should not leak nodes in shadow tree"
-				]
-			}
-		},
 		"/shadow-dom/leaktests/html-collection.html": {
 			"of": 8,
 			"fails": {

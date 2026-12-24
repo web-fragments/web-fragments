@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 const { beforeEach, step } = test;
-import { failOnBrowserErrors } from '../playwright.utils';
+import { failOnBrowserErrors, getFragmentContext } from '../playwright.utils';
 
 beforeEach(failOnBrowserErrors);
 
@@ -52,5 +52,64 @@ test('DOM querying in fragments', async ({ page }) => {
 		await expect(fragment.locator('#node-iterator-first-node-checkbox')).toBeChecked();
 		await expect(fragment.locator('#node-iterator-elements-checkbox')).toBeChecked();
 		await expect(fragment.locator('#node-iterator-filter-checkbox')).toBeChecked();
+	});
+});
+
+test('document.getElementsByTagName(), getElementsByName() and getElementById() behave like the native functions', async ({
+	page,
+}) => {
+	await page.goto('/dom-querying/');
+	const fragmentContext = await getFragmentContext(page.locator('web-fragment'));
+
+	await step('getElementsByTagName() returns a live collection', async () => {
+		const result = await fragmentContext.evaluate(() => {
+			const dialogs = document.getElementsByTagName('dialog');
+			const before = dialogs.length;
+			const dialog = document.createElement('dialog');
+			document.body.append(dialog);
+			const after = [dialogs.length, dialogs[0] === dialog];
+			dialog.remove();
+			return { type: Object.prototype.toString.call(dialogs), before, after, removed: dialogs.length };
+		});
+		expect(result).toEqual({ type: '[object HTMLCollection]', before: 0, after: [1, true], removed: 0 });
+	});
+
+	await step('getElementsByTagName() finds html, head and body', async () => {
+		const result = await fragmentContext.evaluate(() => [
+			document.getElementsByTagName('html')[0] === document.documentElement,
+			document.getElementsByTagName('HEAD')[0] === document.head,
+			document.getElementsByTagName('Body')[0] === document.body,
+			document.getElementsByTagName('*')[0] === document.documentElement,
+		]);
+		expect(result).toEqual([true, true, true, true]);
+	});
+
+	await step('getElementsByName() returns a list', async () => {
+		const result = await fragmentContext.evaluate(() => {
+			const inputs = ['card', 'card', '"quoted"'].map((name) => {
+				const input = document.createElement('input');
+				input.name = name;
+				return input;
+			});
+			document.body.append(...inputs);
+			const found = ['card', '"quoted"', 'missing'].map((name) =>
+				[...document.getElementsByName(name)].map((input) => inputs.indexOf(input as HTMLInputElement)),
+			);
+			inputs.forEach((input) => input.remove());
+			return found;
+		});
+		expect(result).toEqual([[0, 1], [2], []]);
+	});
+
+	await step('getElementById() accepts any id', async () => {
+		const result = await fragmentContext.evaluate(() => {
+			const element = document.createElement('p');
+			element.id = 'a"b]';
+			document.body.append(element);
+			const found = document.getElementById('a"b]') === element;
+			element.remove();
+			return [found, document.getElementById('a"b]'), document.getElementById('')];
+		});
+		expect(result).toEqual([true, null, null]);
 	});
 });

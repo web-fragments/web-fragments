@@ -29,66 +29,11 @@
 				"host-realm-objects": "all"
 			}
 		},
-		"/dom/collections/HTMLCollection-delete.html": {
-			"of": 4,
-			"fails": {
-				"get-elements-by": [
-					"Loose name",
-					"Strict name"
-				]
-			}
-		},
-		"/dom/collections/HTMLCollection-empty-name.html": {
-			"of": 7,
-			"fails": {
-				"get-elements-by": [
-					"Empty string as a name for Document.getElementsByTagName"
-				]
-			}
-		},
-		"/dom/collections/HTMLCollection-iterator.html": {
-			"of": 6,
-			"fails": {
-				"get-elements-by": [
-					"HTMLCollection does not have iterable's values method.",
-					"HTMLCollection does not have iterable's entries method.",
-					"HTMLCollection does not have iterable's forEach method."
-				]
-			}
-		},
 		"/dom/collections/HTMLCollection-live-item-removal.html": {
 			"of": 2,
 			"fails": {
 				"implied-html-head-body": [
 					"document.body.getElementsByClassName collection should update live when removing item(0)"
-				]
-			}
-		},
-		"/dom/collections/HTMLCollection-own-props.html": {
-			"of": 8,
-			"fails": {
-				"get-elements-by": "all"
-			}
-		},
-		"/dom/collections/HTMLCollection-supported-property-indices.html": {
-			"of": 7,
-			"fails": {
-				"get-elements-by": [
-					"Handling of property names that look like negative integers",
-					"Handling of property names that look like small nonnegative integers",
-					"Handling of property names that look like integers around 2^31",
-					"Handling of property names that look like integers around 2^32"
-				]
-			}
-		},
-		"/dom/collections/HTMLCollection-supported-property-names.html": {
-			"of": 6,
-			"fails": {
-				"get-elements-by": [
-					"Object.getOwnPropertyNames on HTMLCollection",
-					"Trying to set an expando that would shadow an already-existing named property",
-					"Trying to set an expando that shadows a named property that gets added later",
-					"Trying to set a non-configurable expando that shadows a named property that gets added later"
 				]
 			}
 		},
@@ -277,31 +222,13 @@
 				]
 			}
 		},
-		"/dom/nodes/Document-getElementById.html": {
-			"of": 18,
-			"fails": {
-				"get-elements-by": [
-					"Calling document.getElementById with an empty string argument."
-				]
-			}
-		},
 		"/dom/nodes/Document-getElementsByTagName.html": {
 			"of": 18,
 			"fails": {
 				"get-elements-by": [
-					"Interfaces",
 					"Should be able to set expando shadowing a proto prop (item)",
 					"Should be able to set expando shadowing a proto prop (namedItem)",
-					"hasOwnProperty, getOwnPropertyDescriptor, getOwnPropertyNames",
-					"Element in non-HTML namespace, no prefix, lowercase name",
-					"Element in non-HTML namespace, no prefix, uppercase name",
-					"Element in non-HTML namespace, prefix, lowercase name",
-					"Element in non-HTML namespace, prefix, uppercase name",
-					"Element in non-HTML namespace, non-ascii characters in name",
-					"Element in HTML namespace, prefix, non-ascii characters in name",
-					"Element in non-HTML namespace, prefix, non-ascii characters in name",
-					"getElementsByTagName('*')",
-					"getElementsByTagName() should be a live collection"
+					"getElementsByTagName('*')"
 				]
 			}
 		},
@@ -664,21 +591,6 @@
 					"The XMLNS namespace should require xmlns as prefix or qualified name",
 					"If attr’s element is neither null nor element, throw an InUseAttributeError.",
 					"setAttributeNode on bound attribute should throw InUseAttributeError"
-				]
-			}
-		},
-		"/dom/nodes/case.html": {
-			"of": 285,
-			"fails": {
-				"get-elements-by": [
-					"getElementsByTagName a:abc",
-					"getElementsByTagName abc",
-					"getElementsByTagName a:Abc",
-					"getElementsByTagName Abc",
-					"getElementsByTagName a:ABC",
-					"getElementsByTagName ABC",
-					"getElementsByTagName a:ä",
-					"getElementsByTagName a:Ä"
 				]
 			}
 		},
@@ -1389,14 +1301,6 @@
 			"fails": {
 				"host-realm-objects": [
 					"instanceof must throw but only when we don't bail out early"
-				]
-			}
-		},
-		"/webidl/ecmascript-binding/legacy-platform-object/GetOwnProperty.html": {
-			"of": 3,
-			"fails": {
-				"get-elements-by": [
-					"[[GetOwnProperty]] with getters and no setters"
 				]
 			}
 		}

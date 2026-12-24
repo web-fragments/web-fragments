@@ -40,24 +40,6 @@
 				]
 			}
 		},
-		"/html/dom/documents/dom-tree-accessors/document.getElementsByName/document.getElementsByName-case.html": {
-			"of": 1,
-			"fails": {
-				"get-elements-by": "all"
-			}
-		},
-		"/html/dom/documents/dom-tree-accessors/document.getElementsByName/document.getElementsByName-id.html": {
-			"of": 1,
-			"fails": {
-				"get-elements-by": "all"
-			}
-		},
-		"/html/dom/documents/dom-tree-accessors/document.getElementsByName/document.getElementsByName-interface.html": {
-			"of": 1,
-			"fails": {
-				"get-elements-by": "all"
-			}
-		},
 		"/html/dom/documents/dom-tree-accessors/document.getElementsByName/document.getElementsByName-liveness.html": {
 			"of": 1,
 			"fails": {
@@ -65,24 +47,6 @@
 			}
 		},
 		"/html/dom/documents/dom-tree-accessors/document.getElementsByName/document.getElementsByName-namespace.html": {
-			"of": 1,
-			"fails": {
-				"get-elements-by": "all"
-			}
-		},
-		"/html/dom/documents/dom-tree-accessors/document.getElementsByName/document.getElementsByName-newelements.html": {
-			"of": 18,
-			"fails": {
-				"get-elements-by": "all"
-			}
-		},
-		"/html/dom/documents/dom-tree-accessors/document.getElementsByName/document.getElementsByName-null-undef.html": {
-			"of": 2,
-			"fails": {
-				"get-elements-by": "all"
-			}
-		},
-		"/html/dom/documents/dom-tree-accessors/document.getElementsByName/document.getElementsByName-param.html": {
 			"of": 1,
 			"fails": {
 				"get-elements-by": "all"
