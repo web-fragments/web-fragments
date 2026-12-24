@@ -116,13 +116,6 @@
 				"scripts-escape-to-host": "all"
 			}
 		},
-		"/html/semantics/scripting-1/the-script-element/changing-src.html": {
-			"of": 1,
-			"fails": {
-				"script-copies": "all"
-			},
-			"timesOut": true
-		},
 		"/html/semantics/scripting-1/the-script-element/classic-external-unknown-scheme.html": {
 			"of": 1,
 			"fails": {
@@ -224,25 +217,6 @@
 			"of": 1,
 			"fails": {
 				"document-write": "all"
-			}
-		},
-		"/html/semantics/scripting-1/the-script-element/execution-timing/022.html": {
-			"of": 1,
-			"fails": {
-				"script-copies": "all"
-			}
-		},
-		"/html/semantics/scripting-1/the-script-element/execution-timing/023.html": {
-			"of": 1,
-			"fails": {
-				"script-copies": "all"
-			},
-			"timesOut": true
-		},
-		"/html/semantics/scripting-1/the-script-element/execution-timing/024.html": {
-			"of": 1,
-			"fails": {
-				"script-copies": "all"
 			}
 		},
 		"/html/semantics/scripting-1/the-script-element/execution-timing/026.html": {
