@@ -63,7 +63,10 @@ process.env.PIERCING !== 'false' &&
 
 				await step("the fragment's directory also works with an id that isn't encoded", async () => {
 					const url = `/__wf/${name.replace('-', '%2D')}/updates`;
-					expect(await fragment.evaluate(openSocket, url)).toMatchObject({ name, url });
+					const answer = await fragment.evaluate(openSocket, url);
+					expect(answer.name).toBe(name);
+					// WebKit requests the url with '-' instead of '%2D'
+					expect(decodeURIComponent(answer.url)).toBe(decodeURIComponent(url));
 				});
 
 				await step('beacons go through the Service Worker', async () => {
