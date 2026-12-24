@@ -48,7 +48,7 @@
 		"/custom-elements/Document-createElement-customized-builtins.html": {
 			"of": 4,
 			"fails": {
-				"customized-built-ins": [
+				"custom-element-registry": [
 					"document.createElement must create an instance of autonomous custom elements when it has is attribute",
 					"document.createElement with unknown \"is\" value should create \"undefined\" state element"
 				]
@@ -139,7 +139,7 @@
 		"/custom-elements/builtin-coverage.html": {
 			"of": 444,
 			"fails": {
-				"customized-built-ins": 111
+				"custom-element-registry": 111
 			}
 		},
 		"/custom-elements/connected-callbacks-html-fragment-parsing.html": {
@@ -469,19 +469,19 @@
 		"/custom-elements/reactions/customized-builtins/HTMLAreaElement.html": {
 			"of": 16,
 			"fails": {
-				"customized-built-ins": "all"
+				"custom-element-registry": "all"
 			}
 		},
 		"/custom-elements/reactions/customized-builtins/HTMLBaseElement.html": {
 			"of": 4,
 			"fails": {
-				"customized-built-ins": "all"
+				"custom-element-registry": "all"
 			}
 		},
 		"/custom-elements/reactions/customized-builtins/HTMLButtonElement.html": {
 			"of": 20,
 			"fails": {
-				"customized-built-ins": [
+				"custom-element-registry": [
 					"type on HTMLButtonElement must enqueue an attributeChanged reaction when adding a new attribute",
 					"type on HTMLButtonElement must enqueue an attributeChanged reaction when replacing an existing attribute",
 					"formAction on HTMLButtonElement must enqueue an attributeChanged reaction when adding a new attribute",
@@ -500,31 +500,31 @@
 		"/custom-elements/reactions/customized-builtins/HTMLFieldSetElement.html": {
 			"of": 4,
 			"fails": {
-				"customized-built-ins": "all"
+				"custom-element-registry": "all"
 			}
 		},
 		"/custom-elements/reactions/customized-builtins/HTMLImageElement.html": {
 			"of": 22,
 			"fails": {
-				"customized-built-ins": "all"
+				"custom-element-registry": "all"
 			}
 		},
 		"/custom-elements/reactions/customized-builtins/HTMLLIElement.html": {
 			"of": 6,
 			"fails": {
-				"customized-built-ins": "all"
+				"custom-element-registry": "all"
 			}
 		},
 		"/custom-elements/reactions/customized-builtins/HTMLLabelElement.html": {
 			"of": 2,
 			"fails": {
-				"customized-built-ins": "all"
+				"custom-element-registry": "all"
 			}
 		},
 		"/custom-elements/reactions/customized-builtins/HTMLMediaElement.html": {
 			"of": 28,
 			"fails": {
-				"customized-built-ins": [
+				"custom-element-registry": [
 					"crossOrigin on HTMLMediaElement in audio must enqueue an attributeChanged reaction when adding a new attribute",
 					"crossOrigin on HTMLMediaElement in audio must enqueue an attributeChanged reaction when replacing an existing attribute",
 					"preload on HTMLMediaElement in audio must enqueue an attributeChanged reaction when adding a new attribute",
@@ -555,13 +555,13 @@
 		"/custom-elements/reactions/customized-builtins/HTMLMetaElement.html": {
 			"of": 6,
 			"fails": {
-				"customized-built-ins": "all"
+				"custom-element-registry": "all"
 			}
 		},
 		"/custom-elements/reactions/customized-builtins/HTMLMeterElement.html": {
 			"of": 12,
 			"fails": {
-				"customized-built-ins": [
+				"custom-element-registry": [
 					"min on HTMLMeterElement must enqueue an attributeChanged reaction when adding a new attribute",
 					"min on HTMLMeterElement must enqueue an attributeChanged reaction when replacing an existing attribute",
 					"max on HTMLMeterElement must enqueue an attributeChanged reaction when adding a new attribute",
@@ -578,37 +578,37 @@
 		"/custom-elements/reactions/customized-builtins/HTMLOptGroupElement.html": {
 			"of": 4,
 			"fails": {
-				"customized-built-ins": "all"
+				"custom-element-registry": "all"
 			}
 		},
 		"/custom-elements/reactions/customized-builtins/HTMLParamElement.html": {
 			"of": 4,
 			"fails": {
-				"customized-built-ins": "all"
+				"custom-element-registry": "all"
 			}
 		},
 		"/custom-elements/reactions/customized-builtins/HTMLSourceElement.html": {
 			"of": 10,
 			"fails": {
-				"customized-built-ins": "all"
+				"custom-element-registry": "all"
 			}
 		},
 		"/custom-elements/reactions/customized-builtins/HTMLStyleElement.html": {
 			"of": 2,
 			"fails": {
-				"customized-built-ins": "all"
+				"custom-element-registry": "all"
 			}
 		},
 		"/custom-elements/reactions/customized-builtins/HTMLTableCellElement.html": {
 			"of": 16,
 			"fails": {
-				"customized-built-ins": "all"
+				"custom-element-registry": "all"
 			}
 		},
 		"/custom-elements/reactions/customized-builtins/HTMLTableColElement.html": {
 			"of": 2,
 			"fails": {
-				"customized-built-ins": "all"
+				"custom-element-registry": "all"
 			}
 		},
 		"/custom-elements/registries/CustomElementRegistry-initialize.html": {
@@ -1042,7 +1042,7 @@
 		"/custom-elements/upgrading/Node-cloneNode-customized-builtins.html": {
 			"of": 1,
 			"fails": {
-				"customized-built-ins": "all"
+				"custom-element-registry": "all"
 			}
 		},
 		"/custom-elements/upgrading/Node-cloneNode.html": {

@@ -1,0 +1,80 @@
+---
+import { scoreByArea, wptCommit } from './compatibility';
+
+const urlOf = (directory: string) => `https://github.com/web-platform-tests/wpt/tree/${wptCommit}/${directory}`;
+---
+
+<div class="overflow-x-auto">
+<table>
+	<thead>
+		<tr>
+			<th class="pl-3">Area</th>
+			<th class="text-right">Tests</th>
+			<th>Passes</th>
+			<th class="text-right">Gap</th>
+			<th class="text-right">Won't fix</th>
+			<th class="text-right pr-3">Flaky</th>
+		</tr>
+	</thead>
+	<tbody>
+		{
+			scoreByArea.map(({ title, directories, tests, score, gap, wontFix, flaky }) => (
+				<tr>
+					<td class="pl-3">
+						{title}
+						<details class="text-sm">
+							<summary class="cursor-pointer text-muted">Directories</summary>
+							{directories.map((directory) => (
+								<div>
+									<a href={urlOf(directory)}>{directory}</a>
+								</div>
+							))}
+						</details>
+					</td>
+					<td class="text-right tabular-nums">{tests.toLocaleString('en')}</td>
+					<td class="tabular-nums">
+						{score.toFixed(1)}%
+						<div class="meter">
+							<div style={`width: ${score}%`} />
+						</div>
+					</td>
+					<td class="text-right tabular-nums">{gap.toFixed(1)}%</td>
+					<td class="text-right tabular-nums">{wontFix.toFixed(1)}%</td>
+					<td class="text-right tabular-nums pr-3">{flaky.toFixed(1)}%</td>
+				</tr>
+			))
+		}
+	</tbody>
+</table>
+</div>
+
+<style>
+	/* the number next to it says the same, so the bar is only for the eye */
+	.meter {
+		width: 8rem;
+		height: 0.5rem;
+		margin-top: 0.25rem;
+		overflow: hidden;
+		border-radius: 4px;
+		background: #cce3fd;
+	}
+	.meter > div {
+		height: 100%;
+		border-radius: 0 4px 4px 0;
+		background: #2370cd;
+	}
+	:global(.dark) .meter {
+		background: #0e3d7e;
+	}
+	:global(.dark) .meter > div {
+		background: #519ced;
+	}
+	@media (forced-colors: active) {
+		.meter {
+			border: 1px solid;
+		}
+		.meter > div {
+			background: Highlight;
+		}
+	}
+</style>
