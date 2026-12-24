@@ -53,6 +53,9 @@ test("a reload of the fragment doesn't run the fragment's scripts in reframed's 
 	await expect(fragment.getByRole('heading', { level: 2 })).toHaveText('fragment with iframes');
 	expect(await page.evaluate(() => sessionStorage.getItem('fragmentScriptRuns'))).toBe('1');
 
+	// let the fragment's iframe finish loading, because the reload would abort its request
+	await expect(fragment.locator('iframe#staticIframe').contentFrame().getByRole('heading')).toHaveText('embedded page');
+
 	// a bound fragment reloads the whole page
 	const reloaded = page.waitForEvent('load');
 	await fragment.locator('button#reload').click();
@@ -62,4 +65,106 @@ test("a reload of the fragment doesn't run the fragment's scripts in reframed's 
 	expect(page.url()).not.toContain('__wf');
 	// once before the reload and once after it, but never in reframed's hidden iframe, which only gets the stub
 	await expect.poll(() => page.evaluate(() => sessionStorage.getItem('fragmentScriptRuns'))).toBe('2');
+});
+
+for (const registration of ['addEventListener', 'onnavigate'] as const) {
+	test(`a fragment's router can intercept navigations with navigation.${registration}`, async ({ page }) => {
+		await page.goto('/fragment-iframes/');
+		const fragment = page.locator('web-fragment[fragment-id="fragment-iframes"]');
+		await expect(fragment.getByRole('heading', { level: 2 })).toHaveText('fragment with iframes');
+		const fragmentContext = await getFragmentContext(fragment);
+
+		// eslint-disable-next-line playwright/no-skipped-test -- needs the Navigation API
+		test.skip(!(await fragmentContext.evaluate(() => 'navigation' in window)), 'no Navigation API');
+
+		const result = await fragmentContext.evaluate(async (registration) => {
+			const navigatedTo: string[] = [];
+			const router = (event: NavigateEvent) => {
+				navigatedTo.push(event.destination.url);
+				if (event.canIntercept && !event.hashChange) event.intercept({ handler: async () => {} });
+			};
+			if (registration === 'onnavigate') {
+				navigation.onnavigate = router;
+			} else {
+				navigation.addEventListener('navigate', router);
+			}
+
+			let error: string | null = null;
+			try {
+				await navigation.navigate('/fragment-iframes/next', { state: { from: 'test' } }).finished;
+			} catch (e) {
+				error = String(e);
+			}
+			return { error, navigatedTo, href: location.href, state: navigation.currentEntry!.getState() };
+		}, registration);
+
+		const next = new URL('/fragment-iframes/next', page.url()).href;
+		expect(result).toEqual({ error: null, navigatedTo: [next], href: next, state: { from: 'test' } });
+		expect(page.url()).not.toContain('__wf');
+		// the navigation stayed in the same document, so nothing was reloaded
+		expect(await page.evaluate(() => sessionStorage.getItem('fragmentScriptRuns'))).toBe('1');
+	});
+}
+
+test("a fragment's navigate listeners don't see the marker of a navigation they leave to the browser", async ({
+	page,
+}) => {
+	await page.goto('/fragment-iframes/');
+	const fragment = page.locator('web-fragment[fragment-id="fragment-iframes"]');
+	await expect(fragment.getByRole('heading', { level: 2 })).toHaveText('fragment with iframes');
+	const fragmentContext = await getFragmentContext(fragment);
+
+	// eslint-disable-next-line playwright/no-skipped-test -- needs the Navigation API
+	test.skip(!(await fragmentContext.evaluate(() => 'navigation' in window)), 'no Navigation API');
+
+	await fragmentContext.evaluate(() => {
+		navigation.addEventListener('navigate', (event) => {
+			const navigatedTo = JSON.parse(sessionStorage.getItem('navigatedTo') ?? '[]');
+			sessionStorage.setItem('navigatedTo', JSON.stringify([...navigatedTo, event.destination.url]));
+		});
+	});
+
+	// let the fragment's iframe finish loading, because the reload would abort its request
+	await expect(fragment.locator('iframe#staticIframe').contentFrame().getByRole('heading')).toHaveText('embedded page');
+
+	const url = page.url();
+	const reloaded = page.waitForEvent('load');
+	await fragment.locator('button#reload').click();
+	await reloaded;
+
+	await expect(fragment.getByRole('heading', { level: 2 })).toHaveText('fragment with iframes');
+	expect(await page.evaluate(() => JSON.parse(sessionStorage.getItem('navigatedTo')!))).toEqual([url]);
+	await expect.poll(() => page.evaluate(() => sessionStorage.getItem('fragmentScriptRuns'))).toBe('2');
+});
+
+test("a fragment's router can intercept navigations with a listener added while another navigation is dispatched", async ({
+	page,
+}) => {
+	await page.goto('/fragment-iframes/');
+	const fragment = page.locator('web-fragment[fragment-id="fragment-iframes"]');
+	await expect(fragment.getByRole('heading', { level: 2 })).toHaveText('fragment with iframes');
+	const fragmentContext = await getFragmentContext(fragment);
+
+	// eslint-disable-next-line playwright/no-skipped-test -- needs the Navigation API
+	test.skip(!(await fragmentContext.evaluate(() => 'navigation' in window)), 'no Navigation API');
+
+	const href = await fragmentContext.evaluate(async () => {
+		navigation.addEventListener(
+			'navigate',
+			(event) => {
+				navigation.addEventListener('navigate', (event) => event.intercept());
+				// the rest of the dispatch, including reframed's own listener, doesn't get to see this navigation
+				event.stopImmediatePropagation();
+				event.preventDefault();
+			},
+			{ once: true },
+		);
+		const cancelled = navigation.navigate('/fragment-iframes/cancelled');
+		await Promise.allSettled([cancelled.committed, cancelled.finished]);
+		await navigation.navigate('/fragment-iframes/next').finished;
+		return location.href;
+	});
+
+	expect(href).toBe(new URL('/fragment-iframes/next', page.url()).href);
+	expect(await page.evaluate(() => sessionStorage.getItem('fragmentScriptRuns'))).toBe('1');
 });

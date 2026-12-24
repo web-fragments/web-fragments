@@ -641,6 +641,9 @@ function allImagesLoaded(wfDocumentElement: HTMLElement): Promise<void> {
  * fragment's page and running its scripts in the hidden iframe. The load handler in reframed() then reloads the
  * fragment or navigates the host.
  *
+ * Navigations that the fragment handles or cancels in its own `navigate` listeners, as a client-side router does, are
+ * left alone, and those listeners never see the marker.
+ *
  * This needs the Navigation API. In browsers without it, such a navigation loads the fragment's page into the hidden
  * iframe before reframed handles it.
  */
@@ -648,8 +651,19 @@ function keepReframedIframeMarkerOnNavigations(iframeWindow: Window) {
 	const navigation = (iframeWindow as Window & { navigation?: Navigation }).navigation;
 	if (!navigation) return;
 
-	navigation.addEventListener('navigate', (event) => {
+	// Whether a navigation was intercepted can't be read from its event, so keep track of it.
+	const interceptedEvents = new WeakSet<NavigateEvent>();
+	const navigateEventProto = (iframeWindow as Window & typeof globalThis).NavigateEvent.prototype;
+	const nativeIntercept = navigateEventProto.intercept;
+	navigateEventProto.intercept = function intercept(...args) {
+		nativeIntercept.apply(this, args);
+		interceptedEvents.add(this);
+	};
+
+	const markNavigation = (event: NavigateEvent) => {
 		if (
+			event.defaultPrevented ||
+			interceptedEvents.has(event) ||
 			!event.cancelable ||
 			event.destination.sameDocument ||
 			event.navigationType === 'traverse' ||
@@ -669,6 +683,66 @@ function keepReframedIframeMarkerOnNavigations(iframeWindow: Window) {
 		} else {
 			iframeWindow.location.replace(markedDestination);
 		}
+	};
+
+	// markNavigation has to run after all of the fragment's listeners, to know whether they handled the navigation. So
+	// whenever the fragment registers one, add a new listener for markNavigation behind it. The previous one can't be
+	// removed right away: if a navigation is being dispatched, that one still has to handle it.
+	// The fragment can patch the methods of EventTarget, as zone.js does, so use the native ones for our own listeners.
+	const addListener = navigation.addEventListener.bind(navigation);
+	const removeListener = navigation.removeEventListener.bind(navigation);
+	type NavigateListener = (event: NavigateEvent) => void;
+	const lastListeners = new WeakMap<NavigateEvent, NavigateListener>();
+	const staleListeners = new Set<NavigateListener>();
+	let lastListener: NavigateListener | undefined;
+
+	const addLastListener = () => {
+		if (lastListener) staleListeners.add(lastListener);
+		const listener: NavigateListener = (event) => {
+			if (lastListeners.get(event) === listener) markNavigation(event);
+		};
+		lastListener = listener;
+		addListener('navigate', listener);
+	};
+
+	// This listener runs before all listeners of the fragment: capture listeners run first, and it's the first of them.
+	addListener(
+		'navigate',
+		(event) => {
+			if (hasReframedIframeMarker(event.destination.url)) {
+				// our own navigation from markNavigation, which the fragment's listeners already saw without the marker
+				event.stopImmediatePropagation();
+				return;
+			}
+			lastListeners.set(event, lastListener!);
+			staleListeners.forEach((listener) => removeListener('navigate', listener));
+			staleListeners.clear();
+		},
+		{ capture: true },
+	);
+	addLastListener();
+
+	const navigationProto = Object.getPrototypeOf(navigation) as Navigation;
+	const onnavigate = Object.getOwnPropertyDescriptor(navigationProto, 'onnavigate')!;
+	Object.defineProperties(navigation, {
+		addEventListener: {
+			value: function addEventListener(...args: Parameters<Navigation['addEventListener']>) {
+				// look the method up on every call, because the fragment can patch it
+				navigationProto.addEventListener.apply(navigation, args);
+				if (args[0] === 'navigate') addLastListener();
+			},
+			writable: true,
+			configurable: true,
+		},
+		onnavigate: {
+			get: () => onnavigate.get!.call(navigation),
+			set: (handler: Navigation['onnavigate']) => {
+				onnavigate.set!.call(navigation, handler);
+				addLastListener();
+			},
+			enumerable: true,
+			configurable: true,
+		},
 	});
 }
 
