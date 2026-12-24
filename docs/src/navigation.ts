@@ -50,6 +50,11 @@ export const headerData = {
 				},
 
 				{
+					text: 'Web platform compatibility',
+					href: getPermalink('/documentation/compatibility'),
+				},
+
+				{
 					text: 'Troubleshooting',
 					href: getPermalink('/documentation/troubleshooting'),
 				},
