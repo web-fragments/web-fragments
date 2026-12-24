@@ -37,7 +37,7 @@ pnpm install
 pnpm build                 # builds packages/web-fragments (also runs on install via prepare)
 pnpm types:check           # TypeScript in all packages
 pnpm lint                  # Oxlint, with type-aware rules; or lint:fix
-pnpm prettier:check        # or prettier:fix
+pnpm format:check          # Oxfmt; `pnpm format` fixes
 pnpm cspell:check          # spelling; add real words to .cspell/wf-dictionary.txt
 ```
 
@@ -70,13 +70,13 @@ Servers that tests or other servers depend on listen on port 0, so that several 
 - `src/gateway/**`: `test:unit` and `test:gateway`; playground too if piercing or the iframe stub changes
 - `samples/**`: `pnpm -C samples/tests test`
 - `docs/**`: `pnpm -C docs build`, `pnpm -C docs check:eslint` and `pnpm -C docs check:astro`; the PR gets a docs preview link (see `docs/README.md`)
-- Always: `pnpm lint`, `pnpm types:check`, `pnpm prettier:check`, `pnpm cspell:check`
+- Always: `pnpm lint`, `pnpm types:check`, `pnpm format:check`, `pnpm cspell:check`
 
-CI: `pull-request.yml` runs build, prettier, lint, types, cspell, and the docs' ESLint and `astro check`, on every PR (check `checks`). `ci.yml` runs the unit, gateway, playground, samples and web-platform-tests (`wpt`) jobs only when their paths change, and its `commit-messages` job on every PR; its `ci-passed` job gates them; `checks`, `ci-passed` and `fixups` are the required checks. `fixup-commits.yml` sets the `fixups` status on every PR; it's a `pull_request_target` workflow, so it runs from `main` with write access to statuses and must never check out or run code from the PR. `docs-preview-build.yml` builds the docs of PRs that change them, without secrets, and `docs-preview-deploy.yml` (a `workflow_run` workflow, so it always runs from `main`) uploads that build as a Cloudflare Workers preview and comments its URL; it must never run code from the PR. The `wpt` jobs fail when a test does something else than what `packages/web-fragments/test/wpt/known-failures` says, also when a known failure passes: commit the updated files with the change that fixes it. The playground job runs on `ubuntu-latest`; Playwright's browser versions come from the `@playwright/test` version in the `catalog` of `pnpm-workspace.yaml`.
+CI: `pull-request.yml` runs build, Oxfmt, lint, types, cspell, and the docs' ESLint and `astro check`, on every PR (check `checks`). `ci.yml` runs the unit, gateway, playground, samples and web-platform-tests (`wpt`) jobs only when their paths change, and its `commit-messages` job on every PR; its `ci-passed` job gates them; `checks`, `ci-passed` and `fixups` are the required checks. `fixup-commits.yml` sets the `fixups` status on every PR; it's a `pull_request_target` workflow, so it runs from `main` with write access to statuses and must never check out or run code from the PR. `docs-preview-build.yml` builds the docs of PRs that change them, without secrets, and `docs-preview-deploy.yml` (a `workflow_run` workflow, so it always runs from `main`) uploads that build as a Cloudflare Workers preview and comments its URL; it must never run code from the PR. The `wpt` jobs fail when a test does something else than what `packages/web-fragments/test/wpt/known-failures` says, also when a known failure passes: commit the updated files with the change that fixes it. The playground job runs on `ubuntu-latest`; Playwright's browser versions come from the `@playwright/test` version in the `catalog` of `pnpm-workspace.yaml`.
 
 ## Code conventions
 
-- TypeScript, ES modules. Tabs, single quotes, semicolons, trailing commas, 120 columns (`.editorconfig`, `.prettierrc`).
+- TypeScript, ES modules. Tabs, single quotes, semicolons, trailing commas, 120 columns (`.editorconfig`, `.oxfmtrc.json`).
 - TypeScript `lib` is pinned to ES2024 in every tsconfig, and `target` is no newer: ES2024 is the newest ECMAScript edition that the oldest Node.js we support (22) and widely available browsers fully implement. Don't use `ESNext`, which lets code type-check against APIs those runtimes don't have. When the Node.js floor goes up, bump the pin in every tsconfig in the repo in the same change (`git grep -n -e '"lib"' -e '"target"' -- '*tsconfig*.json'`).
 - Oxlint checks everything except `docs/`, which has its own ESLint setup (`.oxlintrc.json`). `pnpm lint` also fails on warnings, because Oxlint reports a `tsconfig.json` it can't load as a warning, and then silently skips the type-aware rules for its files. If a promise is deliberately not awaited, say so with `void`. The playground tests are also linted by ESLint, for its Playwright rules.
 - Every feature or bug fix needs a test: a unit spec, a gateway test, or a playground scenario.

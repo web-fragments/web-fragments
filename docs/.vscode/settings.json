@@ -4,9 +4,8 @@
 	"files.associations": {
 		"*.mdx": "markdown"
 	},
-	"prettier.documentSelectors": ["**/*.astro"],
 	"[astro]": {
-		"editor.defaultFormatter": "astro-build.astro-vscode"
+		"editor.defaultFormatter": "oxc.oxc-vscode"
 	},
 	"yaml.schemas": {
 		"./.vscode/astrowind/config-schema.json": "/src/config.yaml"
