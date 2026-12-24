@@ -84,7 +84,7 @@ export function getWebMiddleware(
 	urlPatternLoader.preload();
 
 	return async (request: Request, next: (request?: Request) => Promise<Response>): Promise<Response> => {
-		const { origin, pathname, search = '' } = new URL(request.url);
+		const { origin, pathname, search } = new URL(request.url);
 
 		// A Service Worker also intercepts requests to other origins, such as a CDN or a fragment endpoint. Fragment
 		// routes only apply to the app's own origin, so pass the others on untouched.
@@ -369,7 +369,7 @@ export function getWebMiddleware(
 		}
 
 		async function handleFetchErrors(fragmentResponseOrError: Response | Error) {
-			const { endpoint, onEndpointFetchError = defaultOnEndpointFetchError } = matchedFragment!;
+			const { onEndpointFetchError = defaultOnEndpointFetchError } = matchedFragment!;
 
 			let onEndpointFetchErrorResponse;
 			try {
@@ -389,6 +389,7 @@ export function getWebMiddleware(
 		}
 
 		async function defaultOnEndpointFetchError(fragmentRequest: Request, fragmentResponseOrError: Response | Error) {
+			const { endpoint } = matchedFragment!;
 			const fetchError = fragmentResponseOrError instanceof Response;
 			// An onEndpointFetchError that threw may have read the body already. It can't be read twice. Production mode doesn't
 			// show the body, so don't wait for it there.
@@ -400,7 +401,7 @@ export function getWebMiddleware(
 				response: new Response(
 					mode === 'development'
 						? `<p>Failed to fetch fragment!<br>
-										Endpoint: ${matchedFragment!.endpoint}<br>
+										Endpoint: ${typeof endpoint === 'function' ? 'a fetch function' : endpoint}<br>
 										Request: ${fragmentRequest.method} ${fragmentRequest.url}<br>
 										${
 											fetchError
@@ -686,7 +687,7 @@ export function getWebMiddleware(
 
 		// The fragment's response is of no use once the app shell fails, or the client goes away. Both reach the app
 		// shell's body: a failure comes out of it, and the rewriter cancels it when its own output is cancelled.
-		const appShellBody = appShellResponse.body && onSettled(appShellResponse.body, fragmentHost.discard);
+		const appShellBody = appShellResponse.body && onSettled(appShellResponse.body, () => fragmentHost.discard());
 
 		// an app shell without a body has no place for the fragment either, and nothing for the rewriter to go through
 		if (!appShellBody) fragmentHost.discard();
@@ -784,7 +785,7 @@ const serviceWorkerRedirects = new WeakSet<Response>();
  * a 307 or 308 is retried as a GET.
  */
 function redirectThroughServiceWorker(response: Response, fragmentReqUrl: URL, requestUrl: URL): Response {
-	response.body?.cancel();
+	response.body?.cancel().catch(() => {});
 	const target = new URL(response.url);
 	const appTarget =
 		target.origin === fragmentReqUrl.origin ? new URL(`${target.pathname}${target.search}`, requestUrl.origin) : target;
