@@ -1,0 +1,1340 @@
+{
+	"tests": 297,
+	"failures": {
+		"/custom-elements/CustomElementRegistry-constructor-and-callbacks-are-held-strongly.html": {
+			"of": 5,
+			"fails": {
+				"named-access": [
+					"connectedCallback",
+					"attributeChangedCallback",
+					"disconnectedCallback",
+					"adoptedCallback"
+				]
+			}
+		},
+		"/custom-elements/CustomElementRegistry.html": {
+			"of": 45,
+			"fails": {
+				"custom-element-registry": [
+					"customElements.define must upgrade elements in the shadow-including tree order"
+				]
+			}
+		},
+		"/custom-elements/Document-createElement-customized-builtins.html": {
+			"of": 4,
+			"fails": {
+				"customized-built-ins": "all"
+			}
+		},
+		"/custom-elements/Document-createElement.html": {
+			"of": 36,
+			"fails": {
+				"custom-element-registry": [
+					"document.createElement must not report a NotSupportedError when the element is inserted and removed from another element during construction"
+				]
+			}
+		},
+		"/custom-elements/Document-createElementNS-customized-builtins.html": {
+			"of": 3,
+			"fails": {
+				"customized-built-ins": [
+					"builtin: document.createElementNS should create custom elements with prefixes.",
+					"document.createElementNS()'s third argument is to be ignored when it's a string"
+				]
+			}
+		},
+		"/custom-elements/ElementInternals-accessibility.html": {
+			"of": 49,
+			"fails": {
+				"custom-element-registry": "all"
+			}
+		},
+		"/custom-elements/HTMLElement-attachInternals.html": {
+			"of": 4,
+			"fails": {
+				"host-realm-objects": "all"
+			}
+		},
+		"/custom-elements/adopted-callback.html": {
+			"of": 71,
+			"fails": {
+				"custom-element-registry": 43
+			}
+		},
+		"/custom-elements/attribute-changed-callback.html": {
+			"of": 13,
+			"fails": {
+				"custom-element-registry": [
+					"Upgrading a parser created element must enqueue and invoke attributeChangedCallback for an HTML attribute"
+				]
+			}
+		},
+		"/custom-elements/builtin-coverage.html": {
+			"of": 444,
+			"fails": {
+				"customized-built-ins": 222
+			}
+		},
+		"/custom-elements/connected-callback-before-insertion-steps.html": {
+			"of": 1,
+			"fails": {
+				"customized-built-ins": "all"
+			}
+		},
+		"/custom-elements/connected-callbacks-html-fragment-parsing.html": {
+			"of": 8,
+			"fails": {
+				"custom-element-registry": "all"
+			}
+		},
+		"/custom-elements/cross-realm-callback-report-exception.html": {
+			"of": 4,
+			"fails": {
+				"window-frames": "all"
+			},
+			"timesOut": true
+		},
+		"/custom-elements/customized-built-in-constructor-exceptions.html": {
+			"of": 5,
+			"fails": {
+				"custom-element-registry": "all"
+			}
+		},
+		"/custom-elements/form-associated/ElementInternals-form.html": {
+			"of": 2,
+			"fails": {
+				"custom-element-registry": [
+					"ElementInternals.form should return the target element's form owner"
+				]
+			}
+		},
+		"/custom-elements/form-associated/ElementInternals-labels.html": {
+			"of": 3,
+			"fails": {
+				"custom-element-registry": [
+					"LABEL association",
+					"LABEL click"
+				]
+			}
+		},
+		"/custom-elements/form-associated/ElementInternals-setFormValue-nullish-value.html": {
+			"of": 2,
+			"fails": {
+				"custom-element-registry": "all"
+			}
+		},
+		"/custom-elements/form-associated/ElementInternals-validation.html": {
+			"of": 14,
+			"fails": {
+				"custom-element-registry": [
+					"willValidate after upgrade",
+					"willValidate after upgrade (document.createElement)",
+					"\"anchor\" argument of setValidity()",
+					"Custom control affects validation at the owner form",
+					"Custom control affects :valid :invalid for FORM and FIELDSET"
+				]
+			}
+		},
+		"/custom-elements/form-associated/disabled-delegatesFocus.html": {
+			"of": 1,
+			"fails": {
+				"custom-element-registry": "all"
+			}
+		},
+		"/custom-elements/form-associated/fieldset-elements-after-upgrade.html": {
+			"of": 1,
+			"fails": {
+				"custom-element-registry": "all"
+			}
+		},
+		"/custom-elements/form-associated/fieldset-elements-during-construction.html": {
+			"of": 1,
+			"fails": {
+				"custom-element-registry": "all"
+			},
+			"timesOut": true
+		},
+		"/custom-elements/form-associated/fieldset-elements.html": {
+			"of": 1,
+			"fails": {
+				"document-properties": "all"
+			}
+		},
+		"/custom-elements/form-associated/focusability.html": {
+			"of": 1,
+			"fails": {
+				"custom-element-registry": "all"
+			}
+		},
+		"/custom-elements/form-associated/form-associated-callback.html": {
+			"of": 5,
+			"fails": {
+				"custom-element-registry": "all"
+			}
+		},
+		"/custom-elements/form-associated/form-disabled-callback.html": {
+			"of": 9,
+			"fails": {
+				"custom-element-registry": [
+					"Relationship with FIELDSET",
+					"Upgrading an element with disabled content attribute",
+					"Toggling \"disabled\" attribute on a custom element inside disabled <fieldset> does not trigger a callback",
+					"Toggling \"disabled\" attribute on a <fieldset> does not trigger a callback on disabled custom element descendant",
+					"Callback triggered during a clone/append operation, with disabled state provided by ancestor",
+					"Callback triggered during a clone operation, with disabled state provided by ancestor"
+				]
+			}
+		},
+		"/custom-elements/form-associated/form-disabled-legend.html": {
+			"of": 6,
+			"fails": {
+				"custom-element-registry": "all"
+			}
+		},
+		"/custom-elements/form-associated/form-elements-namedItem.html": {
+			"of": 3,
+			"fails": {
+				"document-properties": "all"
+			}
+		},
+		"/custom-elements/form-associated/form-reset-callback.html": {
+			"of": 3,
+			"fails": {
+				"custom-element-registry": "all"
+			}
+		},
+		"/custom-elements/form-associated/form-upgrade-reactions.html": {
+			"of": 4,
+			"fails": {
+				"custom-element-registry": "all"
+			}
+		},
+		"/custom-elements/form-associated/upgrade-pseudo-class-invalidation.html": {
+			"of": 1,
+			"fails": {
+				"custom-element-registry": "all"
+			}
+		},
+		"/custom-elements/microtasks-and-constructors.html": {
+			"of": 5,
+			"fails": {
+				"custom-element-registry": [
+					"Microtasks evaluate immediately when the stack is empty inside the parser",
+					"Microtasks evaluate immediately when the stack is empty inside the parser, causing the checks on no attributes to fail",
+					"Microtasks evaluate afterward when the stack is not empty due to upgrades"
+				]
+			}
+		},
+		"/custom-elements/parser/parser-constructs-custom-element-in-document-write.html": {
+			"of": 2,
+			"fails": {
+				"document-write": [
+					"HTML parser must instantiate custom elements inside document.write"
+				]
+			},
+			"timesOut": true
+		},
+		"/custom-elements/parser/parser-constructs-custom-element-synchronously.html": {
+			"of": 1,
+			"fails": {
+				"custom-element-registry": "all"
+			}
+		},
+		"/custom-elements/parser/parser-constructs-custom-elements-with-is.html": {
+			"of": 2,
+			"fails": {
+				"custom-element-registry": "all"
+			}
+		},
+		"/custom-elements/parser/parser-constructs-custom-elements.html": {
+			"of": 2,
+			"fails": {
+				"custom-element-registry": [
+					"HTML parser must create a defined custom element before executing inline scripts"
+				]
+			}
+		},
+		"/custom-elements/parser/parser-fallsback-to-unknown-element.html": {
+			"of": 4,
+			"fails": {
+				"custom-element-registry": "all"
+			}
+		},
+		"/custom-elements/parser/parser-sets-attributes-after-autonomous-constructor.html": {
+			"of": 3,
+			"fails": {
+				"custom-element-registry": "all"
+			}
+		},
+		"/custom-elements/parser/parser-sets-attributes-after-built-in-constructor.html": {
+			"of": 9,
+			"fails": {
+				"custom-element-registry": "all"
+			}
+		},
+		"/custom-elements/parser/parser-sets-attributes-and-children.html": {
+			"of": 5,
+			"fails": {
+				"custom-element-registry": [
+					"HTML parser must enqueue attributeChanged reactions"
+				]
+			}
+		},
+		"/custom-elements/parser/parser-uses-constructed-element.html": {
+			"of": 2,
+			"fails": {
+				"custom-element-registry": "all"
+			}
+		},
+		"/custom-elements/parser/parser-uses-registry-of-owner-document.html": {
+			"of": 10,
+			"fails": {
+				"document-write": [
+					"HTML parser must not instantiate custom elements inside template elements",
+					"HTML parser must not instantiate a custom element defined inside an frame in frame element's owner document"
+				]
+			},
+			"timesOut": true
+		},
+		"/custom-elements/parser/serializing-html-fragments-customized-builtins.html": {
+			"of": 3,
+			"fails": {
+				"custom-element-registry": [
+					"\"is\" value should be serialized if the custom element has no \"is\" content attribute"
+				]
+			}
+		},
+		"/custom-elements/pseudo-class-defined.html": {
+			"of": 24,
+			"fails": {
+				"custom-element-registry": [
+					"this.matches(:defined) should not match during an upgrade"
+				]
+			}
+		},
+		"/custom-elements/range-and-constructors.html": {
+			"of": 2,
+			"fails": {
+				"custom-element-registry": "all"
+			}
+		},
+		"/custom-elements/reaction-order-with-nested-reactions.html": {
+			"of": 1,
+			"fails": {
+				"custom-element-registry": "all"
+			}
+		},
+		"/custom-elements/reactions/Animation.html": {
+			"of": 3,
+			"fails": {
+				"custom-element-registry": "all"
+			}
+		},
+		"/custom-elements/reactions/AriaMixin-element-attributes.html": {
+			"of": 14,
+			"fails": {
+				"named-access": "all"
+			}
+		},
+		"/custom-elements/reactions/ChildNode.html": {
+			"of": 7,
+			"fails": {
+				"custom-element-registry": "all"
+			}
+		},
+		"/custom-elements/reactions/Element.html": {
+			"of": 47,
+			"fails": {
+				"custom-element-registry": [
+					"insertAdjacentElement on Element must enqueue a connected reaction",
+					"insertAdjacentElement on Element must enqueue a disconnected reaction, an adopted reaction, and a connected reaction when the custom element was in another document",
+					"innerHTML on Element must enqueue a connected reaction for a newly constructed custom element",
+					"innerHTML on Element must enqueue a attributeChanged reaction for a newly constructed custom element",
+					"innerHTML on Element must enqueue a disconnected reaction",
+					"outerHTML on Element must enqueue a connected reaction for a newly constructed custom element",
+					"outerHTML on Element must enqueue a attributeChanged reaction for a newly constructed custom element",
+					"outerHTML on Element must enqueue a disconnected reaction",
+					"insertAdjacentHTML on Element must enqueue a connected reaction for a newly constructed custom element",
+					"insertAdjacentHTML on Element must enqueue a attributeChanged reaction for a newly constructed custom element"
+				]
+			}
+		},
+		"/custom-elements/reactions/HTMLElement.html": {
+			"of": 22,
+			"fails": {
+				"custom-element-registry": [
+					"innerText on HTMLElement must enqueue a disconnected reaction",
+					"outerText on HTMLElement must enqueue a disconnected reaction"
+				]
+			}
+		},
+		"/custom-elements/reactions/Node.html": {
+			"of": 14,
+			"fails": {
+				"custom-element-registry": [
+					"cloneNode on Node must enqueue an attributeChanged reaction when cloning an element with an observed attribute",
+					"cloneNode on Node must not enqueue an attributeChanged reaction when cloning an element with an unobserved attribute",
+					"cloneNode on Node must enqueue an attributeChanged reaction when cloning an element only for observed attributes",
+					"insertBefore on ChildNode must enqueue a connected reaction",
+					"insertBefore on ChildNode must enqueue a disconnected reaction, an adopted reaction, and a connected reaction when the custom element was in another document",
+					"appendChild on ChildNode must enqueue a connected reaction",
+					"appendChild on ChildNode must enqueue a disconnected reaction, an adopted reaction, and a connected reaction when the custom element was in another document",
+					"replaceChild on ChildNode must enqueue a connected reaction",
+					"replaceChild on ChildNode must enqueue a disconnected reaction, an adopted reaction, and a connected reaction when the custom element was in another document",
+					"removeChild on ChildNode must enqueue a disconnected reaction"
+				]
+			}
+		},
+		"/custom-elements/reactions/ParentNode.html": {
+			"of": 4,
+			"fails": {
+				"custom-element-registry": "all"
+			}
+		},
+		"/custom-elements/reactions/Range.html": {
+			"of": 10,
+			"fails": {
+				"custom-element-registry": "all"
+			}
+		},
+		"/custom-elements/reactions/Selection.html": {
+			"of": 1,
+			"fails": {
+				"custom-element-registry": "all"
+			}
+		},
+		"/custom-elements/reactions/customized-builtins/HTMLAreaElement.html": {
+			"of": 16,
+			"fails": {
+				"customized-built-ins": "all"
+			}
+		},
+		"/custom-elements/reactions/customized-builtins/HTMLBaseElement.html": {
+			"of": 4,
+			"fails": {
+				"customized-built-ins": "all"
+			}
+		},
+		"/custom-elements/reactions/customized-builtins/HTMLButtonElement.html": {
+			"of": 20,
+			"fails": {
+				"customized-built-ins": "all"
+			}
+		},
+		"/custom-elements/reactions/customized-builtins/HTMLCanvasElement.html": {
+			"of": 4,
+			"fails": {
+				"customized-built-ins": "all"
+			}
+		},
+		"/custom-elements/reactions/customized-builtins/HTMLDataElement.html": {
+			"of": 2,
+			"fails": {
+				"customized-built-ins": "all"
+			}
+		},
+		"/custom-elements/reactions/customized-builtins/HTMLDetailsElement.html": {
+			"of": 2,
+			"fails": {
+				"customized-built-ins": "all"
+			}
+		},
+		"/custom-elements/reactions/customized-builtins/HTMLEmbedElement.html": {
+			"of": 8,
+			"fails": {
+				"customized-built-ins": "all"
+			}
+		},
+		"/custom-elements/reactions/customized-builtins/HTMLFieldSetElement.html": {
+			"of": 4,
+			"fails": {
+				"customized-built-ins": "all"
+			}
+		},
+		"/custom-elements/reactions/customized-builtins/HTMLImageElement.html": {
+			"of": 22,
+			"fails": {
+				"customized-built-ins": "all"
+			}
+		},
+		"/custom-elements/reactions/customized-builtins/HTMLLIElement.html": {
+			"of": 6,
+			"fails": {
+				"customized-built-ins": "all"
+			}
+		},
+		"/custom-elements/reactions/customized-builtins/HTMLLabelElement.html": {
+			"of": 2,
+			"fails": {
+				"customized-built-ins": "all"
+			}
+		},
+		"/custom-elements/reactions/customized-builtins/HTMLMapElement.html": {
+			"of": 2,
+			"fails": {
+				"customized-built-ins": "all"
+			}
+		},
+		"/custom-elements/reactions/customized-builtins/HTMLMediaElement.html": {
+			"of": 28,
+			"fails": {
+				"customized-built-ins": "all"
+			}
+		},
+		"/custom-elements/reactions/customized-builtins/HTMLMetaElement.html": {
+			"of": 6,
+			"fails": {
+				"customized-built-ins": "all"
+			}
+		},
+		"/custom-elements/reactions/customized-builtins/HTMLMeterElement.html": {
+			"of": 12,
+			"fails": {
+				"customized-built-ins": "all"
+			}
+		},
+		"/custom-elements/reactions/customized-builtins/HTMLModElement.html": {
+			"of": 8,
+			"fails": {
+				"customized-built-ins": "all"
+			}
+		},
+		"/custom-elements/reactions/customized-builtins/HTMLOListElement.html": {
+			"of": 6,
+			"fails": {
+				"customized-built-ins": "all"
+			}
+		},
+		"/custom-elements/reactions/customized-builtins/HTMLOptGroupElement.html": {
+			"of": 4,
+			"fails": {
+				"customized-built-ins": "all"
+			}
+		},
+		"/custom-elements/reactions/customized-builtins/HTMLParamElement.html": {
+			"of": 4,
+			"fails": {
+				"customized-built-ins": "all"
+			}
+		},
+		"/custom-elements/reactions/customized-builtins/HTMLProgressElement.html": {
+			"of": 4,
+			"fails": {
+				"customized-built-ins": "all"
+			}
+		},
+		"/custom-elements/reactions/customized-builtins/HTMLQuoteElement.html": {
+			"of": 4,
+			"fails": {
+				"customized-built-ins": "all"
+			}
+		},
+		"/custom-elements/reactions/customized-builtins/HTMLSlotElement.html": {
+			"of": 2,
+			"fails": {
+				"customized-built-ins": "all"
+			}
+		},
+		"/custom-elements/reactions/customized-builtins/HTMLSourceElement.html": {
+			"of": 10,
+			"fails": {
+				"customized-built-ins": "all"
+			}
+		},
+		"/custom-elements/reactions/customized-builtins/HTMLStyleElement.html": {
+			"of": 2,
+			"fails": {
+				"customized-built-ins": "all"
+			}
+		},
+		"/custom-elements/reactions/customized-builtins/HTMLTableCellElement.html": {
+			"of": 16,
+			"fails": {
+				"customized-built-ins": "all"
+			}
+		},
+		"/custom-elements/reactions/customized-builtins/HTMLTableColElement.html": {
+			"of": 2,
+			"fails": {
+				"customized-built-ins": "all"
+			}
+		},
+		"/custom-elements/reactions/customized-builtins/HTMLTimeElement.html": {
+			"of": 2,
+			"fails": {
+				"customized-built-ins": "all"
+			}
+		},
+		"/custom-elements/registries/CustomElementRegistry-initialize.html": {
+			"of": 13,
+			"fails": {
+				"named-access": [
+					"initialize sets element.customElementRegistry to the global registry",
+					"initialize does not set the registry of nested shadow tree to the global registry",
+					"initialize sets element.customElementRegistry to a scoped registry",
+					"initialize does not set descendants whose customElementRegistry already uses a different registry",
+					"initialize does not set the registry of nested shadow tree to a scoped registry",
+					"initialize sets element.customElementRegistry permantently",
+					"initialize is no-op on a subtree with a non-null registry"
+				]
+			}
+		},
+		"/custom-elements/registries/CustomElementRegistry-upgrade.html": {
+			"of": 5,
+			"fails": {
+				"named-access": [
+					"upgrade is a no-op when called on a shadow root with no association",
+					"upgrade should upgrade a candidate element when called on a shadow root with an association",
+					"upgrade should not upgrade a candidate element not associated with a registry"
+				]
+			}
+		},
+		"/custom-elements/registries/Document-createElement.html": {
+			"of": 10,
+			"fails": {
+				"custom-element-registry": [
+					"createElement should create a builtin element regardless of a custom element registry specified"
+				]
+			}
+		},
+		"/custom-elements/registries/Document-createElementNS.html": {
+			"of": 10,
+			"fails": {
+				"custom-element-registry": [
+					"createElementNS should create a builtin element regardless of a custom element registry specified"
+				]
+			}
+		},
+		"/custom-elements/registries/Document-importNode-cross-document.window.html": {
+			"of": 15,
+			"fails": {
+				"custom-element-registry": [
+					"Cloning with explicit global registry",
+					"Cloning including shadow tree with explicit global registry",
+					"Cloning with explicit global registry (null registry target)",
+					"Cloning including shadow tree with explicit global registry (null registry target)"
+				]
+			}
+		},
+		"/custom-elements/registries/Document-importNode-explicit-registry.window.html": {
+			"of": 4,
+			"fails": {
+				"custom-element-registry": [
+					"Cloning with explicit global registry (scoped registry target)",
+					"Cloning including shadow tree with explicit global registry (scoped registry target)"
+				]
+			}
+		},
+		"/custom-elements/registries/Document-importNode.html": {
+			"of": 20,
+			"fails": {
+				"named-access": [
+					"importNode should preserve null-ness of custom element registry",
+					"importNode should clone a shadow host with a declarative shadow DOM using the global registry by default",
+					"importNode should clone a shadow host with a declarative shadow DOM using a specified scoped registry",
+					"importNode: don't pass options argument",
+					"importNode: pass options argument with value false",
+					"importNode: pass options argument with value true",
+					"importNode: pass options argument with value undefined",
+					"importNode: pass options argument with value { }",
+					"importNode: pass options argument with value { selfOnly: false }",
+					"importNode: pass options argument with value { selfOnly: true }",
+					"importNode: pass options argument with value { customElementRegistry: scopedRegistry }",
+					"importNode: pass options argument with value { customElementRegistry: null }",
+					"importNode should use the provided fallback registry for null-registry descendants nested under non-null-registry ancestors"
+				]
+			}
+		},
+		"/custom-elements/registries/Element-attachShadow-disabled-shadow.window.html": {
+			"of": 7,
+			"fails": {
+				"custom-element-registry": [
+					"attachShadow() throws when the global registry disables shadow for the name of an element that keeps it in a shadow tree with a scoped registry"
+				]
+			}
+		},
+		"/custom-elements/registries/Element-customElementRegistry.html": {
+			"of": 11,
+			"fails": {
+				"custom-element-registry": [
+					"customElementRegistry on a newly constrcuted element should return window.customElements by default",
+					"customElementRegistry on an element inside a declarative shadow DOM should return window.customElements by default"
+				]
+			}
+		},
+		"/custom-elements/registries/Element-innerHTML.html": {
+			"of": 12,
+			"fails": {
+				"custom-element-registry": [
+					"nested descendants in innerHTML should use the null registry when the container element has null registry",
+					"insertAdjacentHTML should use the element's registry even when the registry is null",
+					"innerHTML on a template with a scoped registry should use the scoped registry of the document",
+					"insertAdjacentHTML with beforebegin should use the containing scope's registry",
+					"insertAdjacentHTML with afterend should use the containing scope's registry",
+					"outerHTML setter should use the parent scope's registry, not the replaced element's"
+				]
+			}
+		},
+		"/custom-elements/registries/Node-cloneNode.html": {
+			"of": 2,
+			"fails": {
+				"custom-element-registry": "all"
+			}
+		},
+		"/custom-elements/registries/ShadowRoot-init-customElementRegistry.html": {
+			"of": 13,
+			"fails": {
+				"custom-element-registry": [
+					"A newly attached disconnected ShadowRoot should use the global registry by default",
+					"A newly attached connected ShadowRoot should use the global registry by default",
+					"A newly attached ShadowRoot should use the global registry by default even if the host uses a custom registry",
+					"A newly attached ShadowRoot should use the global registry by default even if the host is within another shadow tree that uses a custom registry"
+				]
+			}
+		},
+		"/custom-elements/registries/ShadowRoot-init-declarative.html": {
+			"of": 3,
+			"fails": {
+				"named-access": [
+					"Custom element inside 'shadowrootcustomelementregistry' declarative shadow root should use document's registry as attachShadow default registry",
+					"Built-in element inside 'shadowrootcustomelementregistry' declarative shadow root should use document's registry as attachShadow default registry"
+				]
+			}
+		},
+		"/custom-elements/registries/adoption-before-upgrade.window.html": {
+			"of": 3,
+			"fails": {
+				"custom-element-registry": "all"
+			}
+		},
+		"/custom-elements/registries/adoption-global-registry.window.html": {
+			"of": 8,
+			"fails": {
+				"custom-element-registry": [
+					"Element with the global registry in a shadow root with a scoped registry, adopted into a document with a global registry",
+					"Element with the global registry in a shadow root with a null registry, adopted into a document with a global registry",
+					"Element without a parent given the global registry by initialize(), adopted into a document with a global registry",
+					"Element with the global registry in a shadow root with a scoped registry, adopted into a document without a browsing context",
+					"Element with the global registry in a shadow root with a null registry, adopted into a document without a browsing context",
+					"Element without a parent given the global registry by initialize(), adopted into a document without a browsing context",
+					"Element with the global registry, adopted into another document and appended back to its shadow root with a scoped registry, is upgraded by the global registry"
+				]
+			}
+		},
+		"/custom-elements/registries/adoption-null-registry-element.window.html": {
+			"of": 3,
+			"fails": {
+				"custom-element-registry": [
+					"Null registry elements appended from a document with a null registry into a shadow root with a scoped registry"
+				]
+			}
+		},
+		"/custom-elements/registries/adoption-null-registry-shadow-root.window.html": {
+			"of": 5,
+			"fails": {
+				"custom-element-registry": [
+					"Shadow root cloned into a document with a null registry, then adopted"
+				]
+			}
+		},
+		"/custom-elements/registries/adoption.window.html": {
+			"of": 36,
+			"fails": {
+				"custom-element-registry": 24
+			}
+		},
+		"/custom-elements/registries/constructor-reentry-with-different-definition.html": {
+			"of": 4,
+			"fails": {
+				"custom-element-registry": [
+					"Re-entry via upgrade before calling super()",
+					"Re-entry via upgrade after calling super()"
+				]
+			}
+		},
+		"/custom-elements/registries/element-mutation-null-registry-removal.html": {
+			"of": 2,
+			"fails": {
+				"named-access": "all"
+			}
+		},
+		"/custom-elements/registries/element-mutation.html": {
+			"of": 15,
+			"fails": {
+				"custom-element-registry": "all"
+			}
+		},
+		"/custom-elements/registries/parser-scoped-registry-will-execute-script.html": {
+			"of": 3,
+			"fails": {
+				"nested-iframe-parent": "all"
+			}
+		},
+		"/custom-elements/registries/scoped-custom-element-registry-customelementregistry-attribute-keep-null.html": {
+			"of": 9,
+			"fails": {
+				"custom-element-registry": [
+					"An element initialized after parsing no longer keeps a null registry",
+					"customelementregistry does not set a declarative shadow root registry to null"
+				]
+			}
+		},
+		"/custom-elements/registries/scoped-custom-element-registry-customelementregistry-attribute.html": {
+			"of": 23,
+			"fails": {
+				"custom-element-registry": [
+					"Initial parse: built-in element without customelementregistry uses global registry",
+					"Initial parse: custom element candidate without customelementregistry uses global registry",
+					"Initial parse: global registry define only upgrades elements without customelementregistry"
+				]
+			}
+		},
+		"/custom-elements/registries/scoped-custom-element-registry-serialization.html": {
+			"of": 14,
+			"fails": {
+				"custom-element-registry": [
+					"A global registry child of a global registry parent does not serialize the attribute",
+					"A global registry child of a null registry parent does not serialize an inverse marker",
+					"A global registry child of a scoped registry parent does not serialize an inverse marker"
+				]
+			}
+		},
+		"/custom-elements/registries/scoped-custom-element-registry-xml-serialization.html": {
+			"of": 8,
+			"fails": {
+				"custom-element-registry": [
+					"XMLSerializer uses the document context for a detached global registry element",
+					"XMLSerializer handles a global registry child of a null registry parent",
+					"XMLSerializer handles a global registry child of a scoped registry parent",
+					"XML serialization uses the template contents registry for descendants"
+				]
+			}
+		},
+		"/custom-elements/registries/scoped-registry-append.html": {
+			"of": 16,
+			"fails": {
+				"custom-element-registry": [
+					"Inserting a node from another document with null registry results in the custom element registry to be set and upgraded."
+				]
+			}
+		},
+		"/custom-elements/registries/scoped-registry-define-upgrade-criteria.html": {
+			"of": 14,
+			"fails": {
+				"custom-element-registry": [
+					"Adding definition to global registry should not affect shadow roots using scoped registry",
+					"Adding definition to global registry should affect shadow roots also using global registry"
+				]
+			}
+		},
+		"/custom-elements/registries/scoped-registry-effective-global-registry.html": {
+			"of": 42,
+			"fails": {
+				"custom-element-registry": [
+					"Null registry element with element parent without custom element registry attribute (global registry) appended to new document",
+					"Null registry element with declarative shadow root parent with custom element registry attribute (null registry) appended to new document",
+					"Null registry element with declarative shadow root parent with custom element registry attribute (scoped registry) appended to new document",
+					"Null registry element with imperative shadow root parent (scoped registry) appended to new document",
+					"Global registry element with element parent without custom element registry attribute (global registry) appended to new document",
+					"Scoped registry element with element parent without custom element registry attribute (global registry) appended to new document",
+					"Scoped registry element with declarative shadow root parent with custom element registry attribute (global registry) appended to new document",
+					"Scoped registry element with imperative shadow root parent (global registry) appended to new document",
+					"Null registry element with element parent without custom element registry attribute (global registry) adopted by new document",
+					"Null registry element with declarative shadow root parent with custom element registry attribute (null registry) adopted by new document",
+					"Null registry element with declarative shadow root parent with custom element registry attribute (scoped registry) adopted by new document",
+					"Null registry element with imperative shadow root parent (scoped registry) adopted by new document",
+					"Global registry element with element parent without custom element registry attribute (global registry) adopted by new document",
+					"Scoped registry element with element parent without custom element registry attribute (global registry) adopted by new document",
+					"Scoped registry element with declarative shadow root parent with custom element registry attribute (global registry) adopted by new document",
+					"Scoped registry element with imperative shadow root parent (global registry) adopted by new document"
+				]
+			}
+		},
+		"/custom-elements/registries/template.window.html": {
+			"of": 10,
+			"fails": {
+				"custom-element-registry": [
+					"Serializing a global registry ShadowRoot with a global registry host (document)",
+					"Custom element upgrades inside a declarative shadow root parsed via template.setHTMLUnsafe()"
+				]
+			}
+		},
+		"/custom-elements/registries/upgrade.html": {
+			"of": 5,
+			"fails": {
+				"custom-element-registry": [
+					"Two elements as children of the upgraded node",
+					"Two elements as descendants of the upgraded node",
+					"Two elements as shadow-including descendants (and not descendants) of the upgraded node"
+				]
+			}
+		},
+		"/custom-elements/registries/valid-custom-element-names.html": {
+			"of": 2371,
+			"fails": {
+				"host-realm-objects": [
+					"The HTML parser creates an HTMLElement for a valid custom element name"
+				]
+			}
+		},
+		"/custom-elements/shadow-descendant-lifecycle-order.html": {
+			"of": 2,
+			"fails": {
+				"custom-element-registry": "all"
+			}
+		},
+		"/custom-elements/state/state-css-selector-nth-of.html": {
+			"of": 3,
+			"fails": {
+				"named-access": "all"
+			}
+		},
+		"/custom-elements/state/state-css-selector-shadow-dom.html": {
+			"of": 3,
+			"fails": {
+				"named-access": "all"
+			}
+		},
+		"/custom-elements/state/state-css-selector.html": {
+			"of": 10,
+			"fails": {
+				"named-access": "all"
+			}
+		},
+		"/custom-elements/state/state-pseudo-class.html": {
+			"of": 8,
+			"fails": {
+				"host-realm-objects": [
+					":state() parsing failures",
+					"deprecated :--state parsing failures"
+				]
+			}
+		},
+		"/custom-elements/throw-on-dynamic-markup-insertion-counter-construct.html": {
+			"of": 11,
+			"fails": {
+				"nested-iframe-stub": [
+					"document.open(URL) must NOT throw an InvalidStateError when synchronously constructing a custom element",
+					"document.close() must throw an InvalidStateError when synchronously constructing a custom element",
+					"document.write must throw an InvalidStateError when synchronously constructing a custom element",
+					"document.writeln must throw an InvalidStateError when synchronously constructing a custom element",
+					"document.open() of another document must not throw an InvalidStateError when synchronously constructing a custom element",
+					"document.open(\"text/html\") of another document must not throw an InvalidStateError when synchronously constructing a custom element",
+					"document.close() of another document must not throw an InvalidStateError when synchronously constructing a custom element",
+					"document.write of another document must not throw an InvalidStateError when synchronously constructing a custom element",
+					"document.writeln of another document must not throw an InvalidStateError when synchronously constructing a custom element"
+				]
+			},
+			"timesOut": true
+		},
+		"/custom-elements/throw-on-dynamic-markup-insertion-counter-cross-document.html": {
+			"of": 16,
+			"fails": {
+				"nested-iframe-parent": "all"
+			}
+		},
+		"/custom-elements/throw-on-dynamic-markup-insertion-counter-reactions.html": {
+			"of": 11,
+			"fails": {
+				"nested-iframe-stub": [
+					"document.open(URL) must NOT throw an InvalidStateError when processing custom element reactions for a synchronous constructed custom element",
+					"document.close() must throw an InvalidStateError when processing custom element reactions for a synchronous constructed custom element",
+					"document.write must throw an InvalidStateError when processing custom element reactions for a synchronous constructed custom element",
+					"document.writeln must throw an InvalidStateError when processing custom element reactions for a synchronous constructed custom element",
+					"document.open() of another document must not throw an InvalidStateError when processing custom element reactions for a synchronous constructed custom element",
+					"document.open(\"text/html\") of another document must not throw an InvalidStateError when processing custom element reactions for a synchronous constructed custom element",
+					"document.close() of another document must not throw an InvalidStateError when processing custom element reactions for a synchronous constructed custom element",
+					"document.write of another document must not throw an InvalidStateError when processing custom element reactions for a synchronous constructed custom element",
+					"document.writeln of another document must not throw an InvalidStateError when processing custom element reactions for a synchronous constructed custom element"
+				]
+			},
+			"timesOut": true
+		},
+		"/custom-elements/upgrading.html": {
+			"of": 28,
+			"fails": {
+				"custom-element-registry": [
+					"Creating an element in the document of the template elements and inserting into the document must not enqueue a custom element upgrade reaction",
+					"Creating an element in the document of the template elements and adopting back to a document with browsing context must enqueue a custom element upgrade reaction",
+					"Creating an element in a cloned document and adopting back to a document with browsing context must enqueue a custom element upgrade reaction",
+					"Creating an element in a document created by createHTMLDocument and adopting back to a document with browsing context must enqueue a custom element upgrade reaction",
+					"Creating an element in an HTML document created by createDocument and adopting back to a document with browsing context must enqueue a custom element upgrade reaction",
+					"If definition's disable shadow is true and element's shadow root is non-null, then throw a \"NotSupportedError\" DOMException.",
+					"Infinite constructor recursion with upgrade(this) should not be possible",
+					"Infinite constructor recursion with appendChild should not be possible"
+				]
+			}
+		},
+		"/custom-elements/upgrading/Document-importNode-customized-builtins.html": {
+			"of": 2,
+			"fails": {
+				"customized-built-ins": "all"
+			}
+		},
+		"/custom-elements/upgrading/Node-cloneNode-customized-builtins.html": {
+			"of": 1,
+			"fails": {
+				"customized-built-ins": "all"
+			}
+		},
+		"/custom-elements/upgrading/Node-cloneNode.html": {
+			"of": 13,
+			"fails": {
+				"custom-element-registry": [
+					"Inserting an element must not try to upgrade a custom element when it had already failed to upgrade once"
+				]
+			}
+		},
+		"/custom-elements/upgrading/upgrade-custom-element-error-event.html": {
+			"of": 1,
+			"fails": {
+				"events-in-shadow-tree": "all"
+			}
+		},
+		"/custom-elements/upgrading/upgrading-parser-created-element.html": {
+			"of": 6,
+			"fails": {
+				"custom-element-registry": "all"
+			}
+		},
+		"/shadow-dom/Document-prototype-currentScript.html": {
+			"of": 8,
+			"fails": {
+				"scripts-escape-to-host": [
+					"document.currentScript must not be set to a script element that loads an external script in an open shadow tree",
+					"document.currentScript must not be set to a script element that loads an external script in a closed shadow tree",
+					"document.currentScript must be set to a script element that loads an external script that was in an open shadow tree and then removed",
+					"document.currentScript must be set to a script element that loads an external script that was in a closed shadow tree and then removed"
+				]
+			}
+		},
+		"/shadow-dom/DocumentOrShadowRoot-prototype-elementFromPoint.html": {
+			"of": 41,
+			"fails": {
+				"viewport": "all"
+			}
+		},
+		"/shadow-dom/Element-interface-attachShadow-custom-element.html": {
+			"of": 6,
+			"fails": {
+				"host-realm-objects": [
+					"Element.attachShadow for a customized built-in element with disabledFeatures=[\"shadow\"] should throw a NotSupportedError",
+					"Element.attachShadow must throw a NotSupportedError for customized built-in elements"
+				]
+			}
+		},
+		"/shadow-dom/Element-interface-attachShadow.html": {
+			"of": 5,
+			"fails": {
+				"host-realm-objects": [
+					"Element.attachShadow must throw a TypeError if mode is not \"open\" or \"closed\"",
+					"Element.attachShadow must throw a NotSupportedError if the context object already hosts a shadow tree"
+				]
+			}
+		},
+		"/shadow-dom/HighlightRegistry-highlightsFromPoint.html": {
+			"of": 4,
+			"fails": {
+				"named-access": "all"
+			}
+		},
+		"/shadow-dom/MouseEvent-prototype-offsetX-offsetY.html": {
+			"of": 3,
+			"fails": {
+				"patched-function-bugs": [
+					"MouseEvent's offsetX and offsetY attributes must be relative to the target when an event is dispatched on a slotted content."
+				]
+			}
+		},
+		"/shadow-dom/Node-prototype-cloneNode.html": {
+			"of": 4,
+			"fails": {
+				"host-realm-objects": [
+					"cloneNode on a shadow root in open mode must throw a NotSupportedError",
+					"cloneNode on a shadow root in closed mode must throw a NotSupportedError"
+				]
+			}
+		},
+		"/shadow-dom/declarative/declarative-after-attachshadow.html": {
+			"of": 1,
+			"fails": {
+				"scripts-run-after-parsing": "all"
+			}
+		},
+		"/shadow-dom/declarative/declarative-shadow-dom-available-to-element-internals.html": {
+			"of": 1,
+			"fails": {
+				"custom-element-registry": "all"
+			}
+		},
+		"/shadow-dom/declarative/declarative-shadow-dom-repeats-2.html": {
+			"of": 1,
+			"fails": {
+				"named-access": "all"
+			}
+		},
+		"/shadow-dom/declarative/declarative-shadow-dom-repeats-slot-assignment.html": {
+			"of": 2,
+			"fails": {
+				"named-access": "all"
+			}
+		},
+		"/shadow-dom/declarative/declarative-shadow-dom-repeats.html": {
+			"of": 3,
+			"fails": {
+				"named-access": "all"
+			}
+		},
+		"/shadow-dom/declarative/declarative-shadow-dom-serialization.html": {
+			"of": 2,
+			"fails": {
+				"named-access": "all"
+			}
+		},
+		"/shadow-dom/declarative/declarative-shadow-dom-slot-assignment-serialization.html": {
+			"of": 3,
+			"fails": {
+				"named-access": "all"
+			}
+		},
+		"/shadow-dom/declarative/declarative-shadow-dom-slot-assignment.html": {
+			"of": 8,
+			"fails": {
+				"named-access": [
+					"Declarative Shadow DOM: shadowrootslotassignment on closed shadows can be set to manual",
+					"Declarative Shadow DOM: missing shadowrootslotassignment defaults to named"
+				]
+			}
+		},
+		"/shadow-dom/declarative/declarative-with-disabled-shadow.html": {
+			"of": 1,
+			"fails": {
+				"custom-element-registry": "all"
+			}
+		},
+		"/shadow-dom/declarative/innerhtml-before-closing-tag.html": {
+			"of": 1,
+			"fails": {
+				"scripts-run-after-parsing": "all"
+			}
+		},
+		"/shadow-dom/declarative/innerhtml-on-ordinary-template.html": {
+			"of": 1,
+			"fails": {
+				"scripts-run-after-parsing": "all"
+			}
+		},
+		"/shadow-dom/declarative/move-template-before-closing-tag.html": {
+			"of": 3,
+			"fails": {
+				"scripts-run-after-parsing": [
+					"Moving the template node from invalid parent to valid parent should still not attach"
+				]
+			}
+		},
+		"/shadow-dom/declarative/script-access.html": {
+			"of": 2,
+			"fails": {
+				"scripts-run-after-parsing": [
+					"Streaming Declarative Shadow DOM: template .content() should be null"
+				]
+			}
+		},
+		"/shadow-dom/event-composed-path-with-related-target.html": {
+			"of": 13,
+			"fails": {
+				"named-access": "all"
+			}
+		},
+		"/shadow-dom/event-composed-path.html": {
+			"of": 11,
+			"fails": {
+				"named-access": "all"
+			}
+		},
+		"/shadow-dom/event-composed.html": {
+			"of": 9,
+			"fails": {
+				"named-access": [
+					"An event should be scoped by default",
+					"An event should not be scoped if composed is specified",
+					"A synthetic MouseEvent should be scoped by default",
+					"A synthetic MouseEvent with composed=true should not be scoped",
+					"A synthetic FocusEvent should be scoped by default",
+					"A synthetic FocusEvent with composed=true should not be scoped",
+					"A UA click event should not be scoped"
+				]
+			}
+		},
+		"/shadow-dom/event-inside-shadow-tree.html": {
+			"of": 12,
+			"fails": {
+				"document-node": [
+					"Firing an event inside a grand child of an in-document open mode shadow tree",
+					"Firing an event inside a grand child of an in-document closed mode shadow tree",
+					"Firing an event inside an in-document open mode shadow tree inside open mode shadow tree",
+					"Firing an event inside an in-document open mode shadow tree inside closed mode shadow tree",
+					"Firing an event inside an in-document closed mode shadow tree inside open mode shadow tree",
+					"Firing an event inside an in-document closed mode shadow tree inside closed mode shadow tree"
+				]
+			}
+		},
+		"/shadow-dom/event-inside-slotted-node.html": {
+			"of": 20,
+			"fails": {
+				"document-node": [
+					"Firing an event inside a grand child of an in-document open mode shadow host",
+					"Firing an event inside a grand child of an in-document closed mode shadow host"
+				]
+			}
+		},
+		"/shadow-dom/event-post-dispatch-listenerless.html": {
+			"of": 3,
+			"fails": {
+				"events-in-shadow-tree": "all"
+			}
+		},
+		"/shadow-dom/event-post-dispatch-no-listeners.html": {
+			"of": 5,
+			"fails": {
+				"named-access": "all"
+			}
+		},
+		"/shadow-dom/event-post-dispatch.html": {
+			"of": 16,
+			"fails": {
+				"named-access": "all"
+			},
+			"timesOut": true
+		},
+		"/shadow-dom/event-target-during-activation-behavior.html": {
+			"of": 2,
+			"fails": {
+				"events-in-shadow-tree": [
+					"Event.target is shadow-adjusted when the event is dispatched again from activation behavior"
+				]
+			}
+		},
+		"/shadow-dom/focus/focus-pseudo-matches-on-shadow-host.html": {
+			"of": 20,
+			"fails": {
+				"named-access": "all"
+			},
+			"timesOut": true
+		},
+		"/shadow-dom/focus/focus-shadowhost-display-none.html": {
+			"of": 2,
+			"fails": {
+				"named-access": "all"
+			}
+		},
+		"/shadow-dom/imperative-slot-api-slotchange.html": {
+			"of": 13,
+			"fails": {
+				"named-access": "all"
+			}
+		},
+		"/shadow-dom/imperative-slot-api.html": {
+			"of": 16,
+			"fails": {
+				"named-access": "all"
+			}
+		},
+		"/shadow-dom/leaktests/get-elements.html": {
+			"of": 5,
+			"fails": {
+				"get-elements-by": [
+					"getElementsByName() should not leak nodes in shadow tree",
+					"getElementsByTagNameNS() should not leak nodes in shadow tree"
+				]
+			}
+		},
+		"/shadow-dom/leaktests/html-collection.html": {
+			"of": 8,
+			"fails": {
+				"document-properties": [
+					"document.forms should not contain shadow nodes",
+					"document.images should not contain shadow nodes",
+					"document.links should not contain shadow nodes",
+					"document.anchors should not contain shadow nodes",
+					"document.embeds should not contain shadow nodes",
+					"document.plugins should not contain shadow nodes"
+				]
+			}
+		},
+		"/shadow-dom/leaktests/window-frames.html": {
+			"of": 1,
+			"fails": {
+				"window-frames": "all"
+			}
+		},
+		"/shadow-dom/manual-slot-assignment-with-details.html": {
+			"of": 1,
+			"fails": {
+				"named-access": "all"
+			}
+		},
+		"/shadow-dom/offsetTop-offsetLeft-across-shadow-boundaries.html": {
+			"of": 3,
+			"fails": {
+				"named-access": "all"
+			}
+		},
+		"/shadow-dom/scroll-to-the-fragment-in-shadow-tree.html": {
+			"of": 10,
+			"fails": {
+				"hash-target": [
+					"The user agent scroll to the fragment when there is an element with an ID exactly equal to the decoded fragid",
+					"The user agent scroll to the fragment when there is an anchor element with a name attribute exactly equal to the decoded fragid",
+					"The user agent should scroll to an element with an ID exactly equal to the decoded fragid in the document tree even if there was another element with the same ID inside an open shadow tree earlier in tree order",
+					"The user agent should scroll to an element with an ID exactly equal to the decoded fragid in the document tree even if there was another element with the same ID inside a closed shadow tree earlier in tree order",
+					"The user agent should scroll to an anchor element with a name attribute exactly equal to the decoded fragid in the document tree even if there was another element with the same ID inside an open shadow tree earlier in tree order",
+					"The user agent should scroll to an anchor element with a name attribute exactly equal to the decoded fragid in the document tree even if there was another element with the same ID inside a closed shadow tree earlier in tree order"
+				]
+			}
+		},
+		"/shadow-dom/slot-reconciliation-at-node-removal.html": {
+			"of": 1,
+			"fails": {
+				"named-access": "all"
+			}
+		},
+		"/shadow-dom/slotchange-customelements.html": {
+			"of": 1,
+			"fails": {
+				"custom-element-registry": "all"
+			}
+		},
+		"/shadow-dom/slotchange.html": {
+			"of": 17,
+			"fails": {
+				"named-access": "all"
+			}
+		},
+		"/shadow-dom/slots-fallback-in-document.html": {
+			"of": 2,
+			"fails": {
+				"named-access": "all"
+			},
+			"timesOut": true
+		},
+		"/shadow-dom/slots-fallback.html": {
+			"of": 13,
+			"fails": {
+				"named-access": "all"
+			}
+		},
+		"/shadow-dom/slots-outside-shadow-dom.html": {
+			"of": 1,
+			"fails": {
+				"shadow-root-limits": "all"
+			}
+		},
+		"/shadow-dom/slots.html": {
+			"of": 26,
+			"fails": {
+				"named-access": "all"
+			}
+		}
+	}
+}

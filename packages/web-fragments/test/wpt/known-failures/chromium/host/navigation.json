@@ -1,0 +1,22 @@
+{
+	"tests": 880,
+	"failures": {
+		"/html/browsers/history/the-history-interface/traverse_the_history_3.html": {
+			"of": 1,
+			"flaky": "all"
+		},
+		"/html/browsers/the-window-object/navigate-to-about-blank-while-initial-load-pending.html": {
+			"of": 1,
+			"flaky": "all"
+		},
+		"/html/browsers/the-window-object/window-properties.https.html": {
+			"of": 178,
+			"fails": {
+				"uninvestigated": [
+					"EventTarget method: addEventListener",
+					"EventTarget method: removeEventListener"
+				]
+			}
+		}
+	}
+}
