@@ -51,7 +51,7 @@ export function openBaseline(browser: BrowserName) {
 		results: new Map(Object.entries(stored).map(([url, names]) => [url, toResult(names)])),
 
 		/** Adds results to the stored ones. */
-		store(results: Map<string, PageResult[]>) {
+		store: (results: Map<string, PageResult[]>) => {
 			try {
 				// the results belong to what was there when the run started
 				if (!fingerprint || fingerprint !== getFingerprint(browser)) return;

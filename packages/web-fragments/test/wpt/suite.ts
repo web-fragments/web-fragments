@@ -75,7 +75,7 @@ function leftOutBecause(file: string, source: string): LeftOut | undefined {
 	// the standard doesn't include the tested feature yet
 	if (/tentative/.test(file)) return 'tentative';
 	if (/-manual\./.test(file)) return 'manual';
-	if (/\.any\.js$/.test(file) && /^\/\/ META: global=(?!.*window)/m.test(source)) return 'worker';
+	if (file.endsWith('.any.js') && /^\/\/ META: global=(?!.*window)/m.test(source)) return 'worker';
 	// needs what only the server of web-platform-tests does: templates, Python handlers and several origins
 	if (/\.sub\./.test(file) || /\.py\b|\.sub\.|get-host-info/.test(source)) return 'server';
 	// needs real clicks and key presses, which `testdriver.js` asks the runner for

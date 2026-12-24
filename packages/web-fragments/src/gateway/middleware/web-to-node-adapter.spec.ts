@@ -20,7 +20,7 @@ describe('webToNodeMiddleware()', () => {
 		middleware: ReturnType<typeof webToNodeMiddleware>,
 		origin: http.RequestListener = (_req, res) => res.end('next'),
 	) {
-		const server = http.createServer((req, res) => middleware(req, res, () => origin(req, res)));
+		const server = http.createServer((req, res) => void middleware(req, res, () => origin(req, res)));
 		servers.push(server);
 		await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
 		return `http://127.0.0.1:${(server.address() as AddressInfo).port}`;

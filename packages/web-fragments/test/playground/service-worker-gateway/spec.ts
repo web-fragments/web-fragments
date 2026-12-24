@@ -111,7 +111,10 @@ process.env.PIERCING !== 'false' &&
 				await page.goto('/service-worker-gateway/');
 				await expect.poll(() => isControlledByServiceWorker(page)).toBe(true);
 
-				const request = (path: string, init: RequestInit = {}) =>
+				const request = (
+					path: string,
+					init: { method?: string; headers?: Record<string, string>; body?: string } = {},
+				) =>
 					page.evaluate(
 						async ([path, init, fragmentId]) => {
 							const response = await fetch(path, {
