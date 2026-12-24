@@ -53,6 +53,8 @@ gateway.registerFragment({
 });
 ```
 
+The `endpoint` is the origin of the fragment's server: an `http:` or `https:` URL without a path, query, hash, username or password. The gateway adds the path and query of each request itself, and logs a warning if the `endpoint` contains anything else. This will be an error in 1.0. To send requests to a different path, use a function with the signature of `fetch()` as the `endpoint`.
+
 ## Installing the middleware
 
 The gateway runs in front of your application as middleware. [Deploying the gateway](/documentation/deployment) compares where it can run.
