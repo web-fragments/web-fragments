@@ -1,0 +1,21 @@
+<!doctype html>
+<html>
+	<head>
+		<title>element-from-point fragment</title>
+	</head>
+	<body>
+		<ul>
+			<li id="first">First item</li>
+			<li id="second">Second item</li>
+		</ul>
+		<div id="contents" style="display: contents">Text without a box</div>
+		<p>
+			<input id="input" value="Text of an input" />
+			<textarea id="textarea">Text of a textarea</textarea>
+		</p>
+		<div id="card"></div>
+		<script>
+			document.querySelector('#card').attachShadow({ mode: 'open' }).innerHTML = '<p>Text in a card</p>';
+		</script>
+	</body>
+</html>
