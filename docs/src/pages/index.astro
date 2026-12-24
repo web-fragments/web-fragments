@@ -1,18 +1,17 @@
 ---
-import Layout from "~/layouts/PageLayout.astro";
+import Layout from '~/layouts/PageLayout.astro';
 
-import Hero from "~/components/widgets/Hero.astro";
-import Note from "~/components/widgets/Note.astro";
-import Features from "~/components/widgets/Features.astro";
-import Features2 from "~/components/widgets/Features2.astro";
-import Steps from "~/components/widgets/Steps.astro";
-import CallToAction from "~/components/widgets/CallToAction.astro";
+import Hero from '~/components/widgets/Hero.astro';
+import Note from '~/components/widgets/Note.astro';
+import Features from '~/components/widgets/Features.astro';
+import Features2 from '~/components/widgets/Features2.astro';
+import Steps from '~/components/widgets/Steps.astro';
+import CallToAction from '~/components/widgets/CallToAction.astro';
 import { YouTube } from '@astro-community/astro-embed-youtube';
 import ItemGrid2 from '~/components/ui/ItemGrid2.astro';
 
-
 const metadata = {
-	title: "Web Fragments - A radically new way to do micro-frontends.",
+	title: 'Web Fragments - A radically new way to do micro-frontends.',
 	ignoreTitleTemplate: false,
 };
 ---
@@ -23,43 +22,41 @@ const metadata = {
 	<Hero
 		actions={[
 			{
-				variant: "primary",
-				text: "Go to GitHub",
-				href: "https://github.com/web-fragments/web-fragments",
-				target: "_blank",
-				icon: "tabler:download",
+				variant: 'primary',
+				text: 'Go to GitHub',
+				href: 'https://github.com/web-fragments/web-fragments',
+				target: '_blank',
+				icon: 'tabler:download',
 			},
-			{ 
-				text: "Join our Discord",
-				href: "https://discord.com/invite/dcgA8YxyCb",
-				target: "_blank",
-				icon: "tabler:brand-discord"
+			{
+				text: 'Join our Discord',
+				href: 'https://discord.com/invite/dcgA8YxyCb',
+				target: '_blank',
+				icon: 'tabler:brand-discord',
 			},
 		]}
-
 	>
 		<Fragment slot="title"> Web Fragments are a radically new architecture for micro-frontends. </Fragment>
 
 		<Fragment slot="subtitle">
 			<span class="hidden sm:inline">
-				<span class="font-semibold">Web Fragments</span> allow you to decouple and <b>incrementally migrate</b> a user interface
-				to a new stack, in a truly encapsulated, independently deployable and <span class="font-semibold"
-					>fate-sharing-free</span
-				> way.
+				<span class="font-semibold">Web Fragments</span> allow you to decouple and <b>incrementally migrate</b> a user
+				interface to a new stack, in a truly encapsulated, independently deployable and
+				<span class="font-semibold">fate-sharing-free</span> way.
 			</span>
 		</Fragment>
 	</Hero>
 	<ItemGrid2 columns={4}>
-		<YouTube id="jtz7bBVKcOg" title="Web Fragments: The Future of Micro-frontends">
-		</YouTube>
-		<YouTube id="JY2Yjy2020I" title="Web Fragments at Scale">
-		</YouTube>
-		<YouTube id="sneufVyPfiY" params="start=5014&end=13637" title="Web-Fragments: Micro-frontends done right?">
-		</YouTube>
-		<YouTube id="Bp_ifR8ljN8" title="A conversation with Red Monk">
-		</YouTube>
+		<YouTube id="jtz7bBVKcOg" title="Web Fragments: The Future of Micro-frontends"></YouTube>
+		<YouTube id="JY2Yjy2020I" title="Web Fragments at Scale"></YouTube>
+		<YouTube
+			id="sneufVyPfiY"
+			params="start=5014&end=13637"
+			title="Web-Fragments: Micro-frontends done right?"
+		></YouTube>
+		<YouTube id="Bp_ifR8ljN8" title="A conversation with Red Monk"></YouTube>
 	</ItemGrid2>
-	
+
 	<!-- Note Widget ******************* -->
 
 	<Note />
@@ -73,28 +70,28 @@ const metadata = {
 		subtitle="Migrate incrementally and avoid pitfalls."
 		items={[
 			{
-				title: "Enable truly independent teams",
+				title: 'Enable truly independent teams',
 				description:
-					"Micro-frontends are an organizational solution to enable teams to build and release independently. Web Fragments enable teams to achieve their goals in isolation.",
-				icon: "tabler:users-group",
+					'Micro-frontends are an organizational solution to enable teams to build and release independently. Web Fragments enable teams to achieve their goals in isolation.',
+				icon: 'tabler:users-group',
 			},
 			{
-				title: "Prevent fate-sharing",
+				title: 'Prevent fate-sharing',
 				description:
-					"Monolithic architectures as well as other micro-frontend solutions are typically subject to fate-sharing. With Web Fragments, deployments are truly isolated and independent.",
-				icon: "tabler:components",
+					'Monolithic architectures as well as other micro-frontend solutions are typically subject to fate-sharing. With Web Fragments, deployments are truly isolated and independent.',
+				icon: 'tabler:components',
 			},
 			{
-				title: "Quickly iterate and integrate",
+				title: 'Quickly iterate and integrate',
 				description:
-					"Independent deployments make it possible to integrate innovation and new technologies without compromising functionality and stability.",
-				icon: "tabler:bulb",
+					'Independent deployments make it possible to integrate innovation and new technologies without compromising functionality and stability.',
+				icon: 'tabler:bulb',
 			},
 			{
-				title: "Best Practices per stack and domain",
+				title: 'Best Practices per stack and domain',
 				description:
-					"Web Fragments make it possible to build and integrate multiple stacks, with best-practices and standards in mind, to enhance performance and developer experience.",
-				icon: "tabler:list-check",
+					'Web Fragments make it possible to build and integrate multiple stacks, with best-practices and standards in mind, to enhance performance and developer experience.',
+				icon: 'tabler:list-check',
 			},
 		]}
 	/>
@@ -107,29 +104,29 @@ const metadata = {
 			{
 				title: 'Step 1: <span class="font-medium">Decouple</span>',
 				description:
-					"Identify and decouple your micro-frontend application. Migrate it to your favorite frontend stack and tooling, completely independent from the legacy application.",
-				icon: "tabler:cube",
+					'Identify and decouple your micro-frontend application. Migrate it to your favorite frontend stack and tooling, completely independent from the legacy application.',
+				icon: 'tabler:cube',
 			},
 			{
 				title: 'Step 2: <span class="font-medium">Deploy independently</span>',
 				description:
-					"Release and deploy using completely independent schedules, development setup, and CI/CD pipelines. ",
-				icon: "tabler:arrow-loop-right",
+					'Release and deploy using completely independent schedules, development setup, and CI/CD pipelines. ',
+				icon: 'tabler:arrow-loop-right',
 			},
 			{
 				title: 'Step 3: <span class="font-medium">Add your fragments</span>',
 				description:
 					"Install the `web-fragments` package to your shell, and follow the <a href='/documentation/getting-started'>getting started guidelines</a> to add your fragments.",
-				icon: "tabler:source-code",
+				icon: 'tabler:source-code',
 			},
 			{
-				title: "Enjoy!",
-				icon: "tabler:meteor",
+				title: 'Enjoy!',
+				icon: 'tabler:meteor',
 			},
 		]}
 		image={{
-			src: "~/assets/images/wf-fragments.png",
-			alt: "Web fragments micro-frontend",
+			src: '~/assets/images/wf-fragments.png',
+			alt: 'Web fragments micro-frontend',
 		}}
 	/>
 
@@ -141,21 +138,21 @@ const metadata = {
 		tagline="Web Fragments checks all the boxes for a successful migration to a more performant and modern stack"
 		items={[
 			{
-				title: "Incremental",
+				title: 'Incremental',
 				description:
-					"Progress and changes are non-linear. Migrate your application architecture in an incremental way.",
-				icon: "flat-color-icons:org-unit",
+					'Progress and changes are non-linear. Migrate your application architecture in an incremental way.',
+				icon: 'flat-color-icons:org-unit',
 			},
 			{
-				title: "Low risk",
-				description: "Migrate parts of your mission critical applications with low risks and avoiding fate-sharing.",
-				icon: "flat-color-icons:bearish",
+				title: 'Low risk',
+				description: 'Migrate parts of your mission critical applications with low risks and avoiding fate-sharing.',
+				icon: 'flat-color-icons:bearish',
 			},
 			{
-				title: "High ROI",
+				title: 'High ROI',
 				description:
-					"Go faster to market with a more modern version of the most important features of your application.",
-				icon: "flat-color-icons:approval",
+					'Go faster to market with a more modern version of the most important features of your application.',
+				icon: 'flat-color-icons:approval',
 			},
 		]}
 	>
@@ -169,11 +166,11 @@ const metadata = {
 	<CallToAction
 		actions={[
 			{
-				variant: "primary",
-				text: "Start now!",
-				href: "https://github.com/web-fragments/web-fragments",
-				target: "_blank",
-				icon: "tabler:brand-github",
+				variant: 'primary',
+				text: 'Start now!',
+				href: 'https://github.com/web-fragments/web-fragments',
+				target: '_blank',
+				icon: 'tabler:brand-github',
 			},
 		]}
 	>
