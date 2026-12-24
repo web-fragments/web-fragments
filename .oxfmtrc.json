@@ -23,6 +23,8 @@
 		// React Router generated types
 		".react-router",
 		// written by `pnpm wpt --update`
-		"packages/web-fragments/test/wpt/known-failures"
+		"packages/web-fragments/test/wpt/known-failures",
+		// written by `pnpm generate:coverage`
+		"packages/web-fragments/src/elements/reframed/SCRIPT-EXECUTION-COVERAGE.md"
 	]
 }
