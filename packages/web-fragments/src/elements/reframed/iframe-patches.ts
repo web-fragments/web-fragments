@@ -1,3 +1,4 @@
+import { initializeFromPoint } from './from-point';
 import { initializeMainContextPatchesInFrame, registerFragmentRealm } from './main-patches';
 import { ReframedShadowRoot, reframedMetadataSymbol } from './reframed';
 import { execToInertScriptMap } from './script-execution';
@@ -482,6 +483,8 @@ export function initializeIFrameContext(
 			},
 		},
 	} satisfies Partial<Record<keyof Document, any>>);
+
+	initializeFromPoint(iframeWindow, mainDocument, reframedShadowRoot);
 
 	// document.createElement & friends patches
 	const domCreateProperties: (keyof Pick<

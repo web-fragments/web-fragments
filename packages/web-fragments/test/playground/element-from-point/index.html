@@ -1,0 +1,33 @@
+<!doctype html>
+<html>
+	<head>
+		<meta charset="UTF-8" />
+		<title>WF Playground: element-from-point</title>
+		<style>
+			#cover {
+				position: absolute;
+				inset: 0;
+				background: rgb(0 0 255 / 10%);
+			}
+
+			main {
+				width: 500px;
+				padding: 50px;
+			}
+		</style>
+	</head>
+	<body>
+		<h1>WF Playground: element-from-point</h1>
+
+		<script type="module">
+			import { initializeWebFragments } from 'web-fragments';
+			initializeWebFragments();
+		</script>
+
+		<main>
+			<web-fragment fragment-id="element-from-point"></web-fragment>
+		</main>
+
+		<div id="cover"></div>
+	</body>
+</html>

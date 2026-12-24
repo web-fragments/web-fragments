@@ -329,24 +329,6 @@
 				"named-access": "all"
 			}
 		},
-		"/css/cssom/caretPositionFromPoint-in-flex-container.html": {
-			"of": 3,
-			"fails": {
-				"viewport": "all"
-			}
-		},
-		"/css/cssom/caretPositionFromPoint-svg-text-scaled.html": {
-			"of": 2,
-			"fails": {
-				"viewport": "all"
-			}
-		},
-		"/css/cssom/caretPositionFromPoint-textarea.html": {
-			"of": 4,
-			"fails": {
-				"viewport": "all"
-			}
-		},
 		"/css/cssom/caretPositionFromPoint.html": {
 			"of": 7,
 			"fails": {
