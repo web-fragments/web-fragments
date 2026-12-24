@@ -13,6 +13,21 @@ const ANSWER_TIMEOUT_MS = 300_000;
 /** Headers about the connection between the fragment and the gateway, not the one between the gateway and the browser. */
 const REFUSAL_CONNECTION_HEADERS = ['connection', 'keep-alive', 'transfer-encoding', 'content-length', 'upgrade'];
 
+/**
+ * Headers about the connection between the browser and the gateway, or about a body, which a handshake doesn't have. Node.js
+ * throws when it's asked to send some of them.
+ */
+const HANDSHAKE_CONNECTION_HEADERS = [
+	'keep-alive',
+	'proxy-connection',
+	'proxy-authorization',
+	'te',
+	'trailer',
+	'transfer-encoding',
+	'content-length',
+	'expect',
+];
+
 /** Endpoint functions for which the missing WebSocket support was reported. */
 const reportedEndpoints = new WeakSet<Function>();
 
@@ -62,12 +77,27 @@ export function tunnelHandshake(
 	}
 
 	const target = withPathAndSearch(endpoint, route.url.pathname + route.url.search);
-	const upstream = (target.protocol === 'https:' ? https : http).request(target, {
-		headers: handshakeHeaders(request, requestUrl, target, options),
-		// the connection is used for the socket's whole life, so it can't come from or go back to a pool
-		agent: false,
-		timeout: ANSWER_TIMEOUT_MS,
-	});
+	const failToConnect = (error: unknown) => {
+		console.error(
+			`Web Fragments: failed to connect a WebSocket of fragment "${fragmentId}" to ${target.origin}`,
+			error,
+		);
+		refuse(socket, 502, fragmentId);
+	};
+
+	let upstream: http.ClientRequest;
+	try {
+		upstream = (target.protocol === 'https:' ? https : http).request(target, {
+			headers: handshakeHeaders(request, requestUrl, target, options),
+			// the connection is used for the socket's whole life, so it can't come from or go back to a pool
+			agent: false,
+			timeout: ANSWER_TIMEOUT_MS,
+		});
+	} catch (error) {
+		// Node.js throws for headers that it can't send. This runs in an event listener, so that would end the process.
+		failToConnect(error);
+		return true;
+	}
 
 	// The browser gave up before the fragment answered. The server's sockets stay half-open when the other side closes the
 	// connection, so that emits only 'end'.
@@ -124,11 +154,7 @@ export function tunnelHandshake(
 		}
 		// the browser gave up, or the fragment took too long
 		if (!socket.writable) return;
-		console.error(
-			`Web Fragments: failed to connect a WebSocket of fragment "${fragmentId}" to ${target.origin}`,
-			error,
-		);
-		refuse(socket, 502, fragmentId);
+		failToConnect(error);
 	});
 
 	upstream.end();
@@ -142,8 +168,10 @@ function handshakeHeaders(
 	target: URL,
 	{ additionalHeaders = {} }: FragmentMiddlewareOptions,
 ): http.OutgoingHttpHeaders {
+	const headers = { ...request.headers };
+	for (const name of HANDSHAKE_CONNECTION_HEADERS) delete headers[name];
 	return {
-		...request.headers,
+		...headers,
 		host: target.host,
 		// Firefox sends `keep-alive, Upgrade`
 		connection: 'Upgrade',

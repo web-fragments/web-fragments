@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { randomBytes } from 'node:crypto';
 import { once } from 'node:events';
 import http from 'node:http';
 import net, { type AddressInfo } from 'node:net';
@@ -213,6 +214,35 @@ describe('WebSockets on Node.js', () => {
 		const refusal = await openRefused('/__wf/_/ws/cart/refuse');
 		expect(refusal).toMatchObject({ status: 403, body: 'denied!' });
 		expect(refusal.headers).toMatchObject({ 'x-reason': 'no', 'x-web-fragment-id': 'cart' });
+	});
+
+	it.each(['Trailer: x', 'TE: trailers', 'Keep-Alive: timeout=5', 'Content-Length: 5'])(
+		"should not send the fragment a header about the browser's connection: %s",
+		async (header) => {
+			// http.request() throws for a Trailer header, which would end the process. A raw socket can send one.
+			const socket = net.connect(Number(host.split(':')[1]), '127.0.0.1');
+			socket.write(
+				`GET /__wf/_/ws/cart/updates HTTP/1.1\r\nHost: ${host}\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n` +
+					`Sec-WebSocket-Version: 13\r\nSec-WebSocket-Key: ${randomBytes(16).toString('base64')}\r\n${header}\r\n\r\n`,
+			);
+			let answer = '';
+			socket.on('data', (data) => (answer += data));
+			// the fragment answers with the headers that it got
+			await vi.waitFor(() => expect(answer).toContain('"x-fragment-mode"'));
+			expect(answer).toContain('HTTP/1.1 101');
+			expect(answer).not.toContain(`"${header.split(':')[0].toLowerCase()}"`);
+			socket.destroy();
+		},
+	);
+
+	it('should answer with a 502 when the handshake can not be sent', async () => {
+		const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+		const request = { url: '/__wf/_/ws/cart/updates', headers: { upgrade: 'websocket', host, 'x-invalid': '\n' } };
+		const socket = new net.Socket();
+		const end = vi.spyOn(socket, 'end').mockReturnValue(socket);
+		expect(getNodeMiddleware(gateway).upgrade(request as never, socket, Buffer.alloc(0))).toBe(true);
+		expect(end.mock.calls[0][0]).toContain('HTTP/1.1 502');
+		consoleError.mockRestore();
 	});
 
 	it('should answer with a 502 when the fragment is down', async () => {
