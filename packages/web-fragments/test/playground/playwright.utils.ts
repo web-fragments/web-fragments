@@ -30,6 +30,15 @@ export function failOnBrowserErrors({ page }: { page: Page }) {
 
 	// Abort a test if an network request fails (e.g. aborted requests)
 	page.on('requestfailed', async (request: Request) => {
+		// Browsers report an EventSource that the page closes as a failed request. A test can end right after that, when the
+		// page's title can't be read anymore, so this goes by the page's url.
+		if (
+			/\/(service-worker-)?url-tagging\//.test(page.url()) &&
+			/\/events(-moved)?$/.test(new URL(request.url()).pathname)
+		) {
+			return;
+		}
+
 		// ignore/allow errors for tests that test error handling
 		switch (await getPageTitle()) {
 			case 'WF Playground: fragment-x-frame-options-deny':
@@ -37,11 +46,6 @@ export function failOnBrowserErrors({ page }: { page: Page }) {
 			case 'WF Playground: reframed-self-removing-scripts':
 				// this script doesn't exist on purpose
 				if (request.url().endsWith('/missing.js')) return;
-				break;
-			case 'WF Playground: url-tagging':
-			case 'WF Playground: service-worker-url-tagging':
-				// browsers report an EventSource that the page closes as a failed request
-				if (/\/events(-moved)?$/.test(new URL(request.url()).pathname)) return;
 				break;
 			case 'WF Playground: fragment-load-events':
 				// the tests abort requests for this fragment, or cut their responses off, to simulate network failures
