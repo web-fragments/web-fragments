@@ -7,6 +7,7 @@
 // 	- fails: the subtests that fail, by cause (see causes.ts): their names, how many they are, or "all"
 // 	- flaky: the subtests that only fail sometimes
 // 	- timesOut: the page never finishes
+// 	- leaks: what the fragment leaves behind in the app shell, which doesn't count for the score
 //
 // Run these tests with `pnpm wpt html`. Generated with `--update`, which also writes this comment.
 // By hand, only change a cause, or remove a flaky subtest. How it works: packages/web-fragments/test/wpt/README.md
@@ -707,7 +708,10 @@
 			"of": 1,
 			"fails": {
 				"inline-event-handlers": "all"
-			}
+			},
+			"leaks": [
+				"inline script or event handler"
+			]
 		},
 		"/html/webappapis/system-state-and-capabilities/the-navigator-object/clientinformation.window.html": {
 			"of": 2,
@@ -716,6 +720,13 @@
 					"window.clientInformation exists and equals window.navigator"
 				]
 			}
+		},
+		"/html/webappapis/system-state-and-capabilities/the-navigator-object/navigator-indexed.html": {
+			"of": 4,
+			"leaks": [
+				"added: navigator.-1",
+				"added: navigator.0"
+			]
 		},
 		"/html/webappapis/system-state-and-capabilities/the-navigator-object/protocol.https.html": {
 			"of": 244,

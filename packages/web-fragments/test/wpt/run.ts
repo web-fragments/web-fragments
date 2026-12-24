@@ -1,5 +1,12 @@
 import { createRequire } from 'node:module';
 import type { Browser, BrowserType } from '@playwright/test';
+import {
+	describeUntouchedPage,
+	findLeaks,
+	summarizeLeaks,
+	watchHostPageScript,
+	watchHostScripts,
+} from './host-page.ts';
 import { resultPrefix, timeouts } from './server.ts';
 import type { Test } from './suite.ts';
 
@@ -14,6 +21,8 @@ export type PageResult = {
 	/** `timeout` when the page took too long, `crash` when it crashed the browser. */
 	status: 'ok' | 'error' | 'timeout' | 'crash';
 	subtests: Map<string, { passed: boolean; message: string }>;
+	/** What the fragment left behind in the app shell, see `watchHostPage`. */
+	leaks: string[];
 	/** Errors that the page didn't catch, which often explain why it reported nothing. */
 	errors: string[];
 	/** How long the page took, in milliseconds. */
@@ -33,11 +42,14 @@ export type RunOptions = {
 	timesOut?: (test: Test) => boolean;
 	/** Runs in every page before its own scripts. */
 	initScript?: string;
+	/** Whether the tests are fragments, and the page that contains them must not change. */
+	watchHostPage?: boolean;
 };
 
 /** Loads each test in a page of its own, and returns what the pages reported. */
 export async function runTests(tests: Test[], options: RunOptions): Promise<Map<string, PageResult>> {
 	const results = new Map<string, PageResult>();
+	const untouchedPage = options.watchHostPage ? await loadUntouchedPage(options) : undefined;
 
 	const work = async (queue: Test[]) => {
 		// Each worker has its own browser, so that a test that crashes the browser takes no other test down.
@@ -46,7 +58,7 @@ export async function runTests(tests: Test[], options: RunOptions): Promise<Map<
 			let result: PageResult | undefined;
 			while (!result) {
 				if (!browser?.isConnected()) browser = await launch(playwright[options.browser]);
-				result = await runPage(browser, test, options);
+				result = await runPage(browser, test, options, untouchedPage);
 			}
 			results.set(test.url, result);
 		}
@@ -75,11 +87,28 @@ function launch(browserType: BrowserType) {
 	});
 }
 
+/** Describes the app shell without a fragment, to compare the pages with. */
+async function loadUntouchedPage({ browser: browserName, origin, initScript }: RunOptions) {
+	const browser = await launch(playwright[browserName]);
+	try {
+		const context = await browser.newContext();
+		if (initScript) await context.addInitScript(initScript);
+		await context.addInitScript(watchHostPageScript);
+		const page = await context.newPage();
+		// any file that doesn't start Web Fragments will do
+		await page.goto(`${origin}/__host/main.js`);
+		return await describeUntouchedPage(page);
+	} finally {
+		await browser.close();
+	}
+}
+
 /** Returns undefined when the browser can't open a page, because the previous test crashed it. */
 async function runPage(
 	browser: Browser,
 	{ url, isLong }: Test,
 	{ origin, initScript }: RunOptions,
+	untouchedPage: string | undefined,
 ): Promise<PageResult | undefined> {
 	const start = performance.now();
 	// The servers use a different port each time, and some tests have their url in the names of their subtests.
@@ -87,7 +116,7 @@ async function runPage(
 	const errors: string[] = [];
 	const reported = Promise.withResolvers<PageResult>();
 	const finish = (status: PageResult['status'], subtests: PageResult['subtests'] = new Map()) =>
-		reported.resolve({ status, subtests, errors, duration: Math.round(performance.now() - start) });
+		reported.resolve({ status, subtests, leaks: [], errors, duration: Math.round(performance.now() - start) });
 
 	// The page ends itself when it takes too long, unless it doesn't get that far. The runner gives it some more time.
 	const deadline = setTimeout(() => finish('timeout'), (isLong ? timeouts.long : timeouts.normal) + 2_000);
@@ -96,11 +125,14 @@ async function runPage(
 	const context = await browser.newContext().catch(() => undefined);
 	try {
 		if (initScript) await context?.addInitScript(initScript).catch(() => {});
+		if (untouchedPage) await context?.addInitScript(watchHostPageScript).catch(() => {});
 		const page = await context?.newPage().catch(() => undefined);
 		if (!page) {
 			await browser.close();
 			return undefined;
 		}
+		const isChromium = browser.browserType().name() === 'chromium';
+		const findHostScripts = untouchedPage && isChromium ? await watchHostScripts(page, origin) : undefined;
 		page.on('crash', () => finish('crash'));
 		page.on('dialog', (dialog) => dialog.dismiss().catch(() => {}));
 		page.on('pageerror', (error) => {
@@ -124,7 +156,15 @@ async function runPage(
 		});
 		// tests can navigate or close the page before it's loaded
 		await page.goto(origin + url, { waitUntil: 'commit', timeout: timeouts.normal }).catch(() => {});
-		return await reported.promise;
+		const result = await reported.promise;
+		// some tests navigate to a page of another origin, which has nothing to do with the app shell
+		if (untouchedPage && result.status !== 'crash' && page.url().startsWith(origin)) {
+			// a page that navigated away or hangs can't tell
+			const timeout = new Promise<string[]>((resolve) => setTimeout(resolve, 3_000, []));
+			const leaks = await Promise.race([findLeaks(page, untouchedPage).catch(() => []), timeout]);
+			result.leaks = summarizeLeaks([...leaks, ...(findHostScripts?.(url) ?? [])].map(withoutPort));
+		}
+		return result;
 	} finally {
 		clearTimeout(deadline);
 		// closing can hang when a script of the page never ends

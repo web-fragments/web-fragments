@@ -7,6 +7,7 @@
 // 	- fails: the subtests that fail, by cause (see causes.ts): their names, how many they are, or "all"
 // 	- flaky: the subtests that only fail sometimes
 // 	- timesOut: the page never finishes
+// 	- leaks: what the fragment leaves behind in the app shell, which doesn't count for the score
 //
 // Run these tests with `pnpm wpt dom`. Generated with `--update`, which also writes this comment.
 // By hand, only change a cause, or remove a flaky subtest. How it works: packages/web-fragments/test/wpt/README.md
@@ -635,7 +636,10 @@
 					"The page finishes without a timeout or an error"
 				]
 			},
-			"timesOut": true
+			"timesOut": true,
+			"leaks": [
+				"inline script or event handler"
+			]
 		},
 		"/dom/nodes/Node-properties.html": {
 			"of": 726,
@@ -920,7 +924,10 @@
 			"fails": {
 				"inline-event-handlers": "all"
 			},
-			"timesOut": true
+			"timesOut": true,
+			"leaks": [
+				"inline script or event handler"
+			]
 		},
 		"/dom/nodes/moveBefore/custom-element-move-reactions.html": {
 			"of": 7,
@@ -1204,7 +1211,10 @@
 			"of": 1,
 			"fails": {
 				"scripts-escape-to-host": "all"
-			}
+			},
+			"leaks": [
+				"global: shadowTreeScriptExecutions"
+			]
 		},
 		"/dom/nodes/processing-instruction-attributes.html": {
 			"of": 546,
@@ -1302,7 +1312,12 @@
 			"of": 6,
 			"fails": {
 				"inline-event-handlers": "all"
-			}
+			},
+			"leaks": [
+				"global: result1",
+				"global: result2",
+				"inline script or event handler"
+			]
 		},
 		"/dom/nodes/rootNode.html": {
 			"of": 5,
@@ -1670,6 +1685,12 @@
 					"platform objects do not have Symbol.hasInstance installed"
 				]
 			}
+		},
+		"/webidl/ecmascript-binding/interface-prototype-constructor-set-receiver.html": {
+			"of": 2,
+			"leaks": [
+				"added: navigator.constructor"
+			]
 		},
 		"/webidl/ecmascript-binding/invalid-this-value-cross-realm.html": {
 			"of": 3,
