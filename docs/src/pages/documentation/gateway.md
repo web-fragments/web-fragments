@@ -114,6 +114,32 @@ A fragment that submits its own forms should do it from its JavaScript with `fet
 
 If apps need fragment forms that work without JavaScript, the gateway could support them with a POST-redirect-GET to a fragment: the form posts to a URL that the gateway sends only to the fragment endpoint, the fragment handles the submission and answers with a `303` redirect back to the page, and the browser's `GET` of the page pierces the fragment as usual. This isn't planned yet. If your app needs it, or you have another use case for navigations with a request body, please tell us about it in [issue #368](https://github.com/web-fragments/web-fragments/issues/368).
 
+### The `<html>`, `<head>` and `<body>` of a fragment
+
+A page can have only one `<html>`, `<head>` and `<body>` element. So the gateway renames those of a fragment to `<wf-html>`, `<wf-head>` and `<wf-body>`. The fragment's scripts find them as usual, with `document.head`, `document.body` or `document.querySelector('body')`.
+
+These tags are optional in HTML, and browsers add the missing elements themselves. The gateway does the same for a fragment:
+
+```html
+<!-- the fragment endpoint returns -->
+<!doctype html>
+<title>Cart</title>
+<p>Your cart is empty</p>
+
+<!-- the page contains -->
+<wf-html>
+	<wf-head><title>Cart</title></wf-head>
+	<wf-body><p>Your cart is empty</p></wf-body>
+</wf-html>
+```
+
+This is only for html that starts with a doctype or with one of these tags. A fragment endpoint can also return a part of a document, such as only the `<p>` above. The gateway doesn't change that, and then `document.body` is its first element.
+
+There are two differences to browsers:
+
+- If a document has a `<head>` tag, its head goes on until `</head>` or `<body>`, so it needs one of these too. Browsers also end the head at the first element that doesn't belong there, such as a `<p>`. In a fragment, that element is in the head and invisible.
+- Browsers move content that's in front of `<html>` or `<body>` into the element. The gateway doesn't, so put nothing in front of these tags.
+
 ### Requests that a fragment makes with `fetch()`
 
 Requests that a fragment's JavaScript makes with `fetch()`, `XMLHttpRequest` or `EventSource` are data requests. The gateway sends them to the fragment endpoint whose `routePatterns` match, and passes the response body back unchanged, whatever its `Content-Type`: JSON, a stream of Server-Sent Events, or html. Their headers are handled like those of the fragment's assets.

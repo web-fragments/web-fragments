@@ -1,0 +1,1431 @@
+{
+	"tests": 434,
+	"failures": {
+		"/css/cssom/CSS-escape-numeric-id.html": {
+			"of": 2,
+			"fails": {
+				"host-realm-objects": [
+					"Sanity check"
+				]
+			}
+		},
+		"/css/cssom/CSSConditionRule-conditionText.html": {
+			"of": 1,
+			"fails": {
+				"default-stylesheet-visible": "all"
+			}
+		},
+		"/css/cssom/CSSCounterStyleRule.html": {
+			"of": 1,
+			"fails": {
+				"default-stylesheet-visible": "all"
+			}
+		},
+		"/css/cssom/CSSFontFaceRule.html": {
+			"of": 1,
+			"fails": {
+				"default-stylesheet-visible": "all"
+			}
+		},
+		"/css/cssom/CSSGroupingRule-insertRule.html": {
+			"of": 7,
+			"fails": {
+				"host-realm-objects": [
+					"index exceeds length",
+					"CSS parsing error",
+					"constraint violation",
+					"disallowed namespace rule"
+				]
+			}
+		},
+		"/css/cssom/CSSImportRule-media-identity.html": {
+			"of": 1,
+			"fails": {
+				"default-stylesheet-visible": "all"
+			}
+		},
+		"/css/cssom/CSSKeyframeRule-keyText-edge-cases.html": {
+			"of": 14,
+			"fails": {
+				"default-stylesheet-visible": [
+					"setter rejects 150%",
+					"setter rejects -5%",
+					"setter accepts and normalizes .5%",
+					"setter accepts and normalizes 1e1%",
+					"setter accepts and normalizes 100.0%",
+					"setter accepts and normalizes 0.0%",
+					"setter accepts and normalizes FROM",
+					"setter accepts and normalizes To",
+					"setter accepts and normalizes mixed-case From, TO",
+					"setter trims whitespace",
+					"setter trims whitespace in comma-separated selectors"
+				]
+			}
+		},
+		"/css/cssom/CSSKeyframeRule-keyText.html": {
+			"of": 11,
+			"fails": {
+				"default-stylesheet-visible": [
+					"getter normalizes 'from' to '0%'",
+					"getter normalizes 'to' to '100%'",
+					"getter preserves percentage values",
+					"getter normalizes comma-separated selectors",
+					"setter normalizes 'from' to '0%'",
+					"setter normalizes 'to' to '100%'",
+					"setter normalizes comma-separated from/to",
+					"setter throws SyntaxError for invalid selector",
+					"setter throws SyntaxError for empty string"
+				]
+			}
+		},
+		"/css/cssom/CSSKeyframesRule-indexed-getter.html": {
+			"of": 6,
+			"fails": {
+				"default-stylesheet-visible": [
+					"length reflects number of keyframe rules",
+					"indexed getter returns the rule at the given index",
+					"indexed getter returns the last rule"
+				]
+			}
+		},
+		"/css/cssom/CSSKeyframesRule.html": {
+			"of": 1,
+			"fails": {
+				"default-stylesheet-visible": "all"
+			}
+		},
+		"/css/cssom/CSSNamespaceRule.html": {
+			"of": 1,
+			"fails": {
+				"default-stylesheet-visible": "all"
+			}
+		},
+		"/css/cssom/CSSRule-type.html": {
+			"of": 14,
+			"fails": {
+				"default-stylesheet-visible": [
+					"CSSImportRule.type is IMPORT_RULE (3)",
+					"CSSNamespaceRule.type is NAMESPACE_RULE (10)",
+					"CSSMediaRule.type is MEDIA_RULE (4)",
+					"CSSSupportsRule.type is SUPPORTS_RULE (12)",
+					"CSSFontFaceRule.type is FONT_FACE_RULE (5)",
+					"CSSPageRule.type is PAGE_RULE (6)",
+					"CSSKeyframesRule.type is KEYFRAMES_RULE (7)",
+					"CSSKeyframeRule.type is KEYFRAME_RULE (8)",
+					"CSSCounterStyleRule.type is COUNTER_STYLE_RULE (11)",
+					"CSSLayerStatementRule.type is 0 (no constant defined)",
+					"CSSContainerRule.type is 0 (no constant defined)",
+					"CSSScopeRule.type is 0 (no constant defined)"
+				]
+			}
+		},
+		"/css/cssom/CSSRuleList.html": {
+			"of": 1,
+			"fails": {
+				"default-stylesheet-visible": "all"
+			}
+		},
+		"/css/cssom/CSSStyleRule-selectorText-setter.html": {
+			"of": 7,
+			"fails": {
+				"default-stylesheet-visible": [
+					"selectorText getter returns the initial selector",
+					"Setting an invalid selector does not change selectorText",
+					"Setting an empty string does not change selectorText",
+					"Setting an unclosed bracket does not change selectorText",
+					"cssText reflects the updated selectorText"
+				]
+			}
+		},
+		"/css/cssom/CSSStyleSheet-constructable-duplicate.html": {
+			"of": 4,
+			"fails": {
+				"named-access": [
+					"Duplicate stylesheets have the right cascade position in the ShadowRoot",
+					"Appending duplicate stylesheets yields the correct cascade position in the ShadowRoot"
+				]
+			}
+		},
+		"/css/cssom/CSSStyleSheet-constructable-invalidation.html": {
+			"of": 3,
+			"fails": {
+				"named-access": "all"
+			}
+		},
+		"/css/cssom/CSSStyleSheet-constructable-replace-on-regular-sheet.html": {
+			"of": 3,
+			"fails": {
+				"stylesheets-in-shadow-root": "all"
+			}
+		},
+		"/css/cssom/CSSStyleSheet-constructable.html": {
+			"of": 32,
+			"fails": {
+				"named-access": [
+					"Stylesheet constructed on iframe cannot be used in the main Document",
+					"Adding non-constructed stylesheet to AdoptedStyleSheets is not allowed when the owner document of the stylesheet is in the same document tree as the AdoptedStyleSheets",
+					"Adding non-constructed stylesheet to AdoptedStyleSheets is not allowed when the owner document of the stylesheet and the AdoptedStyleSheets are in different document trees",
+					"CSSStyleSheet.replaceSync replaces stylesheet text synchronously",
+					"CSSStyleSheet.replaceSync correctly updates the style of its adopters synchronously",
+					"Adopted sheets are ordered after non-adopted sheets in the shadow root",
+					"Adopted sheets are ordered after non-adopted sheets in the document",
+					"Inserting an @import rule through insertRule on a constructed stylesheet throws an exception",
+					"CSSStyleSheet.replaceSync should not trigger any loads from @import rules",
+					"CSSStyleSheet.replace allows, but ignores, import rule inside",
+					"CSSStyleSheet.replace ignores @import rule but still loads other rules",
+					"CSSStyleSheet.replaceSync allows, but ignores, import rule inside",
+					"CSSStyleSheet.replace does not reject on failed imports",
+					"Cloning a shadow host will not clone shadow root, and also adoptedStyleSheets",
+					"Importing a shadow host will not copy shadow root, and also adoptedStyleSheets",
+					"Adopting a shadow host will empty adoptedStyleSheets if adopting to a different document",
+					"Adopting a shadow host's ancestor will empty adoptedStyleSheets if adopting to a different document",
+					"Forcing a style update after adding an adopted stylesheet on a disconnected shadow root should not crash.",
+					"Modifying an adopted stylesheet on a disconnected shadow root should not crash.",
+					"Constructing a sheet with the default base URL uses the constructor document's base URL for CSS rules"
+				]
+			}
+		},
+		"/css/cssom/CSSStyleSheet-modify-after-removal.html": {
+			"of": 2,
+			"fails": {
+				"named-access": "all"
+			}
+		},
+		"/css/cssom/CSSStyleSheet-template-adoption.html": {
+			"of": 1,
+			"fails": {
+				"owner-document": "all"
+			}
+		},
+		"/css/cssom/CSSStyleSheet.html": {
+			"of": 17,
+			"fails": {
+				"default-stylesheet-visible": [
+					"preconditions",
+					"insertRule with #bar selector",
+					"insertRule with no argument throws",
+					"insertRule with index greater than length throws",
+					"deleteRule(1)",
+					"deleteRule with no argument throws",
+					"deleteRule on empty style sheet throws",
+					"removeRule with no argument removes first rule",
+					"removeRule on empty style sheet throws",
+					"removeRule(1)",
+					"addRule with index greater than length throws"
+				]
+			}
+		},
+		"/css/cssom/HTMLLinkElement-disabled-001.html": {
+			"of": 2,
+			"fails": {
+				"default-stylesheet-visible": "all"
+			}
+		},
+		"/css/cssom/HTMLLinkElement-disabled-002.html": {
+			"of": 1,
+			"fails": {
+				"default-stylesheet-visible": "all"
+			}
+		},
+		"/css/cssom/HTMLLinkElement-disabled-003.html": {
+			"of": 1,
+			"fails": {
+				"default-stylesheet-visible": "all"
+			}
+		},
+		"/css/cssom/HTMLLinkElement-disabled-004.html": {
+			"of": 1,
+			"fails": {
+				"stylesheets-in-shadow-root": "all"
+			}
+		},
+		"/css/cssom/HTMLLinkElement-disabled-005.html": {
+			"of": 1,
+			"fails": {
+				"stylesheets-in-shadow-root": "all"
+			}
+		},
+		"/css/cssom/HTMLLinkElement-disabled-007.html": {
+			"of": 1,
+			"fails": {
+				"stylesheets-in-shadow-root": "all"
+			}
+		},
+		"/css/cssom/HTMLLinkElement-load-event.html": {
+			"of": 1,
+			"fails": {
+				"default-stylesheet-visible": "all"
+			}
+		},
+		"/css/cssom/HTMLStyleElement-load-event.html": {
+			"of": 1,
+			"fails": {
+				"default-stylesheet-visible": "all"
+			}
+		},
+		"/css/cssom/MediaList-parsing.html": {
+			"of": 13,
+			"fails": {
+				"default-stylesheet-visible": "all"
+			}
+		},
+		"/css/cssom/MediaList.html": {
+			"of": 1,
+			"fails": {
+				"default-stylesheet-visible": "all"
+			}
+		},
+		"/css/cssom/StyleSheet-properties.html": {
+			"of": 35,
+			"fails": {
+				"stylesheets-in-shadow-root": [
+					"<style>: title reflects the style element's title attribute",
+					"<link>: title reflects the link element's title attribute",
+					"Programmatically setting title on a <style> element is reflected in sheet.title"
+				]
+			}
+		},
+		"/css/cssom/StyleSheetList-constructable-with-style-recalc.html": {
+			"of": 1,
+			"fails": {
+				"default-stylesheet-visible": "all"
+			}
+		},
+		"/css/cssom/StyleSheetList-constructable.html": {
+			"of": 1,
+			"fails": {
+				"default-stylesheet-visible": "all"
+			}
+		},
+		"/css/cssom/StyleSheetList.html": {
+			"of": 1,
+			"fails": {
+				"default-stylesheet-visible": "all"
+			}
+		},
+		"/css/cssom/adoptedstylesheets-modify-array-and-sheet.html": {
+			"of": 3,
+			"fails": {
+				"named-access": "all"
+			}
+		},
+		"/css/cssom/adoptedstylesheets-observablearray-removal.html": {
+			"of": 12,
+			"fails": {
+				"named-access": "all"
+			},
+			"timesOut": true
+		},
+		"/css/cssom/adoptedstylesheets-observablearray.html": {
+			"of": 5,
+			"fails": {
+				"named-access": "all"
+			},
+			"timesOut": true
+		},
+		"/css/cssom/at-namespace.html": {
+			"of": 1,
+			"fails": {
+				"named-access": "all"
+			}
+		},
+		"/css/cssom/base-uri.html": {
+			"of": 3,
+			"fails": {
+				"base-element": "all"
+			}
+		},
+		"/css/cssom/caretPositionFromPoint-audioVideo.html": {
+			"of": 2,
+			"fails": {
+				"named-access": "all"
+			}
+		},
+		"/css/cssom/caretPositionFromPoint-in-flex-container.html": {
+			"of": 3,
+			"fails": {
+				"viewport": "all"
+			}
+		},
+		"/css/cssom/caretPositionFromPoint-svg-text-scaled.html": {
+			"of": 2,
+			"fails": {
+				"viewport": "all"
+			}
+		},
+		"/css/cssom/caretPositionFromPoint-textarea.html": {
+			"of": 4,
+			"fails": {
+				"viewport": "all"
+			}
+		},
+		"/css/cssom/caretPositionFromPoint.html": {
+			"of": 7,
+			"fails": {
+				"named-access": "all"
+			}
+		},
+		"/css/cssom/computed-style-002.html": {
+			"of": 1,
+			"fails": {
+				"named-access": "all"
+			}
+		},
+		"/css/cssom/computed-style-003.html": {
+			"of": 1,
+			"fails": {
+				"named-access": "all"
+			},
+			"timesOut": true
+		},
+		"/css/cssom/computed-style-004.html": {
+			"of": 2,
+			"fails": {
+				"named-access": "all"
+			},
+			"timesOut": true
+		},
+		"/css/cssom/css-rule-selector-text.html": {
+			"of": 2,
+			"fails": {
+				"default-stylesheet-visible": "all"
+			}
+		},
+		"/css/cssom/css-style-attr-decl-block.html": {
+			"of": 7,
+			"fails": {
+				"base-element": [
+					"Changes to CSS declaration block after a base URL change"
+				]
+			}
+		},
+		"/css/cssom/cssimportrule-parent.html": {
+			"of": 1,
+			"fails": {
+				"default-stylesheet-visible": "all"
+			}
+		},
+		"/css/cssom/cssom-pagerule.html": {
+			"of": 18,
+			"fails": {
+				"default-stylesheet-visible": [
+					"Sanity checks",
+					"Page selector is initially the empty string",
+					"Page selector 'cssText' is initially the @page { }",
+					"Set cssText to :left pseudo page",
+					"Set cssText to named page",
+					"Set cssText to named page with :first pseudo page",
+					"Set selectorText to named page with case insensitive :first pseudo page",
+					"Set cssText to named page with case insensitive :first pseudo page",
+					"Cannot set selectorText to named page with pseudo, whitespace between",
+					"Cannot set cssText to named page with pseudo, whitespace between - return default @page { }",
+					"Cannot set selectorText to two pseudos, whitespace between",
+					"Cannot set cssText to two pseudos, whitespace between - return default @page { }",
+					"Cannot set selectorText to invalid pseudo page",
+					"Cannot set cssText to invalid pseudo page - return default @page { }"
+				]
+			}
+		},
+		"/css/cssom/cssom-ruleTypeAndOrder.html": {
+			"of": 7,
+			"fails": {
+				"default-stylesheet-visible": "all"
+			}
+		},
+		"/css/cssom/cssstyledeclaration-csstext-setter.window.html": {
+			"of": 9,
+			"fails": {
+				"stylesheets-in-shadow-root": [
+					"cssText setter should set style attribute even when there are no style changes (body)",
+					"cssText setter should set style attribute even when there are no style changes, part 2 (body)",
+					"cssText setter should set style attribute even when there are no style changes, part 3 (body)",
+					"cssText setter should set style attribute even when there are no style changes, part 4 (body)"
+				]
+			}
+		},
+		"/css/cssom/cssstyledeclaration-registered-custom-properties.html": {
+			"of": 2,
+			"fails": {
+				"named-access": "all"
+			}
+		},
+		"/css/cssom/delete-namespace-rule-when-child-rule-exists.html": {
+			"of": 1,
+			"fails": {
+				"default-stylesheet-visible": "all"
+			}
+		},
+		"/css/cssom/flex-serialization.html": {
+			"of": 4,
+			"fails": {
+				"default-stylesheet-visible": "all"
+			}
+		},
+		"/css/cssom/font-variant-shorthand-serialization.html": {
+			"of": 6,
+			"fails": {
+				"named-access": "all"
+			}
+		},
+		"/css/cssom/getComputedStyle-detached-subtree.html": {
+			"of": 2,
+			"fails": {
+				"named-access": [
+					"getComputedStyle returns no style for shadow tree outside of flattened tree"
+				]
+			}
+		},
+		"/css/cssom/getComputedStyle-display-none-001.html": {
+			"of": 2,
+			"fails": {
+				"named-access": "all"
+			}
+		},
+		"/css/cssom/getComputedStyle-display-none-002.html": {
+			"of": 1,
+			"fails": {
+				"named-access": "all"
+			}
+		},
+		"/css/cssom/getComputedStyle-display-none-003.html": {
+			"of": 1,
+			"fails": {
+				"named-access": "all"
+			}
+		},
+		"/css/cssom/getComputedStyle-display-none-shadow-invalidation.html": {
+			"of": 2,
+			"fails": {
+				"named-access": "all"
+			}
+		},
+		"/css/cssom/getComputedStyle-insets-absolute-roundtrip.html": {
+			"of": 4,
+			"fails": {
+				"named-access": "all"
+			}
+		},
+		"/css/cssom/getComputedStyle-insets-relpos-inline.html": {
+			"of": 4,
+			"fails": {
+				"named-access": "all"
+			}
+		},
+		"/css/cssom/getComputedStyle-margins-roundtrip.html": {
+			"of": 4,
+			"fails": {
+				"named-access": "all"
+			}
+		},
+		"/css/cssom/getComputedStyle-pseudo-class.html": {
+			"of": 1,
+			"fails": {
+				"default-body-margin": "all"
+			}
+		},
+		"/css/cssom/getComputedStyle-root-variables.html": {
+			"of": 1,
+			"fails": {
+				"stylesheets-in-shadow-root": "all"
+			}
+		},
+		"/css/cssom/getComputedStyle-root.html": {
+			"of": 1,
+			"fails": {
+				"stylesheets-in-shadow-root": "all"
+			}
+		},
+		"/css/cssom/getComputedStyle-sticky-pos-percent.html": {
+			"of": 1,
+			"fails": {
+				"named-access": "all"
+			}
+		},
+		"/css/cssom/idlharness.html": {
+			"of": 442,
+			"fails": {
+				"host-realm-objects": [
+					"MediaList must be primary interface of sheet.media",
+					"CSSStyleSheet interface: existence and properties of interface object",
+					"CSSStyleSheet interface: existence and properties of interface prototype object",
+					"CSSStyleSheet interface: attribute ownerRule",
+					"CSSStyleSheet interface: attribute cssRules",
+					"CSSStyleSheet interface: attribute rules",
+					"StyleSheetList must be primary interface of document.styleSheets",
+					"CSSRuleList must be primary interface of sheet.cssRules",
+					"CSSStyleRule must be primary interface of sheet.cssRules[4]",
+					"CSSImportRule must be primary interface of sheet.cssRules[0]",
+					"CSSPageRule must be primary interface of sheet.cssRules[2]",
+					"CSSMarginRule must be primary interface of sheet.cssRules[2].cssRules[0]",
+					"CSSNamespaceRule must be primary interface of sheet.cssRules[1]",
+					"Document interface: document must inherit property \"styleSheets\" with the proper type",
+					"Document interface: document must inherit property \"adoptedStyleSheets\" with the proper type",
+					"ProcessingInstruction interface: xmlss_pi must inherit property \"sheet\" with the proper type"
+				]
+			}
+		},
+		"/css/cssom/insertRule-across-context.html": {
+			"of": 2,
+			"fails": {
+				"named-access": "all"
+			}
+		},
+		"/css/cssom/insertRule-font-face.html": {
+			"of": 1,
+			"fails": {
+				"default-stylesheet-visible": "all"
+			}
+		},
+		"/css/cssom/insertRule-import-no-index.html": {
+			"of": 2,
+			"fails": {
+				"host-realm-objects": "all"
+			}
+		},
+		"/css/cssom/insertRule-namespace-no-index.html": {
+			"of": 3,
+			"fails": {
+				"host-realm-objects": [
+					"insertRule with namespace and omitted index argument",
+					"insertRule with namespace and undefined index argument"
+				]
+			}
+		},
+		"/css/cssom/insertRule-syntax-error-01.html": {
+			"of": 1,
+			"fails": {
+				"host-realm-objects": "all"
+			}
+		},
+		"/css/cssom/invalid-pseudo-elements.html": {
+			"of": 1,
+			"fails": {
+				"default-stylesheet-visible": "all"
+			}
+		},
+		"/css/cssom/link-element-stylesheet-title.html": {
+			"of": 2,
+			"fails": {
+				"stylesheets-in-shadow-root": [
+					"StyleSheet.title"
+				]
+			}
+		},
+		"/css/cssom/medialist-interfaces-002.html": {
+			"of": 3,
+			"fails": {
+				"host-realm-objects": [
+					"deleteMedium_called_without_argument",
+					"deleteMedium_no_matching_medium_to_remove"
+				]
+			}
+		},
+		"/css/cssom/overflow-serialization.html": {
+			"of": 10,
+			"fails": {
+				"default-stylesheet-visible": [
+					"Single value overflow with CSS-wide keyword should serialize correctly.",
+					"Single value overflow with non-CSS-wide keyword should serialize correctly.",
+					"Overflow-x/y longhands with same CSS-wide keyword should serialize correctly.",
+					"Overflow-x/y longhands with same non-CSS-wide keyword should serialize correctly.",
+					"Overflow-x/y longhands with different keywords should serialize correctly."
+				]
+			}
+		},
+		"/css/cssom/page-descriptors.html": {
+			"of": 9,
+			"fails": {
+				"default-stylesheet-visible": "all"
+			}
+		},
+		"/css/cssom/preferred-stylesheet-order.html": {
+			"of": 1,
+			"fails": {
+				"named-access": "all"
+			}
+		},
+		"/css/cssom/preferred-stylesheet-reversed-order.html": {
+			"of": 1,
+			"fails": {
+				"named-access": "all"
+			}
+		},
+		"/css/cssom/property-accessors.html": {
+			"of": 9,
+			"fails": {
+				"default-stylesheet-visible": "all"
+			}
+		},
+		"/css/cssom/rule-restrictions.html": {
+			"of": 1,
+			"fails": {
+				"default-stylesheet-visible": "all"
+			}
+		},
+		"/css/cssom/selectorText-modification-restyle-002.html": {
+			"of": 2,
+			"fails": {
+				"named-access": "all"
+			},
+			"timesOut": true
+		},
+		"/css/cssom/set-selector-text-attachment.html": {
+			"of": 1,
+			"fails": {
+				"named-access": "all"
+			}
+		},
+		"/css/cssom/style-attr-update-across-documents.html": {
+			"of": 1,
+			"fails": {
+				"owner-document": "all"
+			}
+		},
+		"/css/cssom/style-set-cssText.html": {
+			"of": 3,
+			"fails": {
+				"default-stylesheet-visible": "all"
+			}
+		},
+		"/css/cssom/style-set-custom-property-priority.html": {
+			"of": 3,
+			"fails": {
+				"stylesheets-in-shadow-root": [
+					"Sanity check"
+				]
+			}
+		},
+		"/css/cssom/style-set-property.html": {
+			"of": 20,
+			"fails": {
+				"default-stylesheet-visible": [
+					"initial value of cssRule.style",
+					"set new value for cssRule.style.setProperty",
+					"set empty string for cssRule.style.setProperty",
+					"set null for cssRule.style.setProperty",
+					"set undefined for cssRule.style.setProperty"
+				]
+			}
+		},
+		"/css/cssom/style-sheet-interfaces-001.html": {
+			"of": 7,
+			"fails": {
+				"stylesheets-in-shadow-root": [
+					"StyleSheet_property_values"
+				]
+			}
+		},
+		"/css/cssom/stylesheet-title.html": {
+			"of": 2,
+			"fails": {
+				"stylesheets-in-shadow-root": "all"
+			}
+		},
+		"/css/cssom/ttwf-cssom-doc-ext-load-count.html": {
+			"of": 3,
+			"fails": {
+				"default-stylesheet-visible": "all"
+			}
+		},
+		"/css/cssom/ttwf-cssom-doc-ext-load-tree-order.html": {
+			"of": 6,
+			"fails": {
+				"default-stylesheet-visible": "all"
+			}
+		},
+		"/css/cssom/ttwf-cssom-document-extension.html": {
+			"of": 1,
+			"fails": {
+				"default-stylesheet-visible": "all"
+			}
+		},
+		"/intersection-observer/bounding-box.html": {
+			"of": 5,
+			"fails": {
+				"default-body-margin": [
+					"First rAF.",
+					"target.style.transform = 'translateY(195px)'",
+					"target.style.transform = 'translateY(300px)'",
+					"target.style.zoom = 2"
+				]
+			}
+		},
+		"/intersection-observer/callback-cross-realm-report-exception.html": {
+			"of": 1,
+			"fails": {
+				"window-frames": "all"
+			},
+			"timesOut": true
+		},
+		"/intersection-observer/client-rect.html": {
+			"of": 2,
+			"fails": {
+				"scripts-run-after-parsing": "all"
+			},
+			"timesOut": true
+		},
+		"/intersection-observer/containing-block.html": {
+			"of": 5,
+			"fails": {
+				"default-body-margin": [
+					"In containing block and intersecting.",
+					"In containing block and not intersecting.",
+					"Not in containing block and intersecting.",
+					"Not in containing block and not intersecting."
+				]
+			}
+		},
+		"/intersection-observer/cross-document-root.html": {
+			"of": 2,
+			"fails": {
+				"scripts-run-after-parsing": "all"
+			},
+			"timesOut": true
+		},
+		"/intersection-observer/display-none.html": {
+			"of": 1,
+			"fails": {
+				"default-body-margin": "all"
+			}
+		},
+		"/intersection-observer/document-scrolling-element-root.html": {
+			"of": 2,
+			"fails": {
+				"scripts-run-after-parsing": "all"
+			},
+			"timesOut": true
+		},
+		"/intersection-observer/edge-inclusive-intersection.html": {
+			"of": 5,
+			"fails": {
+				"named-access": [
+					"First rAF.",
+					"Set transform=translateY(200px) on target.",
+					"Set transform=translateY(201px) on target.",
+					"Set transform=translateY(185px) on target."
+				]
+			}
+		},
+		"/intersection-observer/explicit-root-different-document.html": {
+			"of": 1,
+			"fails": {
+				"default-body-margin": "all"
+			},
+			"timesOut": true
+		},
+		"/intersection-observer/fixed-position-child-scroll.html": {
+			"of": 3,
+			"fails": {
+				"named-access": "all"
+			}
+		},
+		"/intersection-observer/fixed-position-iframe-scroll.html": {
+			"of": 3,
+			"fails": {
+				"named-access": "all"
+			},
+			"timesOut": true
+		},
+		"/intersection-observer/fixed-position-scroll.html": {
+			"of": 3,
+			"fails": {
+				"named-access": "all"
+			}
+		},
+		"/intersection-observer/grow-height-and-scrolled.html": {
+			"of": 3,
+			"fails": {
+				"named-access": "all"
+			},
+			"timesOut": true
+		},
+		"/intersection-observer/idlharness.window.html": {
+			"of": 49,
+			"fails": {
+				"host-realm-objects": [
+					"IntersectionObserver interface: existence and properties of interface object",
+					"IntersectionObserver interface: existence and properties of interface prototype object",
+					"IntersectionObserver interface: attribute root",
+					"IntersectionObserver interface: attribute rootMargin",
+					"IntersectionObserver interface: attribute scrollMargin",
+					"IntersectionObserver interface: attribute thresholds",
+					"IntersectionObserver interface: attribute delay",
+					"IntersectionObserver interface: attribute trackVisibility"
+				]
+			}
+		},
+		"/intersection-observer/iframe-no-root-with-wrapping-scroller.html": {
+			"of": 5,
+			"fails": {
+				"scripts-run-after-parsing": "all"
+			},
+			"timesOut": true
+		},
+		"/intersection-observer/iframe-no-root.html": {
+			"of": 5,
+			"fails": {
+				"scripts-run-after-parsing": "all"
+			},
+			"timesOut": true
+		},
+		"/intersection-observer/iframe-root-with-overflow-propagation.html": {
+			"of": 3,
+			"fails": {
+				"scripts-run-after-parsing": "all"
+			},
+			"timesOut": true
+		},
+		"/intersection-observer/initial-observation-with-threshold.html": {
+			"of": 3,
+			"fails": {
+				"default-body-margin": [
+					"First rAF",
+					"root.scrollTop = 20"
+				]
+			}
+		},
+		"/intersection-observer/inline-client-rect.html": {
+			"of": 3,
+			"fails": {
+				"default-body-margin": [
+					"First rAF",
+					"scroller.scrollLeft = 90"
+				]
+			}
+		},
+		"/intersection-observer/intersection-ratio-with-fractional-bounds-in-iframe.html": {
+			"of": 1,
+			"fails": {
+				"nested-iframe-stub": "all"
+			},
+			"timesOut": true
+		},
+		"/intersection-observer/isIntersecting-change-events.html": {
+			"of": 5,
+			"fails": {
+				"named-access": [
+					"Rects in initial notifications should report initial positions.",
+					"Set scrollTop=100 and check for no new notifications.",
+					"Add 4th target.",
+					"Set scrollTop=100 and check for one new notification."
+				]
+			}
+		},
+		"/intersection-observer/isIntersecting-threshold.html": {
+			"of": 3,
+			"fails": {
+				"named-access": "all"
+			}
+		},
+		"/intersection-observer/multiple-targets.html": {
+			"of": 5,
+			"fails": {
+				"viewport": [
+					"document.scrollingElement.scrollTop = 150",
+					"document.scrollingElement.scrollTop = 10000",
+					"document.scrollingElement.scrollTop = 0"
+				]
+			}
+		},
+		"/intersection-observer/multiple-thresholds.html": {
+			"of": 10,
+			"fails": {
+				"default-body-margin": [
+					"First rAF.",
+					"document.scrollingElement.scrollTop = 120",
+					"document.scrollingElement.scrollTop = 160",
+					"document.scrollingElement.scrollTop = 200",
+					"document.scrollingElement.scrollTop = 240",
+					"document.scrollingElement.scrollTop = window.innerHeight + 140",
+					"document.scrollingElement.scrollTop = window.innerHeight + 160",
+					"document.scrollingElement.scrollTop = window.innerHeight + 200",
+					"document.scrollingElement.scrollTop = window.innerHeight + 220"
+				]
+			}
+		},
+		"/intersection-observer/observer-exceptions.html": {
+			"of": 9,
+			"fails": {
+				"host-realm-objects": "all"
+			}
+		},
+		"/intersection-observer/observer-without-js-reference.html": {
+			"of": 3,
+			"fails": {
+				"viewport": [
+					"document.scrollingElement.scrollTop = 300"
+				]
+			}
+		},
+		"/intersection-observer/offset-iframe-same-origin.html": {
+			"of": 1,
+			"fails": {
+				"window-parent-top": "all"
+			},
+			"timesOut": true
+		},
+		"/intersection-observer/remove-element.html": {
+			"of": 6,
+			"fails": {
+				"default-body-margin": [
+					"First rAF",
+					"root.scrollTop = 150",
+					"root.scrollTop = 150 after reinserting target."
+				]
+			}
+		},
+		"/intersection-observer/root-is-table-with-overflow-scroll.html": {
+			"of": 3,
+			"fails": {
+				"named-access": "all"
+			},
+			"timesOut": true
+		},
+		"/intersection-observer/root-margin-in-same-origin-iframe.html": {
+			"of": 1,
+			"fails": {
+				"named-access": "all"
+			}
+		},
+		"/intersection-observer/root-margin-root-element.html": {
+			"of": 7,
+			"fails": {
+				"default-body-margin": [
+					"First rAF",
+					"root.scrollTop = 50, putting target into root margin",
+					"root.scrollTop = 0",
+					"root.scrollTop = 50 with root scrolled out of view."
+				]
+			}
+		},
+		"/intersection-observer/root-margin-rounding.html": {
+			"of": 1,
+			"fails": {
+				"default-body-margin": "all"
+			}
+		},
+		"/intersection-observer/root-margin.html": {
+			"of": 2,
+			"fails": {
+				"viewport": [
+					"document.scrollingElement.scrollTop = document.documentElement.clientHeight + 200"
+				]
+			}
+		},
+		"/intersection-observer/root-vertical-rl.html": {
+			"of": 3,
+			"fails": {
+				"named-access": [
+					"First rAF.",
+					"Set transform=translateX(50px) on target."
+				]
+			}
+		},
+		"/intersection-observer/same-document-no-root.html": {
+			"of": 4,
+			"fails": {
+				"default-body-margin": [
+					"First rAF.",
+					"document.scrollingElement.scrollTop = 300",
+					"document.scrollingElement.scrollTop = 100"
+				]
+			}
+		},
+		"/intersection-observer/same-document-root.html": {
+			"of": 7,
+			"fails": {
+				"default-body-margin": [
+					"First rAF",
+					"root.scrollTop = 150 with root scrolled into view.",
+					"root.scrollTop = 0",
+					"root.scrollTop = 150 with root scrolled out of view."
+				]
+			}
+		},
+		"/intersection-observer/same-document-with-document-root.html": {
+			"of": 3,
+			"fails": {
+				"document-node": [
+					"First rAF.",
+					"document.scrollingElement.scrollTop = 300"
+				]
+			}
+		},
+		"/intersection-observer/same-document-zero-size-target.html": {
+			"of": 4,
+			"fails": {
+				"default-body-margin": [
+					"First rAF",
+					"document.scrollingElement.scrollTop = 300",
+					"document.scrollingElement.scrollTop = 100"
+				]
+			}
+		},
+		"/intersection-observer/scroll-and-root-margin.html": {
+			"of": 1,
+			"fails": {
+				"named-access": "all"
+			}
+		},
+		"/intersection-observer/scroll-margin-4-val.html": {
+			"of": 1,
+			"fails": {
+				"named-access": "all"
+			}
+		},
+		"/intersection-observer/scroll-margin-clip-path.html": {
+			"of": 1,
+			"fails": {
+				"named-access": "all"
+			}
+		},
+		"/intersection-observer/scroll-margin-dynamic.html": {
+			"of": 2,
+			"fails": {
+				"named-access": "all"
+			}
+		},
+		"/intersection-observer/scroll-margin-explicit-root-nested-scroller.html": {
+			"of": 1,
+			"fails": {
+				"named-access": "all"
+			}
+		},
+		"/intersection-observer/scroll-margin-horizontal.html": {
+			"of": 1,
+			"fails": {
+				"named-access": "all"
+			}
+		},
+		"/intersection-observer/scroll-margin-iframe.html": {
+			"of": 2,
+			"fails": {
+				"scripts-run-after-parsing": "all"
+			},
+			"timesOut": true
+		},
+		"/intersection-observer/scroll-margin-nested-2.html": {
+			"of": 1,
+			"fails": {
+				"named-access": "all"
+			}
+		},
+		"/intersection-observer/scroll-margin-nested-3.html": {
+			"of": 1,
+			"fails": {
+				"named-access": "all"
+			}
+		},
+		"/intersection-observer/scroll-margin-nested.html": {
+			"of": 1,
+			"fails": {
+				"named-access": "all"
+			}
+		},
+		"/intersection-observer/scroll-margin-no-intersect.html": {
+			"of": 1,
+			"fails": {
+				"named-access": "all"
+			}
+		},
+		"/intersection-observer/scroll-margin-non-scrolling-root.html": {
+			"of": 1,
+			"fails": {
+				"named-access": "all"
+			}
+		},
+		"/intersection-observer/scroll-margin-not-contained.html": {
+			"of": 1,
+			"fails": {
+				"named-access": "all"
+			}
+		},
+		"/intersection-observer/scroll-margin-percent.html": {
+			"of": 1,
+			"fails": {
+				"named-access": "all"
+			}
+		},
+		"/intersection-observer/scroll-margin-with-border-outline.html": {
+			"of": 1,
+			"fails": {
+				"named-access": "all"
+			}
+		},
+		"/intersection-observer/scroll-margin-zero.html": {
+			"of": 1,
+			"fails": {
+				"named-access": "all"
+			}
+		},
+		"/intersection-observer/scroll-margin.html": {
+			"of": 1,
+			"fails": {
+				"named-access": "all"
+			}
+		},
+		"/intersection-observer/shadow-content.html": {
+			"of": 2,
+			"fails": {
+				"default-body-margin": [
+					"First rAF after creating shadow DOM."
+				]
+			}
+		},
+		"/intersection-observer/svg-clipped-rect-target.html": {
+			"of": 4,
+			"fails": {
+				"default-body-margin": [
+					"First rAF.",
+					"document.scrollingElement.scrollTop = 300",
+					"document.scrollingElement.scrollTop = 100"
+				]
+			}
+		},
+		"/intersection-observer/svg-container-element.html": {
+			"of": 3,
+			"fails": {
+				"default-body-margin": [
+					"First rAF.",
+					"Change inner svg element"
+				]
+			}
+		},
+		"/intersection-observer/svg-group-target.html": {
+			"of": 4,
+			"fails": {
+				"default-body-margin": [
+					"First rAF.",
+					"descendant rect translated down by 150 units (out of SVG viewport)",
+					"descendant rect translated down by 100 units"
+				]
+			}
+		},
+		"/intersection-observer/svg-image.html": {
+			"of": 3,
+			"fails": {
+				"default-body-margin": [
+					"First rAF.",
+					"change image location"
+				]
+			}
+		},
+		"/intersection-observer/svg-intersection-with-fractional-bounds-2.html": {
+			"of": 6,
+			"fails": {
+				"named-access": "all"
+			}
+		},
+		"/intersection-observer/svg-intersection-with-fractional-bounds.html": {
+			"of": 4,
+			"fails": {
+				"default-body-margin": [
+					"Initial Observation",
+					"Intersection observation after scrolling 300",
+					"Intersection observation after scrolling 100"
+				]
+			}
+		},
+		"/intersection-observer/svg-rect-target.html": {
+			"of": 4,
+			"fails": {
+				"default-body-margin": [
+					"First rAF.",
+					"document.scrollingElement.scrollTop = 300",
+					"document.scrollingElement.scrollTop = 100"
+				]
+			}
+		},
+		"/intersection-observer/svg-stroke-change.html": {
+			"of": 3,
+			"fails": {
+				"default-body-margin": [
+					"First rAF.",
+					"change stroke"
+				]
+			}
+		},
+		"/intersection-observer/svg-target-changes-position.html": {
+			"of": 3,
+			"fails": {
+				"default-body-margin": [
+					"First rAF.",
+					"Move SVG element up"
+				]
+			}
+		},
+		"/intersection-observer/svg-transformed-rect-target.html": {
+			"of": 4,
+			"fails": {
+				"default-body-margin": [
+					"First rAF.",
+					"translated down by 150 units (out of SVG viewport)",
+					"translated down by 50 units"
+				]
+			}
+		},
+		"/intersection-observer/svg-viewbox.html": {
+			"of": 3,
+			"fails": {
+				"named-access": "all"
+			}
+		},
+		"/intersection-observer/target-in-detached-document.html": {
+			"of": 3,
+			"fails": {
+				"default-body-margin": [
+					"Adopt target."
+				]
+			}
+		},
+		"/intersection-observer/text-target.html": {
+			"of": 4,
+			"fails": {
+				"default-body-margin": [
+					"First rAF.",
+					"document.scrollingElement.scrollTop = 300",
+					"document.scrollingElement.scrollTop = 100"
+				]
+			}
+		},
+		"/intersection-observer/timestamp.html": {
+			"of": 3,
+			"fails": {
+				"nested-iframe-stub": "all"
+			},
+			"timesOut": true
+		},
+		"/intersection-observer/transformed-iframe-001-same-origin.html": {
+			"of": 2,
+			"fails": {
+				"named-access": "all"
+			}
+		},
+		"/intersection-observer/transformed-iframe-002-same-origin.html": {
+			"of": 2,
+			"fails": {
+				"named-access": "all"
+			}
+		},
+		"/intersection-observer/transformed-iframe-003-same-origin.html": {
+			"of": 1,
+			"fails": {
+				"nested-iframe-stub": "all"
+			}
+		},
+		"/intersection-observer/transformed-iframe-004-same-origin.html": {
+			"of": 1,
+			"fails": {
+				"nested-iframe-stub": "all"
+			}
+		},
+		"/intersection-observer/unclipped-root.html": {
+			"of": 3,
+			"fails": {
+				"default-body-margin": [
+					"First rAF.",
+					"target.style.transform = 'translateY(195px)'"
+				]
+			}
+		},
+		"/intersection-observer/v2/3d-transform-occlusion.html": {
+			"of": 1,
+			"fails": {
+				"uninvestigated": "all"
+			},
+			"timesOut": true
+		},
+		"/intersection-observer/v2/scaled-target.html": {
+			"of": 1,
+			"fails": {
+				"window-parent-top": "all"
+			},
+			"timesOut": true
+		},
+		"/intersection-observer/v2/z-index-changes.html": {
+			"of": 1,
+			"fails": {
+				"named-access": "all"
+			}
+		},
+		"/intersection-observer/visibility-hidden.html": {
+			"of": 3,
+			"fails": {
+				"default-body-margin": [
+					"document.scrollingElement.scrollTop = 300"
+				]
+			}
+		},
+		"/intersection-observer/zero-area-element-hidden.html": {
+			"of": 2,
+			"fails": {
+				"default-body-margin": [
+					"First rAF."
+				]
+			}
+		},
+		"/intersection-observer/zoom-scaled-target.html": {
+			"of": 2,
+			"fails": {
+				"default-body-margin": [
+					"Validate intersection rect"
+				]
+			}
+		},
+		"/resize-observer/callback-cross-realm-report-exception.html": {
+			"of": 1,
+			"fails": {
+				"window-frames": "all"
+			},
+			"timesOut": true
+		},
+		"/resize-observer/change-layout-in-error.html": {
+			"of": 1,
+			"fails": {
+				"named-access": "all"
+			}
+		},
+		"/resize-observer/eventloop.html": {
+			"of": 5,
+			"fails": {
+				"window-event-handler-properties": [
+					"guard",
+					"test0: multiple notifications inside same event loop",
+					"test1: depths of shadow roots",
+					"test2: move target in dom while inside event loop"
+				]
+			},
+			"timesOut": true
+		},
+		"/resize-observer/idlharness.window.html": {
+			"of": 49,
+			"fails": {
+				"host-realm-objects": [
+					"ResizeObserver interface: existence and properties of interface object",
+					"ResizeObserver interface: existence and properties of interface prototype object"
+				]
+			}
+		},
+		"/resize-observer/observe-003.html": {
+			"of": 1,
+			"fails": {
+				"host-realm-objects": "all"
+			}
+		},
+		"/resize-observer/observe-007.html": {
+			"of": 1,
+			"fails": {
+				"nested-iframe-stub": "all"
+			},
+			"timesOut": true
+		},
+		"/resize-observer/svg.html": {
+			"of": 20,
+			"fails": {
+				"stylesheets-in-shadow-root": [
+					"test15: observe svg:text content and border box"
+				]
+			}
+		}
+	}
+}

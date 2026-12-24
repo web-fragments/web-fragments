@@ -1,0 +1,821 @@
+{
+	"tests": 257,
+	"failures": {
+		"/html/dom/aria-element-reflection.html": {
+			"of": 26,
+			"fails": {
+				"named-access": 25
+			}
+		},
+		"/html/dom/documents/dom-tree-accessors/Document.body.html": {
+			"of": 26,
+			"fails": {
+				"document-properties": [
+					"existing document's body",
+					"Setting document.body to a string.",
+					"Setting document.body to a div element."
+				]
+			}
+		},
+		"/html/dom/documents/dom-tree-accessors/document.embeds-document.plugins-01.html": {
+			"of": 5,
+			"fails": {
+				"document-properties": [
+					"One plugin",
+					"Two plugins",
+					"Document.embeds should be a live collection",
+					"Document.plugins should be a live collection"
+				]
+			}
+		},
+		"/html/dom/documents/dom-tree-accessors/document.forms.html": {
+			"of": 6,
+			"fails": {
+				"document-properties": [
+					"document.forms",
+					"document.forms.item with string arg",
+					"document.forms iteration",
+					"document.forms getOwnPropertyNames",
+					"Document.forms should be a live collection"
+				]
+			}
+		},
+		"/html/dom/documents/dom-tree-accessors/document.getElementsByName/document.getElementsByName-case.html": {
+			"of": 1,
+			"fails": {
+				"get-elements-by": "all"
+			}
+		},
+		"/html/dom/documents/dom-tree-accessors/document.getElementsByName/document.getElementsByName-id.html": {
+			"of": 1,
+			"fails": {
+				"get-elements-by": "all"
+			}
+		},
+		"/html/dom/documents/dom-tree-accessors/document.getElementsByName/document.getElementsByName-interface.html": {
+			"of": 1,
+			"fails": {
+				"get-elements-by": "all"
+			}
+		},
+		"/html/dom/documents/dom-tree-accessors/document.getElementsByName/document.getElementsByName-liveness.html": {
+			"of": 1,
+			"fails": {
+				"get-elements-by": "all"
+			}
+		},
+		"/html/dom/documents/dom-tree-accessors/document.getElementsByName/document.getElementsByName-namespace.html": {
+			"of": 1,
+			"fails": {
+				"get-elements-by": "all"
+			}
+		},
+		"/html/dom/documents/dom-tree-accessors/document.getElementsByName/document.getElementsByName-newelements.html": {
+			"of": 18,
+			"fails": {
+				"get-elements-by": "all"
+			}
+		},
+		"/html/dom/documents/dom-tree-accessors/document.getElementsByName/document.getElementsByName-null-undef.html": {
+			"of": 2,
+			"fails": {
+				"get-elements-by": "all"
+			}
+		},
+		"/html/dom/documents/dom-tree-accessors/document.getElementsByName/document.getElementsByName-param.html": {
+			"of": 1,
+			"fails": {
+				"get-elements-by": "all"
+			}
+		},
+		"/html/dom/documents/dom-tree-accessors/document.head-01.html": {
+			"of": 1,
+			"fails": {
+				"document-properties": "all"
+			}
+		},
+		"/html/dom/documents/dom-tree-accessors/document.head-02.html": {
+			"of": 1,
+			"fails": {
+				"document-properties": "all"
+			}
+		},
+		"/html/dom/documents/dom-tree-accessors/document.images.html": {
+			"of": 11,
+			"fails": {
+				"document-properties": [
+					"document.images should contain all HTML img elements",
+					"img with id",
+					"img with name",
+					"img with id and name",
+					"Two img elements with the same id",
+					"Two img elements with the same name",
+					"Document.images should be a live collection"
+				]
+			},
+			"timesOut": true
+		},
+		"/html/dom/documents/dom-tree-accessors/document.links.html": {
+			"of": 1,
+			"fails": {
+				"document-properties": "all"
+			}
+		},
+		"/html/dom/documents/dom-tree-accessors/document.scripts.html": {
+			"of": 1,
+			"fails": {
+				"document-properties": "all"
+			}
+		},
+		"/html/dom/documents/dom-tree-accessors/document.title-01.html": {
+			"of": 4,
+			"fails": {
+				"document-properties": [
+					"document.title with head blown away 1"
+				]
+			}
+		},
+		"/html/dom/documents/dom-tree-accessors/document.title-03.html": {
+			"of": 11,
+			"fails": {
+				"document-properties": [
+					"document.title initial value",
+					"document.title after setting to \"two  spaces\"",
+					"document.title after setting to \"one\\ttab\"",
+					"document.title after setting to \"two\\t\\ttabs\"",
+					"document.title after setting to \"one\\nnewline\"",
+					"document.title after setting to \"two\\n\\nnewlines\"",
+					"document.title after setting to \"one\\fform feed\"",
+					"document.title after setting to \"two\\f\\fform feeds\"",
+					"document.title after setting to \"one\\rcarriage return\"",
+					"document.title after setting to \"two\\r\\rcarriage returns\""
+				]
+			}
+		},
+		"/html/dom/documents/dom-tree-accessors/document.title-05.html": {
+			"of": 21,
+			"fails": {
+				"document-properties": [
+					"Removing whitespace in document.title: U+b",
+					"Removing whitespace in document.title: U+a0",
+					"Removing whitespace in document.title: U+1680",
+					"Removing whitespace in document.title: U+2000",
+					"Removing whitespace in document.title: U+2001",
+					"Removing whitespace in document.title: U+2002",
+					"Removing whitespace in document.title: U+2003",
+					"Removing whitespace in document.title: U+2004",
+					"Removing whitespace in document.title: U+2005",
+					"Removing whitespace in document.title: U+2006",
+					"Removing whitespace in document.title: U+2007",
+					"Removing whitespace in document.title: U+2008",
+					"Removing whitespace in document.title: U+2009",
+					"Removing whitespace in document.title: U+200a",
+					"Removing whitespace in document.title: U+2028",
+					"Removing whitespace in document.title: U+2029",
+					"Removing whitespace in document.title: U+202f",
+					"Removing whitespace in document.title: U+205f",
+					"Removing whitespace in document.title: U+3000"
+				]
+			}
+		},
+		"/html/dom/documents/dom-tree-accessors/document.title-06.html": {
+			"of": 1,
+			"fails": {
+				"document-properties": "all"
+			}
+		},
+		"/html/dom/documents/dom-tree-accessors/document.title-08.html": {
+			"of": 2,
+			"fails": {
+				"document-properties": [
+					"No title element"
+				]
+			}
+		},
+		"/html/dom/documents/dom-tree-accessors/nameditem-01.html": {
+			"of": 7,
+			"fails": {
+				"document-properties": "all"
+			}
+		},
+		"/html/dom/documents/dom-tree-accessors/nameditem-02.html": {
+			"of": 12,
+			"fails": {
+				"document-properties": [
+					"If the only named item is an iframe, the contentWindow should be returned.",
+					"If there are two iframes, a collection should be returned.",
+					"If there are an iframe and another element (iframe first), a collection should be returned.",
+					"If there are an iframe and another element (iframe last), a collection should be returned.",
+					"If an iframe has a name and a different id, it should be returned by its name.",
+					"An iframe whose name looks like an array index should work.",
+					"Dynamically removing the name attribute from iframe elements, should not be accessible.",
+					"Dynamically updating the name attribute from iframe elements, should be accessible by its name.",
+					"Dynamically updating the id attribute from iframe elements, should be accessible only by its name.",
+					"iframe elements that is removed, should not be accessible."
+				]
+			}
+		},
+		"/html/dom/documents/dom-tree-accessors/nameditem-04.html": {
+			"of": 12,
+			"fails": {
+				"document-properties": [
+					"If there is one form, it should be returned (name)",
+					"If there are two forms, a collection should be returned. (name)",
+					"If there are two forms, a collection should be returned. (name and id)",
+					"If there are two forms, a collection should be returned. (id and name)",
+					"An id shouldn't affect getting an form by name",
+					"Dynamically removing the name attribute from form elements, should not be accessible.",
+					"Dynamically updating the name attribute from form elements, should be accessible by its name.",
+					"Dynamically updating the id attribute from form elements, should be accessible only by its name.",
+					"form elements that is removed, should not be accessible."
+				]
+			}
+		},
+		"/html/dom/documents/dom-tree-accessors/nameditem-05.html": {
+			"of": 12,
+			"fails": {
+				"document-properties": [
+					"If there is one embed, it should be returned (name)",
+					"If there are two embeds, a collection should be returned. (name)",
+					"If there are two embeds, a collection should be returned. (name and id)",
+					"If there are two embeds, a collection should be returned. (id and name)",
+					"An id shouldn't affect getting an embed by name",
+					"Dynamically removing the name attribute from embed elements, should not be accessible.",
+					"Dynamically updating the name attribute from embed elements, should be accessible by its name.",
+					"Dynamically updating the id attribute from embed elements, should be accessible only by its name.",
+					"embed elements that is removed, should not be accessible."
+				]
+			}
+		},
+		"/html/dom/documents/dom-tree-accessors/nameditem-06.html": {
+			"of": 9,
+			"fails": {
+				"document-properties": [
+					"If there is one img, it should be returned (name)",
+					"If there are two imgs, a collection should be returned. (name)",
+					"If there are two imgs, the one with a name should be returned. (name and id)",
+					"If there are two imgs, the one with a name should be returned. (id and name)",
+					"Dynamically removing the name attribute from img elements, should not be accessible.",
+					"Dynamically updating the name attribute from img elements, should be accessible by its name.",
+					"img elements that is removed, should not be accessible."
+				]
+			}
+		},
+		"/html/dom/documents/dom-tree-accessors/nameditem-07.html": {
+			"of": 14,
+			"fails": {
+				"document-properties": "all"
+			}
+		},
+		"/html/dom/documents/dom-tree-accessors/nameditem-08.html": {
+			"of": 2,
+			"fails": {
+				"document-properties": "all"
+			}
+		},
+		"/html/dom/documents/dom-tree-accessors/nameditem-img-name-added-cached-list.html": {
+			"of": 1,
+			"fails": {
+				"document-properties": "all"
+			}
+		},
+		"/html/dom/documents/dom-tree-accessors/nameditem-img-name-added.html": {
+			"of": 1,
+			"fails": {
+				"document-properties": "all"
+			}
+		},
+		"/html/dom/documents/dom-tree-accessors/nameditem-img-name-dynamic.html": {
+			"of": 1,
+			"fails": {
+				"document-properties": "all"
+			}
+		},
+		"/html/dom/documents/dom-tree-accessors/nameditem-img-name-removed.html": {
+			"of": 1,
+			"fails": {
+				"document-properties": "all"
+			}
+		},
+		"/html/dom/documents/dom-tree-accessors/nameditem-names.html": {
+			"of": 20,
+			"fails": {
+				"document-properties": [
+					"An embed name appears in a document's property names.",
+					"A form name appears in a document's property names.",
+					"An iframe name appears in a document's property names.",
+					"An img name appears in a document's property names when the img has no id.",
+					"An object name appears in a document's property names.",
+					"An object id appears in a document's property names.",
+					"An embed name appears in a document's property names when the embed is inside an object that is not showing its fallback content.",
+					"An object name appears in a document's property names when the object is inside an object that is not showing its fallback content.",
+					"An object id appears in a document's property names when the object is inside an object that is not showing its fallback content.",
+					"An object with object and embed descendants is returned by the named getter (name).",
+					"An object with an object descendant is returned by the named getter (id).",
+					"An embed inside an object that is not showing its fallback content is returned by the named getter.",
+					"An object inside an object that is not showing its fallback content is returned by the named getter (name).",
+					"An object inside an object that is not showing its fallback content is returned by the named getter (id).",
+					"An img name appears in a document's property names when the img has an id.",
+					"An img id appears in a document's property names when the img has a name.",
+					"A document's property names can include integer strings."
+				]
+			}
+		},
+		"/html/dom/documents/dom-tree-accessors/nameditem-supported-property-names-order.html": {
+			"of": 1,
+			"fails": {
+				"document-properties": "all"
+			}
+		},
+		"/html/dom/documents/dom-tree-accessors/nameditem-tree-order.html": {
+			"of": 1,
+			"fails": {
+				"document-properties": "all"
+			}
+		},
+		"/html/dom/documents/dom-tree-accessors/nameditem-tree-transitions.html": {
+			"of": 2,
+			"fails": {
+				"document-properties": "all"
+			}
+		},
+		"/html/dom/documents/resource-metadata-management/document-compatmode-03.html": {
+			"of": 1,
+			"fails": {
+				"shadow-root-limits": "all"
+			}
+		},
+		"/html/dom/documents/resource-metadata-management/document-lastModified.html": {
+			"of": 1,
+			"fails": {
+				"document-properties": "all"
+			}
+		},
+		"/html/dom/documents/resource-metadata-management/document-readyState.html": {
+			"of": 7,
+			"fails": {
+				"window-event-handler-properties": [
+					"readystatechange event is fired each time document.readyState changes"
+				]
+			},
+			"timesOut": true
+		},
+		"/html/dom/elements/global-attributes/cdata-dir_auto.html": {
+			"of": 4,
+			"fails": {
+				"nested-iframe-stub": [
+					"Text in CDATASection is considered when determining auto directionality",
+					"Directionality is updated when removing CDATASection",
+					"Directionality is updated when changing text of CDATASection"
+				]
+			},
+			"timesOut": true
+		},
+		"/html/dom/elements/global-attributes/dataset-binding.window.html": {
+			"of": 4,
+			"fails": {
+				"host-realm-objects": [
+					"Setting property for key 9 with accessor property on prototype",
+					"Setting property for key x with accessor property on prototype"
+				]
+			}
+		},
+		"/html/dom/elements/global-attributes/dataset-prototype.html": {
+			"of": 2,
+			"fails": {
+				"host-realm-objects": [
+					"Properties on Object.prototype should shine through."
+				]
+			}
+		},
+		"/html/dom/elements/global-attributes/dir-auto-div-append-child.html": {
+			"of": 1,
+			"fails": {
+				"named-access": "all"
+			}
+		},
+		"/html/dom/elements/global-attributes/dir-auto-dynamic-changes.window.html": {
+			"of": 21,
+			"fails": {
+				"named-access": [
+					"dynamic insertion of RTL text in a child element"
+				]
+			}
+		},
+		"/html/dom/elements/global-attributes/dir-bdi-script.html": {
+			"of": 1,
+			"fails": {
+				"named-access": "all"
+			}
+		},
+		"/html/dom/elements/global-attributes/document-dir.html": {
+			"of": 3,
+			"fails": {
+				"document-properties": "all"
+			}
+		},
+		"/html/dom/elements/global-attributes/the-lang-attribute-003.html": {
+			"of": 1,
+			"fails": {
+				"response-content-headers": "all"
+			}
+		},
+		"/html/dom/elements/global-attributes/the-lang-attribute-004.html": {
+			"of": 1,
+			"fails": {
+				"response-content-headers": "all"
+			}
+		},
+		"/html/dom/elements/global-attributes/the-lang-attribute-006.html": {
+			"of": 1,
+			"fails": {
+				"response-content-headers": "all"
+			}
+		},
+		"/html/dom/elements/the-innertext-and-outertext-properties/getter-first-letter-marker-multicol.html": {
+			"of": 1,
+			"fails": {
+				"named-access": "all"
+			}
+		},
+		"/html/dom/elements/the-innertext-and-outertext-properties/innertext-whitespace-pre-line.html": {
+			"of": 2,
+			"fails": {
+				"named-access": "all"
+			}
+		},
+		"/html/dom/elements/the-innertext-and-outertext-properties/outertext-setter.html": {
+			"of": 43,
+			"fails": {
+				"host-realm-objects": [
+					"Detached node"
+				]
+			}
+		},
+		"/html/dom/reflection-forms-weekmonth.html": {
+			"of": 1618,
+			"fails": {
+				"host-realm-objects": [
+					"input.maxLength: IDL set to -2147483648",
+					"input.maxLength: IDL set to -36",
+					"input.maxLength: IDL set to -1",
+					"input.minLength: IDL set to -2147483648",
+					"input.minLength: IDL set to -36",
+					"input.minLength: IDL set to -1",
+					"input.size: IDL set to 0"
+				]
+			}
+		},
+		"/html/dom/reflection-forms.html": {
+			"of": 8818,
+			"fails": {
+				"host-realm-objects": [
+					"input.maxLength: IDL set to -2147483648",
+					"input.maxLength: IDL set to -36",
+					"input.maxLength: IDL set to -1",
+					"input.minLength: IDL set to -2147483648",
+					"input.minLength: IDL set to -36",
+					"input.minLength: IDL set to -1",
+					"input.size: IDL set to 0",
+					"textarea.maxLength: IDL set to -2147483648",
+					"textarea.maxLength: IDL set to -36",
+					"textarea.maxLength: IDL set to -1",
+					"textarea.minLength: IDL set to -2147483648",
+					"textarea.minLength: IDL set to -36",
+					"textarea.minLength: IDL set to -1"
+				]
+			}
+		},
+		"/html/dom/reflection-sections.html": {
+			"of": 6189,
+			"fails": {
+				"document-properties": 207
+			}
+		},
+		"/html/dom/render-blocking/link-rel-expect-document-link-shadow-target-parser.html": {
+			"of": 1,
+			"fails": {
+				"document-write": "all"
+			},
+			"timesOut": true
+		},
+		"/html/dom/render-blocking/link-rel-expect-document-link-shadow-target-script.html": {
+			"of": 1,
+			"fails": {
+				"document-write": "all"
+			},
+			"timesOut": true
+		},
+		"/html/dom/render-blocking/parser-blocking-script.html": {
+			"of": 2,
+			"fails": {
+				"performance-entries": [
+					"Rendering is blocked before render-blocking resources are loaded"
+				]
+			}
+		},
+		"/html/dom/render-blocking/parser-inserted-async-script.html": {
+			"of": 2,
+			"fails": {
+				"performance-entries": [
+					"Rendering is blocked before render-blocking resources are loaded"
+				]
+			}
+		},
+		"/html/dom/render-blocking/parser-inserted-defer-script.html": {
+			"of": 2,
+			"fails": {
+				"performance-entries": [
+					"Rendering is blocked before render-blocking resources are loaded"
+				]
+			}
+		},
+		"/html/dom/render-blocking/parser-inserted-module-script.html": {
+			"of": 2,
+			"fails": {
+				"performance-entries": [
+					"Rendering is blocked before render-blocking resources are loaded"
+				]
+			}
+		},
+		"/html/dom/render-blocking/parser-inserted-style-element.html": {
+			"of": 2,
+			"fails": {
+				"performance-entries": [
+					"Rendering is blocked before render-blocking resources are loaded"
+				]
+			}
+		},
+		"/html/dom/render-blocking/parser-inserted-stylesheet-link.html": {
+			"of": 2,
+			"fails": {
+				"performance-entries": [
+					"Rendering is blocked before render-blocking resources are loaded"
+				]
+			}
+		},
+		"/html/dom/render-blocking/remove-attr-script-keeps-blocking.html": {
+			"of": 2,
+			"fails": {
+				"scripts-run-after-parsing": "all"
+			},
+			"timesOut": true
+		},
+		"/html/dom/render-blocking/remove-attr-style-keeps-blocking.html": {
+			"of": 2,
+			"fails": {
+				"scripts-run-after-parsing": "all"
+			},
+			"timesOut": true
+		},
+		"/html/dom/render-blocking/remove-attr-stylesheet-link-keeps-blocking.html": {
+			"of": 2,
+			"fails": {
+				"scripts-run-after-parsing": "all"
+			},
+			"timesOut": true
+		},
+		"/html/dom/render-blocking/script-inserted-module-script.html": {
+			"of": 2,
+			"fails": {
+				"performance-entries": [
+					"Rendering is blocked before render-blocking resources are loaded"
+				]
+			}
+		},
+		"/html/dom/render-blocking/script-inserted-script.html": {
+			"of": 2,
+			"fails": {
+				"performance-entries": [
+					"Rendering is blocked before render-blocking resources are loaded"
+				]
+			}
+		},
+		"/html/dom/render-blocking/script-inserted-style-element.html": {
+			"of": 2,
+			"fails": {
+				"performance-entries": [
+					"Rendering is blocked before render-blocking resources are loaded"
+				]
+			}
+		},
+		"/html/dom/render-blocking/script-inserted-stylesheet-link.html": {
+			"of": 2,
+			"fails": {
+				"performance-entries": [
+					"Rendering is blocked before render-blocking resources are loaded"
+				]
+			}
+		},
+		"/html/dom/render-blocking/stylesheet-link-href-change-keeps-blocking.html": {
+			"of": 1,
+			"fails": {
+				"scripts-run-after-parsing": "all"
+			}
+		},
+		"/html/webappapis/animation-frames/callback-cross-realm-report-exception.html": {
+			"of": 1,
+			"fails": {
+				"window-frames": "all"
+			},
+			"timesOut": true
+		},
+		"/html/webappapis/animation-frames/callback-exception.html": {
+			"of": 1,
+			"fails": {
+				"window-events": "all"
+			},
+			"timesOut": true
+		},
+		"/html/webappapis/events/event-handler-object-environment-instantiation.html": {
+			"of": 1,
+			"fails": {
+				"inline-event-handlers": "all"
+			}
+		},
+		"/html/webappapis/system-state-and-capabilities/the-navigator-object/clientinformation.window.html": {
+			"of": 2,
+			"fails": {
+				"patched-function-bugs": [
+					"window.clientInformation exists and equals window.navigator"
+				]
+			}
+		},
+		"/html/webappapis/system-state-and-capabilities/the-navigator-object/protocol.https.html": {
+			"of": 244,
+			"fails": {
+				"host-realm-objects": 142
+			}
+		},
+		"/html/webappapis/timers/errors.html": {
+			"of": 4,
+			"fails": {
+				"window-events": "all"
+			},
+			"timesOut": true
+		},
+		"/html/webappapis/timers/setinterval-cross-realm-callback-report-exception.html": {
+			"of": 1,
+			"fails": {
+				"window-frames": "all"
+			},
+			"timesOut": true
+		},
+		"/html/webappapis/timers/settimeout-cross-realm-callback-report-exception.html": {
+			"of": 1,
+			"fails": {
+				"window-frames": "all"
+			},
+			"timesOut": true
+		},
+		"/webstorage/document-domain.html": {
+			"of": 1,
+			"fails": {
+				"window-frames": "all"
+			}
+		},
+		"/webstorage/event_basic.html": {
+			"of": 2,
+			"fails": {
+				"nested-iframe-stub": "all"
+			}
+		},
+		"/webstorage/event_body_attribute.html": {
+			"of": 2,
+			"fails": {
+				"nested-iframe-stub": "all"
+			}
+		},
+		"/webstorage/event_case_sensitive.html": {
+			"of": 2,
+			"fails": {
+				"nested-iframe-stub": "all"
+			}
+		},
+		"/webstorage/event_local_key.html": {
+			"of": 1,
+			"fails": {
+				"nested-iframe-stub": "all"
+			},
+			"timesOut": true
+		},
+		"/webstorage/event_local_newvalue.html": {
+			"of": 1,
+			"fails": {
+				"nested-iframe-stub": "all"
+			},
+			"timesOut": true
+		},
+		"/webstorage/event_local_oldvalue.html": {
+			"of": 1,
+			"fails": {
+				"nested-iframe-stub": "all"
+			},
+			"timesOut": true
+		},
+		"/webstorage/event_local_removeitem.html": {
+			"of": 1,
+			"fails": {
+				"nested-iframe-stub": "all"
+			},
+			"timesOut": true
+		},
+		"/webstorage/event_local_storagearea.html": {
+			"of": 1,
+			"fails": {
+				"nested-iframe-stub": "all"
+			},
+			"timesOut": true
+		},
+		"/webstorage/event_local_url.html": {
+			"of": 1,
+			"fails": {
+				"nested-iframe-stub": "all"
+			},
+			"timesOut": true
+		},
+		"/webstorage/event_no_duplicates.html": {
+			"of": 8,
+			"fails": {
+				"load-events": [
+					"Setting to same value does not trigger event for sessionStorage",
+					"Deleting non-existent key does not trigger event for sessionStorage",
+					"Clearing empty storage does not trigger event for sessionStorage",
+					"localStorage exists",
+					"Setting to same value does not trigger event for localStorage",
+					"Deleting non-existent key does not trigger event for localStorage",
+					"Clearing empty storage does not trigger event for localStorage"
+				]
+			}
+		},
+		"/webstorage/event_session_key.html": {
+			"of": 1,
+			"fails": {
+				"nested-iframe-stub": "all"
+			},
+			"timesOut": true
+		},
+		"/webstorage/event_session_newvalue.html": {
+			"of": 1,
+			"fails": {
+				"nested-iframe-stub": "all"
+			},
+			"timesOut": true
+		},
+		"/webstorage/event_session_oldvalue.html": {
+			"of": 1,
+			"fails": {
+				"nested-iframe-stub": "all"
+			},
+			"timesOut": true
+		},
+		"/webstorage/event_session_removeitem.html": {
+			"of": 1,
+			"fails": {
+				"nested-iframe-stub": "all"
+			},
+			"timesOut": true
+		},
+		"/webstorage/event_session_storagearea.html": {
+			"of": 1,
+			"fails": {
+				"nested-iframe-stub": "all"
+			},
+			"timesOut": true
+		},
+		"/webstorage/event_session_url.html": {
+			"of": 1,
+			"fails": {
+				"nested-iframe-stub": "all"
+			},
+			"timesOut": true
+		},
+		"/webstorage/event_session_window_open_scope.html": {
+			"of": 1,
+			"fails": {
+				"window-open": "all"
+			},
+			"timesOut": true
+		},
+		"/webstorage/event_setattribute.html": {
+			"of": 2,
+			"fails": {
+				"nested-iframe-stub": "all"
+			}
+		},
+		"/webstorage/storage_local_window_open.window.html": {
+			"of": 1,
+			"fails": {
+				"window-parent-top": "all"
+			},
+			"timesOut": true
+		},
+		"/webstorage/storage_session_window_open.window.html": {
+			"of": 1,
+			"fails": {
+				"window-parent-top": "all"
+			},
+			"timesOut": true
+		}
+	}
+}

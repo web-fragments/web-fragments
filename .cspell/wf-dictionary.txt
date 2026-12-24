@@ -1,6 +1,7 @@
 # Custom Dictionary Words
 baselined
 bfcache
+bgsound
 Cina
 combinators
 Culveyhouse
@@ -12,6 +13,7 @@ JSCFTP
 Minar
 miniflare
 navigations
+noembed
 nonpierced
 Piotrowicz
 popstate
@@ -67,3 +69,19 @@ scriptless
 controllerchange
 statechange
 updatefound
+backgrounding
+crashtests
+domparsing
+domxpath
+elif
+partialclonefilter
+pipefail
+subtest
+subtests
+testdriver
+testharness
+testharnessreport
+uievents
+uninvestigated
+webappapis
+webidl

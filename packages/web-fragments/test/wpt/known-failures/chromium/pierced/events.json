@@ -1,0 +1,472 @@
+{
+	"tests": 130,
+	"failures": {
+		"/dom/events/Body-FrameSet-Event-Handlers.html": {
+			"of": 48,
+			"fails": {
+				"window-event-handler-properties": [
+					"Forward HTMLBodyElement.onblur to Window",
+					"Set HTMLFrameSetElement.onblur",
+					"Forward HTMLFrameSetElement.onblur to Window",
+					"Forward HTMLBodyElement.onerror to Window",
+					"Set HTMLFrameSetElement.onerror",
+					"Forward HTMLFrameSetElement.onerror to Window",
+					"Forward HTMLBodyElement.onfocus to Window",
+					"Set HTMLFrameSetElement.onfocus",
+					"Forward HTMLFrameSetElement.onfocus to Window",
+					"Forward HTMLBodyElement.onload to Window",
+					"Set HTMLFrameSetElement.onload",
+					"Forward HTMLFrameSetElement.onload to Window",
+					"Forward HTMLBodyElement.onscroll to Window",
+					"Set HTMLFrameSetElement.onscroll",
+					"Forward HTMLFrameSetElement.onscroll to Window",
+					"Forward HTMLBodyElement.onresize to Window",
+					"Set HTMLFrameSetElement.onresize",
+					"Forward HTMLFrameSetElement.onresize to Window"
+				]
+			}
+		},
+		"/dom/events/CustomEvent.html": {
+			"of": 3,
+			"fails": {
+				"host-realm-objects": [
+					"First parameter to initCustomEvent should be mandatory."
+				]
+			}
+		},
+		"/dom/events/Event-defaultPrevented-after-dispatch.html": {
+			"of": 2,
+			"fails": {
+				"events-in-shadow-tree": "all"
+			}
+		},
+		"/dom/events/Event-dispatch-bubbles-false.html": {
+			"of": 5,
+			"fails": {
+				"window-events": [
+					"In window.document with click event",
+					"In window.document with load event",
+					"In window.document.cloneNode(true)",
+					"In new Document()"
+				]
+			}
+		},
+		"/dom/events/Event-dispatch-bubbles-true.html": {
+			"of": 5,
+			"fails": {
+				"window-events": [
+					"In window.document with click event",
+					"In window.document with load event",
+					"In window.document.cloneNode(true)",
+					"In new Document()"
+				]
+			}
+		},
+		"/dom/events/Event-dispatch-click.html": {
+			"of": 33,
+			"fails": {
+				"inline-event-handlers": [
+					"pick the first with activation behavior <a href>"
+				]
+			}
+		},
+		"/dom/events/Event-dispatch-handlers-changed.html": {
+			"of": 1,
+			"fails": {
+				"window-events": "all"
+			}
+		},
+		"/dom/events/Event-dispatch-multiple-cancelBubble.html": {
+			"of": 1,
+			"fails": {
+				"patched-function-bugs": "all"
+			}
+		},
+		"/dom/events/Event-dispatch-multiple-stopPropagation.html": {
+			"of": 1,
+			"fails": {
+				"patched-function-bugs": "all"
+			}
+		},
+		"/dom/events/Event-dispatch-omitted-capture.html": {
+			"of": 1,
+			"fails": {
+				"window-events": "all"
+			}
+		},
+		"/dom/events/Event-dispatch-reenter.html": {
+			"of": 1,
+			"fails": {
+				"window-events": "all"
+			}
+		},
+		"/dom/events/Event-dispatch-single-activation-behavior.html": {
+			"of": 125,
+			"fails": {
+				"inline-event-handlers": "all"
+			},
+			"timesOut": true
+		},
+		"/dom/events/Event-dispatch-target-moved.html": {
+			"of": 1,
+			"fails": {
+				"window-events": "all"
+			}
+		},
+		"/dom/events/Event-dispatch-target-removed.html": {
+			"of": 1,
+			"fails": {
+				"window-events": "all"
+			}
+		},
+		"/dom/events/Event-dispatch-throwing-multiple-globals.html": {
+			"of": 2,
+			"fails": {
+				"events-in-shadow-tree": "all"
+			}
+		},
+		"/dom/events/Event-initEvent.html": {
+			"of": 12,
+			"fails": {
+				"host-realm-objects": [
+					"First parameter to initEvent should be mandatory."
+				]
+			}
+		},
+		"/dom/events/EventListener-handleEvent-cross-realm.html": {
+			"of": 2,
+			"fails": {
+				"named-access": "all"
+			}
+		},
+		"/dom/events/EventListener-handleEvent.html": {
+			"of": 4,
+			"fails": {
+				"window-events": [
+					"rethrows errors when getting `handleEvent`"
+				]
+			}
+		},
+		"/dom/events/EventListenerOptions-capture.html": {
+			"of": 4,
+			"fails": {
+				"patched-function-bugs": [
+					"Capture boolean should be honored correctly",
+					"Supports capture option"
+				]
+			}
+		},
+		"/dom/events/EventTarget-add-listener-platform-object.html": {
+			"of": 1,
+			"fails": {
+				"custom-element-registry": "all"
+			},
+			"timesOut": true
+		},
+		"/dom/events/EventTarget-dispatchEvent.html": {
+			"of": 25,
+			"fails": {
+				"host-realm-objects": 22
+			}
+		},
+		"/dom/events/event-global-extra.window.html": {
+			"of": 6,
+			"fails": {
+				"events-in-shadow-tree": [
+					"window.event and element from another document",
+					"window.event and moving an element post-dispatch",
+					"Listener from a different global"
+				]
+			}
+		},
+		"/dom/events/event-global-is-still-set-when-coercing-beforeunload-result.html": {
+			"of": 1,
+			"fails": {
+				"named-access": "all"
+			}
+		},
+		"/dom/events/event-global-is-still-set-when-reporting-exception-onerror.html": {
+			"of": 1,
+			"fails": {
+				"window-frames": "all"
+			}
+		},
+		"/dom/events/event-global.html": {
+			"of": 8,
+			"fails": {
+				"window-event-handler-properties": [
+					"window.event is undefined inside window.onerror if the target is in a shadow tree (ErrorEvent dispatched inside shadow tree)"
+				]
+			}
+		},
+		"/dom/events/event-listener-not-fully-active-adopted-node.html": {
+			"of": 5,
+			"fails": {
+				"nested-iframe-stub": "all"
+			}
+		},
+		"/dom/events/event-listener-not-fully-active-callback.html": {
+			"of": 3,
+			"fails": {
+				"nested-iframe-parent": [
+					"Function callback from a removed iframe, with a fully active target"
+				]
+			}
+		},
+		"/dom/events/event-listener-not-fully-active-navigated.html": {
+			"of": 3,
+			"fails": {
+				"nested-iframe-stub": "all"
+			}
+		},
+		"/dom/events/event-listener-not-fully-active-target.html": {
+			"of": 14,
+			"fails": {
+				"nested-iframe-parent": [
+					"EventTarget created in a removed iframe",
+					"EventTarget created in a removed iframe, with an event from that iframe",
+					"EventTarget created in a removed iframe, with a listener added after removal",
+					"handleEvent is not looked up for an EventTarget in a removed iframe",
+					"Removing the iframe from within a listener skips the remaining listeners on the same target",
+					"AbortSignal from a removed iframe is still aborted",
+					"Abort listeners on an AbortSignal from a removed iframe do not run",
+					"It is the target's global that matters, not the event's"
+				]
+			}
+		},
+		"/dom/events/mouse-event-retarget.html": {
+			"of": 1,
+			"fails": {
+				"named-access": "all"
+			}
+		},
+		"/dom/events/passive-by-default.html": {
+			"of": 100,
+			"fails": {
+				"patched-function-bugs": 48
+			}
+		},
+		"/dom/events/relatedTarget.window.html": {
+			"of": 3,
+			"fails": {
+				"events-in-shadow-tree": [
+					"Retarget a shadow-tree relatedTarget, part 2"
+				]
+			}
+		},
+		"/dom/events/scrolling/scroll-event-not-fired-on-ancestor-style-change.html": {
+			"of": 1,
+			"fails": {
+				"named-access": "all"
+			}
+		},
+		"/dom/events/scrolling/scrollend-event-fired-after-instant-scroll-in-microtask.html": {
+			"of": 1,
+			"fails": {
+				"viewport": "all"
+			},
+			"timesOut": true
+		},
+		"/dom/events/scrolling/scrollend-event-fired-once-for-interrupted-smooth-scroll.html": {
+			"of": 2,
+			"fails": {
+				"viewport": [
+					"Document: scrollend fires once, at the final position, when a smooth scroll is interrupted by another smooth scroll"
+				]
+			},
+			"timesOut": true
+		},
+		"/dom/events/scrolling/scrollend-with-snap-on-fractional-offset.html": {
+			"of": 1,
+			"fails": {
+				"named-access": "all"
+			},
+			"timesOut": true
+		},
+		"/dom/events/shadow-relatedTarget.html": {
+			"of": 2,
+			"fails": {
+				"named-access": "all"
+			},
+			"timesOut": true
+		},
+		"/dom/events/webkit-animation-end-event.html": {
+			"of": 13,
+			"fails": {
+				"window-event-handler-properties": [
+					"onwebkitanimationend event handler should not trigger if an unprefixed listener also exists",
+					"event types for prefixed and unprefixed animationend event handlers should be named appropriately",
+					"webkitAnimationEnd event listener should trigger for an animation",
+					"webkitAnimationEnd event listener should not trigger if an unprefixed listener also exists",
+					"webkitAnimationEnd event listener should not trigger if an unprefixed event handler also exists",
+					"event types for prefixed and unprefixed animationend event listeners should be named appropriately",
+					"webkitAnimationEnd event listener is case sensitive"
+				]
+			},
+			"timesOut": true
+		},
+		"/dom/events/webkit-animation-iteration-event.html": {
+			"of": 13,
+			"fails": {
+				"window-event-handler-properties": [
+					"onwebkitanimationiteration event handler should not trigger if an unprefixed listener also exists",
+					"event types for prefixed and unprefixed animationiteration event handlers should be named appropriately",
+					"webkitAnimationIteration event listener should trigger for an animation",
+					"webkitAnimationIteration event listener should not trigger if an unprefixed listener also exists",
+					"webkitAnimationIteration event listener should not trigger if an unprefixed event handler also exists",
+					"event types for prefixed and unprefixed animationiteration event listeners should be named appropriately",
+					"webkitAnimationIteration event listener is case sensitive"
+				]
+			},
+			"timesOut": true
+		},
+		"/dom/events/webkit-animation-start-event.html": {
+			"of": 13,
+			"fails": {
+				"window-event-handler-properties": [
+					"onwebkitanimationstart event handler should not trigger if an unprefixed listener also exists",
+					"event types for prefixed and unprefixed animationstart event handlers should be named appropriately",
+					"webkitAnimationStart event listener should trigger for an animation",
+					"webkitAnimationStart event listener should not trigger if an unprefixed listener also exists",
+					"webkitAnimationStart event listener should not trigger if an unprefixed event handler also exists",
+					"event types for prefixed and unprefixed animationstart event listeners should be named appropriately",
+					"webkitAnimationStart event listener is case sensitive"
+				]
+			},
+			"timesOut": true
+		},
+		"/dom/events/webkit-transition-end-event.html": {
+			"of": 13,
+			"fails": {
+				"window-event-handler-properties": [
+					"onwebkittransitionend event handler should not trigger if an unprefixed listener also exists",
+					"event types for prefixed and unprefixed transitionend event handlers should be named appropriately",
+					"webkitTransitionEnd event listener should trigger for an animation",
+					"webkitTransitionEnd event listener should not trigger if an unprefixed listener also exists",
+					"webkitTransitionEnd event listener should not trigger if an unprefixed event handler also exists",
+					"event types for prefixed and unprefixed transitionend event listeners should be named appropriately",
+					"webkitTransitionEnd event listener is case sensitive"
+				]
+			},
+			"timesOut": true
+		},
+		"/dom/events/window-event-restored-after-throwing-onerror.html": {
+			"of": 1,
+			"fails": {
+				"events-in-shadow-tree": "all"
+			}
+		},
+		"/focus/activeelement-after-focusing-same-site-iframe-contentwindow.html": {
+			"of": 2,
+			"fails": {
+				"window-open": "all"
+			},
+			"timesOut": true
+		},
+		"/focus/activeelement-after-focusing-same-site-iframe.html": {
+			"of": 2,
+			"fails": {
+				"window-open": "all"
+			},
+			"timesOut": true
+		},
+		"/focus/activeelement-after-immediately-focusing-same-site-iframe-contentwindow.html": {
+			"of": 1,
+			"fails": {
+				"window-open": "all"
+			},
+			"timesOut": true
+		},
+		"/focus/activeelement-after-immediately-focusing-same-site-iframe.html": {
+			"of": 1,
+			"fails": {
+				"window-open": "all"
+			},
+			"timesOut": true
+		},
+		"/focus/focus-already-focused-iframe-deep-same-site.html": {
+			"of": 1,
+			"fails": {
+				"nested-iframe-stub": "all"
+			},
+			"timesOut": true
+		},
+		"/focus/focus-already-focused-iframe-same-site.html": {
+			"of": 1,
+			"fails": {
+				"nested-iframe-stub": "all"
+			},
+			"timesOut": true
+		},
+		"/focus/focus-centers-element.html": {
+			"of": 1,
+			"fails": {
+				"named-access": "all"
+			}
+		},
+		"/focus/focus-contenteditable-element-in-iframe-scroll-into-view.html": {
+			"of": 1,
+			"fails": {
+				"viewport": "all"
+			}
+		},
+		"/focus/focus-double-sync-calls.html": {
+			"of": 1,
+			"fails": {
+				"named-access": "all"
+			}
+		},
+		"/focus/focus-sync-when-blur.html": {
+			"of": 1,
+			"fails": {
+				"named-access": "all"
+			}
+		},
+		"/focus/iframe-focuses-parent-same-site.html": {
+			"of": 1,
+			"fails": {
+				"nested-iframe-stub": "all"
+			},
+			"timesOut": true
+		},
+		"/focus/nested-focus-within-iframe-focus-event.html": {
+			"of": 1,
+			"fails": {
+				"named-access": "all"
+			}
+		},
+		"/uievents/idlharness.window.html": {
+			"of": 163,
+			"fails": {
+				"host-realm-objects": [
+					"TextEvent must be primary interface of (() => { const ev = document.createEvent(\"TextEvent\"); ev.initTextEvent(\"event\"); return ev; })()"
+				]
+			}
+		},
+		"/uievents/interface/click-event.htm": {
+			"of": 1,
+			"fails": {
+				"host-realm-objects": "all"
+			}
+		},
+		"/uievents/legacy-domevents-tests/submissions/Microsoft/converted/EventListener.dispatch.new.event.html": {
+			"of": 1,
+			"fails": {
+				"patched-function-bugs": "all"
+			}
+		},
+		"/uievents/textInput/api.html": {
+			"of": 9,
+			"fails": {
+				"host-realm-objects": [
+					"document.CreateEvent('TextEvent') prototype chain",
+					"initTextEvent() no arguments",
+					"execCommand('insertText', false, 'a'), <input>",
+					"execCommand('insertText', false, 'a'), <textarea>",
+					"execCommand('insertText', false, 'a'), <div contenteditable=\"\">"
+				]
+			},
+			"timesOut": true
+		}
+	}
+}

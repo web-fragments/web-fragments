@@ -1,0 +1,498 @@
+{
+	"tests": 100,
+	"failures": {
+		"/selection/addRange-00.html": {
+			"of": 1624,
+			"fails": {
+				"document-node": "all"
+			}
+		},
+		"/selection/addRange-04.html": {
+			"of": 1624,
+			"fails": {
+				"document-node": "all"
+			}
+		},
+		"/selection/addRange-12.html": {
+			"of": 928,
+			"fails": {
+				"document-node": 812
+			}
+		},
+		"/selection/addRange-16.html": {
+			"of": 1276,
+			"fails": {
+				"document-node": 1218
+			}
+		},
+		"/selection/addRange-20.html": {
+			"of": 928,
+			"fails": {
+				"document-node": 812
+			}
+		},
+		"/selection/addRange-24.html": {
+			"of": 928,
+			"fails": {
+				"document-node": 812
+			}
+		},
+		"/selection/addRange-28.html": {
+			"of": 1624,
+			"fails": {
+				"document-node": "all"
+			}
+		},
+		"/selection/addRange-32.html": {
+			"of": 1276,
+			"fails": {
+				"document-node": 754
+			}
+		},
+		"/selection/addRange-36.html": {
+			"of": 1624,
+			"fails": {
+				"document-node": 1392
+			}
+		},
+		"/selection/addRange.htm": {
+			"of": 1,
+			"fails": {
+				"selection": "all"
+			}
+		},
+		"/selection/bidi/modify-extend-by-character.html": {
+			"of": 18,
+			"fails": {
+				"selection": "all"
+			}
+		},
+		"/selection/bidi/modify-move-by-character.html": {
+			"of": 18,
+			"fails": {
+				"selection": "all"
+			}
+		},
+		"/selection/caret-position-should-be-correct-while-moveup-movedown.html": {
+			"of": 24,
+			"fails": {
+				"selection": "all"
+			}
+		},
+		"/selection/caret/empty-elements.html": {
+			"of": 1,
+			"fails": {
+				"named-access": "all"
+			}
+		},
+		"/selection/collapse.htm": {
+			"of": 1,
+			"fails": {
+				"selection": "all"
+			}
+		},
+		"/selection/collapseToStartEnd.html": {
+			"of": 57,
+			"fails": {
+				"document-node": 50
+			}
+		},
+		"/selection/contenteditable/cefalse-on-boundaries.html": {
+			"of": 4,
+			"fails": {
+				"named-access": "all"
+			}
+		},
+		"/selection/contenteditable/collapse.html": {
+			"of": 1,
+			"fails": {
+				"named-access": "all"
+			}
+		},
+		"/selection/deleteFromDocument.html": {
+			"of": 60,
+			"fails": {
+				"nested-iframe-stub": 59
+			}
+		},
+		"/selection/document-selectionchange.html": {
+			"of": 5,
+			"fails": {
+				"selection": "all"
+			}
+		},
+		"/selection/extend-00.html": {
+			"of": 2024,
+			"fails": {
+				"document-node": "all"
+			},
+			"timesOut": true
+		},
+		"/selection/extend-20.html": {
+			"of": 2376,
+			"fails": {
+				"document-node": 1848
+			}
+		},
+		"/selection/extend-40.html": {
+			"of": 176,
+			"fails": {
+				"document-node": "all"
+			},
+			"timesOut": true
+		},
+		"/selection/extend-exception.html": {
+			"of": 1,
+			"fails": {
+				"selection": "all"
+			}
+		},
+		"/selection/fire-selectionchange-event-on-document-if-textcontrol-element-is-in-shadow-tree.html": {
+			"of": 1,
+			"fails": {
+				"selection": "all"
+			}
+		},
+		"/selection/getRangeAt.html": {
+			"of": 4,
+			"fails": {
+				"selection": [
+					"Returns the same range object when with no selection change",
+					"Returns a different range object when with selection change"
+				]
+			}
+		},
+		"/selection/isCollapsed.html": {
+			"of": 29,
+			"fails": {
+				"document-node": 25
+			}
+		},
+		"/selection/onselectionchange-on-distinct-text-controls.html": {
+			"of": 2,
+			"fails": {
+				"named-access": "all"
+			}
+		},
+		"/selection/onselectionchange-on-document.html": {
+			"of": 4,
+			"fails": {
+				"named-access": "all"
+			}
+		},
+		"/selection/removeAllRanges.html": {
+			"of": 116,
+			"fails": {
+				"selection": "all"
+			}
+		},
+		"/selection/removeRange.html": {
+			"of": 29,
+			"fails": {
+				"document-node": 25
+			}
+		},
+		"/selection/selection-modify-across-minimum-table.html?granularity=character&editable=false": {
+			"of": 2,
+			"fails": {
+				"selection": "all"
+			}
+		},
+		"/selection/selection-modify-across-minimum-table.html?granularity=character&editable=true": {
+			"of": 2,
+			"fails": {
+				"selection": "all"
+			}
+		},
+		"/selection/selection-modify-across-minimum-table.html?granularity=line&editable=false": {
+			"of": 2,
+			"fails": {
+				"selection": "all"
+			}
+		},
+		"/selection/selection-modify-across-minimum-table.html?granularity=line&editable=true": {
+			"of": 2,
+			"fails": {
+				"selection": "all"
+			}
+		},
+		"/selection/selection-modify-across-minimum-table.html?granularity=word&editable=false": {
+			"of": 2,
+			"fails": {
+				"selection": "all"
+			}
+		},
+		"/selection/selection-modify-across-minimum-table.html?granularity=word&editable=true": {
+			"of": 2,
+			"fails": {
+				"selection": "all"
+			}
+		},
+		"/selection/selection-modify-across-table-containing-caption.html?granularity=character&editable=false": {
+			"of": 2,
+			"fails": {
+				"selection": "all"
+			}
+		},
+		"/selection/selection-modify-across-table-containing-caption.html?granularity=character&editable=true": {
+			"of": 2,
+			"fails": {
+				"selection": "all"
+			}
+		},
+		"/selection/selection-modify-across-table-containing-caption.html?granularity=line&editable=false": {
+			"of": 2,
+			"fails": {
+				"selection": "all"
+			}
+		},
+		"/selection/selection-modify-across-table-containing-caption.html?granularity=line&editable=true": {
+			"of": 2,
+			"fails": {
+				"selection": "all"
+			}
+		},
+		"/selection/selection-modify-across-table-containing-caption.html?granularity=word&editable=false": {
+			"of": 2,
+			"fails": {
+				"selection": "all"
+			}
+		},
+		"/selection/selection-modify-across-table-containing-caption.html?granularity=word&editable=true": {
+			"of": 2,
+			"fails": {
+				"selection": "all"
+			}
+		},
+		"/selection/selection-modify-across-table-containing-col.html?granularity=character&editable=false": {
+			"of": 2,
+			"fails": {
+				"selection": "all"
+			}
+		},
+		"/selection/selection-modify-across-table-containing-col.html?granularity=character&editable=true": {
+			"of": 2,
+			"fails": {
+				"selection": "all"
+			}
+		},
+		"/selection/selection-modify-across-table-containing-col.html?granularity=line&editable=false": {
+			"of": 2,
+			"fails": {
+				"selection": "all"
+			}
+		},
+		"/selection/selection-modify-across-table-containing-col.html?granularity=line&editable=true": {
+			"of": 2,
+			"fails": {
+				"selection": "all"
+			}
+		},
+		"/selection/selection-modify-across-table-containing-col.html?granularity=word&editable=false": {
+			"of": 2,
+			"fails": {
+				"selection": "all"
+			}
+		},
+		"/selection/selection-modify-across-table-containing-col.html?granularity=word&editable=true": {
+			"of": 2,
+			"fails": {
+				"selection": "all"
+			}
+		},
+		"/selection/selection-modify-across-table-containing-tfoot-after-tbody.html?granularity=character&editable=false": {
+			"of": 2,
+			"fails": {
+				"selection": "all"
+			}
+		},
+		"/selection/selection-modify-across-table-containing-tfoot-after-tbody.html?granularity=character&editable=true": {
+			"of": 2,
+			"fails": {
+				"selection": "all"
+			}
+		},
+		"/selection/selection-modify-across-table-containing-tfoot-after-tbody.html?granularity=line&editable=false": {
+			"of": 2,
+			"fails": {
+				"selection": "all"
+			}
+		},
+		"/selection/selection-modify-across-table-containing-tfoot-after-tbody.html?granularity=line&editable=true": {
+			"of": 2,
+			"fails": {
+				"selection": "all"
+			}
+		},
+		"/selection/selection-modify-across-table-containing-tfoot-after-tbody.html?granularity=word&editable=false": {
+			"of": 2,
+			"fails": {
+				"selection": "all"
+			}
+		},
+		"/selection/selection-modify-across-table-containing-tfoot-after-tbody.html?granularity=word&editable=true": {
+			"of": 2,
+			"fails": {
+				"selection": "all"
+			}
+		},
+		"/selection/selection-modify-across-table-containing-tfoot-before-tbody.html?granularity=character&editable=false": {
+			"of": 2,
+			"fails": {
+				"selection": "all"
+			}
+		},
+		"/selection/selection-modify-across-table-containing-tfoot-before-tbody.html?granularity=character&editable=true": {
+			"of": 2,
+			"fails": {
+				"selection": "all"
+			}
+		},
+		"/selection/selection-modify-across-table-containing-tfoot-before-tbody.html?granularity=line&editable=false": {
+			"of": 2,
+			"fails": {
+				"selection": "all"
+			}
+		},
+		"/selection/selection-modify-across-table-containing-tfoot-before-tbody.html?granularity=line&editable=true": {
+			"of": 2,
+			"fails": {
+				"selection": "all"
+			}
+		},
+		"/selection/selection-modify-across-table-containing-tfoot-before-tbody.html?granularity=word&editable=false": {
+			"of": 2,
+			"fails": {
+				"selection": "all"
+			}
+		},
+		"/selection/selection-modify-across-table-containing-tfoot-before-tbody.html?granularity=word&editable=true": {
+			"of": 2,
+			"fails": {
+				"selection": "all"
+			}
+		},
+		"/selection/selection-modify-across-table-containing-thead.html?granularity=character&editable=false": {
+			"of": 2,
+			"fails": {
+				"selection": "all"
+			}
+		},
+		"/selection/selection-modify-across-table-containing-thead.html?granularity=character&editable=true": {
+			"of": 2,
+			"fails": {
+				"selection": "all"
+			}
+		},
+		"/selection/selection-modify-across-table-containing-thead.html?granularity=line&editable=false": {
+			"of": 2,
+			"fails": {
+				"selection": "all"
+			}
+		},
+		"/selection/selection-modify-across-table-containing-thead.html?granularity=line&editable=true": {
+			"of": 2,
+			"fails": {
+				"selection": "all"
+			}
+		},
+		"/selection/selection-modify-across-table-containing-thead.html?granularity=word&editable=false": {
+			"of": 2,
+			"fails": {
+				"selection": "all"
+			}
+		},
+		"/selection/selection-modify-across-table-containing-thead.html?granularity=word&editable=true": {
+			"of": 2,
+			"fails": {
+				"selection": "all"
+			}
+		},
+		"/selection/selection-modify-extend-word-generated-content.html": {
+			"of": 2,
+			"fails": {
+				"selection": "all"
+			}
+		},
+		"/selection/selection-nested-video.html": {
+			"of": 1,
+			"fails": {
+				"named-access": "all"
+			}
+		},
+		"/selection/selection-range-after-editinghost-removed.html": {
+			"of": 4,
+			"fails": {
+				"selection": "all"
+			}
+		},
+		"/selection/shadow-dom/cross-shadow-boundary-extend.html": {
+			"of": 1,
+			"fails": {
+				"selection": "all"
+			}
+		},
+		"/selection/shadow-dom/selection-at-nodes-not-part-of-flattened-tree.html": {
+			"of": 24,
+			"fails": {
+				"selection": [
+					"Collapse selection after the <span> which is not part of the flattened tree",
+					"Extend selection from end of the host to start of the host",
+					"Extend selection from start of the host to end of the host",
+					"Select all children of the host",
+					"Select set base to start of the host and extent to end of the host",
+					"Select set base to end of the host and extent to start of the host",
+					"getRangeAt(0).comparePoint of start of non-assigned node should return 0 (when all children of the host is selected)",
+					"getRangeAt(0).comparePoint of start of non-assigned node should return 0 (when the host is selected)",
+					"getRangeAt(0).comparePoint of start of non-assigned node child should return 0 (when all children of the host is selected)",
+					"getRangeAt(0).comparePoint of start of non-assigned node child should return 0 (when the host is selected)",
+					"Collapse selection to end of the default text",
+					"Extend selection from end of the default span to start of the default span",
+					"Extend selection from start of the default span to end of the default span",
+					"Select all children of the default span",
+					"Select set base to start of the default span and extent to end of the default span",
+					"Select set base to end of the default span and extent to start of the default span",
+					"getRangeAt(0).comparePoint of the start of the default span child should return 0 (when all children of the default span is selected)"
+				]
+			}
+		},
+		"/selection/textcontrols/onselectionchange-content-attribute.html": {
+			"of": 2,
+			"fails": {
+				"inline-event-handlers": "all"
+			}
+		},
+		"/selection/textcontrols/selectionchange-bubble.html": {
+			"of": 4,
+			"fails": {
+				"named-access": "all"
+			},
+			"timesOut": true
+		},
+		"/selection/textcontrols/selectionchange.html": {
+			"of": 60,
+			"fails": {
+				"named-access": "all"
+			},
+			"timesOut": true
+		},
+		"/selection/toString-ff-bug-001.html": {
+			"of": 1,
+			"fails": {
+				"selection": "all"
+			}
+		},
+		"/selection/toString-user-select-none.html": {
+			"of": 3,
+			"fails": {
+				"selection": "all"
+			}
+		},
+		"/selection/type.html": {
+			"of": 29,
+			"fails": {
+				"document-node": 25
+			}
+		}
+	}
+}
