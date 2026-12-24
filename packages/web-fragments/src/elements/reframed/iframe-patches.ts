@@ -2,6 +2,7 @@ import { callHistoryFromFragment, onHostNavigation } from './host-navigation';
 import { initializeMainContextPatchesInFrame, registerFragmentRealm, unpatchedNodeProto } from './main-patches';
 import { ReframedShadowRoot, reframedMetadataSymbol } from './reframed';
 import { execToInertScriptMap, reframedDomInsertion } from './script-execution';
+import { initializeSelection } from './selection';
 import { assert } from './utils/assert';
 import { rewriteQuerySelector } from './utils/selector-helpers';
 
@@ -396,6 +397,15 @@ export function initializeIFrameContext(
 			},
 		},
 
+		// jQuery runs the scripts that it inserts only if the document contains them.
+		contains: {
+			value: function contains(...args: [Node | null]) {
+				const [node] = args;
+				if (node && (node === iframeDocument || node === iframeDocument.doctype)) return true;
+				return iframeWindow.Node.prototype.contains.apply(reframedShadowRoot, args);
+			},
+		},
+
 		// redirect to mainDocument
 		activeElement: {
 			get: () => {
@@ -403,6 +413,13 @@ export function initializeIFrameContext(
 					reframedShadowRoot.activeElement ??
 					(mainDocument.activeElement === mainDocument.body ? iframeDocument.body : null)
 				);
+			},
+		},
+
+		// some editors only show the selection while this is true
+		hasFocus: {
+			value: function hasFocus() {
+				return mainDocument.hasFocus() && iframeDocument.activeElement !== null;
 			},
 		},
 
@@ -552,10 +569,10 @@ export function initializeIFrameContext(
 	 * A Range inserts nodes without going through the patched insertion methods of Node and Element, so a script that
 	 * fragment code inserts with insertNode() or surroundContents() would run in the main JS context.
 	 *
-	 * These replacements go through reframed's DOM insertion instead. `new Range()` and `selection.getRangeAt()` return
-	 * ranges of the iframe's realm, which inherit them from its Range.prototype. `document.createRange()` returns a range
-	 * of the main realm, like the nodes that the fragment creates, so such a range and its clones inherit them from a
-	 * prototype of their own, which inherits from the main realm's Range.prototype.
+	 * These replacements go through reframed's DOM insertion instead. `new Range()` returns a range of the iframe's
+	 * realm, which inherits them from its Range.prototype. `document.createRange()` and `selection.getRangeAt()` return
+	 * ranges of the main realm, like the nodes that the fragment creates, so such a range and its clones inherit them from
+	 * a prototype of their own, which inherits from the main realm's Range.prototype.
 	 */
 	const isWithinReframedDom = (node: Node) => unpatchedNodeProto.getRootNode.call(node) === reframedShadowRoot;
 
@@ -615,11 +632,16 @@ export function initializeIFrameContext(
 			return Object.setPrototypeOf(Range.prototype.cloneRange.call(this), mainRealmRangeProto);
 		}),
 	});
+	const adoptRange = (range: Range): Range =>
+		Range.prototype.isPrototypeOf(range) ? Object.setPrototypeOf(range, mainRealmRangeProto) : range;
+
 	Object.defineProperty(iframeDocument, 'createRange', {
 		value: function createRange() {
-			return Object.setPrototypeOf(mainDocument.createRange(), mainRealmRangeProto);
+			return adoptRange(mainDocument.createRange());
 		},
 	});
+
+	initializeSelection(iframeWindow, mainDocument, reframedShadowRoot, adoptRange);
 
 	/**
 	 * A TreeWalker or NodeIterator rooted at the fragment's `document` must traverse the fragment's DOM, not the hidden
