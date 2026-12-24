@@ -8,6 +8,9 @@ declare global {
 	interface Window {
 		zoneLog: string[];
 		mediaQueryList: MediaQueryList;
+		scriptZone: string;
+		scriptLoadZone: string;
+		observeInZone(target: Element): Promise<string[]>;
 	}
 }
 
@@ -34,6 +37,11 @@ test('fragment event listeners run in the zone that registered them (zone.js)', 
 	await expect(fragment.getByRole('heading')).toHaveText('zone.js fragment');
 	const fragmentContext = await getFragmentContext(fragment);
 	await expect.poll(() => fragmentContext.evaluate(() => Array.isArray(window.zoneLog))).toBe(true);
+
+	await step('the onload property of a script', async () => {
+		await expect.poll(() => fragmentContext.evaluate(() => window.scriptLoadZone)).toBe('app');
+		expect(await fragmentContext.evaluate(() => window.scriptZone)).toBe('<root>');
+	});
 
 	await step('listeners on elements created with createElement() and createElementNS()', async () => {
 		await clearZoneLog(fragmentContext);
@@ -85,6 +93,11 @@ test('fragment event listeners run in the zone that registered them (zone.js)', 
 		await clearZoneLog(fragmentContext);
 		await fragmentContext.evaluate(() => window.mediaQueryList.dispatchEvent(new Event('change')));
 		expect(await getZoneLog(fragmentContext)).toEqual(['media query: app']);
+	});
+
+	await step('the callbacks of observers', async () => {
+		const log = await fragmentContext.evaluate(() => window.observeInZone(document.getElementById('parsed-button')!));
+		expect(log).toEqual(['mutation observer: app 1', 'intersection observer: app true']);
 	});
 
 	await step('listeners on the window and document', async () => {

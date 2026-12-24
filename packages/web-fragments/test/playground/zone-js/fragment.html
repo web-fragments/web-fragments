@@ -46,6 +46,11 @@
 				const container = document.getElementById('container');
 				container.append(createdButton, createdSvg, customElement);
 
+				const script = document.createElement('script');
+				script.src = '/zone-js/script.js';
+				script.onload = () => (window.scriptLoadZone = Zone.current.name);
+				container.append(script);
+
 				listen(document.getElementById('parsed-button'), 'click', 'parsed button');
 
 				container.insertAdjacentHTML('beforeend', '<button id="inner-html-button">innerHTML button</button>');
@@ -102,6 +107,30 @@
 				// an event target of the main window that isn't a node, such as the ones Angular CDK's BreakpointObserver uses
 				window.mediaQueryList = window.matchMedia('(min-width: 1px)');
 				listen(window.mediaQueryList, 'change', 'media query');
+
+				// zone.js replaces the observers with its own classes, which have the enumerable members of the original ones
+				window.observeInZone = async (target) => {
+					const run = (createObserver) => new Promise((resolve) => appZone.run(() => createObserver(resolve)));
+					window.zoneLog.length = 0;
+					await run((resolve) => {
+						const observer = new MutationObserver((records) => {
+							window.zoneLog.push(`mutation observer: ${Zone.current.name} ${records.length}`);
+							observer.disconnect();
+							resolve();
+						});
+						observer.observe(document, { attributes: true, subtree: true });
+						target.setAttribute('data-observed', '');
+					});
+					await run((resolve) => {
+						const observer = new IntersectionObserver((entries) => {
+							window.zoneLog.push(`intersection observer: ${Zone.current.name} ${entries[0].isIntersecting}`);
+							observer.disconnect();
+							resolve();
+						});
+						observer.observe(target);
+					});
+					return window.zoneLog;
+				};
 
 				listen(document, 'click', 'document');
 				listen(window, 'click', 'window');

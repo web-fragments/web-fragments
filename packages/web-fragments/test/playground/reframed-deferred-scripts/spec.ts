@@ -60,8 +60,8 @@ test('reframed: module and defer scripts download while the html is parsed', asy
 			const start = network.indexOf(`start ${script}`);
 			expect(start).toBeGreaterThan(-1);
 			expect(start).toBeLessThan(network.indexOf('end parser-blocking-script'));
-			// the import of the inline module that runs before the defer script and the fast module
-			expect(start).toBeLessThan(network.indexOf('start imported-module'));
+			// scripts don't wait for the ones before them, such as the inline module with this import
+			expect(start).toBeLessThan(network.indexOf('end imported-module'));
 			expect(network.filter((entry) => entry === `start ${script}`)).toHaveLength(1);
 		});
 	}

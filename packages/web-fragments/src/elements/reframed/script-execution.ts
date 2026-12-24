@@ -1,820 +1,475 @@
-import { assert } from './utils/assert';
-import { getInternalReference } from './iframe-patches';
+import type { FragmentDocument } from './fragment-document';
+import {
+	canRun,
+	getScriptUrl,
+	isElement,
+	isEmptyScript,
+	isHtmlElement,
+	isScript,
+	markScriptAsStarted,
+	nativeAppendChild,
+	nativeInsertBefore,
+	nativeRemoveChild,
+	updateScriptAttribute,
+	updateScriptAttributes,
+	updateScriptCopy,
+} from './scripts';
+import type { ScriptElement } from './scripts';
 import type { NestedIframes } from './reframed';
-
-export function reframedDomInsertion<T extends Node>(
-	nodeToInsert: T,
-	doInsertTheNode: (replacement?: Node) => any,
-	iframeDocument?: Document,
-	parentNode?: Node,
-	nestedIframes?: NestedIframes,
-): T {
-	// if we are operating outside of a reframed DOM or the appended child is not an element, then just append
-	if (!iframeDocument) {
-		return doInsertTheNode();
-	}
-
-	// in a fragment that opted in with exportNamedIframes, named iframes are inserted into the light DOM of the
-	// fragment's host and rendered through a placeholder slot, see nested-iframes.ts
-	const prepared = nestedIframes?.prepare(nodeToInsert);
-	if (prepared) {
-		const insertTheNode = doInsertTheNode;
-		doInsertTheNode = () => {
-			const returnVal = insertTheNode(prepared.replacement ?? undefined);
-			nestedIframes!.flush();
-			// like the native DOM methods, return the node the caller inserted, even if we inserted a placeholder instead
-			return prepared.replacement ? nodeToInsert : returnVal;
-		};
-	}
-
-	// if the parent is an inline script that was inserted without any content, then this insertion gives it its content
-	if (parentNode instanceof HTMLScriptElement && emptyInlineScripts.has(parentNode)) {
-		return insertIntoEmptyInlineScript(parentNode, doInsertTheNode, iframeDocument);
-	}
-
-	// a DocumentFragment inserts all of its children at once, so treat it like a container element
-	if (nodeToInsert instanceof DocumentFragment) {
-		nodeToInsert
-			.querySelectorAll('wf-html, wf-head, wf-body')
-			.forEach((element) => patchSpecialHtmlElement(element, iframeDocument));
-	} else if (!(nodeToInsert instanceof HTMLElement)) {
-		return doInsertTheNode();
-	}
-
-	// if the child's prototype is directly HTMLElement, then check if this is a HTML/BODY/HEAD element and rewrite it
-	if (nodeToInsert instanceof HTMLElement && Object.getPrototypeOf(nodeToInsert) === HTMLElement.prototype) {
-		patchSpecialHtmlElement(nodeToInsert, iframeDocument);
-	}
-
-	// if the child is a script, then append and execute it in a reframed context
-	if (nodeToInsert instanceof HTMLScriptElement) {
-		prepareScript(nodeToInsert, iframeDocument);
-		const returnVal = doInsertTheNode();
-		executeInertScript(nodeToInsert, iframeDocument);
-		return returnVal;
-	}
-
-	// if it's a preload or prefetch link for a script then append it to the iframe and leave an inert node in the reframed DOM
-	if (
-		nodeToInsert instanceof HTMLLinkElement &&
-		(nodeToInsert.rel === 'preload' || nodeToInsert.rel === 'prefetch' || nodeToInsert.rel === 'modulepreload')
-	) {
-		setInertLinkRel(nodeToInsert);
-		const returnVal = doInsertTheNode();
-		executeInertPreloadLink(nodeToInsert, iframeDocument);
-		return returnVal;
-	}
-
-	const nestedScriptsAndLinks: NodeListOf<HTMLScriptElement | HTMLLinkElement> = (
-		nodeToInsert as unknown as ParentNode
-	).querySelectorAll?.('script,link[rel=preload],link[rel=prefetch],link[rel=modulepreload]');
-
-	// if the child doesn't contains nested scripts or links, then just append it
-	if (nestedScriptsAndLinks.length === 0) {
-		return doInsertTheNode();
-	}
-
-	// otherwise, append the child and execute all nested scripts in a reframed context
-	nestedScriptsAndLinks.forEach((element) => prepareElement(element, iframeDocument));
-	const returnVal = doInsertTheNode();
-	nestedScriptsAndLinks.forEach((element) => executeElement(element, iframeDocument));
-	return returnVal;
-}
+import {
+	compileEventHandlerAttributes,
+	hasEventHandlerAttribute,
+	patchBodyEventHandlers,
+} from './event-handler-attributes';
+import { isScriptBlockingStylesheet, isStylesheetLoading, stylesheetSettled } from './stylesheets';
 
 /**
- * Handles an insertion of several nodes at once (append, prepend, replaceChildren, replaceWith, before, after) into
- * a reframed DOM.
+ * Handles an insertion of one or more nodes into a fragment's DOM by any of the DOM methods.
  *
- * All scripts and preload links across all the nodes are prepared first, then the insertion runs exactly once, and only
- * then are the scripts executed in the reframed context, in argument order.
+ * The browser runs the scripts in the inserted nodes once all of the nodes are inserted, in document order. They must run
+ * in the fragment's realm, so all of them are neutralized first, then the insertion runs exactly once, and then copies of
+ * them run in the iframe. See SCRIPT-EXECUTION.md.
  *
- * @param nodes the arguments passed to the insertion method; strings become text nodes and can't carry scripts
+ * @param nodes the inserted nodes; strings become text nodes and can't carry scripts
  * @param doInsertTheNodes performs the native insertion of the nodes it's called with
- * @param iframeDocument the reframed iframe document, or undefined when the insertion is outside of a reframed DOM
+ * @param fragmentDocument the fragment that the parent belongs to, or undefined outside of fragments
  * @param parentNode the node that the nodes are inserted into
  * @param nestedIframes the named-iframe handling of the fragment, if it opted in with exportNamedIframes
  */
-export function reframedMultiNodeDomInsertion(
+export function reframedDomInsertion<T>(
 	nodes: (Node | string)[],
-	doInsertTheNodes: (nodesToInsert: (Node | string)[]) => void,
-	iframeDocument?: Document,
+	doInsertTheNodes: (nodesToInsert: (Node | string)[]) => T,
+	fragmentDocument: FragmentDocument | undefined,
 	parentNode?: Node | null,
 	nestedIframes?: NestedIframes,
-): void {
-	if (!iframeDocument) {
+): T {
+	if (!fragmentDocument) return doInsertTheNodes(nodes);
+	// Most insertions don't have anything to do with scripts, so they have to be fast.
+	if (!nestedIframes && (parentNode as Element | undefined)?.localName !== 'script' && !nodes.some(needsHandling)) {
 		return doInsertTheNodes(nodes);
 	}
 
-	// named iframes are inserted as placeholders, see nested-iframes.ts
+	// Named iframes are inserted as placeholders, see nested-iframes.ts
 	const nodesToInsert = nestedIframes
-		? nodes.map((node) => (node instanceof Node && nestedIframes.prepare(node)?.replacement) || node)
+		? nodes.map((node) => (isNode(node) && nestedIframes.prepare(node)?.replacement) || node)
 		: nodes;
 
-	// if the parent is an inline script that was inserted without any content, then this insertion gives it its content
-	if (parentNode instanceof HTMLScriptElement && emptyInlineScripts.has(parentNode)) {
-		insertIntoEmptyInlineScript(parentNode, () => doInsertTheNodes(nodesToInsert), iframeDocument);
-		return;
-	}
-
-	// a Set, because a script can be passed both on its own and inside another argument, and must be handled once
-	const scriptsAndLinks = new Set<HTMLScriptElement | HTMLLinkElement>();
-
+	const scripts: ScriptElement[] = [];
+	const links: HTMLLinkElement[] = [];
+	const documentElements: HTMLElement[] = [];
 	for (const node of nodes) {
-		if (typeof node === 'string') {
-			continue;
-		}
-
-		if (node instanceof DocumentFragment) {
-			node
-				.querySelectorAll('wf-html, wf-head, wf-body')
-				.forEach((element) => patchSpecialHtmlElement(element, iframeDocument));
-		} else if (node instanceof HTMLElement && Object.getPrototypeOf(node) === HTMLElement.prototype) {
-			patchSpecialHtmlElement(node, iframeDocument);
-		}
-
-		if (node instanceof HTMLScriptElement || isScriptPreloadLink(node)) {
-			scriptsAndLinks.add(node);
-		} else if (node instanceof Element || node instanceof DocumentFragment) {
-			node
-				.querySelectorAll<HTMLScriptElement | HTMLLinkElement>(
-					'script,link[rel=preload],link[rel=prefetch],link[rel=modulepreload]',
-				)
-				.forEach((element) => scriptsAndLinks.add(element));
+		if (!isNode(node) || (!isElement(node) && node.nodeType !== Node.DOCUMENT_FRAGMENT_NODE)) continue;
+		if (isElement(node)) patchSpecialHtmlElement(node, fragmentDocument);
+		if (isScript(node)) {
+			scripts.push(node, ...[...node.querySelectorAll('script')].filter(isScript));
+		} else if (isPreloadLink(node)) {
+			links.push(node);
+		} else if (isElement(node) && configuresDocument(node)) {
+			documentElements.push(node);
+		} else if (node.firstChild) {
+			for (const element of (node as Element).querySelectorAll(HANDLED_ELEMENTS_SELECTOR)) {
+				if (isScript(element)) scripts.push(element);
+				else if (isPreloadLink(element)) links.push(element);
+				else if (configuresDocument(element)) documentElements.push(element);
+				else patchSpecialHtmlElement(element, fragmentDocument);
+			}
 		}
 	}
 
-	scriptsAndLinks.forEach((element) => prepareElement(element, iframeDocument));
-	doInsertTheNodes(nodesToInsert);
+	// Inserting text into a script that hasn't run yet can run it.
+	const parentWatcher = parentNode && isScript(parentNode) ? watchedScripts.get(parentNode) : undefined;
+	parentWatcher?.beforeChange();
+
+	scripts.forEach((script) => prepareScript(script, fragmentDocument));
+	// links stay inert in the fragment's DOM, as we currently don't have another way of keeping them inert
+	links.forEach(setInertLinkRel);
+
+	let returnValue: T;
+	try {
+		returnValue = doInsertTheNodes(nodesToInsert);
+	} catch (error) {
+		scripts.forEach(keepCloneable);
+		throw error;
+	}
 	nestedIframes?.flush();
-	scriptsAndLinks.forEach((element) => executeElement(element, iframeDocument));
+
+	documentElements.forEach((element) => fragmentDocument.applyToDocument(element));
+	parentWatcher?.afterChange();
+	// a script can clone, fill or activate the ones after it before it's their turn
+	for (const script of scripts.slice(1)) {
+		if (canRun(script) && !isEmptyScript(script)) keepCloneable(script);
+		else if (script.isConnected && !handledScripts.has(script)) watchScript(script, fragmentDocument);
+	}
+	scripts.forEach((script) => runScript(script, fragmentDocument));
+	links.forEach((link) => executeInertPreloadLink(link, fragmentDocument));
+	return returnValue;
 }
 
-function isScriptPreloadLink(node: Node): node is HTMLLinkElement {
+const HANDLED_ELEMENTS = new Set(['script', 'link', 'base', 'meta', 'wf-html', 'wf-head', 'wf-body']);
+const HANDLED_ELEMENTS_SELECTOR = 'script,link[rel],base,meta,wf-html,wf-head,wf-body';
+
+function needsHandling(node: Node | string): boolean {
+	if (!isNode(node)) return false;
 	return (
-		node instanceof HTMLLinkElement &&
-		(node.rel === 'preload' || node.rel === 'prefetch' || node.rel === 'modulepreload')
+		HANDLED_ELEMENTS.has((node as Element).localName) ||
+		(node.firstChild !== null && (node as ParentNode).querySelector(HANDLED_ELEMENTS_SELECTOR) !== null)
 	);
 }
 
-/**
- * Prepares a script or preload link that is about to be inserted into a reframed DOM, so that the insertion itself
- * doesn't run or load it in the main JS context.
- */
-function prepareElement(element: HTMLScriptElement | HTMLLinkElement, iframeDocument: Document) {
-	if (element instanceof HTMLScriptElement) {
-		prepareScript(element, iframeDocument);
-	} else {
-		// links stay inert in the reframed DOM, as we currently don't have another way of keeping them inert
-		setInertLinkRel(element);
-	}
+function isNode(value: unknown): value is Node {
+	return typeof value === 'object' && value !== null && 'nodeType' in value;
 }
 
 /**
- * @returns a promise if the element is a parser-blocking script, see `executeInertScript()`
+ * Copies of the scripts that haven't run yet, which will run in the fragment's realm.
  */
-function executeElement(
-	element: HTMLScriptElement | HTMLLinkElement,
-	iframeDocument: Document,
-): Promise<void> | undefined {
-	if (element instanceof HTMLScriptElement) {
-		return executeInertScript(element, iframeDocument);
-	}
-	executeInertPreloadLink(element, iframeDocument);
+const copies = new WeakMap<ScriptElement, ScriptElement>();
+
+/**
+ * Scripts that ran, or that the parser of the fragment's html takes care of.
+ */
+const handledScripts = new WeakSet<ScriptElement>();
+
+/**
+ * Tells that a script is run by someone else, so inserting it doesn't run it.
+ */
+export function markScriptAsHandled(script: ScriptElement) {
+	handledScripts.add(script);
+	if (copies.delete(script)) Reflect.deleteProperty(script, 'cloneNode');
 }
 
 /**
- * Copies of scripts that run in the reframed context, for scripts that haven't run yet.
+ * Lets the fragment's code clone a script that hasn't run yet. We marked the script as already started, and the browser
+ * would copy that mark to the clone.
  */
-const execCopies = new WeakMap<HTMLScriptElement, HTMLScriptElement>();
+function keepCloneable(script: ScriptElement) {
+	const copy = copies.get(script);
+	if (!copy) return;
+	Object.defineProperty(script, 'cloneNode', {
+		configurable: true,
+		writable: true,
+		value(deep?: boolean) {
+			const clone = document.importNode(copy, false);
+			for (const { name } of [...clone.attributes]) clone.removeAttribute(name);
+			for (const attribute of script.attributes) clone.setAttributeNode(attribute.cloneNode() as Attr);
+			if (script.nonce) clone.nonce = script.nonce;
+			if (deep) script.childNodes.forEach((child) => nativeAppendChild.call(clone, child.cloneNode(true)));
+			return clone;
+		},
+	});
+}
 
 /**
- * Prepares a script that is about to become part of a reframed DOM.
+ * Prepares a script that is about to become part of a fragment's DOM.
  *
- * The script itself stays in the reframed DOM, where it must never run in the main JS context: it is marked as
- * already started, as the browser does with scripts it has run, so neither this insertion nor any later one (moving
- * the fragment, or the host moving the `<web-fragment>`) runs it there. A copy of it runs in the reframed context, see
- * `executeInertScript()`. If the insertion throws, the copy is kept for when the script is inserted again.
+ * The script itself stays in the fragment's DOM, where it must never run in the host's realm: it is marked as already
+ * started, as the browser does with scripts it has run, so neither this insertion nor any later one (moving the
+ * fragment, or the host moving the `<web-fragment>`) runs it there. If the insertion throws, the copy is kept for when
+ * the script is inserted again.
  *
  * Data blocks are never marked, exactly as the browser never marks them: a data block whose type is changed to
  * JavaScript runs when it's re-inserted or cloned, which consent managers and lazy loaders rely on. The cost is that a
  * data block whose type is changed in place, and that the host page then moves without going through the patches
- * (by moving the `<web-fragment>`), runs in the main JS context, as it would outside of a fragment.
+ * (by moving the `<web-fragment>`), runs in the host's realm, as it would outside of a fragment.
  */
-function prepareScript(script: HTMLScriptElement, iframeDocument: Document) {
-	if (alreadyExecutedScriptsAndLinks.has(script) || execCopies.has(script)) {
-		return;
-	}
-
-	if (getScriptKind(script) === null) {
-		// Browsers that don't implement https://github.com/whatwg/html/pull/13031 yet (Firefox) run scripts with whitespace
-		// around a type such as `module`, so keep these from running in the main JS context.
-		if (/^(module|importmap|speculationrules)$/i.test(stripAsciiWhitespace(script.type))) markScriptAsStarted(script);
-		return;
-	}
+export function prepareScript(script: ScriptElement, fragmentDocument: FragmentDocument) {
+	if (handledScripts.has(script) || copies.has(script) || !canRun(script)) return;
 
 	// The copy must be made before the script is marked as started, because cloning copies that flag. For the same
 	// reason, a script the browser has already marked as started produces a copy that doesn't run: scripts parsed by
 	// innerHTML, insertAdjacentHTML() or outerHTML never run, exactly as they wouldn't outside of a fragment.
-	execCopies.set(script, iframeDocument.importNode(script, true));
+	copies.set(script, fragmentDocument.document.importNode(script, false));
 	markScriptAsStarted(script);
 }
 
 /**
- * A document without a browsing context, so scripting is disabled in it.
- *
- * The browser marks a script as "already started" when the script is connected to a document, even when scripting is
- * disabled there, and then never runs it again: https://html.spec.whatwg.org/#prepare-the-script-element
+ * Runs a copy of an inserted script in the fragment's realm, unless it already ran, or can't run yet.
  */
-const scriptlessDocument = document.implementation.createHTMLDocument('');
-// captured before the main window prototypes are patched, so moving a script doesn't go through the patches
-const nativeAppendChild = Node.prototype.appendChild;
-const nativeInsertBefore = Node.prototype.insertBefore;
-const nativeRemoveChild = Node.prototype.removeChild;
-
-/**
- * Marks a script as "already started", so the browser never runs it, wherever it is inserted later.
- *
- * The script is connected to a scriptless document for a moment and then put back where it was. An inline script
- * without text gets a placeholder text for that moment, as the browser starts only scripts with text or a `src`.
- *
- * Mutation observers can see the script move. Every script handled here is being inserted, so it is moved anyway,
- * except pierced scripts, which are all marked before any of them runs.
- */
-function markScriptAsStarted(script: HTMLScriptElement) {
-	const parent = script.parentNode;
-	const nextSibling = script.nextSibling;
-	const placeholder = isEmptyInlineScript(script) ? document.createTextNode('//') : null;
-
-	if (placeholder) nativeAppendChild.call(script, placeholder);
-	nativeAppendChild.call(scriptlessDocument.body, script);
-	if (placeholder) nativeRemoveChild.call(script, placeholder);
-
-	if (parent) {
-		nativeInsertBefore.call(parent, script, nextSibling);
-	} else {
-		// also removes the script from the scriptless document
-		document.adoptNode(script);
+export function runScript(script: ScriptElement, fragmentDocument: FragmentDocument) {
+	if (handledScripts.has(script) || !script.isConnected) {
+		// A script that ran before this one can have removed it. It then runs when it's inserted again.
+		return;
 	}
-}
-
-/**
- * The browser starts an inline script without text only once it gets text.
- */
-function isEmptyInlineScript(script: HTMLScriptElement): boolean {
-	return !script.hasAttribute('src') && !script.text;
-}
-
-/**
- * The essences of the JavaScript MIME types: https://mimesniff.spec.whatwg.org/#javascript-mime-type
- */
-const JAVASCRIPT_MIME_TYPES = new Set([
-	'application/ecmascript',
-	'application/javascript',
-	'application/x-ecmascript',
-	'application/x-javascript',
-	'text/ecmascript',
-	'text/javascript',
-	'text/javascript1.0',
-	'text/javascript1.1',
-	'text/javascript1.2',
-	'text/javascript1.3',
-	'text/javascript1.4',
-	'text/javascript1.5',
-	'text/jscript',
-	'text/livescript',
-	'text/x-ecmascript',
-	'text/x-javascript',
-]);
-
-/**
- * Classifies a script by its type the way the browser does: https://html.spec.whatwg.org/#prepare-the-script-element
- *
- * @returns the kind of script, or null for a data block, which the browser never runs
- */
-export function getScriptKind(
-	script: HTMLScriptElement,
-): 'classic' | 'module' | 'importmap' | 'speculationrules' | null {
-	const type = script.getAttribute('type');
-	const language = script.getAttribute('language');
-
-	if (type === '' || (type === null && !language)) {
-		return 'classic';
+	if (getNativeOwnerDocument.call(script) !== document) {
+		// A script that ran before this one has moved it to a document where it can't run, so it never will.
+		if (copies.has(script)) markScriptAsHandled(script);
+		return;
+	}
+	if (!canRun(script) || isEmptyScript(script)) {
+		watchScript(script, fragmentDocument);
+		return;
 	}
 
-	const typeString = (type ?? `text/${language}`).toLowerCase();
-
-	// whitespace around the type attribute is ignored for JavaScript MIME types only
-	if (
-		JAVASCRIPT_MIME_TYPES.has(typeString) ||
-		(type !== null && JAVASCRIPT_MIME_TYPES.has(stripAsciiWhitespace(typeString)))
-	) {
-		return 'classic';
-	}
-	if (typeString === 'module' || typeString === 'importmap' || typeString === 'speculationrules') return typeString;
-	return null;
+	watchedScripts.get(script)?.stop();
+	// a data block could have become a script since it was inserted
+	prepareScript(script, fragmentDocument);
+	const copy = copies.get(script)!;
+	markScriptAsHandled(script);
+	compileEventHandlerAttributes(script, fragmentDocument);
+	// it could have changed since it was copied
+	updateScriptCopy(copy, script);
+	fragmentDocument.runInsertedScript(script, copy);
 }
 
-/**
- * Strips the whitespace that the HTML spec ignores around some attributes of a script, which is less than `trim()` strips:
- * https://infra.spec.whatwg.org/#strip-leading-and-trailing-ascii-whitespace
- */
-function stripAsciiWhitespace(value: string): string {
-	return value.replace(/^[\t\n\f\r ]+|[\t\n\f\r ]+$/g, '');
-}
-
-/**
- * Runs the scripts of a pierced fragment in the order in which the browser's html parser would run them.
- *
- * Like the parser, it waits for each parser-blocking script (`<script src>` without `async` or `defer`) before it runs
- * the scripts after it, because they can depend on it. Everything before the first such script runs synchronously.
- *
- * @returns a promise that resolves once all scripts ran, except for those that run after parsing (see
- * `executeDeferredScripts()`) or whenever they are loaded (`async` scripts)
- */
-export async function executeScriptsInPiercedFragment(
-	shadowRoot: ShadowRoot,
-	iframe: HTMLIFrameElement,
-): Promise<void> {
-	const iframeDocument = iframe.contentDocument;
-	assert(iframeDocument !== null, 'iframe.contentDocument is not defined');
-
-	// In addition to executing scripts, we also need to patch wf- tags if they are present so that the scripts see them
-	// without the prefix.
-	[...shadowRoot.querySelectorAll('wf-html, wf-body, wf-head')].forEach((element) =>
-		patchSpecialHtmlElement(element, iframeDocument),
-	);
-
-	const scriptsAndLinks = [
-		...shadowRoot.querySelectorAll(
-			'link[rel=inert-preload],link[rel=inert-prefetch],link[rel=inert-modulepreload],script',
-		),
-	] as (HTMLLinkElement | HTMLScriptElement)[];
-
-	// Prepare all the scripts before the first one runs, so that the fragment's code can't observe it. This also keeps
-	// the scripts that wait for their turn from running in the main JS context when the fragment is portaled meanwhile.
-	scriptsAndLinks.forEach((inertElement) => {
-		if (inertElement instanceof HTMLScriptElement) {
-			restoreScriptType(inertElement);
-			parserInsertedScripts.add(inertElement);
-			prepareScript(inertElement, iframeDocument);
-		}
-	});
-
-	for (const [index, inertElement] of scriptsAndLinks.entries()) {
-		// does nothing if the fragment's code moved the element while it waited for its turn, because that runs it
-		const parserBlockingScriptRun = executeElement(inertElement, iframeDocument);
-
-		if (parserBlockingScriptRun) {
-			preloadScriptsAndLinks(scriptsAndLinks.slice(index + 1), iframeDocument);
-			await parserBlockingScriptRun;
-		}
-	}
-}
-
-/**
- * Starts the downloads of elements that wait for a parser-blocking script, like the browser's preload scanner does.
- */
-function preloadScriptsAndLinks(elements: (HTMLScriptElement | HTMLLinkElement)[], iframeDocument: Document) {
-	let importMapPending = false;
-
-	for (const element of elements) {
-		if (element instanceof HTMLLinkElement) {
-			// Some browsers ignore an import map that is added after the first module started to load.
-			if (importMapPending && element.rel === 'inert-modulepreload') continue;
-			executeInertPreloadLink(element, iframeDocument);
-			continue;
-		}
-
-		const kind = getScriptKind(element);
-		if (kind === 'importmap') {
-			importMapPending = true;
-		} else if ((kind === 'module' && !importMapPending) || (kind === 'classic' && !element.noModule)) {
-			preloadScript(element, iframeDocument);
-		}
-	}
-}
-
-/**
- * Scripts that are part of the fragment's html (as opposed to scripts that the fragment's code inserts).
- *
- * The browser runs these with the semantics of parser-inserted scripts: module scripts and `defer` scripts run in
- * document order once the html has been parsed, before DOMContentLoaded.
- */
-const parserInsertedScripts = new WeakSet<HTMLScriptElement>();
-
-/**
- * Marks a script as part of the fragment's html, as if the browser's html parser inserted it.
- */
-export function markParserInserted(script: HTMLScriptElement) {
-	parserInsertedScripts.add(script);
-}
-
-type ParsingState = {
-	/** module and defer scripts of the fragment's html, in document order, waiting for the html to be parsed */
-	deferredScripts: HTMLScriptElement[];
-	/** settle once the parser-blocking scripts of the fragment's html have run or failed to load */
-	parserBlockingScripts: Promise<void>[];
+type ScriptWatcher = {
+	/** Must be called right before and after a change that could run the script. */
+	beforeChange(): void;
+	afterChange(): void;
+	/** Connects the copy again after the script was removed and inserted again. */
+	reconnect(): void;
+	stop(): void;
 };
 
 /**
- * Iframe documents whose fragment html is being parsed (streamed or pierced).
+ * Connected scripts that haven't run, because they have no content or are data blocks.
  */
-const documentsBeingParsed = new WeakMap<Document, ParsingState>();
+const watchedScripts = new WeakMap<ScriptElement, ScriptWatcher>();
+
+/** The members with which code usually changes whether a script can run. */
+const watchedProperties = ['src', 'type', 'text', 'textContent', 'innerHTML', 'innerText'] as const;
+const watchedMethods = [
+	'setAttribute',
+	'setAttributeNS',
+	'setAttributeNode',
+	'removeAttribute',
+	'toggleAttribute',
+	'insertAdjacentHTML',
+	'insertAdjacentText',
+] as const;
 
 /**
- * Starts deferring the module and `defer` scripts of the fragment's html until `executeDeferredScripts()` is called.
+ * Lets the browser run a connected script that has no content, or that is a data block, once code changes that.
+ *
+ * A copy of the script is connected in the iframe, and every change to the script is repeated on the copy. So the browser
+ * decides which change runs it, which differs between browsers. Data blocks are copied only when they get the type of a
+ * script, as they usually never do, and can be large.
+ *
+ * The members above are only overridden on this one script, so that it runs right when it does outside of a fragment. Any
+ * other change is noticed in a microtask.
  */
-export function startParsing(iframeDocument: Document) {
-	documentsBeingParsed.set(iframeDocument, { deferredScripts: [], parserBlockingScripts: [] });
-}
+function watchScript(script: ScriptElement, fragmentDocument: FragmentDocument) {
+	const existingWatcher = watchedScripts.get(script);
+	if (existingWatcher) {
+		existingWatcher.reconnect();
+		return;
+	}
 
-/**
- * Runs the module and `defer` scripts of the fragment's html once all of its html has been parsed, like the browser does
- * at the end of parsing a document:
- * - after the parser-blocking scripts have run,
- * - one at a time in document order, while external scripts are fetched in parallel (see `preloadScript()`),
- * - and the returned promise settles once they all ran (or failed to load), which is when DOMContentLoaded fires.
- */
-export async function executeDeferredScripts(iframeDocument: Document): Promise<void> {
-	const parsingState = documentsBeingParsed.get(iframeDocument);
-	if (!parsingState) return;
-	documentsBeingParsed.delete(iframeDocument);
+	let copy: ScriptElement | undefined;
+	const childCopies = new WeakMap<Node, Node>();
 
-	await Promise.all(parsingState.parserBlockingScripts);
-
-	let externalScriptsRunning: Promise<void>[] = [];
-	for (const inertScript of parsingState.deferredScripts) {
-		const execScript = createExecScript(inertScript);
-
-		if (inertScript.src) {
-			// Scripts inserted with async=false run in the order they were inserted, as soon as they are fetched.
-			execScript.async = false;
-			externalScriptsRunning.push(scriptSettled(execScript));
-			appendExecScript(inertScript, execScript, iframeDocument);
+	const connectCopy = () => {
+		prepareScript(script, fragmentDocument);
+		// marking the script as started has changed it for a moment
+		observer.takeRecords();
+		copy = copies.get(script)!;
+		keepCloneable(script);
+		compileEventHandlerAttributes(script, fragmentDocument);
+		if (isEmptyScript(script)) {
+			updateScriptAttributes(copy, script);
+			updateChildren();
+			insertCopy();
 		} else {
-			// The browser runs an inline module script that is inserted by script as soon as its imports are fetched,
-			// regardless of the scripts before it, so we insert it only once those have run.
-			await Promise.all(externalScriptsRunning);
-			externalScriptsRunning = [];
-			await executeInlineModuleScript(inertScript, execScript, iframeDocument);
+			// The browser doesn't run a data block when its type changes, but only at the next change.
+			updateScriptAttributes(copy, script);
+			copy.setAttribute('type', 'inert');
+			updateChildren();
+			insertCopy();
+			updateScriptAttribute(copy, script, 'type', null);
 		}
+	};
+	const insertCopy = () => fragmentDocument.runInsertedScript(script, copy!);
+
+	/** Repeats changes of the script's children in a single step, as the browser runs a script as soon as it has text. */
+	const updateChildren = () => {
+		const children = [...script.childNodes].map((child) => {
+			let childCopy = childCopies.get(child);
+			if (!childCopy) {
+				// other children aren't part of the code, but could be scripts
+				childCopy = child.nodeType === Node.ELEMENT_NODE ? new Comment() : child.cloneNode();
+				childCopies.set(child, childCopy);
+			}
+			return childCopy as ChildNode;
+		});
+		for (const child of [...copy!.childNodes]) if (!children.includes(child)) nativeRemoveChild.call(copy, child);
+
+		let added: DocumentFragment | undefined;
+		for (const child of [...children, null]) {
+			if (child && child.parentNode !== copy) {
+				nativeAppendChild.call((added ??= document.createDocumentFragment()), child);
+			} else if (added) {
+				const nodes = added;
+				added = undefined;
+				fragmentDocument.runInsertedScript(script, copy!, () => void nativeInsertBefore.call(copy, nodes, child));
+			}
+		}
+	};
+
+	const repeatChanges = (changes: MutationRecord[]) => {
+		if (!changes.length) return;
+		if (!copy) {
+			if (!canRun(script)) return;
+			const typeChange = changes.findIndex(
+				({ attributeName }) => attributeName === 'type' || attributeName === 'language',
+			);
+			const isTrigger = ({ type, attributeName }: MutationRecord) =>
+				type !== 'attributes' || attributeName === 'src' || attributeName === 'href';
+			if (script.isConnected && !isEmptyScript(script) && changes.slice(typeChange + 1).some(isTrigger)) {
+				runScript(script, fragmentDocument);
+			} else {
+				connectCopy();
+			}
+			return;
+		}
+
+		// it runs when it's inserted again
+		if (!script.isConnected) nativeRemove.call(copy);
+		compileEventHandlerAttributes(script, fragmentDocument);
+		for (const { type, target, attributeName, attributeNamespace } of changes) {
+			if (type === 'characterData') {
+				const textCopy = childCopies.get(target) as Text | undefined;
+				if (textCopy) textCopy.data = (target as Text).data;
+			} else if (type === 'attributes' && target === script) {
+				const prefix = attributeNamespace && script.getAttributeNodeNS(attributeNamespace, attributeName!)?.prefix;
+				updateScriptAttribute(copy, script, prefix ? `${prefix}:${attributeName}` : attributeName!, attributeNamespace);
+			}
+		}
+		if (changes.some(({ type, target }) => type === 'childList' && target === script)) updateChildren();
+	};
+
+	const observer = new MutationObserver(repeatChanges);
+	observer.observe(script, { attributes: true, characterData: true, childList: true, subtree: true });
+
+	const repeatPendingChanges = () => repeatChanges(observer.takeRecords());
+	const change = <T>(doChange: () => T): T => {
+		repeatPendingChanges();
+		const returnValue = doChange();
+		repeatPendingChanges();
+		return returnValue;
+	};
+	for (const property of watchedProperties) {
+		const descriptor = getInheritedDescriptor(script, property);
+		if (!descriptor?.set) continue;
+		Object.defineProperty(script, property, {
+			configurable: true,
+			get: descriptor.get,
+			set: (value) => change(() => descriptor.set!.call(script, value)),
+		});
 	}
-	await Promise.all(externalScriptsRunning);
+	for (const method of watchedMethods) {
+		const unpatchedMethod = script[method] as Function;
+		Object.defineProperty(script, method, {
+			configurable: true,
+			writable: true,
+			value: (...args: unknown[]) => change(() => unpatchedMethod.apply(script, args)),
+		});
+	}
+
+	watchedScripts.set(script, {
+		beforeChange: repeatPendingChanges,
+		afterChange: repeatPendingChanges,
+		reconnect() {
+			repeatPendingChanges();
+			if (copy && !copy.isConnected) insertCopy();
+		},
+		stop() {
+			observer.disconnect();
+			for (const member of [...watchedProperties, ...watchedMethods]) Reflect.deleteProperty(script, member);
+			watchedScripts.delete(script);
+			if (copy) nativeRemove.call(copy);
+		},
+	});
+	if (canRun(script)) connectCopy();
 }
 
-/**
- * Scripts whose download was started by `preloadScript()`.
- */
-const preloadedScripts = new WeakSet<HTMLScriptElement>();
-
-/**
- * Starts downloading an external script of the fragment's html right away, even though it runs later.
- *
- * Browsers download scripts while they parse the html. We insert them into the iframe only when it's their turn to run,
- * so without the preload their download would wait for the scripts before them, and for module and `defer` scripts also
- * for the rest of the html.
- *
- * The imports of inline modules aren't preloaded, because we'd have to parse the scripts to find them. Fragments can
- * preload those with `<link rel="modulepreload">`.
- */
-function preloadScript(inertScript: HTMLScriptElement, iframeDocument: Document) {
-	if (!inertScript.src || preloadedScripts.has(inertScript)) return;
-	preloadedScripts.add(inertScript);
-
-	const link = document.createElement('link');
-	if (getScriptKind(inertScript) === 'module') {
-		link.rel = 'modulepreload';
-	} else {
-		link.rel = 'preload';
-		link.as = 'script';
-	}
-
-	// The browser reuses the download only if the script is requested in the same way.
-	for (const attribute of ['crossorigin', 'integrity', 'referrerpolicy']) {
-		const value = inertScript.getAttribute(attribute);
-		if (value !== null) link.setAttribute(attribute, value);
-	}
-	// Browsers hide the nonce attribute of connected elements, so read the property.
-	if (inertScript.nonce) link.nonce = inertScript.nonce;
-	// Browsers download module, defer and async scripts with a low priority by default, but preloads with a high one.
-	const defaultPriority = isParserBlockingScript(inertScript) ? 'auto' : 'low';
-	link.setAttribute('fetchpriority', inertScript.getAttribute('fetchpriority') ?? defaultPriority);
-	// Like the src of the script that runs in the iframe, the url is resolved against the iframe document.
-	link.setAttribute('href', inertScript.getAttribute('src')!);
-
-	getInternalReference(iframeDocument, 'body').appendChild(iframeDocument.importNode(link, true));
+/** Registers a script without any content that is part of the fragment's html. */
+export function handleEmptyParserScript(script: ScriptElement, fragmentDocument: FragmentDocument) {
+	handledScripts.delete(script);
+	// The script is marked as started already, so copying it would result in a script that doesn't run.
+	const { document, window } = fragmentDocument;
+	const { createElementNS } = window.Document.prototype;
+	copies.set(script, createElementNS.call(document, script.namespaceURI, script.localName) as unknown as ScriptElement);
+	runScript(script, fragmentDocument);
 }
 
-/**
- * Returns true if the browser would run the script after the html is parsed, if the script were part of the html.
- */
-function isDeferredScript(script: HTMLScriptElement): boolean {
-	// The `async` property is true for scripts that weren't created by the parser, so we check the attribute.
-	if (script.hasAttribute('async')) return false;
-
-	if (getScriptKind(script) === 'module') return true;
-
-	return !!script.src && script.hasAttribute('defer') && !script.noModule && !isLegacyEventHandlerScript(script);
+function getInheritedDescriptor(object: object, property: string): PropertyDescriptor | undefined {
+	for (let prototype = Object.getPrototypeOf(object); prototype; prototype = Object.getPrototypeOf(prototype)) {
+		const descriptor = Object.getOwnPropertyDescriptor(prototype, property);
+		if (descriptor) return descriptor;
+	}
+	return undefined;
 }
 
+const getNativeOwnerDocument = Object.getOwnPropertyDescriptor(Node.prototype, 'ownerDocument')!.get!;
+
 /**
- * Returns true if the browser would stop parsing the html until the script has run, if it were part of the html.
+ * Checks for an element that changes the base url or a policy of the document that it's in.
  */
-export function isParserBlockingScript(script: HTMLScriptElement): boolean {
+function configuresDocument(element: Element): element is HTMLElement {
+	if (isHtmlElement(element, 'base')) return element.hasAttribute('href');
 	return (
-		!!script.src &&
-		getScriptKind(script) === 'classic' &&
-		!script.hasAttribute('async') &&
-		!script.hasAttribute('defer') &&
-		!script.noModule &&
-		!isLegacyEventHandlerScript(script)
+		isHtmlElement(element, 'meta') &&
+		(element.getAttribute('http-equiv')?.toLowerCase() === 'content-security-policy' ||
+			element.getAttribute('name')?.toLowerCase() === 'referrer')
 	);
 }
 
 /**
- * Checks for a classic `<script for="..." event="...">`, which browsers neither run nor fire any events for, so waiting
- * for it would never end: https://html.spec.whatwg.org/#prepare-the-script-element
- */
-function isLegacyEventHandlerScript(script: HTMLScriptElement): boolean {
-	const forAttribute = script.getAttribute('for');
-	const eventAttribute = script.getAttribute('event');
-	if (forAttribute === null || eventAttribute === null) return false;
-
-	const target = stripAsciiWhitespace(forAttribute).toLowerCase();
-	const event = stripAsciiWhitespace(eventAttribute).toLowerCase();
-	// browsers only run those that are meant for the window's load event, and run them like any other script
-	return target !== 'window' || (event !== 'onload' && event !== 'onload()');
-}
-
-/**
- * Returns a promise that resolves once the external script has run, or failed to load.
- */
-function scriptSettled(execScript: HTMLScriptElement): Promise<void> {
-	return new Promise((resolve) => {
-		// The iframe's addEventListener is patched to retarget listeners to the reframed DOM,
-		// so we use the main window's unpatched one.
-		unpatchedAddEventListener.call(execScript, 'load', () => resolve());
-		unpatchedAddEventListener.call(execScript, 'error', () => resolve());
-	});
-}
-
-const unpatchedAddEventListener = EventTarget.prototype.addEventListener;
-const unpatchedRemoveEventListener = EventTarget.prototype.removeEventListener;
-
-/**
- * Makes the name of the global property through which an inline module script tells reframed that it started to run
- * unique for each script. A script can start after we stopped waiting for it, and must not be mistaken for a later one.
- */
-let inlineModuleCount = 0;
-
-/**
- * How long (in ms) we keep waiting for an inline module script to start after an error that might not be its own.
+ * Prepares an element of the fragment's html.
  *
- * Browsers report an import that throws or can't be resolved only as an `error` event on the window, and nothing in the
- * event reliably tells it apart from an unrelated error, for example in a timer of another script. After an unrelated
- * error the script still starts once its imports are loaded; after its own error it never does, so the wait must end.
+ * @param isNew whether the fragment's code can't have seen the element yet
  */
-const unattributedErrorGracePeriod = 1000;
-
-/**
- * Runs an inline module script and returns a promise that resolves once it has run.
- *
- * The browser doesn't fire a `load` event for inline scripts, so the script itself tells us when it starts to run:
- * the first statement of its body calls back into reframed. Its imports run before it, and its body runs synchronously
- * until its end or its first top-level await, so it has run by the next task. Like the browser, we don't wait for its
- * top-level awaits.
- *
- * The promise also resolves if the script doesn't run at all: when one of its imports fails to load (`error` event),
- * when it has a syntax error, one of its imports throws or can't be resolved (`error` event on the iframe window, see
- * `unattributedErrorGracePeriod`), or when the fragment's Content-Security-Policy blocks it (`securitypolicyviolation`
- * event). A Content-Security-Policy that allows the script by its hash doesn't match the script with the callback, so in
- * that case we run the original script without waiting for it.
- */
-function executeInlineModuleScript(
-	inertScript: HTMLScriptElement,
-	execScript: HTMLScriptElement,
-	iframeDocument: Document,
-): Promise<void> {
-	const iframeWindow = iframeDocument.defaultView!;
-	const startedSymbolKey = `web-fragments:inline-module-started:${++inlineModuleCount}`;
-	const startedSymbol = Symbol.for(startedSymbolKey);
-	// copied before the script runs, because a copy of a script that already started doesn't run
-	const unmodifiedCopy = iframeDocument.importNode(execScript, true);
-
-	return new Promise<void>((resolve) => {
-		let gracePeriodTimer: ReturnType<typeof setTimeout> | undefined;
-
-		const done = () => {
-			clearTimeout(gracePeriodTimer);
-			Reflect.deleteProperty(iframeWindow, startedSymbol);
-			unpatchedRemoveEventListener.call(execScript, 'error', done);
-			unpatchedRemoveEventListener.call(iframeWindow, 'error', onWindowError);
-			unpatchedRemoveEventListener.call(iframeDocument, 'securitypolicyviolation', onViolation);
-			resolve();
-		};
-		const onWindowError = (event: Event) => {
-			if ((event as ErrorEvent).error?.name === 'SyntaxError') {
-				done();
-			} else {
-				gracePeriodTimer ??= setTimeout(done, unattributedErrorGracePeriod);
-			}
-		};
-		const onViolation = (event: Event) => {
-			if (event.target !== execScript) return;
-			done();
-			connectExecScript(inertScript, unmodifiedCopy);
-			appendExecScript(inertScript, unmodifiedCopy, iframeDocument);
-		};
-
-		Object.defineProperty(iframeWindow, startedSymbol, {
-			// the rest of the script runs synchronously after this callback, so it has run by the next task
-			value: () => setTimeout(done),
-			configurable: true,
-		});
-		unpatchedAddEventListener.call(execScript, 'error', done);
-		unpatchedAddEventListener.call(iframeWindow, 'error', onWindowError);
-		unpatchedAddEventListener.call(iframeDocument, 'securitypolicyviolation', onViolation);
-
-		// Keep the callback on the first line, so that the line numbers of the script don't change.
-		execScript.text = `globalThis[Symbol.for('${startedSymbolKey}')]?.();${execScript.text}`;
-		appendExecScript(inertScript, execScript, iframeDocument);
-	});
+export function prepareParsedElement(element: Element, fragmentDocument: FragmentDocument, isNew: boolean) {
+	compileEventHandlerAttributes(element, fragmentDocument, isNew);
+	if (configuresDocument(element)) fragmentDocument.applyToDocument(element);
 }
 
-/**
- * Weak map of scripts running in the iframe to their inert clones in the reframed DOM.
- */
-export const execToInertScriptMap = new WeakMap<HTMLScriptElement, HTMLScriptElement>();
-export const alreadyExecutedScriptsAndLinks = new WeakSet<HTMLScriptElement | HTMLLinkElement>();
+const nativeRemove = Element.prototype.remove;
+const nativeReplaceWith = Element.prototype.replaceWith;
+
+const executedLinks = new WeakSet<HTMLLinkElement>();
 
 /**
- * Inline scripts in the reframed DOM that were inserted without any content, and so haven't executed yet.
+ * Checks for a link that preloads something that the iframe's document uses. Preloads of what the fragment's DOM shows,
+ * such as styles, images and fonts, must load in the main document, because browsers don't share them.
  */
-const emptyInlineScripts = new WeakSet<HTMLScriptElement>();
-
-/**
- * Inserts content into an inline script that was inserted without any content, and executes it in the reframed context.
- *
- * Browsers run such a script once content is inserted into it. The script is marked as already started, so it doesn't
- * execute in the main context; its copy gets the same content and attributes and executes in the iframe.
- */
-function insertIntoEmptyInlineScript(
-	inertScript: HTMLScriptElement,
-	doInsertTheNode: Function,
-	iframeDocument: Document,
-) {
-	const returnVal = doInsertTheNode();
-	const execCopy = execCopies.get(inertScript);
-
-	if (execCopy && !isEmptyInlineScript(inertScript)) {
-		emptyInlineScripts.delete(inertScript);
-
-		// the script could have changed since it was copied
-		for (const { name } of [...execCopy.attributes]) {
-			if (!inertScript.hasAttribute(name)) execCopy.removeAttribute(name);
-		}
-		for (const { name, value } of inertScript.attributes) {
-			if (name !== 'nonce') execCopy.setAttribute(name, value);
-		}
-		// Browsers hide the nonce attribute of connected elements, so read the property.
-		if (inertScript.nonce) execCopy.nonce = inertScript.nonce;
-		for (const child of inertScript.childNodes) {
-			nativeAppendChild.call(execCopy, iframeDocument.importNode(child, true));
-		}
-
-		executeInertScript(inertScript, iframeDocument);
-	}
-	return returnVal;
+function isPreloadLink(node: Node): node is HTMLLinkElement {
+	if (!isHtmlElement(node, 'link')) return false;
+	const relations = (node as HTMLLinkElement).rel.toLowerCase().split(/\s+/);
+	if (relations.includes('preload')) return !isPreloadForMainDocument(node.getAttribute('as'));
+	return relations.includes('prefetch') || relations.includes('modulepreload');
 }
 
-/**
- * Executes a script in a reframed JS context.
- * @param inertScript inert script already appended to a document within reframed DOM
- * @param iframeDocument iframe document in which the script should execute.
- * @returns a promise that settles once the script ran if it blocks the parsing of the fragment's html, else undefined
- */
-export function executeInertScript(
-	inertScript: HTMLScriptElement,
-	iframeDocument: Document,
-): Promise<void> | undefined {
-	// If the inert script has already been evaluated but later re-added to the DOM via any DOM insertion method
-	// (i.e insertBefore() and appendChild()), do not evaluate the script again
-	if (alreadyExecutedScriptsAndLinks.has(inertScript)) {
-		return;
-	}
-
-	// Data blocks have no copy, and never run. They only live in the reframed DOM.
-	if (!execCopies.has(inertScript)) {
-		return;
-	}
-
-	// Like browsers, don't run an inline script without any content yet. It runs once content is inserted into it,
-	// for example when its text arrives in a later chunk of a streamed fragment response.
-	if (isEmptyInlineScript(inertScript)) {
-		emptyInlineScripts.add(inertScript);
-		return;
-	}
-
-	const parsingState = parserInsertedScripts.has(inertScript) ? documentsBeingParsed.get(iframeDocument) : undefined;
-
-	if (parsingState && isDeferredScript(inertScript)) {
-		// Like the browser, run module and defer scripts of the fragment's html once all of the html has been parsed.
-		parsingState.deferredScripts.push(inertScript);
-		alreadyExecutedScriptsAndLinks.add(inertScript);
-		preloadScript(inertScript, iframeDocument);
-		return;
-	}
-
-	// - inline scripts (script with textContent) will be executed synchronously when attached
-	// - external scripts (with src attribute) will execute once the current turn of the event loop unwinds
-	const execScript = createExecScript(inertScript);
-	appendExecScript(inertScript, execScript, iframeDocument);
-
-	if (parsingState && isParserBlockingScript(inertScript)) {
-		const settled = scriptSettled(execScript);
-		parsingState.parserBlockingScripts.push(settled);
-		return settled;
-	}
+/** Whether a `<link rel=preload>` with this `as` attribute loads something for the fragment's DOM. */
+export function isPreloadForMainDocument(as: string | null): boolean {
+	return ['font', 'image', 'style', 'track'].includes(as?.toLowerCase() ?? '');
 }
 
-export function executeInertPreloadLink(inertLink: HTMLLinkElement, iframeDocument: Document): boolean {
+export function executeInertPreloadLink(inertLink: HTMLLinkElement, fragmentDocument: FragmentDocument) {
 	// If the inert link has already been evaluated but later re-added to the DOM via any DOM insertion method
-	// (i.e insertBefore() and appendChild()), do not evaluate the link again
-	if (alreadyExecutedScriptsAndLinks.has(inertLink)) {
-		return false;
+	// (i.e insertBefore() and appendChild()), do not evaluate the link again.
+	if (executedLinks.has(inertLink)) return;
+	if (!inertLink.href) {
+		// it loads once it gets a url
+		const observer = new MutationObserver(() => {
+			if (!inertLink.href) return;
+			observer.disconnect();
+			executeInertPreloadLink(inertLink, fragmentDocument);
+		});
+		observer.observe(inertLink, { attributes: true, attributeFilter: ['href'] });
+		return;
 	}
+	executedLinks.add(inertLink);
 
-	// If the link does not have a valid href attribute then skip
-	if (!inertLink.href) return false;
-
-	const execLink = iframeDocument.importNode(inertLink, true);
-	restoreLinkRel(execLink);
-
-	// Grab the Event constructor from the iframe
-	const Event = iframeDocument.defaultView!.Event;
-
-	// Redispatch the load event onto the inert link in the reframed dom
-	execLink.addEventListener('load', () => {
-		inertLink.dispatchEvent(new Event('load', { cancelable: false }));
-	});
-
-	// Redispatch the error event onto the inert link in the reframed dom
-	execLink.addEventListener('error', () => {
-		inertLink.dispatchEvent(new Event('error', { cancelable: false }));
-	});
-
-	getInternalReference(iframeDocument, 'body').appendChild(execLink);
-	alreadyExecutedScriptsAndLinks.add(inertLink);
-
-	return true;
-}
-
-/**
- * Returns the copy of an inert script that runs in the iframe. Each copy can run only once.
- */
-function createExecScript(inertScript: HTMLScriptElement): HTMLScriptElement {
-	const execScript = execCopies.get(inertScript);
-	assert(execScript !== undefined, 'The script has not been prepared, or has already run!');
-	execCopies.delete(inertScript);
-	connectExecScript(inertScript, execScript);
-	return execScript;
-}
-
-/**
- * Links a script that runs in the iframe to its inert script in the reframed DOM, and dispatches its load and error
- * events again on the inert script.
- */
-function connectExecScript(inertScript: HTMLScriptElement, execScript: HTMLScriptElement) {
-	execToInertScriptMap.set(execScript, inertScript);
-
-	// redispatch the load event onto the inert script in the reframed dom
-	execScript.addEventListener('load', () => {
-		inertScript.dispatchEvent(new Event('load', { cancelable: false }));
-	});
-
-	// redispatch the error event onto the inert script in the reframed dom
-	execScript.addEventListener('error', () => {
-		inertScript.dispatchEvent(new Event('error', { cancelable: false }));
-	});
-}
-
-function appendExecScript(inertScript: HTMLScriptElement, execScript: HTMLScriptElement, iframeDocument: Document) {
-	getInternalReference(iframeDocument, 'body').appendChild(execScript);
-	alreadyExecutedScriptsAndLinks.add(inertScript);
-}
-
-/**
- * Restore the original script type and erase any signs of us making the script inert.
- *
- * @param script
- */
-function restoreScriptType(script: HTMLScriptElement) {
-	const scriptType = script.getAttribute('data-script-type');
-	script.removeAttribute('data-script-type');
-	script.removeAttribute('type');
-	if (scriptType) {
-		script.setAttribute('type', scriptType);
-	}
+	const link = fragmentDocument.document.importNode(inertLink, true);
+	link.removeAttribute('id');
+	link.removeAttribute('onload');
+	link.removeAttribute('onerror');
+	if (inertLink.nonce) link.nonce = inertLink.nonce;
+	restoreLinkRel(link);
+	compileEventHandlerAttributes(inertLink, fragmentDocument);
+	if (!Object.hasOwn(inertLink, 'rel')) hideInertRel(inertLink, link.rel);
+	// the fragment document dispatches the load and error events of the copy on the inert link
+	fragmentDocument.insertCopy(inertLink, link);
 }
 
 /**
@@ -822,73 +477,233 @@ function restoreScriptType(script: HTMLScriptElement) {
  *
  * TODO: This neutralization method cause hydration errors.
  *       Is it possible to make the link inert without exposing that information to the application?
- *
- * @param link The preload/prefetch link
  */
 function setInertLinkRel(link: HTMLLinkElement) {
-	const linkRel = link.rel;
-	if (linkRel) {
-		link.rel = 'inert-' + linkRel;
-	}
+	const { rel } = link;
+	if (rel.includes('inert-')) return;
+	link.rel = rel.trim().replace(/(^|\s)(preload|prefetch|modulepreload)(?=\s|$)/gi, '$1inert-$2');
+	hideInertRel(link, rel);
+}
+
+/** Lets code that reads the property see the original value. The attribute and selectors still show the inert one. */
+function hideInertRel(link: HTMLLinkElement, rel: string) {
+	const { set } = getInheritedDescriptor(link, 'rel')!;
+	Object.defineProperty(link, 'rel', {
+		configurable: true,
+		get: () => rel,
+		set(value) {
+			Reflect.deleteProperty(link, 'rel');
+			set!.call(link, value);
+		},
+	});
 }
 
 /**
  * Reverses the `setInertLinkRel` operation.
- *
- * @param link The preload/prefetch link
  */
 function restoreLinkRel(link: HTMLLinkElement) {
-	const linkRel = link.rel;
-	if (linkRel && linkRel.startsWith('inert-')) {
-		// strip the 'inert-' prefix
-		link.rel = linkRel.slice(6);
+	const rel = link.getAttribute('rel');
+	if (rel?.includes('inert-')) link.setAttribute('rel', rel.replace(/(^|\s)inert-/g, '$1'));
+}
+
+/**
+ * Runs the scripts of a pierced fragment, which the browser's parser has inserted into the fragment's DOM without
+ * running them, in the order in which it would have run them.
+ *
+ * @returns a promise that resolves once the first script that the parser waits for starts to load (or all scripts ran),
+ * to an object with a promise that resolves once all of them ran
+ */
+export async function executeScriptsInPiercedFragment(
+	root: ShadowRoot,
+	fragmentDocument: FragmentDocument,
+): Promise<{ scriptsRun: Promise<void> }> {
+	const elements = findElements(root);
+
+	// Prepare all the scripts before the first one runs, so that the fragment's code can't observe it. This also keeps
+	// the scripts that wait for their turn from running in the host's realm when the fragment is portaled meanwhile.
+	const scripts = new Set<ScriptElement>();
+	const placeholders = new Map<Element, Element>();
+	const ancestors = new Map<Element, Node[]>();
+	for (const element of elements) {
+		if (element.localName === 'script') restoreScriptType(element);
+		if (isScript(element)) {
+			ancestors.set(element, getAncestors(element));
+			// The parser wouldn't have inserted this script yet when the ones before it run. Scripts can observe that: some
+			// look for the last script of the document to find themselves, and those of cookie consent tools block the scripts
+			// that are inserted after them. Something has to keep its place, so that nothing moves.
+			if (scripts.size) {
+				const placeholder = document.createElement('wf-script');
+				placeholder.hidden = true;
+				nativeReplaceWith.call(element, placeholder);
+				placeholders.set(element, placeholder);
+			}
+			if (!canRun(element)) continue;
+			markScriptAsStarted(element);
+			if (!isEmptyScript(element)) {
+				// scripts created by the parser aren't async on their own, unless they are empty
+				if (!element.hasAttribute('async')) (element as HTMLScriptElement).async = false;
+				markScriptAsHandled(element);
+			}
+			scripts.add(element);
+		} else if (isHtmlElement(element, 'link')) {
+			const link = element as HTMLLinkElement;
+			if (link.rel.includes('inert-') && isPreloadForMainDocument(link.getAttribute('as'))) restoreLinkRel(link);
+		} else {
+			patchSpecialHtmlElement(element, fragmentDocument);
+		}
+	}
+
+	const parserWaits = Promise.withResolvers<void>();
+	const scriptsRun = (async () => {
+		const preloader = fragmentDocument.createPreloader();
+		let preloaded = false;
+		let isNew = true;
+		let previousScript: Element | undefined;
+		const stylesheets = elements.filter(isScriptBlockingStylesheet);
+		const waitForStylesheets = async (isBlocking: (stylesheet: Element) => boolean) => {
+			const loading = stylesheets.filter((stylesheet) => isBlocking(stylesheet) && isStylesheetLoading(stylesheet));
+			if (!loading.length) return;
+			parserWaits.resolve();
+			await Promise.all(loading.map((stylesheet) => stylesheetSettled(stylesheet)));
+		};
+		for (const [index, element] of elements.entries()) {
+			if (!isScript(element)) {
+				prepareParsedElement(element, fragmentDocument, isNew);
+				if (isHtmlElement(element, 'link') && element.getAttribute('rel')?.includes('inert-')) {
+					executeInertPreloadLink(element as HTMLLinkElement, fragmentDocument);
+				}
+				continue;
+			}
+			const placeholder = placeholders.get(element);
+			if (placeholder) {
+				restoreRemovedElement(placeholder, ancestors.get(element)!, ancestors.get(previousScript!)!);
+				nativeReplaceWith.call(placeholder, element);
+				// mutation observers can change or remove the script before it runs
+				await Promise.resolve();
+			}
+			previousScript = element;
+			// the scripts before it could have removed what it's in too
+			if (!element.isConnected) continue;
+			if (!canRun(element)) {
+				runScript(element, fragmentDocument);
+				continue;
+			}
+			if (isEmptyScript(element)) {
+				handleEmptyParserScript(element, fragmentDocument);
+				continue;
+			}
+			if (stylesheets.length) {
+				await waitForStylesheets((stylesheet) => elements.indexOf(stylesheet) < index);
+				if (!element.isConnected) continue;
+			}
+			compileEventHandlerAttributes(element, fragmentDocument);
+			isNew = false;
+			const run = fragmentDocument.runExistingScript(element);
+			if (!preloaded && getScriptUrl(element) !== null) {
+				preloaded = true;
+				parserWaits.resolve();
+				elements.slice(index + 1).forEach((laterElement) => {
+					if (isScript(laterElement)) preloader.preload(laterElement);
+				});
+			}
+			await run;
+			if (fragmentDocument.isReplaced) return;
+		}
+		if (fragmentDocument.hasDeferredScripts) await waitForStylesheets(() => true);
+	})();
+	await Promise.race([scriptsRun, parserWaits.promise]);
+	return { scriptsRun };
+}
+
+function getAncestors(node: Node): Node[] {
+	const ancestors: Node[] = [];
+	for (let parent = node.parentNode; parent; parent = parent.parentNode) ancestors.push(parent);
+	return ancestors;
+}
+
+/**
+ * Puts back what a script removed that the parser wouldn't have inserted yet, for example because it cleared the element
+ * that it's in. The parser goes on inserting into that element.
+ */
+function restoreRemovedElement(placeholder: Element, ancestors: Node[], ancestorsOfPreviousScript: Node[]) {
+	if (placeholder.isConnected) return;
+	const removed = [placeholder, ...ancestors].findIndex((node) => !node.parentNode);
+	const element = [placeholder, ...ancestors][removed];
+	const parent = ancestors[removed];
+	if (
+		parent?.isConnected &&
+		ancestorsOfPreviousScript.includes(parent) &&
+		!ancestorsOfPreviousScript.includes(element)
+	) {
+		nativeAppendChild.call(parent, element);
 	}
 }
 
-// Rewrite the tagname for special custom elements added by writable-dom.
+/** The scripts, links and special elements of a pierced fragment, including those in declarative shadow roots. */
+function findElements(root: ShadowRoot): Element[] {
+	const elements: Element[] = [];
+	const walker = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT);
+	while (walker.nextNode()) {
+		const element = walker.currentNode as Element;
+		const { localName } = element;
+		if (
+			/^(script|link|style|base|meta|wf-html|wf-head|wf-body)$/.test(localName) ||
+			hasEventHandlerAttribute(element)
+		) {
+			elements.push(element);
+		}
+		if (element.shadowRoot) elements.push(...findElements(element.shadowRoot));
+		if (localName === 'template') restoreTemplate(element as HTMLTemplateElement);
+	}
+	return elements;
+}
+
+/** Undoes what the gateway did to the scripts in a template, so that they run when the fragment uses the template. */
+function restoreTemplate({ content }: HTMLTemplateElement) {
+	if (!content) return;
+	content.querySelectorAll('script').forEach(restoreScriptType);
+	content.querySelectorAll<HTMLLinkElement>('link[rel*=inert-]').forEach(restoreLinkRel);
+	content.querySelectorAll('template').forEach(restoreTemplate);
+}
+
+/**
+ * Restore the original script type and erase any signs of us making the script inert.
+ */
+function restoreScriptType(script: Element) {
+	const scriptType = script.getAttribute('data-script-type');
+	if (script.getAttribute('type') !== 'inert') return;
+	script.removeAttribute('data-script-type');
+	if (scriptType !== null) script.setAttribute('type', scriptType);
+	else script.removeAttribute('type');
+}
+
+// Rewrite the tagname for special custom elements that the gateway creates.
 // Remove the WF-* prefix, but only for those elements.
-//
-// TODO: optimize patch for tagname rewrite to short circuit earlier,
-// otherwise we potentially need to run this check millions/billions of times
 const WF_CUSTOM_ELEMENTS = new Map([
-	['WF-HTML', document.documentElement],
-	['WF-HEAD', document.head],
-	['WF-BODY', document.body],
+	['wf-html', document.documentElement],
+	['wf-head', document.head],
+	['wf-body', document.body],
 ]);
-function patchSpecialHtmlElement(node: Element, iframeDocument: Document) {
-	const originalTagName = node.tagName;
-	const mappedElement = WF_CUSTOM_ELEMENTS.get(originalTagName);
-	if (mappedElement) {
+export function patchSpecialHtmlElement(node: Element, fragmentDocument: FragmentDocument) {
+	const { localName } = node;
+	if (!localName.startsWith('wf-')) return;
+	const mappedElement = WF_CUSTOM_ELEMENTS.get(localName);
+	if (mappedElement && !Object.hasOwn(node, 'tagName')) {
+		const name = localName.slice('wf-'.length).toUpperCase();
 		Object.defineProperties(node, {
-			clientWidth: {
-				get() {
-					return mappedElement.clientWidth;
-				},
-			},
-			clientHeight: {
-				get() {
-					return mappedElement.clientHeight;
-				},
-			},
-			nodeName: {
-				get() {
-					return originalTagName.replace(/^WF-/i, '');
-				},
-			},
-			tagName: {
-				get() {
-					return originalTagName.replace(/^WF-/i, '');
-				},
-			},
+			clientWidth: { get: () => mappedElement.clientWidth, configurable: true },
+			clientHeight: { get: () => mappedElement.clientHeight, configurable: true },
+			nodeName: { get: () => name, configurable: true },
+			tagName: { get: () => name, configurable: true },
 		});
 
 		// if the node is WF-HEAD, we are done
-		if (node.tagName === 'HEAD') {
-			return;
-		}
+		if (name === 'HEAD') return;
 
 		// otherwise we need to patch addEventListener and removeEventListener to support retargeting to main <html> and <body> elements
-		node.addEventListener = iframeDocument.addEventListener;
-		node.removeEventListener = iframeDocument.removeEventListener;
+		const { document } = fragmentDocument;
+		node.addEventListener = document.addEventListener;
+		node.removeEventListener = document.removeEventListener;
+		if (name === 'BODY') patchBodyEventHandlers(node, fragmentDocument);
 	}
 }

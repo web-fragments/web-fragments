@@ -46,6 +46,71 @@ describe('fragment destruction', () => {
 		});
 	});
 
+	test('removal while the fragment loads', async ({ page }) => {
+		const fragments = page.locator('web-fragment');
+		await expect(fragments.getByRole('heading')).toHaveText('hello world!');
+
+		// the response arrives after the fragment's iframe has loaded and the fragment was removed
+		await page.route('/fragment-destruction/', async (route) => {
+			if (route.request().resourceType() === 'fetch') await new Promise((resolve) => setTimeout(resolve, 400));
+			await route.fallback();
+		});
+		const finished = page.waitForEvent('requestfinished', (request) => request.resourceType() === 'fetch');
+		await page.locator('button#remove').click();
+		await page.evaluate(() => {
+			const fragment = document.createElement('web-fragment');
+			fragment.setAttribute('fragment-id', 'fragment-destruction');
+			document.body.append(fragment);
+		});
+		// eslint-disable-next-line playwright/no-wait-for-timeout
+		await page.waitForTimeout(150);
+		await page.locator('button#remove').click();
+		await page.requestGC();
+
+		await finished;
+		// failOnBrowserErrors() catches the errors that this could cause
+		// eslint-disable-next-line playwright/no-wait-for-timeout
+		await page.waitForTimeout(100);
+		await expect(fragments).toHaveCount(0);
+	});
+
+	test('removal while images load', async ({ page }) => {
+		const fragments = page.locator('web-fragment');
+		await expect(fragments.getByRole('heading')).toHaveText('hello world!');
+		await page.locator('button#remove').click();
+
+		// the images never load
+		await page.route('**/never-loads.svg*', () => {});
+		await page.route('/fragment-destruction/', async (route) => {
+			if (route.request().resourceType() !== 'fetch') return route.fallback();
+			const html = '<h2>loading</h2><img src="/never-loads.svg?1"><img src="/never-loads.svg?2"><script>1</script>';
+			await route.fulfill({ contentType: 'text/html', body: html });
+		});
+		const timerCount = () => page.evaluate(() => globalThis.__wfTimers.size);
+		await page.evaluate(() => {
+			const { setInterval, clearInterval } = window;
+			const timers = (globalThis.__wfTimers = new Set());
+			window.setInterval = ((...args: Parameters<typeof setInterval>) => {
+				const timer = setInterval(...args);
+				timers.add(timer);
+				return timer;
+			}) as typeof setInterval;
+			// both functions stop both kinds of timers
+			window.clearInterval = window.clearTimeout = (timer) => {
+				timers.delete(timer);
+				clearInterval(timer);
+			};
+			const fragment = document.createElement('web-fragment');
+			fragment.setAttribute('fragment-id', 'fragment-destruction');
+			document.body.append(fragment);
+		});
+		await expect(fragments.getByText('loading')).toBeVisible();
+		await expect.poll(timerCount).toBeGreaterThan(0);
+
+		await page.locator('button#remove').click();
+		await expect.poll(timerCount).toBe(0);
+	});
+
 	test('host listener cleanup', async ({ page }) => {
 		const fragments = page.locator('web-fragment');
 		await expect(fragments.getByRole('heading')).toHaveText('hello world!');

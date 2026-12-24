@@ -11,6 +11,7 @@
 		"typescript": "catalog:ts6",
 		"typescript-eslint": "^8.75.0",
 		"vite": "catalog:",
+		"writable-dom": "^1.0.7",
 		"zone.js": "^0.16.4"
 	},
 	"scripts": {
