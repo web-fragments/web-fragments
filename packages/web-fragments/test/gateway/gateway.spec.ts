@@ -1511,6 +1511,57 @@ for (const environment of environments) {
 					expect(response.headers.get('x-web-fragment-id')).toBe('fragmentBar');
 				});
 
+				for (const status of [404, 500]) {
+					it(`should pass a ${status} response to a soft navigation to onSsrFetchError`, async () => {
+						mockFragmentBarResponse('/bar/some/path', new Response('bar failed', { status }));
+						customFragmentBarOnSsrFetchError = async (req, responseOrError) => ({
+							response: new Response(
+								`<html><body>${req.headers.get('x-fragment-mode')} ${(responseOrError as Response).status} ${await (responseOrError as Response).text()}</body></html>`,
+								{ headers: { 'content-type': 'text/html' } },
+							),
+						});
+
+						const response = await testRequest(
+							new Request('http://localhost/bar/some/path', { headers: SOFT_NAV_HEADERS }),
+						);
+
+						expect(response.status).toBe(200);
+						expect(await response.text()).toBe(`<wf-html><wf-body>embedded ${status} bar failed</wf-body></wf-html>`);
+						expect(response.headers.get('x-web-fragment-id')).toBe('fragmentBar');
+					});
+				}
+
+				it('should keep the error response to a soft navigation if the fragment has no onSsrFetchError', async () => {
+					mockFragmentFooResponse(
+						'/foo/some/path',
+						new Response('<p>no such foo</p>', { status: 404, headers: { 'content-type': 'text/html' } }),
+					);
+
+					const response = await testRequest(
+						new Request('http://localhost/foo/some/path', { headers: SOFT_NAV_HEADERS }),
+					);
+
+					expect(response.status).toBe(404);
+					expect(await response.text()).toBe('<p>no such foo</p>');
+				});
+
+				for (const [description, status, headers] of [
+					['a 304 response to a soft navigation', 304, SOFT_NAV_HEADERS],
+					['an error response to a data request', 500, { 'sec-fetch-dest': 'empty' }],
+					['an error response to an asset request', 404, { 'sec-fetch-dest': 'image' }],
+				] as const) {
+					it(`should not pass ${description} to onSsrFetchError`, async () => {
+						const body = status === 304 ? null : 'from bar';
+						mockFragmentBarResponse('/bar/some/path', new Response(body, { status }));
+						customFragmentBarOnSsrFetchError = async () => ({ response: new Response('fallback') });
+
+						const response = await testRequest(new Request('http://localhost/bar/some/path', { headers }));
+
+						expect(response.status).toBe(status);
+						expect(await response.text()).toBe(body ?? '');
+					});
+				}
+
 				it('should serve an overriding onSsrFetchError response for non-document fragment fetch errors', async () => {
 					fetchMock.doMockIf('http://bar.test:4321/_fragment/bar/image.jpg', () => {
 						throw new Error('fragment server unavailable');
