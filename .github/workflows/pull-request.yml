@@ -78,6 +78,10 @@ jobs:
         shell: bash
         run: pnpm prettier:check
 
+      - name: Run Oxlint
+        shell: bash
+        run: pnpm lint
+
       - name: Run types check
         shell: bash
         run: pnpm types:check

@@ -112,7 +112,7 @@ export class WebFragment extends HTMLElement {
 
 		if (settledFragmentHost) {
 			// The gateway pierced the fragment straight into this element, or this element was moved within the document.
-			this.#dispatchLoadEvents(settledFragmentHost as WebFragmentHost, Promise.resolve());
+			void this.#dispatchLoadEvents(settledFragmentHost as WebFragmentHost, Promise.resolve());
 			return;
 		}
 
@@ -121,7 +121,7 @@ export class WebFragment extends HTMLElement {
 		) as WebFragmentHost;
 		if (piercedWebFragmentHost) {
 			const portaled = piercedWebFragmentHost.portalHost(this.shadowRoot!);
-			this.#dispatchLoadEvents(piercedWebFragmentHost, portaled);
+			void this.#dispatchLoadEvents(piercedWebFragmentHost, portaled);
 		} else {
 			// There is no <web-fragment-host> element in the document that could be adopted into this <web-fragment>.
 			// Instantiate a new <web-fragment-host> element to fetch the fragment
@@ -131,7 +131,7 @@ export class WebFragment extends HTMLElement {
 				fragmentHost.setAttribute('src', fragmentSrc);
 			}
 			this.shadowRoot?.appendChild(fragmentHost);
-			this.#dispatchLoadEvents(fragmentHost as WebFragmentHost, Promise.resolve());
+			void this.#dispatchLoadEvents(fragmentHost as WebFragmentHost, Promise.resolve());
 		}
 	}
 

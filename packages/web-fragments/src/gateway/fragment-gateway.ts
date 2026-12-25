@@ -125,7 +125,7 @@ export class FragmentGateway {
 			// normalize header name casing to HTTP-Header-Case (e.g. Content-Type, Sec-Fetch-Dest, etc.)
 			fragmentConfig.iframeHeaders = Object.fromEntries(
 				Object.entries(fragmentConfig.iframeHeaders).map(([key, value]) => [
-					[...key].reduce((acc, char) => {
+					key.split('').reduce((acc, char) => {
 						if (acc === '') {
 							return char.toUpperCase();
 						} else if (acc.endsWith('-')) {

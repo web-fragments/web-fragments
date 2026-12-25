@@ -1,7 +1,6 @@
 import { component$, PrefetchGraph, PrefetchServiceWorker } from '@builder.io/qwik';
-import { QwikCityProvider, RouterOutlet, ServiceWorkerRegister } from '@builder.io/qwik-city';
+import { QwikCityProvider, RouterOutlet } from '@builder.io/qwik-city';
 import { RouterHead } from './components/router-head/router-head';
-import { isDev } from '@builder.io/qwik/build';
 
 import './global.css';
 

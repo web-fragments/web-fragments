@@ -11,7 +11,7 @@ describe('script loading in fragments', () => {
 		await page.goto('/script-loading/');
 		fragment = page.locator('web-fragment');
 
-		step('ensure the script-loading fragment renders', async () => {
+		await step('ensure the script-loading fragment renders', async () => {
 			await expect(fragment.locator('h2')).toHaveText('script-loading fragment');
 		});
 		// TODO: is there a better way to wait for the fragment to load?

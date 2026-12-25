@@ -68,3 +68,4 @@ controllerchange
 statechange
 updatefound
 urlpattern
+tsgolint
