@@ -7,6 +7,7 @@ import { WF_DOCUMENT_STYLES as ELEMENTS_WF_DOCUMENT_STYLES } from '../../src/ele
 import connect from 'connect';
 import express from 'express';
 import http from 'node:http';
+import type { AddressInfo } from 'node:net';
 import stream from 'node:stream';
 import zlib from 'node:zlib';
 import streamWeb from 'node:stream/web';
@@ -56,6 +57,54 @@ describe('default styles', () => {
 	it('should match the copy used by the elements', () => {
 		expect(WF_DOCUMENT_STYLES).toBe(ELEMENTS_WF_DOCUMENT_STYLES);
 	});
+});
+
+describe('request paths with repeated slashes', () => {
+	let gateway: FragmentGateway;
+
+	beforeEach(() => {
+		gateway = new FragmentGateway();
+		gateway.registerFragment({
+			fragmentId: 'fragmentFoo',
+			routePatterns: ['/:_(.*)'],
+			endpoint: 'http://foo.test:1234',
+		});
+		fetchMock.doMock('fragment');
+	});
+
+	afterEach(() => {
+		fetchMock.resetMocks();
+	});
+
+	const requestedUrls = () => fetchMock.mock.calls.map(([request]) => (request as Request).url);
+
+	for (const path of ['//assets/app.js?v=1', '/assets//app.js?v=1', '///assets/app.js']) {
+		it(`should request ${path} from the fragment endpoint with the web middleware`, async () => {
+			const response = await getWebMiddleware(gateway)(new Request(`http://localhost${path}`), async () => {
+				throw new Error('the app shell should not be called');
+			});
+
+			expect(await response.text()).toBe('fragment');
+			expect(requestedUrls()).toEqual([`http://foo.test:1234${path}`]);
+		});
+
+		it(`should request ${path} from the fragment endpoint with the Node.js middleware`, async () => {
+			const app = connect().use(getNodeMiddleware(gateway));
+			const server = http.createServer(app);
+			await new Promise<void>((resolve) => server.listen(0, resolve));
+			try {
+				// http.get() sends the path as is
+				const response = await new Promise<http.IncomingMessage>((resolve, reject) => {
+					http.get({ port: (server.address() as AddressInfo).port, path }, resolve).on('error', reject);
+				});
+
+				expect(await streamConsumers.text(response)).toBe('fragment');
+				expect(requestedUrls()).toEqual([`http://foo.test:1234${path}`]);
+			} finally {
+				server.close();
+			}
+		});
+	}
 });
 
 // comment out some environments if you want to focus on testing just one or a few
