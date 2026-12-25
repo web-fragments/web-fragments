@@ -151,6 +151,13 @@ It allows the eager display and initialization of a fragment at the moment of bo
 All requests initiated from DOM or JavaScript of a fragment are intercepted by the fragment gateway middleware.
 This middleware sits in front of the legacy application, identifies requests originating from the fragment via the `routePattern` in the fragment registration configuration, and reroutes all assets requests to the right fragment endpoint.
 
+`<web-fragment>` adds an `X-Web-Fragment-Id` header, set to its `fragment-id`, to the fragment's own same-origin `fetch()` and `XMLHttpRequest` calls, and to the requests it makes for the fragment's html. When the route patterns of several fragments match a request, the gateway uses this header to serve it from the right one.
+
+- Cross-origin calls aren't tagged: a custom header would make the browser send a CORS preflight request, which third-party APIs often reject.
+- On a same-origin call, a value of `X-Web-Fragment-Id` that the fragment's code set itself is replaced with the fragment's id.
+- If the server redirects a same-origin call to another origin, such as a file host, the browser sends a CORS preflight request there because of the header. If that origin rejects it, a `GET` or `HEAD` `fetch()` call is sent again once without the header. Other redirected calls, including all `XMLHttpRequest` calls, need the other origin to allow `X-Web-Fragment-Id` in `Access-Control-Allow-Headers`.
+- Requests the browser makes on its own, such as for scripts, styles and images, and calls from Web Workers, `navigator.sendBeacon()`, `EventSource` and `WebSocket` can't carry the header. The gateway routes them by their url alone.
+
 Learn more about middleware in the [gateway](/documentation/gateway) section.
 
 ---

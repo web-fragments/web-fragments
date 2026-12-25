@@ -18,6 +18,11 @@ export function failOnBrowserErrors({ page }: { page: Page }) {
 			case 'WF Playground: fragment-csp':
 			case 'WF Playground: reframed-deferred-scripts-errors':
 				return;
+			case 'WF Playground: fragment-request-tagging':
+				// WebKit reports the rejected CORS preflight of the first, tagged attempt as a page error, although
+				// reframed handles the failed fetch() and retries it without the header
+				if (error.message.includes('/download.txt')) return;
+				break;
 		}
 
 		// prefix error with [browser] so that it's easier to distinguish from Playwright/Node.js errors
@@ -44,6 +49,11 @@ export function failOnBrowserErrors({ page }: { page: Page }) {
 			case 'WF Playground: reframed-deferred-scripts-errors':
 				// these scripts don't exist on purpose
 				if (/\/missing-(import|module)\.js$/.test(request.url())) return;
+				break;
+			case 'WF Playground: fragment-request-tagging':
+				// the file host rejects the CORS preflight that the tagged request triggers after the redirect, on purpose;
+				// WebKit reports the failure for the redirecting url, the other browsers for the file host's
+				if (/\/download(\.txt)?$/.test(request.url())) return;
 				break;
 			case 'WF Playground: reframed-script-order':
 				// this script doesn't exist on purpose

@@ -14,6 +14,7 @@ export function initializeIFrameContext(
 	wfDocumentElement: HTMLElement,
 	boundNavigation: boolean,
 	fragmentAbortController: AbortController,
+	fragmentId: string,
 ) {
 	assert(
 		iframe.contentWindow !== null && iframe.contentDocument !== null,
@@ -154,6 +155,98 @@ export function initializeIFrameContext(
 		});
 	}
 	// END> WINDOW: MISC PATCHES
+
+	/**
+	 * START> WINDOW: NETWORK REQUEST PATCHES
+	 *
+	 * Tag the fragment's own fetch() and XMLHttpRequest calls with the X-Web-Fragment-Id header, so that the gateway
+	 * knows which fragment made them, just like it does for the soft navigation requests reframed makes.
+	 *
+	 * Only same-origin requests are tagged: on a cross-origin request a custom header would trigger a CORS preflight,
+	 * which third-party APIs often don't allow. On a same-origin request, reframed replaces any X-Web-Fragment-Id value
+	 * that the fragment set itself, so the tag always names the fragment that made the request.
+	 *
+	 * The tag is a routing hint, not a security boundary: anyone can send this header, so neither the gateway nor
+	 * fragment endpoints may trust it to authenticate a request.
+	 */
+	const fragmentIdHeader = 'X-Web-Fragment-Id';
+	const isSameOrigin = (url: string | URL) => {
+		try {
+			return new URL(url, iframeWindow.location.href).origin === mainWindow.origin;
+		} catch {
+			// an invalid url: let the original API report the error
+			return false;
+		}
+	};
+
+	const originalFetch = iframeWindow.fetch;
+	iframeWindow.fetch = function reframedFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
+		let request: Request;
+		try {
+			request = new iframeWindow.Request(input, init);
+		} catch {
+			// invalid input: let the original fetch() reject with its own error
+			return originalFetch.call(iframeWindow, input, init);
+		}
+		if (!isSameOrigin(request.url)) {
+			return originalFetch.call(iframeWindow, request);
+		}
+
+		// If the server redirects a same-origin request to another origin, such as a file host, the header makes the
+		// browser send a CORS preflight request there, which many such hosts reject. The browser can't drop the header
+		// after the redirect, so a GET or HEAD request that fails is sent again once without it, as it would be sent
+		// without reframed. A retry is safe for these methods, and costs one extra request only when a request fails.
+		const untaggedRequest = request.method === 'GET' || request.method === 'HEAD' ? request.clone() : null;
+
+		// a no-cors request silently drops custom headers, which is fine
+		request.headers.set(fragmentIdHeader, fragmentId);
+		const response = originalFetch.call(iframeWindow, request);
+		if (!untaggedRequest) {
+			return response;
+		}
+		return response.catch((error: unknown) => {
+			// fetch() reports network and CORS errors as a TypeError, from the fragment's realm; an abort isn't retried
+			if ((error as Error)?.name !== 'TypeError' || untaggedRequest.signal.aborted) {
+				throw error;
+			}
+			return originalFetch.call(iframeWindow, untaggedRequest);
+		});
+	};
+
+	const xhrPrototype = iframeWindow.XMLHttpRequest.prototype;
+	const { open: originalXhrOpen, setRequestHeader: originalXhrSetRequestHeader, send: originalXhrSend } = xhrPrototype;
+	const xhrRequestsToTag = new WeakSet<XMLHttpRequest>();
+
+	xhrPrototype.open = function reframedXhrOpen(this: XMLHttpRequest, _method: string, url: string | URL) {
+		if (isSameOrigin(url)) {
+			xhrRequestsToTag.add(this);
+		} else {
+			xhrRequestsToTag.delete(this);
+		}
+		// keep the arguments as they came, since open() tells its sync and async overloads apart by their count
+		return originalXhrOpen.apply(this, arguments as unknown as Parameters<XMLHttpRequest['open']>);
+	} as XMLHttpRequest['open'];
+
+	xhrPrototype.setRequestHeader = function reframedXhrSetRequestHeader(
+		this: XMLHttpRequest,
+		name: string,
+		value: string,
+	) {
+		if (xhrRequestsToTag.has(this) && name.toLowerCase() === fragmentIdHeader.toLowerCase()) {
+			// setRequestHeader() appends to a header's value, so skip the fragment's own value and set ours in send()
+			return;
+		}
+		return originalXhrSetRequestHeader.call(this, name, value);
+	};
+
+	xhrPrototype.send = function reframedXhrSend(this: XMLHttpRequest, body?: Document | XMLHttpRequestBodyInit | null) {
+		if (xhrRequestsToTag.has(this)) {
+			xhrRequestsToTag.delete(this);
+			originalXhrSetRequestHeader.call(this, fragmentIdHeader, fragmentId);
+		}
+		return originalXhrSend.call(this, body);
+	};
+	// END> WINDOW: NETWORK REQUEST PATCHES
 
 	/**
 	 * START> WINDOW: HISTORY PATCHES

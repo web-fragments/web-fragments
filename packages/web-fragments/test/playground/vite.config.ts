@@ -126,10 +126,21 @@ async function configurePlaygroundRedirectsMiddleware(server: ViteDevServer | Pr
  * Serves the files in public/third-party-origin/ from a second origin, http://127.0.0.1:<free port>, for tests that need
  * a cross-origin iframe, such as nested-iframes. Pages get the origin from /third-party-origin.
  */
+let thirdPartyOrigin = '';
+
 async function configureThirdPartyOrigin(server: ViteDevServer | PreviewServer) {
 	const thirdPartyDir = path.resolve(import.meta.dirname, 'public/third-party-origin');
 	const thirdPartyServer = http.createServer((req, res) => {
 		const { pathname } = new URL(req.url ?? '/', 'http://127.0.0.1');
+		// like a typical file host, /download.txt allows simple CORS requests but rejects CORS preflight requests
+		if (pathname === '/download.txt') {
+			if (req.method === 'OPTIONS') {
+				res.writeHead(403).end();
+			} else {
+				res.writeHead(200, { 'Access-Control-Allow-Origin': '*', 'Content-Type': 'text/plain' }).end('file contents');
+			}
+			return;
+		}
 		const filePath = path.join(thirdPartyDir, path.normalize(pathname.replace(/^\/third-party-origin\//, '/')));
 		if (!filePath.startsWith(thirdPartyDir + path.sep) || !fs.existsSync(filePath)) {
 			res.writeHead(404).end();
@@ -142,6 +153,7 @@ async function configureThirdPartyOrigin(server: ViteDevServer | PreviewServer) 
 	server.httpServer!.once('close', () => thirdPartyServer.close());
 
 	const { port } = thirdPartyServer.address() as AddressInfo;
+	thirdPartyOrigin = `http://127.0.0.1:${port}`;
 	server.middlewares.use(function thirdPartyOriginMiddleware(req, res, next) {
 		if (req.url !== '/third-party-origin') return next();
 		res.writeHead(200, { 'Content-Type': 'text/plain' }).end(`http://127.0.0.1:${port}`);
@@ -283,6 +295,20 @@ async function getFragmentGatewayMiddleware(getServerUrl: () => string) {
 				// reserved for the gateway, which must drop them, see dropReservedHeaders() in web.ts
 				res.setHeader('x-web-fragment-id', 'spoofed');
 				res.setHeader('x-web-fragment-foo', 'from the fragment endpoint');
+			}
+
+			// the fragment-request-tagging fragment's download url redirects to another origin, like a file host
+			if (req.url?.startsWith('/fragment-request-tagging/download')) {
+				res.writeHead(302, { Location: `${thirdPartyOrigin}/download.txt` });
+				res.end();
+				return;
+			}
+
+			// the fragment-request-tagging fragment's api echoes the request headers that reached the fragment endpoint
+			if (req.url === '/fragment-request-tagging/echo') {
+				res.writeHead(200, { 'Content-Type': 'application/json' });
+				res.end(JSON.stringify(req.headers));
+				return;
 			}
 
 			if (req.url?.endsWith('/')) {
