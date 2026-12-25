@@ -248,13 +248,21 @@ export function getWebMiddleware(
 				.catch(renderErrorResponse);
 		}
 
-		// There is no app shell to embed an error response into, so serve it even if onSsrFetchError asked to override.
-		const fragmentResponse = await fragmentResponsePromise!.catch((error) =>
-			handleFetchErrors(error).catch((response) => {
-				if (response instanceof Response) return response;
-				throw response;
-			}),
-		);
+		const fragmentResponse = await fragmentResponsePromise!
+			.then(function rejectSoftNavigationErrorResponses(response: Response) {
+				// A soft navigation shows the same error html as a pierced page. Without an onSsrFetchError, the fragment's own
+				// error page says more than the default one. Assets and data requests always get the fragment's real response.
+				if (requestType === 'soft-navigation' && matchedFragment.onSsrFetchError && response.status >= 400)
+					throw response;
+				return response;
+			})
+			.catch((error) =>
+				// There is no app shell to embed an error response into, so serve it even if onSsrFetchError asked to override.
+				handleFetchErrors(error).catch((response) => {
+					if (response instanceof Response) return response;
+					throw response;
+				}),
+			);
 		if (isOpaqueResponse(fragmentResponse) || serviceWorkerRedirects.has(fragmentResponse)) return fragmentResponse;
 
 		/**
@@ -372,6 +380,12 @@ export function getWebMiddleware(
 
 		async function defaultOnSsrFetchError(fragmentRequest: Request, fragmentResponseOrError: Response | Error) {
 			const fetchError = fragmentResponseOrError instanceof Response;
+			// An onSsrFetchError that threw may have read the body already. It can't be read twice. Production mode doesn't
+			// show the body, so don't wait for it there.
+			const body =
+				mode === 'development' && fetchError && !fragmentResponseOrError.bodyUsed
+					? await fragmentResponseOrError.text()
+					: '';
 			return {
 				response: new Response(
 					mode === 'development'
@@ -386,7 +400,7 @@ export function getWebMiddleware(
 														fragmentResponseOrError.headers.has('location')
 															? `<br> Location: ${fragmentResponseOrError.headers.get('location')}`
 															: ''
-													}<br>${await fragmentResponseOrError.text()}`
+													}<br>${body}`
 												: `Internal exception: ${fragmentResponseOrError}<br>
 										 		Stack: <br>${fragmentResponseOrError.stack}`
 										}</p>`
