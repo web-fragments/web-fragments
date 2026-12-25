@@ -98,12 +98,49 @@
 				target().appendChild(retried);
 			}
 
-			// setting textContent instead doesn't reach the fragment's copy yet, but must never run in the host page
-			const lateTextContent = document.createElement('script');
-			const lateTextContentBox = document.createElement('div');
-			lateTextContentBox.appendChild(lateTextContent);
-			target().appendChild(lateTextContentBox);
-			lateTextContent.textContent = "window.__runs.push('late-text-content');";
+			// an inline script inserted without text also runs in the fragment once a setter gives it its text
+			for (const [id, setText] of [
+				['late-text', (s, text) => (s.text = text)],
+				['late-text-content', (s, text) => (s.textContent = text)],
+				['late-inner-text', (s, text) => (s.innerText = text)],
+				['late-inner-html', (s, text) => (s.innerHTML = text)],
+			]) {
+				const lateText = document.createElement('script');
+				const lateTextBox = document.createElement('div');
+				lateTextBox.appendChild(lateText);
+				target().appendChild(lateTextBox);
+				setText(lateText, `window.__runs.push('${id}');`);
+				// it runs right away, and only once
+				if (window.__runs.at(-1) !== id) window.__runs.push(`${id} did not run synchronously`);
+				setText(lateText, `window.__runs.push('${id} ran again');`);
+			}
+
+			// or once it gets a src, as a property or as an attribute
+			for (const [id, setSrc] of [
+				['late-src-property', (s, src) => (s.src = src)],
+				['late-src-attribute', (s, src) => s.setAttribute('src', src)],
+			]) {
+				const lateSrc = document.createElement('script');
+				lateSrc.id = id;
+				target().appendChild(lateSrc);
+				setSrc(lateSrc, '/script-run-once/late-src.js');
+				setSrc(lateSrc, '/script-run-once/late-src.js?again');
+			}
+
+			// an empty script that gets its text while it's removed runs once it's inserted again
+			const lateDetached = document.createElement('script');
+			const lateDetachedTarget = target();
+			lateDetachedTarget.appendChild(lateDetached);
+			lateDetached.remove();
+			lateDetached.textContent = "window.__runs.push('late-text-detached');";
+			lateDetachedTarget.appendChild(lateDetached);
+
+			// an empty script that an earlier script of the same insertion fills runs when its turn comes
+			const lateSibling = document.createElement('script');
+			lateSibling.id = 'late-sibling';
+			const lateSiblingFiller = document.createElement('script');
+			lateSiblingFiller.textContent = `document.getElementById('late-sibling').textContent = "window.__runs.push('late-text-sibling');";`;
+			target().append(lateSiblingFiller, lateSibling);
 
 			// module, external and external module scripts, which the host page later moves along with the fragment
 			target().appendChild(script('inline-module', 'module'));

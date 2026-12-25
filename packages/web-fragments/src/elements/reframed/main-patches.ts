@@ -1,10 +1,16 @@
 import { type NestedIframes, ReframedShadowRoot, reframedMetadataSymbol } from './reframed';
-import { reframedDomInsertion, reframedMultiNodeDomInsertion } from './script-execution';
+import {
+	emptyInlineScripts,
+	insertIntoEmptyInlineScript,
+	reframedDomInsertion,
+	reframedMultiNodeDomInsertion,
+} from './script-execution';
 
 export function initializeMainContext(patchHistory: boolean) {
 	if (!(reframedInitializedSymbol in window)) {
 		Object.assign(window, { [reframedInitializedSymbol]: true });
 		monkeyPatchDOMInsertionMethods();
+		monkeyPatchScriptContentMembers();
 		monkeyPatchMiscNodeMethods();
 		monkeyPatchEventListenerMethods();
 	}
@@ -29,6 +35,24 @@ const patchedElementMembers = [
 	'after',
 ] as const;
 const patchedCharacterDataMembers = ['replaceWith', 'before', 'after'] as const;
+/**
+ * The setters and methods that give a script its text or its `src` without going through the insertion methods.
+ */
+const patchedScriptContentMembers = ['text', 'textContent', 'innerText', 'innerHTML', 'src', 'setAttribute'] as const;
+
+/**
+ * Returns the prototype that a script inherits the member from.
+ *
+ * Browsers with Trusted Types define `textContent` and `innerText` on HTMLScriptElement.prototype, the others only on
+ * Node.prototype and HTMLElement.prototype.
+ */
+function getScriptMemberOwner(scriptWindow: Window & typeof globalThis, member: string): object {
+	let proto: object = scriptWindow.HTMLScriptElement.prototype;
+	while (!Object.hasOwn(proto, member)) {
+		proto = Object.getPrototypeOf(proto);
+	}
+	return proto;
+}
 
 /**
  * Installs the main window's Node, Element and CharacterData patches on the prototypes of a fragment's iframe window too.
@@ -63,6 +87,13 @@ export function initializeMainContextPatchesInFrame(iframeWindow: Window & typeo
 			iframeWindow.CharacterData.prototype,
 			member,
 			Object.getOwnPropertyDescriptor(CharacterData.prototype, member)!,
+		);
+	}
+	for (const member of patchedScriptContentMembers) {
+		Object.defineProperty(
+			getScriptMemberOwner(iframeWindow, member),
+			member,
+			Object.getOwnPropertyDescriptor(getScriptMemberOwner(window, member), member)!,
 		);
 	}
 }
@@ -193,6 +224,32 @@ function monkeyPatchDOMInsertionMethods() {
 			});
 		});
 	});
+}
+
+/**
+ * Runs an inline script that a fragment inserted without any content once it gets its text or its `src` through a
+ * setter or `setAttribute()`, as browsers do.
+ *
+ * The browser can't run such a script itself, because it's marked as already started (see `prepareScript()`), so the
+ * copy that runs in the reframed context has to be triggered here. Every other node is set as before.
+ */
+function monkeyPatchScriptContentMembers() {
+	for (const member of patchedScriptContentMembers) {
+		const proto = getScriptMemberOwner(window, member);
+		const descriptor = Object.getOwnPropertyDescriptor(proto, member)!;
+		const key = descriptor.set ? 'set' : 'value';
+		const unpatched: Function = descriptor[key];
+
+		Object.defineProperty(proto, member, {
+			...descriptor,
+			[key]: function patchedScriptContentMember(this: HTMLScriptElement, ...args: unknown[]) {
+				const iframeDocument = emptyInlineScripts.has(this) && getIframeDocumentIfWithinReframedDom(this);
+				return iframeDocument
+					? insertIntoEmptyInlineScript(this, () => unpatched.apply(this, args), iframeDocument)
+					: unpatched.apply(this, args);
+			},
+		});
+	}
 }
 
 function monkeyPatchMiscNodeMethods() {
