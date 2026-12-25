@@ -13,6 +13,7 @@ Minar
 miniflare
 navigations
 nonpierced
+onnavigate
 Piotrowicz
 popstate
 portaling
