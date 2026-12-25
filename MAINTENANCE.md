@@ -50,7 +50,11 @@ Move the `stable-v…` entries in `.github/workflows/ci.yml` to it, within about
 
 ### When a version reaches end of life
 
-We can drop it from that day on, and not earlier. Do it in the next minor release, not in a patch:
+We can drop it from that day on, and not earlier. While we're on 0.x, do it in the next minor release, not in a patch.
+
+> **To decide after 1.0:** dropping a Node.js version in a minor release may be too aggressive for a stable package. Once 1.0 is out and stable, we'll revisit this rule, with a focus on a predictable cadence and enterprise-level stability and support.
+
+What to change:
 
 1. Move the `lts-v…` entries in `ci.yml`, and `node-version` in all workflows, to the next LTS version.
 2. Update the Node.js range in `engines` in the root and docs `package.json`, and `@types/node` everywhere.
