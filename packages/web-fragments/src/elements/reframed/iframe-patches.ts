@@ -1,6 +1,6 @@
-import { initializeMainContextPatchesInFrame, registerFragmentRealm } from './main-patches';
+import { initializeMainContextPatchesInFrame, registerFragmentRealm, unpatchedNodeProto } from './main-patches';
 import { ReframedShadowRoot, reframedMetadataSymbol } from './reframed';
-import { execToInertScriptMap } from './script-execution';
+import { execToInertScriptMap, reframedDomInsertion } from './script-execution';
 import { assert } from './utils/assert';
 import { rewriteQuerySelector } from './utils/selector-helpers';
 
@@ -499,7 +499,6 @@ export function initializeIFrameContext(
 		| 'createExpression'
 		| 'createNSResolver'
 		| 'createProcessingInstruction'
-		| 'createRange'
 		| 'createTextNode'
 	>)[] = [
 		'createAttributeNS',
@@ -510,7 +509,6 @@ export function initializeIFrameContext(
 		'createExpression',
 		'createNSResolver',
 		'createProcessingInstruction',
-		'createRange',
 		'createTextNode',
 	];
 	for (const createProperty of domCreateProperties) {
@@ -521,6 +519,66 @@ export function initializeIFrameContext(
 			},
 		});
 	}
+
+	/**
+	 * A Range inserts nodes without going through the patched insertion methods of Node and Element, so a script that
+	 * fragment code inserts with insertNode() or surroundContents() would run in the main JS context.
+	 *
+	 * These replacements go through reframed's DOM insertion instead. `new Range()` and `selection.getRangeAt()` return
+	 * ranges of the iframe's realm, which inherit them from its Range.prototype. `document.createRange()` returns a range
+	 * of the main realm, like the nodes that the fragment creates, so such a range and its clones get them as their own.
+	 */
+	const isWithinReframedDom = (node: Node) => unpatchedNodeProto.getRootNode.call(node) === reframedShadowRoot;
+
+	function insertNode(this: Range, node: Node) {
+		reframedDomInsertion(
+			node,
+			() => Range.prototype.insertNode.call(this, node),
+			isWithinReframedDom(this.startContainer) ? iframeDocument : undefined,
+			this.startContainer,
+		);
+	}
+
+	function surroundContents(this: Range, newParent: Node) {
+		const { startContainer, endContainer } = this;
+		const parentOfText = (node: Node) => (node.nodeType === Node.TEXT_NODE ? node.parentNode : node);
+
+		if (
+			!(newParent instanceof HTMLScriptElement) ||
+			!isWithinReframedDom(startContainer) ||
+			// the native method throws in this case, before it changes anything
+			parentOfText(startContainer) !== parentOfText(endContainer)
+		) {
+			return Range.prototype.surroundContents.call(this, newParent);
+		}
+
+		// The steps of the native method (https://dom.spec.whatwg.org/#dom-range-surroundcontents), with the insertions
+		// going through the patched methods: the script is inserted without any content, and runs once the contents of
+		// the range are moved into it.
+		const contents = this.extractContents();
+		newParent.replaceChildren();
+		insertNode.call(this, newParent);
+		newParent.appendChild(contents);
+		this.selectNode(newParent);
+	}
+
+	// writable, configurable and enumerable, like the native methods
+	const method = (value: Function) => ({ configurable: true, enumerable: true, writable: true, value });
+	const rangePatches = { insertNode: method(insertNode), surroundContents: method(surroundContents) };
+	Object.defineProperties(iframeWindow.Range.prototype, rangePatches);
+
+	const patchMainRealmRange = (range: Range): Range =>
+		Object.defineProperties(range, {
+			...rangePatches,
+			cloneRange: method(function cloneRange(this: Range) {
+				return patchMainRealmRange(Range.prototype.cloneRange.call(this));
+			}),
+		});
+	Object.defineProperty(iframeDocument, 'createRange', {
+		value: function createRange() {
+			return patchMainRealmRange(mainDocument.createRange());
+		},
+	});
 
 	/**
 	 * A TreeWalker or NodeIterator rooted at the fragment's `document` must traverse the fragment's DOM, not the hidden

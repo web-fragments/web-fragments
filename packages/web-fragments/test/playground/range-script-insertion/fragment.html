@@ -1,0 +1,53 @@
+<!doctype html>
+<html>
+	<head>
+		<meta charset="UTF-8" />
+		<title>range-script-insertion fragment</title>
+	</head>
+	<body>
+		<h2>range-script-insertion fragment</h2>
+		<div id="targets"></div>
+
+		<script>
+			// Every scenario records the order its scripts ran in. A script that runs in the main window instead of
+			// the fragment's fails there, because the main window has no `__ran`.
+			window.__ran = [];
+			const script = (id) => {
+				const s = document.createElement('script');
+				s.textContent = `window.__ran.push('${id}');`;
+				return s;
+			};
+			const targets = document.getElementById('targets');
+			const target = (id) => {
+				const el = document.createElement('div');
+				el.id = id;
+				targets.appendChild(el);
+				return el;
+			};
+
+			// insertNode() on a range from document.createRange()
+			const createdRange = document.createRange();
+			createdRange.selectNodeContents(target('create-range'));
+			createdRange.insertNode(script('create-range'));
+
+			// insertNode() on a range from new Range()
+			const constructedRange = new Range();
+			constructedRange.selectNodeContents(target('new-range'));
+			constructedRange.insertNode(script('new-range'));
+
+			// insertNode() with the script inside the inserted element
+			const wrapper = document.createElement('div');
+			wrapper.appendChild(script('nested-element'));
+			const nestedRange = document.createRange();
+			nestedRange.selectNodeContents(target('nested'));
+			nestedRange.insertNode(wrapper);
+
+			// surroundContents() moves the range's contents into the script, which then runs
+			const surrounded = target('surround-contents');
+			surrounded.textContent = script('surround-contents').textContent;
+			const surroundingRange = document.createRange();
+			surroundingRange.selectNodeContents(surrounded);
+			surroundingRange.surroundContents(document.createElement('script'));
+		</script>
+	</body>
+</html>
