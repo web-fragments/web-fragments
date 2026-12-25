@@ -67,6 +67,40 @@ describe('createURLPatternLoader()', () => {
 		expect(loader.get()).toBe(NativeURLPattern);
 	});
 
+	describe('in a Service Worker', () => {
+		test('throws an error for browsers instead of loading the polyfill, which a Service Worker cannot import', async () => {
+			const importPolyfill = vi.fn(async () => polyfillModule);
+			const loader = createURLPatternLoader(
+				importPolyfill,
+				() => undefined,
+				() => true,
+			);
+
+			expect(() => loader.get()).toThrow(
+				/this browser has no URLPattern.*import 'urlpattern-polyfill';.*Service Worker/,
+			);
+			const error = await loader.load()!.catch((e) => e);
+			expect(error.message).toMatch(/this browser has no URLPattern/);
+			expect(error.message).not.toMatch(/Node\.js/);
+			expect(error.message).toContain(
+				'https://web-fragments.dev/documentation/service-worker#browsers-without-urlpattern',
+			);
+			expect(() => loader.get()).toThrow(error);
+			expect(importPolyfill).not.toHaveBeenCalled();
+		});
+
+		test('uses a URLPattern that the Service Worker imported', () => {
+			const loader = createURLPatternLoader(
+				async () => polyfillModule,
+				() => NativeURLPattern,
+				() => true,
+			);
+
+			expect(loader.load()).toBeUndefined();
+			expect(loader.get()).toBe(NativeURLPattern);
+		});
+	});
+
 	describe('preload()', () => {
 		afterEach(() => {
 			vi.restoreAllMocks();

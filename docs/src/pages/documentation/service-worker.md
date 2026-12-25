@@ -41,6 +41,17 @@ self.addEventListener('fetch', (event) => {
 
 Bundle `sw.js` with a bundler that resolves the `browser` export condition, such as Vite, so that the gateway's WebAssembly HTML rewriter is emitted as an asset. Serve it from your application's origin, for example as `/sw.js`.
 
+### Browsers without URLPattern
+
+The gateway matches route patterns with the browser's built-in [`URLPattern`](https://developer.mozilla.org/en-US/docs/Web/API/URL_Pattern_API), which Chrome and Edge 95+, Firefox 142+ and Safari 26+ have. To support older browsers, install the `urlpattern-polyfill` package and import it at the top of `sw.js`, before the gateway:
+
+```javascript
+import 'urlpattern-polyfill';
+import { FragmentGateway, getWebMiddleware } from 'web-fragments/gateway';
+```
+
+On Node.js 22, the gateway loads the polyfill by itself, but a Service Worker can't: Service Workers don't allow `import()`. Without `URLPattern`, the gateway answers requests with an error that says to add this import.
+
 ### Registering it and the first visit
 
 The page that registers the Service Worker isn't served by it, so initialize Web Fragments once the Service Worker controls the page:
