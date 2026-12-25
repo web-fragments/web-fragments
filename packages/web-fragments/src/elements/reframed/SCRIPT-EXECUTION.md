@@ -1,0 +1,257 @@
+# Script execution
+
+How Web Fragments loads and runs the scripts of a fragment, why it works that way, and how to change it. Keep this document up to date with the code: it's the first thing to read for anyone, person or coding agent, who works on script execution.
+
+- [SCRIPT-EXECUTION-COVERAGE.md](./SCRIPT-EXECUTION-COVERAGE.md) lists every way to run a script that we know of, with a link to its specification, whether it works in a fragment, and its test.
+- [The tests](../../../test/playground/script-execution/README.md) explain how to add a case.
+
+## The problem
+
+A fragment is a web page that is shown inside of another one. Its DOM and its code live in two different documents:
+
+|                       | Host realm                                                   | Fragment realm                                                    |
+| --------------------- | ------------------------------------------------------------ | ----------------------------------------------------------------- |
+| What it is            | the window of the app shell                                  | the window of a hidden, same-origin iframe, one for each fragment |
+| What it has           | the fragment's DOM, in a shadow root, where it's displayed   | the fragment's JavaScript: its globals, modules, timers, workers  |
+| What the browser does | runs any script that is connected to this document, **here** | runs any script that is connected to this document, **here**      |
+
+A browser runs a script in the realm of the document that the script element is in. The script elements of a fragment have to be in its DOM, because pages look for them there (`document.currentScript`, `document.scripts`, `script.parentNode`). So without our help, each of them would run in the host realm, where it would see the app shell's globals and could break it.
+
+So we have two jobs. We have to keep the browser from starting the scripts in the fragment's DOM. And we have to make it start a copy of each in the iframe, at exactly the time at which it would have started the original.
+
+## Goals
+
+In this order:
+
+1. **Correct.** A page does the same as a fragment as it does on its own, in the same browser. If browsers differ from the specification or from each other, then so does the fragment.
+2. **Fast.** Code of a fragment runs at native speed once it's loaded. Loading a fragment costs as little as possible.
+3. **Complete.** Every way to run a script works, unless it would cost the other two. The exceptions are listed with their reason, and we decide about them one by one.
+
+## Principles
+
+**Let the browser do it.** The HTML specification of when a script runs is long, and browsers differ in details. We don't implement it. We bring the browser into a situation in which it does the same thing by itself, in the iframe. When something doesn't work, first look for a way to make the browser do it, and only then write code that decides when a script runs. There is no interpreter, and we don't rewrite the code of scripts.
+
+**A script that could still start is never connected to the main document.** This is the invariant that keeps code out of the host realm. All ways into the fragment's DOM neutralize the script before it gets there, by [marking it as already started](#neutralizing-a-script). It's checked by name and namespace, never with `instanceof`, because a node can belong to any realm.
+
+**The fragment sees its own script elements.** What runs in the iframe is a copy. `document.currentScript`, the target of `load` and `error` events, `document.write()` and violation reports all refer to the element in the fragment's DOM.
+
+**Few patches in the host realm.** The app shell and all fragments share the prototypes of the host realm, so a patch there costs everyone, and can break code that we've never seen. Script execution uses only the insertion methods that [main-patches.ts](./main-patches.ts) patches (`appendChild()`, `append()`, `before()` and so on). Think of a new one as the last resort, and discuss it first. Patches in a fragment's realm affect only that fragment.
+
+**Pay only for what's used.** Most insertions have nothing to do with scripts, most pages don't use `document.write()`, and most data blocks never become scripts. The code checks for those cases first.
+
+## Overview
+
+| How a script gets into a fragment                                  | What makes it run                                                                      | Where                                                        |
+| ------------------------------------------------------------------ | -------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| It's in the fragment's HTML                                        | the [parser of the iframe's document](#scripts-in-the-fragments-html)                  | [fragment-document.ts](./fragment-document.ts)               |
+| Code inserts it with a DOM method                                  | [inserting a copy](#scripts-that-code-inserts) into the iframe's document              | [script-execution.ts](./script-execution.ts)                 |
+| It's in the DOM already, and code gives it a URL, a text or a type | [the same change of a copy](#scripts-that-run-later)                                   | [script-execution.ts](./script-execution.ts)                 |
+| `document.write()`                                                 | [the parser](#documentwrite), like the HTML of the fragment                            | [fragment-document.ts](./fragment-document.ts)               |
+| `onclick="..."`, `<a href="javascript:...">`                       | [the browser compiles it](#event-handler-attributes-and-javascript-urls) in the iframe | [event-handler-attributes.ts](./event-handler-attributes.ts) |
+| `import()`, `eval()`, `setTimeout('...')`, workers, WebAssembly    | nothing: the code runs in the iframe, so these are the iframe's own                    |                                                              |
+
+## Neutralizing a script
+
+A browser marks a script as "already started" when it [prepares](https://html.spec.whatwg.org/multipage/scripting.html#prepare-the-script-element) it, and never runs it again, wherever it's moved. It does that even in a document where scripting is disabled. So `markScriptAsStarted()` in [scripts.ts](./scripts.ts) connects the script to such a document for a moment, and puts it back. The element isn't changed in any other way, so nobody can tell, except by cloning it: a clone is marked too. That's why a copy is made first, and why a script that hasn't run yet gets a `cloneNode()` of its own.
+
+[Data blocks](https://html.spec.whatwg.org/multipage/scripting.html#data-block), such as `<script type="application/json">`, aren't marked. The browser doesn't mark them either, and cookie consent tools rely on that to run them later.
+
+The scripts of a pierced fragment are part of the app shell's HTML, so the browser would run them before any of our code. The gateway gives them `type="inert"`, and the library restores the type and marks them before the first one runs.
+
+## Scripts in the fragment's HTML
+
+This is the center of the design. A browser's HTML parser decides when a script in the HTML runs: it waits for some, puts others in a list for later, and downloads them all ahead of time. We make the parser of the iframe's document do that.
+
+1. `FragmentDocument.open()` calls `document.open()` on the iframe's document, whose parser now waits for HTML from `document.write()`.
+2. When it's a script's turn, `runParserScript()` writes a copy of its tag, `<script defer src="...">`, into the iframe's document. The parser handles it like any other: it runs an inline script right away, waits for an external one, and adds deferred scripts and modules to its list.
+3. After an external script we also write a marker element. If the marker is in the document when `document.write()` returns, then the parser didn't stop at the script. If it isn't, the parser waits for the script, so we stop too, until the script's `load` or `error` event.
+4. At the end of the HTML we close the parser. The browser then runs the deferred scripts and modules in order, and fires `DOMContentLoaded` and `load`.
+
+So blocking, `defer`, `async`, modules with top-level await, import maps, `nomodule`, integrity, nonces, `'strict-dynamic'`, `document.readyState` and the order of all of it are the browser's own.
+
+When a script runs, the fragment's DOM has to contain all of the HTML before it, and nothing that comes after it. How that works depends on how the HTML gets there: see the next two sections.
+
+### Between two inline scripts
+
+The microtasks of an inline script, such as its promise callbacks, have to run before the next script. The library could wait for the next task, but then the browser can render in between, which takes WebKit 0.1 ms for each script.
+
+`endOfMicrotasks()` stays in the same task. When a browser dispatches an event, it runs all microtasks after each listener. So the event that starts a task of the library has 32 listeners, and after each script we continue in the next one. When they are used up, or after 8 ms, the library waits for a new task, so that the browser can render and handle input.
+
+### Fetched fragments
+
+`<web-fragment>` fetches the HTML and streams it. `HtmlInput` in [fragment-document.ts](./fragment-document.ts) holds the HTML that isn't parsed yet, and hands it to `HtmlMirror` in [html-mirror.ts](./html-mirror.ts), which takes what's in front of the end of the next script. The mirror:
+
+- finds the end of the script with `HtmlScanner` in [html-scanner.ts](./html-scanner.ts). `</script>` can also be part of a comment, an attribute or a text, so the scanner follows the tokenization rules of the HTML standard. A few things depend on the elements around a tag, such as whether `<title />` closes itself, as it does in an SVG. Then the mirror looks at what the parser did, and tells the scanner.
+- writes the HTML into a second document, the source, which has no window, so nothing loads or runs in it. This is the only way to use the browser's incremental parser.
+- copies the new nodes into the fragment's DOM, in as few insertions as possible. Then it returns the script, which runs before any more HTML is parsed.
+- also stops at stylesheets, because [scripts wait for them](#stylesheets).
+- leaves out scripts, styles and templates until they are complete, because browsers look at their content when they are inserted.
+- adds the content of `<noscript>` to the source as text. Without a window, scripting is disabled there, and the parser would create elements.
+- repeats what the parser moves. It puts what isn't allowed in a table in front of the table, so the mirror also looks for new nodes there. For misnested tags such as `<b>1<p>2</b>3`, it moves elements that are open, with everything that scripts have added to them.
+- adds custom elements one by one, so that their constructors see the elements before them, and their callbacks see all attributes. For the callbacks, the observed attributes are set last, so `outerHTML` can have them in another order than the HTML.
+- puts the content of `<template for="name">` between `<?start name="name">` and `<?end>`, as Chromium does. The source has no such markers, so its parser leaves the template alone. The mirror then treats the content of the template like that of an element that is somewhere else, as it does for a declarative shadow root.
+
+While the parser waits, [preloader.ts](./preloader.ts) parses the HTML that has arrived, and preloads its scripts, stylesheets and images, as a browser does. That includes the elements that the source has already and the mirror hasn't copied yet, such as those between a stylesheet and the next script.
+
+_Why a source document, and not `setHTML()`, `streamHTML()` or a parser in the fragment's DOM?_ The new streaming methods are only in Chromium, and can't stop at a script. The parser of the main document can't be used once the page has loaded.
+
+### Pierced fragments
+
+The gateway has put the HTML into the response of the app shell, so the browser has parsed all of it before the library starts. If a part of the HTML arrives late, then all scripts of the fragment wait for it. `executeScriptsInPiercedFragment()` in [script-execution.ts](./script-execution.ts) goes through the scripts in document order, and runs each of them as above.
+
+Scripts can see the elements that follow them, which they couldn't on a page of their own. They can't see the _scripts_ that follow: each of those is replaced by a hidden `<wf-script>` element until it's its turn. Loaders find their own tag by looking for the last script of the document, and consent tools block scripts by watching them being inserted, so both need that.
+
+The library puts the fragment into its `<web-fragment>` as soon as the first script has to wait, and doesn't let users wait for slow scripts.
+
+### The end of the HTML
+
+When a script calls `document.close()`, browsers do all that happens at the end of a page within the call: they run the deferred scripts and fire the events. No microtask runs until the call returns, so promises of one deferred script would resolve after the next one ran. Nothing like that happens when a page ends by itself.
+
+So `#closeInParserTask()` first writes an external script that is empty (`wf-closing-script`, a `blob:` URL), and closes the parser while it waits for that. The parser then reaches the end in a task of its own. This costs 1 to 2 ms, so it's skipped if the fragment has no deferred scripts and doesn't listen for the events. It's also skipped if the fragment has a Content Security Policy but no nonce, as the policy would block the script. The gateway adds `<meta name="web-fragments:csp">` to the iframe's document to tell us.
+
+The iframe's document has none of the images, stylesheets and iframes of the fragment, so its `load` event would come too early. [load-event.ts](./load-event.ts) holds it back with a nested iframe whose document stays open until all of them have loaded. An image is `complete` a bit before its own `load` event, so we remember which images have fired theirs. We look for elements that load when the HTML ends, at `DOMContentLoaded`, after each script that loads later, and whenever all that we knew of have loaded, because their handlers can add more.
+
+The host page's `load` event waits for the one of the fragment, so nothing may hold it back forever. `onSettled()` in [resource-events.ts](./resource-events.ts) tells us when an element loaded or failed to load. It has a listener that comes before those of the page, which could stop the event, and it notices when a script removes the element. We wait at most five seconds for an iframe: no event or property tells us that it won't load, for example because its response is a download or has no content.
+
+## Scripts that code inserts
+
+The browser runs the scripts in inserted nodes after all of the nodes are inserted, in document order. `reframedDomInsertion()` in [script-execution.ts](./script-execution.ts) handles all patched insertion methods:
+
+1. For each script in the nodes, make a copy in the iframe's document and mark the original as started.
+2. Insert the nodes, in a single call of the browser's own method.
+3. For each script that is still connected, bring its copy up to date (an earlier script can have changed it), and insert the copy into the iframe's `<head>`. The browser runs it.
+
+The copy has only the attributes that have to do with loading, so `id`, `onload` and `data-*` attributes aren't duplicated. `script.async`, which no attribute shows, is copied too, as loaders set it to `false` to keep the order of scripts.
+
+The copy fires `load` and `error`. A listener on the iframe's document dispatches them again on the original.
+
+### Scripts that run later
+
+A script without a URL and without text doesn't run when it's inserted. It runs when code sets `src` or adds text. And a data block runs at the next change after its type has become `text/javascript`, for example. `watchScript()` handles both:
+
+- It repeats every change of the script on a connected copy, so that the browser decides which change makes it run.
+- The members that code usually uses for that, such as `src` and `textContent`, are overridden on this one element, so that the script runs within the call. All other changes are found by a `MutationObserver`, a microtask later.
+
+## document.write()
+
+`document.write()` adds HTML right after the script that calls it, as if it had been in the page. The fragment's `document.write()` puts the text at that point into the `HtmlInput`, and parses it like the rest of the HTML, before the call returns. So incomplete tags and nested calls work, and external scripts that were written block the parser. If the call comes from:
+
+- **an inline script, or an external one that the parser waits for:** the text is inserted after the script.
+- **an async, deferred or module script:** the call is ignored, as browsers do.
+- **code that runs after the page has loaded:** the call replaces the page. `openReplacement()` clears the fragment's DOM and starts with a new `HtmlInput`. The app shell isn't affected.
+
+In a pierced fragment, the browser's parser is done, so what a script writes is parsed on its own. A script can't write a tag that swallows what follows it.
+
+## Event handler attributes and javascript: URLs
+
+The browser compiles `onclick="..."` when the event fires for the first time, in the realm of the element's document. That's the main document, so the code would run in the host realm. In [event-handler-attributes.ts](./event-handler-attributes.ts):
+
+- A capture listener on the shadow root, one for each type of event, goes through the elements that the event is about to pass. If one of them has an attribute that isn't compiled yet, it compiles it, and sets the result as the element's `onclick`.
+- Elements in the HTML are compiled when they are parsed, as images can fire `load` without passing the shadow root.
+- To compile an attribute, `FragmentDocument.compileEventHandler()` sets it on an element of the same kind in the iframe, and reads the handler from there. The browser applies the fragment's Content Security Policy, and reports syntax errors. The handler can use the properties of its element and form as variables, so the prototypes of the elements in the iframe are proxies for the real ones.
+- For a link or form with a `javascript:` URL, the iframe becomes the target for the time of the click.
+
+## Stylesheets
+
+A script can read styles, so the parser doesn't run it until the stylesheets before it are loaded. The iframe has no stylesheets, so [stylesheets.ts](./stylesheets.ts) implements this. We wait at the stylesheet, and not at the next script: a browser doesn't render until stylesheets are loaded, but doesn't wait for those in a shadow root, so the user would see unstyled content.
+
+## Policies
+
+**Content Security Policy.** The policy of the fragment is the one of the iframe's document, `iframeHeaders` in the gateway's config, or a `<meta>` element in the fragment's HTML, which is copied. The scripts of the HTML are inserted by the parser and have their nonce, so hashes, nonces and `'strict-dynamic'` work. The policy of the app shell doesn't apply to a fragment's scripts, but it has to allow the iframe (`frame-src`).
+
+**Trusted Types.** The library writes HTML and script text that comes from the fragment's own page. It uses a policy with the name `web-fragments` in the realm of the fragment. If the fragment's Content Security Policy has a `trusted-types` directive, then the directive has to include the name. What the fragment's own code passes to `document.write()` is checked by its own policies.
+
+## Removing a fragment
+
+When a `<web-fragment>` is removed, the library removes its iframe. The browser then stops the timers of the fragment and the scripts that are still loading, and releases the memory of the realm.
+
+That only works if nothing in the host realm refers to the fragment's realm anymore. Some APIs of the fragment are those of the main window, because the hidden iframe has no size and renders no frames: its events (such as `resize`), `requestAnimationFrame()` and `matchMedia()`. All of them end when the fragment's `AbortSignal` is aborted. If you add another API of the main window that calls back into the fragment, do the same, and extend the `fragment-destruction` scenario, which also checks that the memory is released.
+
+A development build logs the shadow root of each fragment, and the browser's console keeps it in memory. So look for memory leaks with a production build, or clear the console first.
+
+## Differences between browsers
+
+The code has workarounds for these. Remove them when the browsers have changed.
+
+| Browser          | Behavior                                                                                                         | Where                                            |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
+| All              | A document that is opened by code of another one gets the URL of that one                                        | `FragmentDocument.open()`                        |
+| All              | A parser-blocking script that is loaded already runs within `document.write()`, before its `load` event          | `WrittenScript`                                  |
+| WebKit           | Scans written HTML for preloads as soon as the parser waits, and could load a script twice                       | two calls of `#write()` in `runParserScript()`   |
+| WebKit           | Async scripts wait until the page is painted, which never happens in a hidden iframe                             | `copy.removeAttribute('async')`                  |
+| WebKit           | Garbage-collects the functions of a Trusted Types policy once their iframe is gone                               | `HtmlInput` stops when the fragment is destroyed |
+| WebKit           | Loads an image as soon as it has a url, before it's in its `<picture>` or has its other attributes               | `importWithoutLoading()`, `preloadImage()`       |
+| Firefox          | Chooses the file of an image for the wrong screen density if it's created in a document without a window         | `importWithoutLoading()` imports it              |
+| Firefox          | Its parser isn't running during the `load` event of a script, only during that of an iframe                      | `#closeInParserTask()`                           |
+| Firefox          | Cancels prefetches when any document starts to load, such as the iframe above                                    | `insertCopy()`                                   |
+| WebKit           | Can render between any two tasks, even if nothing is visible yet                                                 | `endOfMicrotasks()`                              |
+| Firefox, WebKit  | `pageshow` isn't fired for a document that was opened by a script                                                | `#start()`                                       |
+| Chromium, WebKit | `readyState` is `complete` too early if the parser is closed while it's idle                                     | `#closeInThisTask()`                             |
+| Firefox          | Ignores whitespace around `type="module"`, unlike [the specification](https://github.com/whatwg/html/pull/13031) | `canRun()`                                       |
+
+## What it costs
+
+Measured in December 2026 on an Apple M4 Pro, for a pierced fragment. "Before" is the first implementation, which [scheduled scripts in JavaScript](#approaches-that-we-tried-or-rejected). All times are medians in ms.
+
+Until four real apps are interactive, in Chromium, and the CPU time that this takes on the main thread:
+
+| App            | On its own | Before | Now  | CPU before | CPU now |
+| -------------- | ---------- | ------ | ---- | ---------- | ------- |
+| React table    | 46.8       | 67.3   | 69.0 | 51.9       | 54.7    |
+| React Router 7 | 37.7       | 60.0   | 60.6 | 45.7       | 49.2    |
+| Qwik 2         | 31.2       | 53.8   | 58.8 | 38.2       | 42.1    |
+| Angular 21     | 31.3       | 55.2   | 58.3 | 46.4       | 50.1    |
+
+Until the `load` event of small pages that do one thing often:
+
+| Page                                       | Chromium      | Firefox   | WebKit    |
+| ------------------------------------------ | ------------- | --------- | --------- |
+| One inline script                          | 21.1 → 22.7   | 23 → 26   | 17 → 19   |
+| 28 scripts of all kinds                    | 37.0 → 42.4   | 42 → 45   | 39 → 44   |
+| 5,000 table rows                           | 140.3 → 146.3 | 123 → 139 | 189 → 201 |
+| 300 inline scripts                         | 51.3 → 55.3   | 52 → 61   | 47 → 60   |
+| 1,000 elements with an `onclick` attribute | 26.5 → 33.8   | 27 → 43   | 35 → 43   |
+| 1,000 scripts that code inserts            | 27.9 → 31.9   | 32 → 36   | 24 → 28   |
+
+Once a fragment has loaded, its code runs as fast as before, because the browser runs it. Two things are on hot paths:
+
+- **Inserting elements:** the patched insertion methods look for scripts in what is inserted. 50,000 insertions take as long as before.
+- **Events:** the capture listener for [handler attributes](#event-handler-attributes-and-javascript-urls) runs for each event of the types that have a handler attribute, such as `click`, and takes 0.6 µs. Events that don't reach the fragment's DOM, such as those of the window, aren't affected.
+
+Each fragment uses 0.2 to 0.4 MB more memory than before, and the library is 26 KB instead of 13 KB (minified, with gzip).
+
+## What doesn't work
+
+[The known gaps](./SCRIPT-EXECUTION-COVERAGE.md#known-gaps) have the complete list, with the reason and what it would take. The main limits of the design:
+
+- **A pierced fragment is parsed before its scripts run.** They wait until the whole page has arrived, they see later elements, and handler attributes of images that load early run in the host realm.
+- **The elements belong to the main document.** Custom elements in the HTML aren't upgraded, `window.someId` doesn't find elements, and assigning `innerHTML` follows the Trusted Types policies of the app shell.
+- **The fragment's window is an iframe.** `window.top` and `window.parent` are the app shell's window.
+- **The response headers of the fragment's page don't reach its realm.** A nonce that changes with each response isn't possible.
+- **The elements are moved or copied after the browser has parsed them.** What only a parser can do gets lost. If a `<form>` is misnested, as in `<table><form><tr>...</tr></form></table>`, then the parser connects it with the fields that aren't inside of it, and moving or copying them ends that. The `form` attribute works for such fields. Other cases are rare: if a script removes the element that it's in, and misnested tags let the parser insert it again, then the scripts in it still don't run. And what comes after more than 512 nested elements isn't always in the right place in a fetched fragment.
+
+A fragment isn't a security boundary: its code can always reach the host realm.
+
+## Approaches that we tried or rejected
+
+- **Scheduling scripts in JavaScript.** The first implementation cloned each script into the iframe and kept lists of deferred and blocking scripts. Each bug that we fixed uncovered the next one: of 725 test pages, 283 did the same as without Web Fragments, and 134 ran code in the host realm.
+- **[writable-dom](https://github.com/marko-js/writable-dom) to stream HTML.** It inserts whole chunks, so scripts see what follows them. It also doesn't copy the content of `<template>` elements, and `document.write()` needs control over the input.
+- **Marking scripts when they are created, or remembering which realm created them.** It needs more patches in the host realm, and misses scripts that come from templates, ranges and other documents. Checking at the time of the insertion is enough.
+- **`type="inert"` for scripts in the DOM.** It's visible to the fragment's code, and frameworks report it as a hydration error. It's still what the gateway does to the HTML of pierced fragments, until the library starts.
+- **Patching `setAttribute()` for handler attributes.** It would slow down all code of the page, including the app shell's.
+- **Closing the parser from our code.** Microtasks run too late, see [The end of the HTML](#the-end-of-the-html).
+- **A new task after each inline script.** A page with 300 inline scripts took 62 instead of 43 ms to load in WebKit, see [Between two inline scripts](#between-two-inline-scripts).
+
+## How to change it
+
+1. Find the way in [the coverage table](./SCRIPT-EXECUTION-COVERAGE.md), or add a case to [the tests](../../../test/playground/script-execution/README.md). The case is a page that logs what it does. Check that the log is right without Web Fragments first, in all three browsers.
+2. Look for a way to let the browser do it. Try it out in all browsers, as they often differ in `document.open()`, realms and microtasks.
+3. Run all cases in both modes. A change of the order in one place often shows up somewhere else.
+4. Measure it if it's on a path that runs for each insertion, event or script.
+5. Update the known gaps and this document, and generate the coverage table (`pnpm generate:coverage` in `test/playground`).
+
+**Keeping up with the web.** New ways to insert or run scripts appear in the [HTML](https://html.spec.whatwg.org/) and [DOM](https://dom.spec.whatwg.org/) specifications every year. Look at [prepare the script element](https://html.spec.whatwg.org/multipage/scripting.html#prepare-the-script-element) and what refers to it. Known gaps can disappear by themselves with a new version of a browser: run the tests with `KNOWN_GAPS=true` after an update of Playwright, and it reports the gaps that work now.
+
+## Credits
+
+Jeff ([@Jefftopia](https://github.com/Jefftopia)) proposed the rule that a script in a fragment's DOM must never be able to start in the host realm, whatever put it there, in [discussion 370](https://github.com/web-fragments/web-fragments/discussions/370). [The invariant](#principles) above comes from that proposal, and the rules for inserted scripts from its discussion.

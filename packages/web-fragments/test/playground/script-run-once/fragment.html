@@ -17,7 +17,7 @@
 			window.__runs.push('static-data-block');
 		</script>
 
-		<!-- a data block, because whitespace is ignored only around JavaScript MIME types; the fragment must still finish loading -->
+		<!-- a data block (except in Firefox), because whitespace is ignored only around JavaScript MIME types; the fragment must still finish loading -->
 		<script type=" module ">
 			window.__runs.push('static-padded-module');
 		</script>
@@ -98,7 +98,7 @@
 				target().appendChild(retried);
 			}
 
-			// setting textContent instead doesn't reach the fragment's copy yet, but must never run in the host page
+			// setting textContent works too
 			const lateTextContent = document.createElement('script');
 			const lateTextContentBox = document.createElement('div');
 			lateTextContentBox.appendChild(lateTextContent);

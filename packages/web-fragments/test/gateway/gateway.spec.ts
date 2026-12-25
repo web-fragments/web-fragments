@@ -1707,7 +1707,10 @@ for (const environment of environments) {
 				);
 
 				expect(response.status).toBe(200);
-				expect(await response.text()).toBe(`<!doctype html><title>Web Fragments: reframed</title>`);
+				expect(await response.text()).toBe(
+					// the fragment config has a content security policy, which reframed needs to know about
+					`<!doctype html><title>Web Fragments: reframed</title><meta name="web-fragments:csp">`,
+				);
 				expect(Object.fromEntries(response.headers.entries())).toMatchObject({
 					// over-written by the fragment config
 					'content-type': 'application/xhtml+xml',

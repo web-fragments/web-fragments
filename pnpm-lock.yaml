@@ -530,9 +530,6 @@ importers:
       vitest:
         specifier: 'catalog:'
         version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@22.20.7)(vite@8.4.1(@types/node@22.20.7)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.108.2)(sass@1.108.2)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1))
-      writable-dom:
-        specifier: ^1.0.7
-        version: 1.0.7
 
   packages/web-fragments/test/gateway:
     devDependencies:
@@ -581,6 +578,9 @@ importers:
       vite:
         specifier: 'catalog:'
         version: 8.4.1(@types/node@22.20.7)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.108.2)(sass@1.108.2)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1)
+      writable-dom:
+        specifier: ^1.0.7
+        version: 1.0.7
       zone.js:
         specifier: ^0.16.4
         version: 0.16.4

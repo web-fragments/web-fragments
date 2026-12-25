@@ -11,13 +11,15 @@
 		"typescript": "catalog:ts6",
 		"typescript-eslint": "^8.75.0",
 		"vite": "catalog:",
+		"writable-dom": "^1.0.7",
 		"zone.js": "^0.16.4"
 	},
 	"scripts": {
 		"dev": "vite dev",
 		"build": "vite build",
 		"preview": "pnpm build && vite preview",
-		"test": "eslint && playwright test",
+		"test": "eslint && node script-execution/generate-coverage.mjs --check && playwright test",
+		"generate:coverage": "node script-execution/generate-coverage.mjs",
 		"install-browsers": "playwright install"
 	}
 }

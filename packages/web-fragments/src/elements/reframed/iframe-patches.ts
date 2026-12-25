@@ -1,6 +1,7 @@
-import { initializeMainContextPatchesInFrame, registerFragmentRealm } from './main-patches';
-import { ReframedShadowRoot, reframedMetadataSymbol } from './reframed';
-import { execToInertScriptMap } from './script-execution';
+import { initializeMainContextPatchesInFrame, patchRangeInFrame, registerFragmentRealm } from './main-patches';
+import type { FragmentDocument } from './fragment-document';
+import { createMatchMedia } from './match-media';
+import type { ReframedShadowRoot } from './reframed';
 import { assert } from './utils/assert';
 import { rewriteQuerySelector } from './utils/selector-helpers';
 
@@ -14,6 +15,7 @@ export function initializeIFrameContext(
 	wfDocumentElement: HTMLElement,
 	boundNavigation: boolean,
 	fragmentAbortController: AbortController,
+	fragmentDocument: FragmentDocument,
 ) {
 	assert(
 		iframe.contentWindow !== null && iframe.contentDocument !== null,
@@ -35,6 +37,7 @@ export function initializeIFrameContext(
 
 	initializeMainContextPatchesInFrame(iframeWindow);
 	registerFragmentRealm(iframeWindow);
+	patchRangeInFrame(iframeWindow);
 
 	/** ---------------------------------------------- Window Patches ------------------------------------------------ */
 
@@ -77,18 +80,43 @@ export function initializeIFrameContext(
 	/**
 	 * START> WINDOW: MISC PATCHES
 	 */
-	iframeWindow.IntersectionObserver = mainWindow.IntersectionObserver;
-	iframeWindow.MutationObserver = mainWindow.MutationObserver;
+	// The nodes of the fragment's document are in the shadow root. Scripts that block other scripts, such as those of cookie
+	// consent tools, observe the document for them.
+	iframeWindow.MutationObserver = class MutationObserver extends mainWindow.MutationObserver {
+		observe(target: Node, options?: MutationObserverInit) {
+			super.observe(target === iframeDocument ? reframedShadowRoot : target, options);
+		}
+	};
+	iframeWindow.IntersectionObserver = class IntersectionObserver extends mainWindow.IntersectionObserver {
+		constructor(callback: IntersectionObserverCallback, options?: IntersectionObserverInit) {
+			super(callback, options?.root === iframeDocument ? { ...options, root: mainWindow.document } : options);
+		}
+	};
+	copyMembers(mainWindow.MutationObserver, iframeWindow.MutationObserver);
+	copyMembers(mainWindow.IntersectionObserver, iframeWindow.IntersectionObserver);
 	iframeWindow.ResizeObserver = mainWindow.ResizeObserver;
 
 	// CSSStyleSheet don't work across documents, so we need to use the constructor from the main context
 	iframeWindow.CSSStyleSheet = mainWindow.CSSStyleSheet;
 
-	iframeWindow.matchMedia = mainWindow.matchMedia.bind(mainWindow); // needs to be bound to mainWindow otherwise operates on the iframe window
+	iframeWindow.matchMedia = createMatchMedia(mainWindow, fragmentAbortController.signal);
 
 	// Firefox doesn't run animation frame callbacks in hidden iframes, so schedule them on the main window,
 	// which also aligns them with the frames the fragment's DOM is rendered in
-	iframeWindow.requestAnimationFrame = mainWindow.requestAnimationFrame.bind(mainWindow);
+	// The timestamp must be comparable to the fragment's `performance.now()`, which counts from when the iframe was created.
+	const timeOriginOffset = iframeWindow.performance.timeOrigin - mainWindow.performance.timeOrigin;
+	iframeWindow.requestAnimationFrame = (callback) =>
+		mainWindow.requestAnimationFrame((timestamp) => {
+			// The frames of the main window go on after the fragment is destroyed.
+			if (fragmentAbortController.signal.aborted) return;
+			try {
+				// the frame can have started before the iframe was created
+				callback(Math.max(0, timestamp - timeOriginOffset));
+			} catch (error) {
+				// otherwise it would be reported to the host's window
+				iframeWindow.reportError(error);
+			}
+		});
 	iframeWindow.cancelAnimationFrame = mainWindow.cancelAnimationFrame.bind(mainWindow);
 
 	// Firefox doesn't run view transition update callbacks in hidden iframes, which leaves the update (often a
@@ -124,6 +152,18 @@ export function initializeIFrameContext(
 		});
 	}
 
+	// The browser leaves `window.event` undefined while it dispatches an event in a shadow tree.
+	const getNativeEvent = Object.getOwnPropertyDescriptor(iframeWindow, 'event')?.get;
+	if (getNativeEvent) {
+		Object.defineProperty(iframeWindow, 'event', {
+			get: () => getNativeEvent.call(iframeWindow) ?? fragmentDocument.currentEvent,
+			set: (value) =>
+				Object.defineProperty(iframeWindow, 'event', { value, configurable: true, enumerable: true, writable: true }),
+			configurable: true,
+			enumerable: true,
+		});
+	}
+
 	// the navigator API is defined as enumerable and configurable property with a getter and an undefined setter
 	Object.defineProperty(iframeWindow, 'navigator', {
 		set: undefined,
@@ -134,8 +174,9 @@ export function initializeIFrameContext(
 
 	// dispatch events onto the shadowRoot if the event is not one of the special iframe events
 	const originalDispatchEvent = iframeWindow.dispatchEvent.bind(iframeWindow);
+	const originalDocumentDispatchEvent = iframeDocument.dispatchEvent.bind(iframeDocument);
 	iframeWindow.dispatchEvent = function reframedDispatchEvent(event: Event): boolean {
-		if (iframeEvents.includes(event?.type)) {
+		if (iframeWindowEvents.has(event?.type)) {
 			return originalDispatchEvent(event);
 		} else {
 			return reframedShadowRoot.dispatchEvent(event);
@@ -301,12 +342,11 @@ export function initializeIFrameContext(
 	 */
 	setInternalReference(iframeDocument, 'body');
 
-	const getUnpatchedIframeDocumentCurrentScript = Object.getOwnPropertyDescriptor(
-		Object.getPrototypeOf(Object.getPrototypeOf(iframeDocument)),
-		'currentScript',
-	)!.get!.bind(iframeDocument);
+	const nativeOpen = iframeWindow.open;
+	const getHtmlElementsByTagName = (name: string) =>
+		wfDocumentElement.getElementsByTagNameNS('http://www.w3.org/1999/xhtml', name);
 
-	Object.defineProperties(iframeDocument, {
+	defineReplaceableProperties(iframeDocument, {
 		title: {
 			get: function () {
 				return (
@@ -325,16 +365,35 @@ export function initializeIFrameContext(
 			},
 		},
 
-		readyState: {
+		currentScript: {
 			get() {
-				return reframedShadowRoot[reframedMetadataSymbol].iframeDocumentReadyState;
+				return fragmentDocument.currentScript;
 			},
 		},
 
-		currentScript: {
-			get() {
-				// grab the currently executing script in the iframe, and map it to its clone in the main document
-				return execToInertScriptMap.get(getUnpatchedIframeDocumentCurrentScript());
+		write: {
+			value(...strings: unknown[]) {
+				fragmentDocument.write(strings);
+			},
+		},
+
+		writeln: {
+			value(...strings: unknown[]) {
+				fragmentDocument.write(strings, '\n');
+			},
+		},
+
+		open: {
+			value(url?: string, name?: string, features?: string) {
+				if (arguments.length > 2) return nativeOpen.call(iframeWindow, url, name, features);
+				fragmentDocument.openReplacement();
+				return iframeDocument;
+			},
+		},
+
+		close: {
+			value() {
+				fragmentDocument.closeReplacement();
 			},
 		},
 
@@ -390,7 +449,16 @@ export function initializeIFrameContext(
 
 		dispatchEvent: {
 			value(event: Event) {
-				return wfDocumentElement.dispatchEvent(event);
+				return iframeDocumentEvents.has(event?.type)
+					? originalDocumentDispatchEvent(event)
+					: wfDocumentElement.dispatchEvent(event);
+			},
+		},
+
+		// jQuery runs the scripts that it inserts only if the document contains them.
+		contains: {
+			value(node: Node | null) {
+				return node === iframeDocument || node === iframeDocument.doctype || reframedShadowRoot.contains(node);
 			},
 		},
 
@@ -466,6 +534,24 @@ export function initializeIFrameContext(
 				return wfDocumentElement.querySelectorAll(rewriteQuerySelector(tagName));
 			},
 		},
+		scripts: {
+			get: () => getHtmlElementsByTagName('script'),
+		},
+		images: {
+			get: () => getHtmlElementsByTagName('img'),
+		},
+		forms: {
+			get: () => getHtmlElementsByTagName('form'),
+		},
+		embeds: {
+			get: () => getHtmlElementsByTagName('embed'),
+		},
+		plugins: {
+			get: () => getHtmlElementsByTagName('embed'),
+		},
+		links: {
+			get: () => wfDocumentElement.querySelectorAll('a[href],area[href]'),
+		},
 		documentElement: {
 			get() {
 				return wfDocumentElement.querySelector('wf-html') ?? wfDocumentElement.firstElementChild;
@@ -494,7 +580,6 @@ export function initializeIFrameContext(
 		| 'createExpression'
 		| 'createNSResolver'
 		| 'createProcessingInstruction'
-		| 'createRange'
 		| 'createTextNode'
 	>)[] = [
 		'createAttributeNS',
@@ -505,14 +590,15 @@ export function initializeIFrameContext(
 		'createExpression',
 		'createNSResolver',
 		'createProcessingInstruction',
-		'createRange',
 		'createTextNode',
 	];
 	for (const createProperty of domCreateProperties) {
-		Object.defineProperty(iframeDocument, createProperty, {
-			value: function reframedCreateFn() {
-				// @ts-expect-error WTD?!?
-				return mainDocument[createProperty].apply(mainDocument, arguments);
+		defineReplaceableProperties(iframeDocument, {
+			[createProperty]: {
+				value: function reframedCreateFn() {
+					// @ts-expect-error WTD?!?
+					return mainDocument[createProperty].apply(mainDocument, arguments);
+				},
 			},
 		});
 	}
@@ -524,7 +610,7 @@ export function initializeIFrameContext(
 	 * Root these traversals at wf-document, which stands in for the Document node in the fragment's DOM, so that its
 	 * first child is `document.documentElement` (wf-html), just like for a real document.
 	 */
-	Object.defineProperties(iframeDocument, {
+	defineReplaceableProperties(iframeDocument, {
 		createTreeWalker: {
 			value: function createTreeWalker(...[root, ...rest]: Parameters<Document['createTreeWalker']>) {
 				// A TreeWalker never returns its root, so wf-document stays invisible like the Document node would.
@@ -564,7 +650,7 @@ export function initializeIFrameContext(
 		...args: Parameters<EventTarget['removeEventListener']>
 	) => iframeEventTargetPrototype.removeEventListener.apply(target, args);
 
-	Object.defineProperties(iframeDocument, {
+	defineReplaceableProperties(iframeDocument, {
 		createElement: {
 			value: function createElement(...[tagName]: Parameters<Document['createElement']>) {
 				return Document.prototype.createElement.apply(
@@ -593,8 +679,48 @@ export function initializeIFrameContext(
 	 * START> EVENT SYSTEM PATCHES
 	 */
 
-	// A list of events for which we don't want to retarget listeners as these events are dispatched in the iframe.
-	const iframeEvents = ['load', 'popstate', 'beforeunload', 'unload'];
+	// The events that the browser dispatches on the iframe's window or document, because that's where the fragment's
+	// scripts run. Listeners for them aren't retargeted.
+	const iframeWindowEvents = new Set([
+		'DOMContentLoaded',
+		'beforeunload',
+		'error',
+		'hashchange',
+		'load',
+		'message',
+		'messageerror',
+		'pagehide',
+		'pageshow',
+		'popstate',
+		'rejectionhandled',
+		'unhandledrejection',
+		'unload',
+	]);
+	const iframeDocumentEvents = new Set(['DOMContentLoaded', 'readystatechange', 'visibilitychange']);
+
+	// Some of these also happen in the main document: a nested iframe of the fragment posts messages to its parent, which
+	// is the main window, the host page can change the hash, and violations are reported on the elements that cause them.
+	const mainDocumentEventsToo = new Set(['hashchange', 'message', 'messageerror', 'securitypolicyviolation']);
+
+	const isIframeEvent = (target: EventTarget, eventName: string) =>
+		(target === iframeWindow && iframeWindowEvents.has(eventName)) ||
+		(target === iframeDocument && iframeDocumentEvents.has(eventName));
+
+	// The load and error events of the elements in the iframe are dispatched again on the elements they were copied from,
+	// so capturing listeners on the window must not get the original events too.
+	const windowOnlyListeners = new WeakMap<EventListenerOrEventListenerObject, EventListener>();
+	const getWindowOnlyListener = (listener: EventListenerOrEventListenerObject) => {
+		let windowOnlyListener = windowOnlyListeners.get(listener);
+		if (!windowOnlyListener) {
+			windowOnlyListener = function (this: unknown, event) {
+				if (event.target !== iframeWindow && event.target !== iframeDocument) return;
+				if (typeof listener === 'function') listener.call(this as EventTarget, event);
+				else listener.handleEvent(event);
+			};
+			windowOnlyListeners.set(listener, windowOnlyListener);
+		}
+		return windowOnlyListener;
+	};
 
 	// Maps iframe EventTargets (window and document) to a target in the main context
 	const iframeTargetToReframedTarget = (target: EventTarget): EventTarget => {
@@ -643,8 +769,8 @@ export function initializeIFrameContext(
 	// Weak map that maps app provided listeners to listeners actually registered with the DOM.
 	// The main purpose of this map is to facilitate deregistration of event listeners
 	const appToReframedListenerMap = new WeakMap<
-		EventListener,
-		{ reframedListener: EventListener; mainProxyListener: EventListener }
+		EventListenerOrEventListenerObject,
+		Map<EventTarget, { reframedListener: EventListener; mainProxyListener: EventListener }>
 	>();
 
 	// Redirect event listeners (except for `iframeEvents` defined above)
@@ -666,9 +792,21 @@ export function initializeIFrameContext(
 			}
 
 			// if the event is an iframe event, then skip everything and register the listener directly on the iframe window
-			if (iframeEvents.includes(eventName) && originalListenerTarget === iframeWindow) {
-				iframeRealmAddEventListener(iframeWindow, eventName, appListenerOrObject, optionsOrCapture);
-				return;
+			const listensInIframe = isIframeEvent(originalListenerTarget, eventName);
+			if (listensInIframe) {
+				if (/^(DOMContentLoaded|load|readystatechange)$/.test(eventName)) fragmentDocument.observesEnd = true;
+				const isElementEvent = eventName === 'load' || eventName === 'error';
+				iframeRealmAddEventListener(
+					originalListenerTarget,
+					eventName,
+					isElementEvent ? getWindowOnlyListener(appListenerOrObject) : appListenerOrObject,
+					optionsOrCapture,
+				);
+				// The window also gets the error events of elements, if it captures them or if a script dispatched one that bubbles.
+				// Load events never reach the window: https://dom.spec.whatwg.org/#document-get-the-parent
+				if (!mainDocumentEventsToo.has(eventName) && eventName !== 'error') return;
+			} else if (eventName === 'securitypolicyviolation') {
+				iframeRealmAddEventListener(originalListenerTarget, eventName, appListenerOrObject, optionsOrCapture);
 			}
 
 			// normalize the options object
@@ -695,19 +833,16 @@ export function initializeIFrameContext(
 				options.passive = true;
 			}
 
-			// normalize appListener
-			const appListener =
-				typeof appListenerOrObject === 'object' ? appListenerOrObject?.handleEvent : appListenerOrObject;
-
-			if (!appListener) {
-				// this is some kind of unknown listener, possibly feature detection for passive event support like the one performed by react
-				// https://github.com/facebook/react/blob/4a1f29079ccc61659e026bbcf205bc8d53780927/packages/react-dom-bindings/src/events/checkPassiveEvents.js#L26-L27
-				iframeRealmAddEventListener(originalListenerTarget, ...argumentsList);
-				return;
-			}
+			// like the browser, look up handleEvent() only when the event happens
+			const callAppListener = (event: Event) => {
+				if (typeof appListenerOrObject === 'function') appListenerOrObject.call(originalListenerTarget, event);
+				else appListenerOrObject.handleEvent(event);
+			};
 
 			// reuse or create if needed a wrapper around the appListener that will patch the event to make it look an event the app receives in a standalone mode.
-			let { reframedListener, mainProxyListener } = appToReframedListenerMap.get(appListener) ?? {};
+			let listenersByTarget = appToReframedListenerMap.get(appListenerOrObject);
+			if (!listenersByTarget) appToReframedListenerMap.set(appListenerOrObject, (listenersByTarget = new Map()));
+			let { reframedListener, mainProxyListener } = listenersByTarget.get(originalListenerTarget) ?? {};
 
 			if (!reframedListener || !mainProxyListener) {
 				// create the reframed listener
@@ -774,7 +909,7 @@ export function initializeIFrameContext(
 					Object.setPrototypeOf(event, eventPatch);
 
 					try {
-						appListener.call(originalListenerTarget, event);
+						callAppListener(event);
 					} finally {
 						// unpatch the event
 						Object.setPrototypeOf(event, originalEventPrototype);
@@ -843,28 +978,22 @@ export function initializeIFrameContext(
 					Object.setPrototypeOf(event, eventPatch);
 
 					try {
-						appListener.call(originalListenerTarget, event);
+						callAppListener(event);
 					} finally {
 						// unpatch the event
 						Object.setPrototypeOf(event, originalEventPrototype);
 					}
 				};
 
-				appToReframedListenerMap.set(appListener, {
-					reframedListener,
-					mainProxyListener,
-				});
+				listenersByTarget.set(originalListenerTarget, { reframedListener, mainProxyListener });
 			}
 
 			// determine the actual registration target within the reframed DOM tree
 			const reframedListenerTarget = iframeTargetToReframedTarget(originalListenerTarget);
 			iframeRealmAddEventListener(reframedListenerTarget, eventName, reframedListener, options);
 
-			if (eventName === 'DOMContentLoaded' || eventName === 'readystatechange') {
-				// DOMContentLoaded and readystatechange events is special in that it doesn't require shadow listeners
-				// we dispatch them ourselves on the iframe document
-				return;
-			}
+			// the load and error events of the host page's elements aren't the fragment's
+			if (listensInIframe && !mainDocumentEventsToo.has(eventName)) return;
 
 			// and now let's register the shadow listener onto the main window
 			const mainProxyListenerTarget = reframedTargetToMainTarget(reframedListenerTarget);
@@ -918,26 +1047,16 @@ export function initializeIFrameContext(
 			}
 
 			// if the event is an iframe event, then skip everything and register the listener directly on the iframe window
-			if (iframeEvents.includes(eventName) && originalListenerTarget === iframeWindow) {
-				iframeRealmRemoveEventListener(iframeWindow, eventName, appListenerOrObject, optionsOrCapture);
-				return;
-			}
-
-			const appListener =
-				typeof appListenerOrObject === 'object' ? appListenerOrObject?.handleEvent : appListenerOrObject;
-
-			if (!appListener) {
-				// this is some kind of unknown listener, possibly feature detection for passive event support like the one performed by react
-				// https://github.com/facebook/react/blob/4a1f29079ccc61659e026bbcf205bc8d53780927/packages/react-dom-bindings/src/events/checkPassiveEvents.js#L26-L27
-				iframeRealmRemoveEventListener(
-					originalListenerTarget,
-					...(argumentsList as Parameters<EventTarget['removeEventListener']>),
-				);
-				return;
+			if (isIframeEvent(originalListenerTarget, eventName) || eventName === 'securitypolicyviolation') {
+				const listener =
+					eventName === 'load' || eventName === 'error'
+						? (windowOnlyListeners.get(appListenerOrObject) ?? appListenerOrObject)
+						: appListenerOrObject;
+				iframeRealmRemoveEventListener(originalListenerTarget, eventName, listener, optionsOrCapture);
 			}
 
 			const reframedListenerTarget = iframeTargetToReframedTarget(originalListenerTarget);
-			const reframedListeners = appToReframedListenerMap.get(appListener);
+			const reframedListeners = appToReframedListenerMap.get(appListenerOrObject)?.get(originalListenerTarget);
 
 			if (!reframedListeners) {
 				// we never added this listener, so it likely isn't registered, pass it through just in case
@@ -958,10 +1077,112 @@ export function initializeIFrameContext(
 	iframeWindow.addEventListener = iframeDocument.addEventListener = reframedAddEventListener;
 	iframeWindow.removeEventListener = iframeDocument.removeEventListener = reframedRemoveEventListener;
 
+	patchEventHandlerProperties();
+
+	/**
+	 * Makes the event handler properties of the window and the document (`window.onresize`, `document.onclick`) handle the
+	 * events of the main document. The browser takes care of those for the events that it dispatches in the iframe.
+	 */
+	function patchEventHandlerProperties() {
+		const isRetargeted = (iframeEvents: Set<string>) => (property: string) => {
+			const eventName = property.slice(2);
+			return !iframeEvents.has(eventName) || mainDocumentEventsToo.has(eventName);
+		};
+		windowHandlerProperties ??= getEventHandlerProperties(iframeWindow, isRetargeted(iframeWindowEvents));
+		documentHandlerProperties ??= getEventHandlerProperties(
+			iframeWindow.Document.prototype,
+			isRetargeted(iframeDocumentEvents),
+		);
+		fragmentDocument.retargetedWindowHandlers = windowHandlerProperties;
+		for (const [target, properties] of [
+			[iframeWindow, windowHandlerProperties],
+			// The browser has them on the prototype, but there Chromium takes 1.5 ms to redefine them.
+			[iframeDocument, documentHandlerProperties],
+		] as const) {
+			eventHandlers.set(target, {
+				add: reframedAddEventListener.bind(target),
+				remove: reframedRemoveEventListener.bind(target),
+				byProperty: new Map(),
+			});
+			Object.defineProperties(target, properties);
+		}
+	}
+
 	// END: EVENT SYSTEM PATCHES
 }
 
+type EventHandlers = {
+	add: EventTarget['addEventListener'];
+	remove: EventTarget['removeEventListener'];
+	byProperty: Map<string, { handler: Function | null; listener: EventListener }>;
+};
+
+/** The handlers that the code of fragments has set as properties of its window and document. */
+const eventHandlers = new WeakMap<EventTarget, EventHandlers>();
+
+// There are more than 200 of these properties, so all fragments share the accessors.
+let windowHandlerProperties: PropertyDescriptorMap | undefined;
+let documentHandlerProperties: PropertyDescriptorMap | undefined;
+
+function getEventHandlerProperties(object: object, isRetargeted: (property: string) => boolean): PropertyDescriptorMap {
+	const properties = Object.keys(object).filter((property) => property.startsWith('on') && isRetargeted(property));
+	return Object.fromEntries(
+		properties.map((property) => [property, createEventHandlerProperty(property, property.slice(2))]),
+	);
+}
+
+function createEventHandlerProperty(property: string, eventName: string): PropertyDescriptor {
+	return {
+		configurable: true,
+		enumerable: true,
+		get(this: EventTarget) {
+			return eventHandlers.get(this)?.byProperty.get(property)?.handler ?? null;
+		},
+		set(this: EventTarget, value: unknown) {
+			const handlers = eventHandlers.get(this);
+			if (!handlers) return;
+			const newHandler =
+				typeof value === 'function' || (typeof value === 'object' && value) ? (value as Function) : null;
+			let state = handlers.byProperty.get(property);
+			if (!state) {
+				if (!newHandler) return;
+				const listener = (event: Event) => {
+					const { handler } = state!;
+					if (typeof handler === 'function' && handler.call(this, event) === false) event.preventDefault();
+				};
+				handlers.byProperty.set(property, (state = { handler: null, listener }));
+			}
+			// like the browser, keep the position among the other listeners while the handler is replaced by another one
+			if (newHandler && !state.handler) handlers.add(eventName, state.listener);
+			if (!newHandler && state.handler) handlers.remove(eventName, state.listener);
+			state.handler = newHandler;
+		},
+	};
+}
+
+/**
+ * Defines properties that the fragment's code can replace or redefine, like the browser's own.
+ */
+function defineReplaceableProperties(target: object, descriptors: PropertyDescriptorMap) {
+	for (const [property, descriptor] of Object.entries(descriptors)) {
+		Object.defineProperty(target, property, {
+			...descriptor,
+			configurable: true,
+			...('value' in descriptor && { writable: true }),
+		});
+	}
+}
+
 const reframedReferencesSymbol = Symbol('reframed:references');
+
+/** Makes the members of a subclass look like native ones. For example, zone.js finds only enumerable members. */
+function copyMembers(base: { prototype: object }, subclass: { prototype: object }) {
+	for (const [name, descriptor] of Object.entries(Object.getOwnPropertyDescriptors(base.prototype))) {
+		if (name === 'constructor') continue;
+		const override = Object.getOwnPropertyDescriptor(subclass.prototype, name);
+		Object.defineProperty(subclass.prototype, name, override ? { ...descriptor, value: override.value } : descriptor);
+	}
+}
 
 function setInternalReference<T extends object>(target: T, key: keyof T) {
 	(target as any)[reframedReferencesSymbol] ??= {};

@@ -12,6 +12,10 @@ declare global {
 	}
 }
 
+// Firefox ignores the whitespace around `module` too: https://github.com/whatwg/html/pull/13031
+const getExpectedRuns = (browserName: string) =>
+	browserName === 'firefox' ? [...expectedRuns, 'static-padded-module'] : expectedRuns;
+
 const expectedRuns = [
 	'static',
 	'application-javascript',
@@ -21,6 +25,7 @@ const expectedRuns = [
 	'flip-reinserted',
 	'flip-cloned',
 	'late-text-appended',
+	'late-text-content',
 	'late-attribute',
 	'retried-insertion',
 	'inline-module',
@@ -46,22 +51,22 @@ async function loadFragment(page: Page) {
 	return getFragmentContext(fragment);
 }
 
-test('scripts run only where the platform would run them, and only in the fragment', async ({ page }) => {
+test('scripts run only where the platform would run them, and only in the fragment', async ({ page, browserName }) => {
 	const fragmentContext = await loadFragment(page);
 
 	// external and module scripts run asynchronously, so wait for them and compare without order
 	await expect
 		.poll(async () => [...((await fragmentContext.evaluate(() => window.__runs)) ?? [])].sort())
-		.toEqual([...expectedRuns].sort());
+		.toEqual([...getExpectedRuns(browserName)].sort());
 	expect(await page.evaluate(() => '__runs' in window)).toBe(false);
 	await expect.poll(() => fragmentContext.evaluate(() => window.__domContentLoaded)).toBe(true);
 });
 
-test('moving the fragment in the host page runs none of its scripts again', async ({ page }) => {
+test('moving the fragment in the host page runs none of its scripts again', async ({ page, browserName }) => {
 	const fragmentContext = await loadFragment(page);
 	await expect
 		.poll(async () => (await fragmentContext.evaluate(() => window.__runs))?.length)
-		.toBe(expectedRuns.length);
+		.toBe(getExpectedRuns(browserName).length);
 
 	await page.evaluate(() => {
 		document.getElementById('second-container')!.append(document.querySelector('web-fragment')!);

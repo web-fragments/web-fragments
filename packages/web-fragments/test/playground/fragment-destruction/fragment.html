@@ -33,8 +33,27 @@
 				signal: abortedByApp.signal,
 			});
 			abortedByApp.abort();
+			// matchMedia() and requestAnimationFrame() are those of the main window too
+			const mediaQueryList = matchMedia('(min-width: 950px)');
+			mediaQueryList.addEventListener('change', () => hostWindow.__wfListenerCalls.mediaQueryChange++);
+			mediaQueryList.addListener(() => hostWindow.__wfListenerCalls.mediaQueryAddListener++);
+			mediaQueryList.onchange = () => hostWindow.__wfListenerCalls.mediaQueryOnchange++;
+			const removedListener = () => hostWindow.__wfListenerCalls.mediaQueryRemovedByApp++;
+			mediaQueryList.addEventListener('change', removedListener);
+			mediaQueryList.removeEventListener('change', removedListener);
+			const animate = () => {
+				hostWindow.__wfListenerCalls.animationFrame++;
+				requestAnimationFrame(animate);
+			};
+			animate();
 
 			const garbageArray = new Array(1_000_000).fill('g*rb*ge');
+			// these must not keep the fragment in memory after it is destroyed
+			matchMedia('(min-width: 950px)').addEventListener('change', () => garbageArray.length);
+			requestAnimationFrame(function animateGarbage() {
+				garbageArray.length;
+				requestAnimationFrame(animateGarbage);
+			});
 			globalThis.garbage = {
 				gArray: new WeakRef(garbageArray),
 				gh2: new WeakRef(document.querySelector('h2')),

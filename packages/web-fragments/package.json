@@ -78,8 +78,7 @@
 		"typescript": "catalog:",
 		"urlpattern-polyfill": "^10.1.0",
 		"vite": "catalog:",
-		"vitest": "catalog:",
-		"writable-dom": "^1.0.7"
+		"vitest": "catalog:"
 	},
 	"peerDependencies": {
 		"urlpattern-polyfill": "^10.1.0"

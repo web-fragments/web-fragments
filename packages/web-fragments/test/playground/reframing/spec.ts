@@ -41,7 +41,11 @@ test('DOM related observers should be delegate to the main context', async ({ pa
 	const observers = ['IntersectionObserver', 'MutationObserver', 'ResizeObserver'];
 	for (const property of observers) {
 		await step(`should delegate ${property} to the main context`, async () => {
-			expect(await page.evaluate(`window.${property} === fragmentContext().${property}`)).toBe(true);
+			// the fragment's constructors can extend the main context's, to observe the fragment's DOM instead of its document
+			const isDelegated = await page.evaluate(
+				`[fragmentContext().${property}, Object.getPrototypeOf(fragmentContext().${property})].includes(window.${property})`,
+			);
+			expect(isDelegated).toBe(true);
 		});
 	}
 });
