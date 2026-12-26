@@ -40,6 +40,18 @@ updateDate: 2026-12-09
 - See [Requirements and conventions](/documentation/gateway#requirements-and-conventions) for how to configure a fragment.
 - Listen for the `error` event on the `<web-fragment>` element: its `error` property tells you why the fragment failed to load. See [Load and error events](/documentation/elements#load-and-error-events).
 
+### A fragment shows up without the application around it
+
+**Symptom**: Opening a URL of a fragment shows only the fragment, without the app shell. When a fragment loads during a navigation within the application, it fails with `Reframed IFrame init error!`.
+
+**Probable cause**: The application is open at a plain `http:` address other than `localhost`, such as `http://192.168.1.20:3000`. Browsers don't send the `Sec-Fetch-Dest` header there, which the gateway needs.
+
+**Solution**:
+
+- Serve the application over `https:`, or open it at `localhost`.
+- If it's already on `https:`, check that no proxy in front of the gateway removes the `Sec-Fetch-Dest` header.
+- See [Serve the application over https](/documentation/gateway#serve-the-application-over-https).
+
 ### Navigation doesn't update the address bar or history
 
 **Symptom**: Navigating within a fragment doesn't change the browser's address bar or history, or it does when you don't want it to.
