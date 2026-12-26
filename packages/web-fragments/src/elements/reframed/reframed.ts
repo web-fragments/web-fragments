@@ -73,6 +73,16 @@ export function reframed(
 	iframe.hidden = true;
 	iframe.src = reframedSrc;
 	iframe.name = `wf:${options.name}`;
+
+	/**
+	 * Resolves once the iframe's initial load is over, whatever content it loaded (unlike iframeReady, which only
+	 * resolves for the expected content), or once the fragment is destroyed, because a removed iframe never fires load.
+	 */
+	const iframeSettled = new Promise<void>((resolve) => {
+		iframe.addEventListener('load', () => resolve(), { once: true });
+		fragmentAbortController.signal.addEventListener('abort', () => resolve(), { once: true });
+	});
+
 	// We can append the iframe to the main document only once the iframe[src] is set.
 	// This is especially the case in Firefox where an extra history record is created for iframes
 	// appended for at least one turn of the event loop (a task), which then have their src is set.
@@ -192,7 +202,7 @@ export function reframed(
 		ready = reframing.then(() => {});
 		ready.catch(() => {}); // reported via reframingDone
 	} else {
-		reframingDone = reframeWithFetch(reframedSrc, options, iframeReady, rejectLoaded);
+		reframingDone = reframeWithFetch(reframedSrc, options, iframeReady, iframeSettled, rejectLoaded);
 		ready = reframingDone;
 	}
 
@@ -263,6 +273,7 @@ async function reframeWithFetch(
 	reframedSrc: string,
 	options: ReframedOptions,
 	iframeReady: Promise<HTMLIFrameElement>,
+	iframeSettled: Promise<void>,
 	reportLoadError: (error: WebFragmentError) => void,
 ): Promise<void> {
 	let reframedHtmlResponse: Response;
@@ -303,7 +314,10 @@ async function reframeWithFetch(
 			});
 		// We won't render the response, but we read it to the end instead of cancelling it, because a cancelled request
 		// shows up as a failed request in devtools. The redirect target is usually a small page, such as a login page.
-		await reframedHtmlResponse.arrayBuffer();
+		// For the same reason we wait for the iframe: the browser would cancel its request if the host navigated away before
+		// it's done. The iframe loads a small stub from the gateway, requested in parallel with the fetch, so the wait is
+		// short.
+		await Promise.all([reframedHtmlResponse.arrayBuffer(), iframeSettled]);
 		location.replace(redirect.url);
 		// the host is navigating away, so this fragment will never be ready
 		return new Promise(() => {});

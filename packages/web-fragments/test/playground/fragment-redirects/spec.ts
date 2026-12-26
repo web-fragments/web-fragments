@@ -1,4 +1,4 @@
-import { test, expect, Page } from '@playwright/test';
+import { test, expect, Page, Request } from '@playwright/test';
 const { beforeEach } = test;
 import { failOnBrowserErrors, getFragmentContext } from '../playwright.utils';
 
@@ -36,6 +36,8 @@ async function insertUnboundFragment(page: Page, src: string) {
 
 const historyLength = (page: Page) => page.evaluate(() => history.length);
 
+const isIframeRequest = (request: Request) => request.isNavigationRequest() && request.frame().parentFrame() !== null;
+
 test('a bound fragment follows a redirect by replacing the location of the host and the fragment', async ({ page }) => {
 	const historyLengthBefore = await historyLength(page);
 	const fragment = await insertBoundFragment(page, '/fragment-redirects/app/redirect-in');
@@ -62,6 +64,35 @@ test('a bound fragment that is redirected outside of the fragment navigates the 
 	await expect(page.locator('h1')).toHaveText('WF Playground: fragment-redirects');
 	// location.replace() replaced the pushed history entry instead of adding a new one
 	expect(await historyLength(page)).toBe(historyLengthBefore + 1);
+});
+
+test('a redirect outside of a bound fragment navigates the host only after the iframe of the fragment has loaded', async ({
+	page,
+}) => {
+	// Make the iframe load much slower than the fetch of the fragment. If the host navigated away in the meantime, the
+	// browser would cancel the iframe's request.
+	await page.route('**/fragment-redirects/app/redirect-out', async (route) => {
+		if (isIframeRequest(route.request())) {
+			await new Promise((resolve) => setTimeout(resolve, 500));
+		}
+		await route.continue();
+	});
+
+	const events: string[] = [];
+	page.on('requestfinished', (request) => {
+		if (isIframeRequest(request)) events.push('iframe request finished');
+	});
+	page.on('requestfailed', (request) => {
+		events.push(`request failed: ${request.url()}`);
+	});
+	page.on('request', (request) => {
+		if (request.isNavigationRequest() && !isIframeRequest(request)) events.push('host navigation started');
+	});
+
+	await insertBoundFragment(page, '/fragment-redirects/app/redirect-out');
+	await page.waitForURL(/\/fragment-redirects\/\?out$/);
+
+	expect(events).toEqual(['iframe request finished', 'host navigation started']);
 });
 
 test('an unbound fragment follows a redirect by replacing only its own location', async ({ page }) => {

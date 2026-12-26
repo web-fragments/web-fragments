@@ -61,6 +61,7 @@ unstub
 internetdisconnected
 referrerpolicy
 fetchpriority
+requestfailed
 requestfinished
 dgram
 lmdb
