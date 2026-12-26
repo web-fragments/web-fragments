@@ -13,3 +13,5 @@ history.pushState = (state, title, url) => {
 	return pushState.call(history, state, title, url);
 };
 ```
+
+Code in a bound fragment can patch its `history` methods the same way, by assigning to them or with `Object.defineProperty()`. Before, the fragment's patch was ignored, or with `Object.defineProperty()` it replaced the app shell's method. Now the fragment's own code calls its patch, just like on a page of its own, and the app shell and other fragments keep their own methods.
