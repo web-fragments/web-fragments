@@ -71,7 +71,7 @@ gateway.registerFragment({
 
 The string must be an origin. Anything else, such as a URL with a path, is an error.
 
-**A `Request`: send exactly this request.** Use it to change the path, for example:
+**A `Request`: send this request.** Use it to change the path, for example:
 
 ```js
 function cartEndpoint(request) {
@@ -80,7 +80,7 @@ function cartEndpoint(request) {
 }
 ```
 
-Create it from the request that the function received, as above, to keep its method, headers and body. That includes the headers that the gateway adds before it calls the function: `X-Forwarded-Host`, `X-Forwarded-Proto`, `X-Fragment-Mode`, `Sec-Fetch-Dest` and your `additionalHeaders`. A `Request` built from scratch, such as `new Request('https://shop.example.com/apps/cart')`, has none of them, nor the visitor's cookies, so the fragment's server may render a full page or wrong absolute URLs. The gateway only sets `Accept-Encoding` on the `Request` you return, outside of Cloudflare Workers, because it decodes the response.
+The method, the body and the visitor's headers, such as cookies, are sent only if you build the `Request` from the one that the function received, as above.
 
 **A `Response`: the answer to the request.** The gateway doesn't send a request, so a function with the signature of `fetch()` works too:
 
@@ -96,6 +96,7 @@ If the function throws, or returns anything else, the gateway calls the fragment
 A few things to know when the function returns a string or a `Request`:
 
 - **Pick the origin from a list you control** when it depends on the request, for example on a path segment or a header. Otherwise a visitor could make the gateway send requests to any server, including ones that only the gateway can reach.
+- **The gateway always sends its own headers:** `X-Forwarded-Host`, `X-Forwarded-Proto`, `X-Fragment-Mode`, `Sec-Fetch-Dest` and the `additionalHeaders` of the middleware. If the `Request` already has one of them, its value is kept. This means that `additionalHeaders` go to every server that the function picks. If only one server should get an API key, set it in the function instead. Outside of Cloudflare Workers, the gateway also sets `Accept-Encoding`, because it decodes the response.
 - **The gateway passes redirects on to the browser**, and doesn't follow them, even if the `Request` has `redirect: 'follow'`, which is the default. A `Request` with `redirect: 'error'` is an error. A gateway in a Service Worker [handles them differently](/documentation/service-worker).
 - **Clone the request before you read its body.** A body can be read only once, and the gateway still has to send it:
 

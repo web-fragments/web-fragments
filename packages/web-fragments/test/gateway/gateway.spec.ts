@@ -3075,7 +3075,7 @@ for (const environment of environments) {
 				});
 			}
 
-			it(`should send a Request as it is`, async () => {
+			it(`should send the url, method, headers and body of a Request`, async () => {
 				endpointFunction = () =>
 					new Request(`${APP_ORIGIN}/other/path?z=2`, {
 						method: 'PUT',
@@ -3090,11 +3090,8 @@ for (const environment of environments) {
 				expect(await response.text()).toBe('other body');
 				expect(requests[0].url).toBe(`${APP_ORIGIN}/other/path?z=2`);
 				expect(requests[0].method).toBe('PUT');
-				expect(Object.fromEntries(requests[0].headers)).toEqual({
-					'accept-encoding': 'gzip, deflate, br',
-					'content-type': 'text/plain',
-					'x-custom': 'custom',
-				});
+				expect(requests[0].headers.get('content-type')).toBe('text/plain');
+				expect(requests[0].headers.get('x-custom')).toBe('custom');
 				// the gateway decides about redirects, whatever the Request says
 				expect(fetchMock.mock.calls[0][1]).toEqual({
 					redirect: environment === 'service-worker' ? 'follow' : 'manual',
@@ -3121,6 +3118,59 @@ for (const environment of environments) {
 				}
 			});
 
+			it(`should add the gateway's headers, but not the visitor's, to a Request built from scratch`, async () => {
+				endpointFunction = () => new Request(`${APP_ORIGIN}/`, { headers: { 'x-custom': 'custom' } });
+				const requests = mockApp();
+
+				await requestFragment({
+					headers: { cookie: 'session=1', authorization: 'Bearer visitor', 'x-from-client': 'yes' },
+				});
+
+				expect(Object.fromEntries(requests[0].headers)).toEqual({
+					'accept-encoding': 'gzip, deflate, br',
+					'accept-language': 'sk-SK',
+					'sec-fetch-dest': 'empty',
+					'x-color-mode': 'dark',
+					'x-custom': 'custom',
+					'x-forwarded-host': expect.stringMatching(/^localhost(:\d+)?$/),
+					'x-forwarded-proto': 'http',
+					'x-fragment-mode': 'embedded',
+				});
+			});
+
+			it(`should keep a Request's own values of the gateway's headers`, async () => {
+				endpointFunction = () =>
+					new Request(`${APP_ORIGIN}/`, { headers: { 'x-forwarded-host': 'shop.example.com', 'x-color-mode': '' } });
+				const requests = mockApp();
+
+				await requestFragment();
+
+				expect(requests[0].headers.get('x-forwarded-host')).toBe('shop.example.com');
+				expect(requests[0].headers.get('x-color-mode')).toBe('');
+				expect(requests[0].headers.get('x-fragment-mode')).toBe('embedded');
+			});
+
+			for (const [form, result] of [
+				['a string', () => APP_ORIGIN],
+				['a Request', toApp],
+			] as [string, typeof endpointFunction][]) {
+				it(`should add back a header of the gateway that a function deleted before it returned ${form}`, async () => {
+					endpointFunction = (request, init) => {
+						request.headers.delete('x-fragment-mode');
+						request.headers.delete('x-color-mode');
+						request.headers.delete('cookie');
+						return result(request, init);
+					};
+					const requests = mockApp();
+
+					await requestFragment({ headers: { cookie: 'session=1' } });
+
+					expect(requests[0].headers.get('x-fragment-mode')).toBe('embedded');
+					expect(requests[0].headers.get('x-color-mode')).toBe('dark');
+					expect(requests[0].headers.has('cookie')).toBe(false);
+				});
+			}
+
 			it(`should not change the Request that the function returned`, async () => {
 				const returned = new Request(`${APP_ORIGIN}/`, { headers: { 'accept-encoding': 'zstd' } });
 				endpointFunction = () => returned;
@@ -3128,7 +3178,7 @@ for (const environment of environments) {
 
 				await requestFragment();
 
-				expect(returned.headers.get('accept-encoding')).toBe('zstd');
+				expect(Object.fromEntries(returned.headers)).toEqual({ 'accept-encoding': 'zstd' });
 				expect(requests[0].headers.get('accept-encoding')).toBe('gzip, deflate, br');
 			});
 

@@ -509,12 +509,29 @@ export function getWebMiddleware(
 		// navigation, so there it handles redirects the way the original request asked for.
 		const redirect = inServiceWorker ? originalRequest.redirect : 'manual';
 
+		// The headers that the gateway sends with every request, as they are before an endpoint function can change them.
+		// A value is null if the header can't be set, as Sec-Fetch-Dest in a Service Worker.
+		const gatewayHeaders = [
+			'x-forwarded-proto',
+			'x-forwarded-host',
+			'sec-fetch-dest',
+			'x-fragment-mode',
+			...Object.keys(additionalHeaders),
+		].map((name) => [name, fragmentReq.headers.get(name)] as const);
+
 		// an endpoint function either answers the request itself, or says which request the gateway should send
 		const requestOrResponse =
 			typeof endpoint === 'function'
 				? await resolveEndpointResult(await endpoint(fragmentReq, { redirect }), fragmentReq, fragmentConfig.fragmentId)
 				: fragmentReq;
 		const requestToSend = requestOrResponse instanceof Request ? requestOrResponse : undefined;
+		if (requestToSend) {
+			// Add the ones that the request doesn't have, for example because a function built it from scratch. Nothing of
+			// the visitor's, such as cookies, is added: a function may leave that out on purpose.
+			for (const [name, value] of gatewayHeaders) {
+				if (value !== null && !requestToSend.headers.has(name)) requestToSend.headers.set(name, value);
+			}
+		}
 		if (requestToSend && !runtimeReEncodesResponseBodies()) {
 			// Only ask for codings that fetch() is known to decode, so that dropStaleEncodingHeaders() can rely on it.
 			// The gateway sends the decoded body to the client, so the client's own Accept-Encoding doesn't apply here.

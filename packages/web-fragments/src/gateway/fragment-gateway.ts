@@ -341,9 +341,13 @@ export interface FragmentConfig {
 	 * Or a function that is called for each request, and returns one of these, or a promise of it:
 	 *
 	 * - a string: the origin to send this request to. The gateway adds the path and query of the request.
-	 * - a `Request`: the gateway sends it as it is, with its url, method, headers and body.
+	 * - a `Request`: the gateway sends it, with its url, method, headers and body. Build it from the received request to
+	 *   keep the visitor's headers, such as cookies.
 	 * - a `Response`: the answer to the request. A function compatible with the standard
 	 *   [Fetch API](https://developer.mozilla.org/en-US/docs/Web/API/Fetch_API) works as it is.
+	 *
+	 * The gateway always sends its own headers, such as `x-forwarded-host` and the middleware's `additionalHeaders`, with a
+	 * string or a `Request`. A value that the returned `Request` already has wins.
 	 *
 	 * Pick an origin that depends on the request from a list you control. Otherwise a visitor could make the gateway
 	 * send requests to any server.

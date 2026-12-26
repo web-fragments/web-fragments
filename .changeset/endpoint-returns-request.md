@@ -4,7 +4,7 @@
 
 feat(gateway): let `endpoint` functions return an origin or a `Request`
 
-An `endpoint` function can now decide where a request goes and leave the sending to the gateway. It can return a string, which is the origin to send the request to, or a `Request`, which is sent as it is. Functions that return a `Response` work as before.
+An `endpoint` function can now decide where a request goes and leave the sending to the gateway. It can return a string, which is the origin to send the request to, or a `Request` to send. Functions that return a `Response` work as before.
 
 ```ts
 // before: call fetch(), and deal with redirects and compressed responses yourself
@@ -25,5 +25,7 @@ endpoint: (request) => {
 	return new Request(new URL(`/apps/cart${pathname}${search}`, 'https://shop.example.com'), request);
 },
 ```
+
+The gateway always sends its own headers, such as `x-forwarded-host` and your `additionalHeaders`. The visitor's headers, such as cookies, are sent with a `Request` only if you build it from the received one, as above.
 
 A function that returns anything else, a string that isn't an `http:` or `https:` origin, or a `Request` with `redirect: 'error'`, now fails with an error that says what is expected. It reaches `onSsrFetchError` like any other failed request. See [Endpoint functions](https://web-fragments.dev/documentation/gateway/#endpoint-functions).
