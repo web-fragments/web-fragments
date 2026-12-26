@@ -31,9 +31,10 @@ process.env.PIERCING !== 'false' &&
 					await expect(fragment.getByRole('heading')).toHaveText(
 						'Hello from a fragment served by a combined Service Worker!',
 					);
-					expect(await page.evaluate(() => window.piercedFragmentHost)).toBe(piercing);
+					// polling, because a pierced fragment is visible before the page's script, which sets this, has run
+					await expect.poll(() => page.evaluate(() => window.piercedFragmentHost)).toBe(piercing);
 					const fragmentContext = await getFragmentContext(fragment);
-					expect(await fragmentContext.evaluate(() => window.fragmentScriptRan)).toBe(true);
+					await expect.poll(() => fragmentContext.evaluate(() => window.fragmentScriptRan)).toBe(true);
 					await expect.poll(() => fragmentContext.evaluate(() => window.fragmentAssetRan)).toBe(true);
 				});
 
