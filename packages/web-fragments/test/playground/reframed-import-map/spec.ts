@@ -6,7 +6,7 @@ beforeEach(failOnBrowserErrors);
 
 // writable-dom, which streams in the html of fragments that aren't pierced, preloads modules before the import map that
 // precedes them is added, and some browsers ignore an import map that is added after the first module started to load
-test.skip(process.env.PIERCING === 'false');
+test.skip(process.env.PIERCING === 'false', 'some browsers ignore the import map of a streamed in fragment');
 
 test('reframed: modules download only once the import map before them is added', async ({ page }) => {
 	const requests: string[] = [];

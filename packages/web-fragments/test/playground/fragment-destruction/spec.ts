@@ -20,7 +20,7 @@ describe('fragment destruction', () => {
 
 		await step('removing a fragment should cause its DOM and iframe to be removed from the main document', async () => {
 			await page.locator('button#remove').click();
-			expect(await fragments.count()).toBe(0);
+			await expect(fragments).toHaveCount(0);
 		});
 	});
 
@@ -73,7 +73,7 @@ describe('fragment destruction', () => {
 		expect((await calls()).resizeAbortedByApp).toBe(0);
 
 		await page.locator('button#remove').click();
-		expect(await fragments.count()).toBe(0);
+		await expect(fragments).toHaveCount(0);
 		const afterRemoval = await calls();
 
 		await trigger(1000);

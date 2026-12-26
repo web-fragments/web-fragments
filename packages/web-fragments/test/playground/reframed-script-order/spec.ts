@@ -80,7 +80,7 @@ test('reframed: scripts that the fragment moves while they wait for their turn r
 	page,
 }) => {
 	// the html of a fragment that isn't pierced is streamed in, so the script doesn't exist yet while library.js loads
-	test.skip(!PIERCING);
+	test.skip(!PIERCING, 'only the scripts of a pierced fragment exist before they run');
 
 	const library = await holdLibrary(page);
 	await page.goto('/reframed-script-order/');
