@@ -85,6 +85,36 @@ export function patchRangeInFrame(iframeWindow: Window & typeof globalThis) {
 	}
 }
 
+/**
+ * Makes the shadow roots that the fragment's code creates run the scripts that are inserted directly into them in the
+ * fragment's realm.
+ *
+ * A shadow root is an object of the realm of its host. A custom element that the fragment defines is an object of the
+ * iframe's realm, so its shadow root inherits these methods from the iframe's `DocumentFragment.prototype`, and the
+ * host's prototype stays as it is. `appendChild()` and `insertBefore()` are methods of `Node.prototype`, which is
+ * patched in both realms.
+ */
+export function patchDocumentFragmentInFrame(iframeWindow: Window & typeof globalThis) {
+	const { prototype } = iframeWindow.DocumentFragment;
+	for (const method of ['append', 'prepend', 'replaceChildren'] as const) {
+		const unpatchedMethod = prototype[method];
+		prototype[method] = function (this: DocumentFragment, ...nodes: (Node | string)[]) {
+			// A document fragment that isn't a shadow root is never part of a fragment's DOM, and it's the usual receiver.
+			if (!(this as ShadowRoot | undefined)?.host) return unpatchedMethod.apply(this, nodes);
+			const { fragmentDocument, nestedIframes } = getFragmentInsertion(this);
+			// and neither is the shadow root of a custom element that isn't attached to it
+			if (!fragmentDocument) return unpatchedMethod.apply(this, nodes);
+			reframedDomInsertion(
+				nodes,
+				(nodesToInsert) => unpatchedMethod.apply(this, nodesToInsert),
+				fragmentDocument,
+				this,
+				nestedIframes,
+			);
+		};
+	}
+}
+
 const reframedInitializedSymbol = Symbol('reframed:initialized');
 
 export const unpatchedNodeProto = {

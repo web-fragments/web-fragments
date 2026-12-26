@@ -178,6 +178,12 @@ The copy has only the attributes that have to do with loading, so `id`, `onload`
 
 The copy fires `load` and `error`. A listener on the iframe's document dispatches them again on the original.
 
+Three kinds of objects that the fragment's code inserts with are objects of the iframe's realm, so their methods are patched there, and the host realm's prototypes stay as they are:
+
+- nodes that the fragment's code reached first, in Chromium: `initializeMainContextPatchesInFrame()` installs the patched methods of the host realm on the iframe's prototypes too
+- the ranges that the fragment creates: `insertNode()` and `surroundContents()`
+- the shadow root that a custom element of the fragment attaches to itself: `append()`, `prepend()` and `replaceChildren()`. In Firefox and WebKit only if it attaches it before it's inserted, as in its constructor. Any other shadow root is an object of the host realm, where these three methods aren't patched: a [known gap](./SCRIPT-EXECUTION-COVERAGE.md#shadow-root-methods).
+
 ### Scripts that run later
 
 A script without a URL and without text doesn't run when it's inserted. It runs when code sets `src` or adds text. And a data block runs at the next change after its type has become `text/javascript`, for example. `watchScript()` handles both:

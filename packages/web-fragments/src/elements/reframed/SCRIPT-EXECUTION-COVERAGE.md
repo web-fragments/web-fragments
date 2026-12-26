@@ -15,7 +15,7 @@ Each way is a page in [`test/playground/script-execution/cases`](../../../test/p
 | [Scripts in the HTML](#scripts-in-the-html) | 149 | 123 | 0 | 26 |
 | [HTML that arrives in parts](#html-that-arrives-in-parts) | 15 | 0 | 0 | 15 |
 | [Scripts created by script](#scripts-created-by-script) | 91 | 76 | 3 | 12 |
-| [DOM APIs that insert or copy scripts](#dom-apis-that-insert-or-copy-scripts) | 115 | 76 | 11 | 28 |
+| [DOM APIs that insert or copy scripts](#dom-apis-that-insert-or-copy-scripts) | 116 | 77 | 11 | 28 |
 | [document.write()](#documentwrite) | 56 | 45 | 0 | 11 |
 | [SVG, MathML and XML](#svg-mathml-and-xml) | 40 | 30 | 3 | 7 |
 | [Event handler attributes](#event-handler-attributes) | 36 | 22 | 12 | 2 |
@@ -25,10 +25,10 @@ Each way is a page in [`test/playground/script-execution/cases`](../../../test/p
 | [import() and import.meta in handlers, strings and scripts](#import-and-importmeta-in-handlers-strings-and-scripts) | 10 | 10 | 0 | 0 |
 | [Content Security Policy and Trusted Types for handler attributes, javascript: URLs and code in strings](#content-security-policy-and-trusted-types-for-handler-attributes-javascript-urls-and-code-in-strings) | 8 | 5 | 0 | 3 |
 | [Callbacks, custom elements and window events](#callbacks-custom-elements-and-window-events) | 76 | 56 | 0 | 20 |
-| [Workers, worklets, WebAssembly, non-JavaScript modules and nested documents](#workers-worklets-webassembly-non-javascript-modules-and-nested-documents) | 85 | 62 | 0 | 23 |
-| [CSP, Trusted Types, integrity and fetching](#csp-trusted-types-integrity-and-fetching) | 81 | 59 | 0 | 22 |
+| [Workers, worklets, WebAssembly, non-JavaScript modules and nested documents](#workers-worklets-webassembly-non-javascript-modules-and-nested-documents) | 85 | 61 | 0 | 24 |
+| [CSP, Trusted Types, integrity and fetching](#csp-trusted-types-integrity-and-fetching) | 81 | 58 | 0 | 23 |
 | [What popular libraries, build tools and services do](#what-popular-libraries-build-tools-and-services-do) | 11 | 10 | 0 | 1 |
-| **Total** | **808** | **599** | **38** | **171** |
+| **Total** | **809** | **598** | **38** | **173** |
 
 ## Scripts in the HTML
 
@@ -407,7 +407,8 @@ Without a test:
 | An HTML script in a MathML element runs when the math element is inserted | [DOM](https://dom.spec.whatwg.org/#concept-node-insert) | ✅ | ✅ |  | `html-script-in-inserted-mathml` |
 | An inline SVG script runs synchronously on insertion, directly or in an svg element | [SVG2](https://www.w3.org/TR/SVG2/interact.html#ScriptElement) | ✅ | ✅ |  | `svg-script-inserted-inline` |
 | An inserted SVG script loads its code from href, and fires load after it ran | [SVG2](https://www.w3.org/TR/SVG2/interact.html#ScriptElement) | ✅ | ✅ |  | `svg-script-inserted-external` |
-| Scripts that connectedCallback inserts in the element or its shadow root run inside the callback | [HTML](https://html.spec.whatwg.org/multipage/custom-elements.html#custom-element-reactions) | [🟥 host realm](#shadow-root-methods) | [🟥 host realm](#shadow-root-methods) |  | `custom-element-callback-inserts-scripts` |
+| Scripts that connectedCallback inserts in the element or its shadow root run inside the callback | [HTML](https://html.spec.whatwg.org/multipage/custom-elements.html#custom-element-reactions) | [🟥 host realm in Firefox, WebKit](#shadow-root-methods) | [🟥 host realm in Firefox, WebKit](#shadow-root-methods) |  | `custom-element-callback-inserts-scripts` |
+| Scripts that a custom element inserts with append(), prepend() and replaceChildren() of its shadow root run in the page | [DOM](https://dom.spec.whatwg.org/#interface-parentnode) | ✅ | ✅ |  | `custom-element-shadow-root-methods` |
 | A script runs before the connectedCallback of a custom element that is inserted in the same call | [HTML](https://html.spec.whatwg.org/multipage/custom-elements.html#custom-element-reactions) | [❌ differs](#order-in-one-insertion) | [❌ differs](#order-in-one-insertion) |  | `custom-element-callback-after-script` |
 | define() upgrades elements from innerHTML and from the page, and scripts that they insert run | [HTML](https://html.spec.whatwg.org/multipage/custom-elements.html#upgrades) | [❌ differs](#custom-elements) | [❌ differs](#custom-elements) |  | `custom-element-upgrade-inserts-script` |
 | A customized built-in script runs, and then its connectedCallback is called | [HTML](https://html.spec.whatwg.org/multipage/custom-elements.html#customized-built-in-element) | [❌ differs in Chromium, Firefox](#custom-elements) | [❌ differs in Chromium, Firefox](#custom-elements) | WebKit differs | `customized-builtin-script` |
@@ -833,7 +834,7 @@ Without a test:
 | A modulepreload link with as="json" preloads a JSON module | [HTML](https://html.spec.whatwg.org/multipage/links.html#link-type-modulepreload) | ✅ | ✅ | Firefox differs | `modulepreload-json` |
 | A modulepreload link starts loading when its href or rel is set after it was inserted | [HTML](https://html.spec.whatwg.org/multipage/links.html#link-type-modulepreload) | ✅ | ✅ |  | `modulepreload-completed-after-insertion` |
 | The rel attribute of a modulepreload link is a case-insensitive list of tokens | [HTML](https://html.spec.whatwg.org/multipage/links.html#link-type-modulepreload) | ✅ | ✅ | Firefox differs | `modulepreload-rel-tokens` |
-| fetch() of a WebAssembly file uses the response of a preload link | [HTML](https://html.spec.whatwg.org/multipage/links.html#link-type-preload) | ✅ | ✅ | WebKit differs | `preload-reused-by-wasm-fetch` |
+| fetch() of a WebAssembly file uses the response of a preload link | [HTML](https://html.spec.whatwg.org/multipage/links.html#link-type-preload) | [❌ differs in Firefox](#tagged-requests) | [❌ differs in Firefox](#tagged-requests) | WebKit differs | `preload-reused-by-wasm-fetch` |
 | A module script from a blob: URL runs, even when the URL is revoked right after the insertion | [HTML](https://html.spec.whatwg.org/multipage/webappapis.html#fetch-a-module-script-tree) | ✅ | ✅ |  | `module-blob-url` |
 | A module script from a data: URL runs in the page | [HTML](https://html.spec.whatwg.org/multipage/webappapis.html#fetch-a-module-script-tree) | ✅ | ✅ |  | `module-data-url` |
 | import() loads modules from blob: and data: URLs | [HTML](https://html.spec.whatwg.org/multipage/webappapis.html#hostloadimportedmodule) | ✅ | ✅ |  | `dynamic-import-blob-and-data-url` |
@@ -953,7 +954,7 @@ Without a test:
 | Document-Isolation-Policy makes a page cross-origin isolated on its own | [document-isolation-policy](https://wicg.github.io/document-isolation-policy/#dip-agent-clusters) | [❌ differs](#framing-headers) | [❌ differs](#framing-headers) | not in Firefox, WebKit | `document-isolation-policy` |
 | The Permissions-Policy header disables features for the scripts of the page, here synchronous XMLHttpRequest | [webappsec-permissions-policy](https://w3c.github.io/webappsec-permissions-policy/#permissions-policy-http-header-field) | ✅ | ✅ | not in Firefox, WebKit | `permissions-policy-sync-xhr` |
 | A script can create a Profiler if the page has Document-Policy: js-profiling | [js-self-profiling](https://wicg.github.io/js-self-profiling/#document-policy) | ✅ | ✅ | not in Firefox, WebKit | `document-policy-js-profiling` |
-| When the user goes back to a page that isn't in the back/forward cache, its scripts run again, once | [HTML](https://html.spec.whatwg.org/multipage/browsing-the-web.html#note-bfcache) | ✅ | ✅ |  | `history-back-reload` |
+| When the user goes back to a page that isn't in the back/forward cache, its scripts run again, once | [HTML](https://html.spec.whatwg.org/multipage/browsing-the-web.html#note-bfcache) | [❌ differs in WebKit](#history-restores-iframe) | [❌ differs in WebKit](#history-restores-iframe) |  | `history-back-reload` |
 | A preload link downloads a script without running it, and the script element reuses the response | [HTML](https://html.spec.whatwg.org/multipage/links.html#link-type-preload) | ✅ | ✅ |  | `preload-script` |
 | A preload link that a script creates fires load, or error if the download fails | [HTML](https://html.spec.whatwg.org/multipage/links.html#link-type-preload) | ✅ | ✅ |  | `preload-script-created-by-script` |
 | A stylesheet link reuses the response of a preload link | [HTML](https://html.spec.whatwg.org/multipage/links.html#consume-a-preloaded-resource) | ✅ | ✅ |  | `preload-style` |
@@ -1026,7 +1027,7 @@ The browser parses the whole HTML of a pierced fragment, as a part of the app sh
 
 The library is started by a module script of the app shell, and browsers run those once all of the HTML is parsed. If the server sends the start of a fragment, and needs more time for the rest, then the scripts at the start wait for the rest too.
 
-**What it would take:** Start the library before the HTML of the fragment arrives, and run each script when the browser's parser gets to it. That needs another design for pierced fragments. Fetched fragments don't have the problem.
+**What it would take:** An app shell can start the library earlier, with an `async` module script. Then the scripts run as they arrive, which the `streamed-pierced-scripts` scenario tests. The cases here have an app shell that doesn't do that. WebKit runs `async` scripts only once all of the HTML is parsed, so there it takes an `import()` in a classic script. Fetched fragments don't have the problem.
 
 **Tests:** `parts-inline-script`, `parts-external-script`, `parts-async-script`, `parts-async-module`, `parts-defer-and-module`, `parts-dynamic-script`, `parts-events`, `parts-open-elements`, `parts-changed-by-script`, `parts-mutation-observer`, `parts-document-write`, `parts-three`, `parts-stylesheet`, `parts-preload-after-stylesheet`, `parts-template-for`
 
@@ -1048,9 +1049,9 @@ The library compiles a handler attribute when it parses the element, or when an 
 
 ### <a id="shadow-root-methods"></a>Scripts inserted directly into a nested shadow root run in the host realm
 
-`append()`, `prepend()` and `replaceChildren()` of a shadow root are the host realm's `DocumentFragment` methods, which aren't patched. `appendChild()` and `insertBefore()` are, and so is everything on elements inside of the shadow root. The library also doesn't look for scripts in the shadow roots of the elements that are inserted.
+`append()`, `prepend()` and `replaceChildren()` of a shadow root are `DocumentFragment` methods, which are patched in the fragment realm only. Most shadow roots are objects of the host realm: those of elements that the fragment doesn't define, such as a `<div>`, and in Firefox and WebKit also the one that a custom element of the fragment attaches after it was inserted, as in `connectedCallback()`. `appendChild()` and `insertBefore()` are patched in both realms, and so is everything on elements inside of the shadow root. The library also doesn't look for scripts in the shadow roots of the elements that are inserted.
 
-**What it would take:** Patch these three methods on the host realm's `DocumentFragment.prototype`, like the ones of `Element.prototype` already are.
+**What it would take:** Patch these three methods on the host realm's `DocumentFragment.prototype` too, like the ones of `Element.prototype` already are.
 
 **Tests:** `shadow-root-insert-script`, `shadow-root-insert-external-script`, `shadow-root-current-script`, `shadow-host-inserted`, `shadow-host-cloned`, `custom-element-callback-inserts-scripts`
 
@@ -1293,6 +1294,22 @@ The gateway adds `Vary: Sec-Fetch-Dest` to all assets, and the destination of a 
 **What it would take:** Send `Vary` only for documents. A small change of the gateway.
 
 **Tests:** `prefetch-script`, `preload-completed-after-insertion`, `modulepreload-insertadjacenthtml`, `preload-rel-readable`, `speculationrules`, `speculationrules-list`, `speculation-rules-shadow-link`
+
+### <a id="tagged-requests"></a>A fetch() of the fragment downloads again what it has preloaded
+
+reframed adds the `X-Web-Fragment-Id` header to the same-origin requests of a fragment, so that the gateway knows where they come from. Firefox doesn't use a preload for a `fetch()` that has any header of its own, also without Web Fragments. Chromium does.
+
+**What it would take:** Tag the requests in a way that Firefox doesn't look at. Another header doesn't help, and neither does a `Request` object.
+
+**Tests:** `preload-reused-by-wasm-fetch`
+
+### <a id="history-restores-iframe"></a>Going back to a page runs the scripts of a fragment twice in WebKit
+
+The hidden iframe of a fragment asks the gateway for its empty document with a marker in the url, which reframed then removes from the url, so that the fragment doesn't see it. When the user goes back to a page that isn't in the back/forward cache, WebKit loads the iframe from the url in the history, without the marker. The gateway answers with the page of the fragment, whose scripts run in the iframe as on a page of its own. reframed notices that when the page has loaded, loads the empty document, and runs the fragment again.
+
+**What it would take:** Put the marker back into the url when the page is left, or stop the page of the fragment before its scripts run. Neither is tried yet.
+
+**Tests:** `history-back-reload`
 
 ### <a id="follows-the-specification"></a>The fragment follows the specification where the browser itself doesn't
 

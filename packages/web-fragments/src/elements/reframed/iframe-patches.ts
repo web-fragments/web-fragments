@@ -1,5 +1,10 @@
 import { callHistoryFromFragment, onHostNavigation } from './host-navigation';
-import { initializeMainContextPatchesInFrame, patchRangeInFrame, registerFragmentRealm } from './main-patches';
+import {
+	initializeMainContextPatchesInFrame,
+	patchDocumentFragmentInFrame,
+	patchRangeInFrame,
+	registerFragmentRealm,
+} from './main-patches';
 import type { FragmentDocument } from './fragment-document';
 import { createMatchMedia } from './match-media';
 import type { ReframedShadowRoot } from './reframed';
@@ -41,6 +46,7 @@ export function initializeIFrameContext(
 	initializeMainContextPatchesInFrame(iframeWindow);
 	registerFragmentRealm(iframeWindow);
 	patchRangeInFrame(iframeWindow);
+	patchDocumentFragmentInFrame(iframeWindow);
 
 	/** ---------------------------------------------- Window Patches ------------------------------------------------ */
 
