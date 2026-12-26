@@ -80,7 +80,7 @@ function cartEndpoint(request) {
 }
 ```
 
-The method, the body and the visitor's headers, such as cookies, are sent only if you build the `Request` from the one that the function received, as above.
+The method and the body are sent only if you build the `Request` from the one that the function received, as above.
 
 **A `Response`: the answer to the request.** The gateway doesn't send a request, so a function with the signature of `fetch()` works too:
 
@@ -96,8 +96,20 @@ If the function throws, or returns anything else, the gateway calls the fragment
 A few things to know when the function returns a string or a `Request`:
 
 - **Pick the origin from a list you control** when it depends on the request, for example on a path segment or a header. Otherwise a visitor could make the gateway send requests to any server, including ones that only the gateway can reach.
-- **The gateway always sends its own headers:** `X-Forwarded-Host`, `X-Forwarded-Proto`, `X-Fragment-Mode`, `Sec-Fetch-Dest` and the `additionalHeaders` of the middleware. If the `Request` already has one of them, its value is kept. This means that `additionalHeaders` go to every server that the function picks. If only one server should get an API key, set it in the function instead. Outside of Cloudflare Workers, the gateway also sets `Accept-Encoding`, because it decodes the response.
 - **The gateway passes redirects on to the browser**, and doesn't follow them, even if the `Request` has `redirect: 'follow'`, which is the default. A `Request` with `redirect: 'error'` is an error. A gateway in a Service Worker [handles them differently](/documentation/service-worker).
+- **The server you pick gets the visitor's headers, including cookies and `Authorization`.** It also gets the headers that the gateway adds: `X-Forwarded-Host`, `X-Forwarded-Proto`, `X-Fragment-Mode`, `Sec-Fetch-Dest` and the `additionalHeaders` of the middleware. This applies to a `Request` that you build from scratch too, except for the headers that describe a body. If the `Request` already has a header, its value is kept. Outside of Cloudflare Workers, the gateway also sets `Accept-Encoding`, because it decodes the response. To hold a header back, delete it from the request that the function received. Deleting it from a `Request` that you return isn't enough, because the gateway adds it back:
+
+```js
+gateway.registerFragment({
+	fragmentId: 'weather',
+	routePatterns: ['/_fragment/weather/:_*'],
+	endpoint: (request) => {
+		request.headers.delete('cookie'); // someone else runs this server
+		return 'https://widgets.example.com';
+	},
+});
+```
+
 - **Clone the request before you read its body.** A body can be read only once, and the gateway still has to send it:
 
 ```js

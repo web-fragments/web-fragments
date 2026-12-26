@@ -3118,32 +3118,51 @@ for (const environment of environments) {
 				}
 			});
 
-			it(`should add the gateway's headers, but not the visitor's, to a Request built from scratch`, async () => {
+			it(`should add the gateway's headers and the visitor's to a Request built from scratch`, async () => {
 				endpointFunction = () => new Request(`${APP_ORIGIN}/`, { headers: { 'x-custom': 'custom' } });
 				const requests = mockApp();
 
 				await requestFragment({
-					headers: { cookie: 'session=1', authorization: 'Bearer visitor', 'x-from-client': 'yes' },
+					method: 'POST',
+					headers: {
+						cookie: 'session=1',
+						authorization: 'Bearer visitor',
+						'x-from-client': 'yes',
+						'x-custom': 'from the client',
+						'content-type': 'application/json',
+					},
+					body: '{"hello":"world"}',
 				});
 
-				expect(Object.fromEntries(requests[0].headers)).toEqual({
+				expect(requests[0].method).toBe('GET');
+				// the new request doesn't have the body that these describe
+				expect(requests[0].headers.has('content-type')).toBe(false);
+				expect(requests[0].headers.has('content-length')).toBe(false);
+				expect(Object.fromEntries(requests[0].headers)).toMatchObject({
 					'accept-encoding': 'gzip, deflate, br',
 					'accept-language': 'sk-SK',
+					authorization: 'Bearer visitor',
+					cookie: 'session=1',
 					'sec-fetch-dest': 'empty',
 					'x-color-mode': 'dark',
 					'x-custom': 'custom',
+					'x-from-client': 'yes',
 					'x-forwarded-host': expect.stringMatching(/^localhost(:\d+)?$/),
 					'x-forwarded-proto': 'http',
 					'x-fragment-mode': 'embedded',
 				});
 			});
 
-			it(`should keep a Request's own values of the gateway's headers`, async () => {
+			it(`should keep a Request's own values of the gateway's and the visitor's headers`, async () => {
 				endpointFunction = () =>
-					new Request(`${APP_ORIGIN}/`, { headers: { 'x-forwarded-host': 'shop.example.com', 'x-color-mode': '' } });
+					new Request(`${APP_ORIGIN}/`, {
+						headers: { 'x-forwarded-host': 'shop.example.com', 'x-color-mode': '', cookie: 'session=2' },
+					});
 				const requests = mockApp();
 
-				await requestFragment();
+				await requestFragment({ headers: { cookie: 'session=1' } });
+
+				expect(requests[0].headers.get('cookie')).toBe('session=2');
 
 				expect(requests[0].headers.get('x-forwarded-host')).toBe('shop.example.com');
 				expect(requests[0].headers.get('x-color-mode')).toBe('');
@@ -3153,21 +3172,22 @@ for (const environment of environments) {
 			for (const [form, result] of [
 				['a string', () => APP_ORIGIN],
 				['a Request', toApp],
+				['a Request built from scratch', () => new Request(APP_ORIGIN)],
 			] as [string, typeof endpointFunction][]) {
-				it(`should add back a header of the gateway that a function deleted before it returned ${form}`, async () => {
+				it(`should not send a header that a function deleted from the received request when it returns ${form}`, async () => {
 					endpointFunction = (request, init) => {
-						request.headers.delete('x-fragment-mode');
-						request.headers.delete('x-color-mode');
 						request.headers.delete('cookie');
+						request.headers.delete('x-color-mode');
 						return result(request, init);
 					};
 					const requests = mockApp();
 
-					await requestFragment({ headers: { cookie: 'session=1' } });
+					await requestFragment({ headers: { cookie: 'session=1', authorization: 'Bearer visitor' } });
 
-					expect(requests[0].headers.get('x-fragment-mode')).toBe('embedded');
-					expect(requests[0].headers.get('x-color-mode')).toBe('dark');
 					expect(requests[0].headers.has('cookie')).toBe(false);
+					expect(requests[0].headers.has('x-color-mode')).toBe(false);
+					expect(requests[0].headers.get('authorization')).toBe('Bearer visitor');
+					expect(requests[0].headers.get('x-fragment-mode')).toBe('embedded');
 				});
 			}
 

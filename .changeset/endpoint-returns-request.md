@@ -26,6 +26,13 @@ endpoint: (request) => {
 },
 ```
 
-The gateway always sends its own headers, such as `x-forwarded-host` and your `additionalHeaders`. The visitor's headers, such as cookies, are sent with a `Request` only if you build it from the received one, as above.
+With a string or a `Request`, the server you pick gets the visitor's headers, including cookies, and your `additionalHeaders`, as with a string `endpoint`. To hold a header back, delete it from the received request:
+
+```ts
+endpoint: (request) => {
+	request.headers.delete('cookie');
+	return 'https://widgets.example.com';
+},
+```
 
 A function that returns anything else, a string that isn't an `http:` or `https:` origin, or a `Request` with `redirect: 'error'`, now fails with an error that says what is expected. It reaches `onSsrFetchError` like any other failed request. See [Endpoint functions](https://web-fragments.dev/documentation/gateway/#endpoint-functions).
