@@ -244,15 +244,38 @@ gateway.registerFragment({
 });
 ```
 
-Answer with a `200` status, as above, to show only your html after a soft navigation. For any other status, `<web-fragment>` dispatches an `error` event and shows the status in front of the html.
+The fragment shows the html of `onEndpointFetchError` as is, whether it's pierced or fetched by `<web-fragment>`. After a soft navigation, `<web-fragment>` also dispatches an [`error` event](/documentation/elements#load-and-error-events) if the status isn't `200`, so answer with a `200` status, as above, if the app doesn't need to know about the failure.
 
 `<web-fragment>` makes soft navigations with `fetch()`, so [CORS](https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/CORS) usually blocks a redirect to a login page on another origin, and the fragment stays empty. If your `onEndpointFetchError` redirects a `401`, check for the `X-Fragment-Mode: embedded` request header, which only soft navigations send to it, and answer with html instead, for example a link to the login page.
 
-| Request                                         | 4xx or 5xx response                                                                                   | The endpoint can't be reached                        |
-| ----------------------------------------------- | ----------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
-| Pierced page                                    | `onEndpointFetchError`, or the gateway's default error message                                        | `onEndpointFetchError`, or the default error message |
-| Soft navigation                                 | `onEndpointFetchError`, or the response of the endpoint if the fragment has no `onEndpointFetchError` | `onEndpointFetchError`, or the default error message |
-| Assets, and a fragment's own `fetch()` requests | the response of the endpoint                                                                          | `onEndpointFetchError`, or the default error message |
+Without an `onEndpointFetchError`, the gateway shows a default error message in place of the fragment, also the same in both cases. It depends on the `mode` of the middleware:
+
+- `development`: the fragment's id and endpoint, the request, and the status of the endpoint's response with its headers and body in collapsed code blocks (without the values of cookies), or the error with its stack trace.
+- `production`: a generic message for end users, without any of these details.
+
+`development` is the default, so pass `production` when you deploy your app:
+
+```js
+const middleware = getWebMiddleware(gateway, { mode: 'production' });
+```
+
+The default error message replaces the endpoint's response, so it doesn't have that response's headers. If the browser needs some of them, list them in `forwardFragmentHeaders`. For example, an endpoint may end a session with a `Set-Cookie` header when it answers with a `401`:
+
+```js
+gateway.registerFragment({
+	fragmentId: 'cart',
+	// ...
+	forwardFragmentHeaders: ['set-cookie'],
+});
+```
+
+This also adds the listed headers of successful responses to the pages that the fragment is pierced into. Headers that describe the replaced body, such as `Content-Type` and `ETag`, are never kept. The response of your own `onEndpointFetchError` has only the headers that you give it.
+
+| Request                                         | 4xx or 5xx response                                  | The endpoint can't be reached                        |
+| ----------------------------------------------- | ---------------------------------------------------- | ---------------------------------------------------- |
+| Pierced page                                    | `onEndpointFetchError`, or the default error message | `onEndpointFetchError`, or the default error message |
+| Soft navigation                                 | `onEndpointFetchError`, or the default error message | `onEndpointFetchError`, or the default error message |
+| Assets, and a fragment's own `fetch()` requests | the response of the endpoint                         | `onEndpointFetchError`, or the default error message |
 
 ### Form submissions and other navigations with a request body
 

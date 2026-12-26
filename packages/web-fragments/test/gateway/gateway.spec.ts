@@ -171,6 +171,10 @@ for (const environment of environments) {
 		/** The host that the test requests reach the gateway at. */
 		const testHost = () => (server ? `127.0.0.1:${server.address()!.port}` : 'localhost');
 
+		/** The html of the default error, without the response headers that only the origin servers and the node middleware add. */
+		const errorHtml = async (response: Response) =>
+			(await response.text()).replace(/(?<=<code>|\n)date: .*\n/, '').replace(/\nvary: Accept-Encoding(?=\n|<)/, '');
+
 		async function startOriginServer(origin: string): Promise<string> {
 			const originServer = http.createServer(
 				(req, res) =>
@@ -1282,6 +1286,73 @@ for (const environment of environments) {
 					expect(response.headers.get('x-fragment-version')).toBe('fallback');
 					expect(await response.text()).toContain('<wf-document><p>bar is unavailable</p></wf-document>');
 				});
+
+				for (const [description, headers, status, shellCookies] of [
+					['a pierced page', { 'sec-fetch-dest': 'document' }, 200, ['shell=1']],
+					['a soft navigation', SOFT_NAV_HEADERS, 401, []],
+				] as const) {
+					it(`should keep the listed headers of a failed response on the default error of ${description}`, async () => {
+						mockShellAppResponse(
+							new Response('<html><body>app shell</body></html>', {
+								headers: { 'content-type': 'text/html', 'set-cookie': 'shell=1' },
+							}),
+						);
+						mockFragmentFooResponse(
+							'/foo',
+							new Response('please log in', {
+								status: 401,
+								headers: [
+									['set-cookie', 'session=; Max-Age=0'],
+									['set-cookie', 'hint=login'],
+									['x-fragment-version', 'foo-v2'],
+									['x-internal', 'not listed'],
+								],
+							}),
+						);
+
+						const response = await testRequest(new Request('http://localhost/foo', { headers }));
+
+						expect(response.status).toBe(status);
+						expect(response.headers.getSetCookie()).toEqual([...shellCookies, 'session=; Max-Age=0', 'hint=login']);
+						expect(response.headers.get('x-fragment-version')).toBe('foo-v2');
+						expect(response.headers.has('x-internal')).toBe(false);
+						expect(await response.text()).toContain('Failed to fetch fragment!');
+					});
+				}
+
+				it(`should not keep listed headers that describe the body that the default error replaces`, async () => {
+					const productionGateway = new FragmentGateway();
+					productionGateway.registerFragment({
+						fragmentId: 'fragmentError',
+						piercingClassNames: [],
+						routePatterns: ['/error'],
+						endpoint: async () =>
+							new Response('{}', {
+								status: 500,
+								headers: {
+									'content-type': 'application/json',
+									'content-length': '2',
+									etag: '"json"',
+									'last-modified': 'Wed, 30 Dec 2026 00:00:00 GMT',
+									'retry-after': '60',
+								},
+							}),
+						forwardFragmentHeaders: ['content-type', 'content-length', 'etag', 'last-modified', 'retry-after'],
+					});
+					const middleware = getWebMiddleware(productionGateway, { mode: 'production' });
+
+					const response = await middleware(
+						new Request('http://localhost/error', { headers: SOFT_NAV_HEADERS }),
+						async () => new Response(),
+					);
+
+					expect(response.status).toBe(500);
+					expect(response.headers.get('content-type')).toBe('text/html;charset=UTF-8');
+					expect(response.headers.has('content-length')).toBe(false);
+					expect(response.headers.has('etag')).toBe(false);
+					expect(response.headers.has('last-modified')).toBe(false);
+					expect(response.headers.get('retry-after')).toBe('60');
+				});
 			});
 
 			it(`should make all script tags and preload links in pierced fragment's shadow root inert`, async () => {
@@ -1483,11 +1554,10 @@ for (const environment of environments) {
 					);
 
 					expect(response.status).toBe(200);
-					expect(stripMultipleSpaces(await response.text())).toBe(
-						stripMultipleSpaces(`<html><body>app shell 🙂<web-fragment-host class="foo" fragment-id="fragmentFoo" data-piercing="true"><template shadowrootmode="open"><style>${WF_DOCUMENT_STYLES}</style><wf-document><p>Failed to fetch fragment!<br>
-								Endpoint: ${endpointOf('http://foo.test:1234')}<br>
-								Request: GET http://${testHost()}/foo<br>
-								Response: HTTP 500 <br>fragment failed to render 🙈</p></wf-document></template></web-fragment-host></body></html>`),
+					expect(stripMultipleSpaces(await errorHtml(response))).toBe(
+						stripMultipleSpaces(
+							`<html><body>app shell 🙂<web-fragment-host class="foo" fragment-id="fragmentFoo" data-piercing="true"><template shadowrootmode="open"><style>${WF_DOCUMENT_STYLES}</style><wf-document><p>Failed to fetch fragment!<br>Fragment: fragmentFoo<br>Endpoint: ${endpointOf('http://foo.test:1234')}<br>Request: GET http://${testHost()}/foo<br>Response: HTTP 500</p><details><summary>Response headers</summary><pre><code>content-type: text/plain;charset=UTF-8</code></pre></details><details><summary>Response body</summary><pre><code>fragment failed to render 🙈</code></pre></details></wf-document></template></web-fragment-host></body></html>`,
+						),
 					);
 				});
 
@@ -1511,12 +1581,10 @@ for (const environment of environments) {
 					);
 
 					expect(response.status).toBe(200);
-					expect(stripMultipleSpaces(await response.text())).toBe(
-						stripMultipleSpaces(`<html><body>app shell 🙂<web-fragment-host class="foo" fragment-id="fragmentFoo" data-piercing="true"><template shadowrootmode="open"><style>${WF_DOCUMENT_STYLES}</style><wf-document><p>Failed to fetch fragment!<br>
-								Endpoint: ${endpointOf('http://foo.test:1234')}<br>
-								Request: GET http://${testHost()}/foo<br>
-								Response: HTTP 302 <br>
-								Location: /foo/bar<br></p></wf-document></template></web-fragment-host></body></html>`),
+					expect(stripMultipleSpaces(await errorHtml(response))).toBe(
+						stripMultipleSpaces(
+							`<html><body>app shell 🙂<web-fragment-host class="foo" fragment-id="fragmentFoo" data-piercing="true"><template shadowrootmode="open"><style>${WF_DOCUMENT_STYLES}</style><wf-document><p>Failed to fetch fragment!<br>Fragment: fragmentFoo<br>Endpoint: ${endpointOf('http://foo.test:1234')}<br>Request: GET http://${testHost()}/foo<br>Response: HTTP 302<br>Location: /foo/bar</p><details><summary>Response headers</summary><pre><code>location: /foo/bar</code></pre></details></wf-document></template></web-fragment-host></body></html>`,
+						),
 					);
 				});
 
@@ -1657,22 +1725,74 @@ for (const environment of environments) {
 					);
 
 					expect(response.status).toBe(200);
-					expect(await response.text()).toContain('<p>There was a problem fulfilling your request.</p>');
+					expect(await response.text()).toContain(
+						"<p>Sorry, something went wrong, and this content can't be shown right now.</p>",
+					);
 				});
 
-				it('should keep the error response to a soft navigation if the fragment has no onEndpointFetchError', async () => {
-					mockFragmentFooResponse(
-						'/foo/some/path',
-						new Response('<p>no such foo</p>', { status: 404, headers: { 'content-type': 'text/html' } }),
+				it('should show the same default error on a pierced page and on a soft navigation', async () => {
+					const respond = () => {
+						mockShellAppResponse(
+							new Response('<html><body>app shell</body></html>', { headers: { 'content-type': 'text/html' } }),
+						);
+						mockFragmentFooResponse(
+							'/foo/missing?a=1&b=2',
+							new Response('<b>no such foo</b>', {
+								status: 404,
+								headers: [
+									['x-foo', '<1>'],
+									['set-cookie', 'sid=secret; HttpOnly'],
+								],
+							}),
+						);
+					};
+
+					respond();
+					const softNavigation = await testRequest(
+						new Request('http://localhost/foo/missing?a=1&b=2', { headers: SOFT_NAV_HEADERS }),
+					);
+					expect(softNavigation.status).toBe(404);
+					const html = await errorHtml(softNavigation);
+					expect(html).toMatch(
+						/^<p>Failed to fetch fragment!<br>Fragment: fragmentFoo<br>.*a=1&#38;b=2<br>Response: HTTP 404.*<\/p><details><summary>Response headers<\/summary><pre><code>content-type: text\/plain;charset=UTF-8\nset-cookie: sid=…; HttpOnly\nx-foo: &#60;1&#62;<\/code><\/pre><\/details><details><summary>Response body<\/summary><pre><code>&#60;b&#62;no such foo&#60;\/b&#62;<\/code><\/pre><\/details>$/,
 					);
 
-					const response = await testRequest(
-						new Request('http://localhost/foo/some/path', { headers: SOFT_NAV_HEADERS }),
+					respond();
+					const piercedPage = await testRequest(
+						new Request('http://localhost/foo/missing?a=1&b=2', { headers: { 'sec-fetch-dest': 'document' } }),
 					);
-
-					expect(response.status).toBe(404);
-					expect(await response.text()).toBe('<p>no such foo</p>');
+					expect(piercedPage.status).toBe(200);
+					expect(await errorHtml(piercedPage)).toContain(`<wf-document>${html}</wf-document>`);
 				});
+
+				for (const [description, endpoint] of [
+					['an error response', async () => new Response('secret details', { status: 503 })],
+					['a failed fetch', () => Promise.reject(new Error('secret details'))],
+				] as const) {
+					it(`should show the same generic error for ${description} in production, without internals`, async () => {
+						const productionGateway = new FragmentGateway();
+						productionGateway.registerFragment({
+							fragmentId: 'fragmentSecret',
+							piercingClassNames: [],
+							routePatterns: ['/secret'],
+							endpoint,
+						});
+						const middleware = getWebMiddleware(productionGateway, { mode: 'production' });
+						const load = async (headers: Record<string, string>) => {
+							const response = await middleware(
+								new Request('http://localhost/secret', { headers }),
+								async () => new Response('<html><body></body></html>', { headers: { 'content-type': 'text/html' } }),
+							);
+							return response.text();
+						};
+
+						const error = "<p>Sorry, something went wrong, and this content can't be shown right now.</p>";
+						expect(await load(SOFT_NAV_HEADERS)).toBe(error);
+						const piercedPage = await load({ 'sec-fetch-dest': 'document' });
+						expect(piercedPage).toContain(`<wf-document>${error}</wf-document>`);
+						expect(piercedPage).not.toContain('secret details');
+					});
+				}
 
 				for (const [description, status, headers] of [
 					['a 304 response to a soft navigation', 304, SOFT_NAV_HEADERS],

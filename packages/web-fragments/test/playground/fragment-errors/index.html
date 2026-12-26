@@ -1,0 +1,24 @@
+<!doctype html>
+<html>
+	<head>
+		<meta charset="UTF-8" />
+		<title>WF Playground: fragment-errors</title>
+	</head>
+	<body>
+		<h1>WF Playground: fragment-errors</h1>
+
+		<!-- The endpoint of this fragment always answers with a 404, see vite.config.ts. -->
+		<web-fragment fragment-id="fragment-errors"></web-fragment>
+
+		<script type="module">
+			import { initializeWebFragments } from 'web-fragments';
+
+			window.fragmentErrors = [];
+			document
+				.querySelector('web-fragment')
+				.addEventListener('error', (event) => window.fragmentErrors.push(event.error.message));
+
+			initializeWebFragments();
+		</script>
+	</body>
+</html>
