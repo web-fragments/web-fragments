@@ -109,8 +109,8 @@ export const knownGaps: KnownGap[] = [
 	{
 		id: 'shadow-root-methods',
 		title: 'Scripts inserted directly into a nested shadow root run in the host realm',
-		why: `\`append()\`, \`prepend()\` and \`replaceChildren()\` of a shadow root are the host realm's \`DocumentFragment\` methods, which aren't patched. \`appendChild()\` and \`insertBefore()\` are, and so is everything on elements inside of the shadow root. The library also doesn't look for scripts in the shadow roots of the elements that are inserted.`,
-		options: `Patch these three methods on the host realm's \`DocumentFragment.prototype\`, like the ones of \`Element.prototype\` already are.`,
+		why: `\`append()\`, \`prepend()\` and \`replaceChildren()\` of a shadow root are \`DocumentFragment\` methods, which are patched in the fragment realm only. Most shadow roots are objects of the host realm: those of elements that the fragment doesn't define, such as a \`<div>\`, and in Firefox and WebKit also the one that a custom element of the fragment attaches after it was inserted, as in \`connectedCallback()\`. \`appendChild()\` and \`insertBefore()\` are patched in both realms, and so is everything on elements inside of the shadow root. The library also doesn't look for scripts in the shadow roots of the elements that are inserted.`,
+		options: `Patch these three methods on the host realm's \`DocumentFragment.prototype\` too, like the ones of \`Element.prototype\` already are.`,
 		hostRealm: true,
 		cases: {
 			'shadow-root-insert-script': '',
@@ -118,7 +118,7 @@ export const knownGaps: KnownGap[] = [
 			'shadow-root-current-script': '',
 			'shadow-host-inserted': '',
 			'shadow-host-cloned': '',
-			'custom-element-callback-inserts-scripts': '',
+			'custom-element-callback-inserts-scripts': 'firefox webkit',
 		},
 	},
 	{

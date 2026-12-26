@@ -1914,6 +1914,45 @@ export const domInsertion: CaseGroup = {
 			expected: ['light', 'after light', 'shadow', 'after shadow', 'inserted'],
 		},
 		{
+			id: 'custom-element-shadow-root-methods',
+			title:
+				'Scripts that a custom element inserts with append(), prepend() and replaceChildren() of its shadow root run in the page',
+			spec: `${DOM}#interface-parentnode`,
+			html: page(`
+				<div id="target"></div>
+				<script>
+					var pageGlobal = 1;
+					${CREATE_SCRIPT}
+					customElements.define(
+						'shadow-root-methods',
+						class extends HTMLElement {
+							constructor() {
+								super();
+								this.attachShadow({ mode: 'open' });
+							}
+							run() {
+								for (const method of ['append', 'prepend', 'replaceChildren']) {
+									this.shadowRoot[method](createScript("log('" + method + "', typeof pageGlobal)"), 'text');
+									log('after', method, this.shadowRoot.childNodes.length);
+								}
+							}
+						},
+					);
+					const element = document.createElement('shadow-root-methods');
+					document.getElementById('target').append(element);
+					element.run();
+				</script>
+			`),
+			expected: [
+				'append number',
+				'after append 2',
+				'prepend number',
+				'after prepend 4',
+				'replaceChildren number',
+				'after replaceChildren 2',
+			],
+		},
+		{
 			id: 'custom-element-callback-after-script',
 			title: 'A script runs before the connectedCallback of a custom element that is inserted in the same call',
 			spec: `${HTML}custom-elements.html#custom-element-reactions`,
