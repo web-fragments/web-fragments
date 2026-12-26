@@ -36,6 +36,28 @@ For example, an inline script can use a library that a `<script src>` above it l
 </script>
 ```
 
+## Monkey-patching browser APIs in a fragment
+
+Apps and libraries often patch browser APIs, for example to track requests or to delegate events. Code in a fragment can do that too, on an object or on its prototype. The patches work in the fragment, but the app shell and other fragments don't see them:
+
+```js
+const { createElement } = Document.prototype;
+Document.prototype.createElement = function (...args) {
+	console.log('createElement', ...args);
+	return createElement.apply(this, args);
+};
+
+document.createElement('p'); // logs "createElement p", but not when the app shell creates an element
+```
+
+The app shell and the fragment get the same event object for an event in the fragment. If a listener of the fragment patches a built-in member of the event, such as `event.stopPropagation`, the listeners of the app shell still get the original. Other properties, such as `event.handled = true`, are visible to everyone, unless the listener patches the event in the same call.
+
+A few patches don't work like on a page of their own:
+
+- The DOM elements of a fragment, and the events that the browser creates, belong to the app shell's JavaScript context. So patches to `Element.prototype` or `Event.prototype` in a fragment don't apply to them. Patch the element or the event itself instead.
+- Objects that a fragment gets from the app shell's `navigator`, such as `navigator.clipboard`, are shared with the app shell, so a patch to one of them affects the whole page.
+- A fragment's patches to an event only work while the listeners that it added with `addEventListener()` run. After an `await` or in a timer, the event has its original members again, because the app shell can use the event at the same time. If the fragment patches the event there, before it dispatches the event, or in a handler such as `element.onclick`, the app shell sees the patch.
+
 ## Iframes inside a fragment
 
 A fragment can insert iframes into its DOM, for example to embed a video or a payment form.
