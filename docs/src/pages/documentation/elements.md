@@ -81,6 +81,38 @@ Navigation initialized from the existing application or a web fragment will be r
 Optionally, a fragment can be created with the `src` attribute, which specifies the url from which the fragment should be initialized.
 This will cause a creation of an "unbound" fragments, which has its own `window.location` and history, both of which are independent of that of the rest of the application or other fragments.
 
+### Removing and moving the element
+
+A fragment lives as long as its `<web-fragment>` is in the document.
+
+Removing the element destroys the fragment, as removing an `<iframe>` destroys its document: its scripts, timers and requests stop, its memory is released, and the element is empty. If you insert the element again later, it loads the fragment from the start, and dispatches `load` or `error` again.
+
+Moving the element keeps the fragment running, with its state, unlike an `<iframe>`, which loads again when it's moved. A move is anything that has the element back in the document when the code that took it out is done, without an `await` or a callback in between: `append()` or `insertBefore()` for an element that's in the document or for one of its ancestors, `moveBefore()`, or `remove()` right before inserting it. That's what frameworks do when they reorder a list, and what drag and drop libraries do.
+
+```js
+// a move: the fragment keeps running, and keeps its state
+sidebar.append(document.querySelector('web-fragment'));
+
+// not a move: the fragment is destroyed, and loads again a second later
+const fragment = document.querySelector('web-fragment');
+fragment.remove();
+setTimeout(() => sidebar.append(fragment), 1000);
+```
+
+The browser treats the fragment's content like any other content that is moved: an `<iframe>` in it loads again, unless you move the element with [`moveBefore()`](https://developer.mozilla.org/en-US/docs/Web/API/Element/moveBefore) in a browser that keeps its state then.
+
+A pierced fragment that isn't ready yet waits a little longer for its element: it's destroyed a task after the element left the document, and not when the code that removed the element is done. So an app that replaces the element with a new one in the same task gets the pierced fragment in the new element.
+
+A `<web-fragment>` shows its fragment only in the document that loaded Web Fragments. Moving the element into another document, such as the one of an `<iframe>` or of a picture-in-picture window, destroys the fragment like removing the element does, and the element stays empty over there. It loads the fragment again when you move it back.
+
+```js
+// the fragment is destroyed, and the element is empty in the other document
+pictureInPictureWindow.document.body.append(fragment);
+
+// back in its document, the element loads the fragment again
+sidebar.append(fragment);
+```
+
 ### Showing a fragment more than once
 
 A page can contain any number of unbound copies of a fragment, next to a bound one or without it. Each copy has its own `src`, location and history:
@@ -92,7 +124,7 @@ A page can contain any number of unbound copies of a fragment, next to a bound o
 
 The browser loads these copies. The gateway pierces only the bound fragment into the page.
 
-A bound fragment can be on a page only once, because it shares the page's location, and a second copy would show the same content. If a page contains a second bound `<web-fragment>` with the same `fragment-id`, only the first element shows the fragment. The second one fails to load: it logs an error that names the fragment and fires an [`error` event](#load-and-error-events). Like any element that failed to load, it doesn't load later on, even if the first element is removed.
+A bound fragment can be on a page only once, because it shares the page's location, and a second copy would show the same content. If a page contains a second bound `<web-fragment>` with the same `fragment-id`, only the first element shows the fragment. The second one fails to load: it logs an error that names the fragment, fires an [`error` event](#load-and-error-events), and shows nothing. It doesn't load later on, even if the first element is removed.
 
 An app can still replace a `<web-fragment>` with a new one with the same `fragment-id`, as long as it removes the old element in the same task in which it inserts the new one. If the old one stays in the page for longer, for example while an exit animation runs, the new one fails. If you need that, please tell us about your use case in [#443](https://github.com/web-fragments/web-fragments/issues/443).
 
@@ -123,11 +155,12 @@ Like `<img>` and `<iframe>`, `<web-fragment>` tells the application when its fra
 - `load` fires once the fragment has loaded: after the fragment's own `window` `load` event, and once the fragment is displayed in the `<web-fragment>` element.
 - `error` fires if the fragment failed to load. It's an [`ErrorEvent`](https://developer.mozilla.org/en-US/docs/Web/API/ErrorEvent) whose `error` property holds the reason: the fragment's HTML couldn't be fetched (a network error before or while the response arrives, with the original error as `error.cause`, or a response other than HTTP 200), or the fragment couldn't be initialized (for example because the gateway has no fragment registration for its URL).
 
-Each `<web-fragment>` dispatches one of the two events, once, after it's connected to the document, so a listener added right after inserting the element won't miss it.
+Each `<web-fragment>` dispatches one of the two events, once for each time that it loads its fragment, after it's connected to the document, so a listener added right after inserting the element won't miss it.
+[Moving the element](#removing-and-moving-the-element) dispatches no second event. Removing it and inserting it again later does, as for an `<iframe>`, because the fragment loads again.
 The events don't bubble, so add the listeners to the `<web-fragment>` element itself.
 
 An element that is removed from the document before its fragment has loaded stops loading it: the request for the fragment's HTML is aborted, and the element dispatches neither event, like an `<iframe>` that is removed while it loads.
-A [pierced](#server-side-piercing) fragment that hasn't moved into the element by then stays where the gateway rendered it, and moves into the next `<web-fragment>` for it that is inserted, which then dispatches `load`.
+A [pierced](#server-side-piercing) fragment that hasn't moved into the element by then is destroyed with it, unless another `<web-fragment>` for it was inserted in the same task, which gets it then.
 
 Use them, for example, to show a loading indicator, a fallback with a retry button, or to report errors to your error monitoring service:
 
@@ -149,7 +182,7 @@ fragment.addEventListener('error', (event) => {
 });
 ```
 
-A fragment that failed to load can't be reloaded in place. To retry, replace the `<web-fragment>` with a new one.
+A fragment that failed to load can't be reloaded in place. To retry, replace the `<web-fragment>` with a new one, or remove it and insert it again later.
 
 ## Server-side piercing
 

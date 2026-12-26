@@ -16,7 +16,6 @@ export class WebFragmentHost extends HTMLElement {
 	#loaded = Promise.withResolvers<void>();
 	#abort: (() => void) | undefined;
 	isInitialized = false;
-	isPortaling = false;
 
 	constructor() {
 		super();
@@ -30,10 +29,8 @@ export class WebFragmentHost extends HTMLElement {
 	}
 
 	async connectedCallback() {
-		/**
-		 * Because we move the entire fragment host to the web fragment,
-		 * we don't need to run this connectedCallback again. Only run once the first time the element is added to the document.
-		 */
+		// This callback also runs when the element is moved: into its <web-fragment>, or with it. The fragment is created
+		// only the first time that the element is added to the document.
 		if (!this.isInitialized) {
 			this.isInitialized = true;
 
@@ -91,12 +88,18 @@ export class WebFragmentHost extends HTMLElement {
 		}
 	}
 
-	async disconnectedCallback() {
-		if (this.isPortaling) {
-			this.isPortaling = false;
-			return;
-		}
+	disconnectedCallback() {
+		// This callback also runs when the element is moved within the document: when the app shell moves its
+		// <web-fragment> or an ancestor of it, with appendChild() or with moveBefore(), and when portalHost() moves it into
+		// its <web-fragment>. A move connects the element again before the code that moves it returns, so look once that
+		// code is done. An element that is still not in the document then has left it, and its fragment is destroyed, as
+		// the browser destroys the document of an iframe that was removed.
+		queueMicrotask(() => {
+			if (!this.isConnected) this.#destroy();
+		});
+	}
 
+	#destroy() {
 		// Remove any listeners the fragment registered on the host context before tearing down the iframe.
 		this.#abort?.();
 		this.#abort = undefined;
@@ -104,13 +107,6 @@ export class WebFragmentHost extends HTMLElement {
 		if (this.#iframe) {
 			this.#iframe.remove();
 			this.#iframe = undefined;
-		}
-	}
-
-	async connectedMoveCallback() {
-		if (this.isPortaling) {
-			this.isPortaling = false;
-			return;
 		}
 	}
 
@@ -124,12 +120,12 @@ export class WebFragmentHost extends HTMLElement {
 		// Wait until reframed() has signaled that the new iframe context is ready.
 		await this.#ready;
 
-		// The app shell can have removed the <web-fragment> meanwhile, or this element. Moving this element out of the
-		// document would leave a fragment that runs on and that nothing can destroy: it's destroyed when this element is
-		// disconnected, which happens during the move, where it's ignored. moveBefore() throws instead. So this element
-		// stays where it is, and a <web-fragment> that is inserted later asks for it again.
+		// The app shell can have removed the <web-fragment> meanwhile, or this element. A <web-fragment> that has left the
+		// document removes this element, which destroys the fragment. It does so a task after it has left, which can be
+		// after this point. Until then this element stays where it is: moveBefore() throws for a target that isn't in the
+		// document.
 		if (!targetShadowRoot.isConnected || !this.isConnected) return;
-		// a <web-fragment> that was moved before this point has asked twice
+		// it's there already
 		if (this.parentNode === targetShadowRoot) return;
 
 		// Preserve the existing stylesheets to avoid a FOUC when reinserting this element into the DOM
@@ -142,8 +138,8 @@ export class WebFragmentHost extends HTMLElement {
 		// even when they are moved with moveBefore().
 		this.#neutralizeScriptTags();
 
+		// the move doesn't destroy the fragment, see disconnectedCallback()
 		if (targetShadowRoot.moveBefore) {
-			this.isPortaling = true;
 			targetShadowRoot.moveBefore(this, null);
 			reattachNestedIframes(this.shadowRoot!);
 			cleanupStyleSheetsAfterPortaling();
@@ -155,8 +151,7 @@ export class WebFragmentHost extends HTMLElement {
 		const activeElement = this.shadowRoot?.activeElement;
 		const selectionRange = this.#getSelectionRange();
 
-		// Move <web-fragment-host> into <web-fragment> and set a flag to return early in the disconnectedCallback
-		this.isPortaling = true;
+		// Move <web-fragment-host> into <web-fragment>
 		targetShadowRoot.replaceChildren(this);
 		reattachNestedIframes(this.shadowRoot!);
 		cleanupStyleSheetsAfterPortaling();

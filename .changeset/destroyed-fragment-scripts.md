@@ -16,3 +16,5 @@ button.addEventListener('click', () => {
 ```
 
 Such a script doesn't run anymore. The nodes of a destroyed fragment also keep the fragment's document as their `ownerDocument`, instead of getting the app shell's.
+
+Moving the element no longer destroys its fragment, so the scripts of a moved fragment run in the fragment's own context, as before the move.

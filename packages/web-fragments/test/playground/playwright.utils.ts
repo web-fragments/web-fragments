@@ -73,13 +73,29 @@ export function failOnBrowserErrors({ page }: { page: Page }) {
 				break;
 			case 'WF Playground: fragment-destruction':
 				// removing a fragment aborts the request for its html, and the requests of its iframe
+				if (!isAborted(page, request)) break;
 				if (request.headers()['x-fragment-mode'] === 'embedded') return;
 				if (/\/fragment-destruction\/(slow\?|blocking\.js$)/.test(request.url())) return;
 				break;
 			case 'WF Playground: destroyed-fragment-scripts':
 				// removing or moving a fragment aborts the request for its html, and the requests of its iframe
+				if (!isAborted(page, request)) break;
 				if (/\/destroyed-fragment-scripts\/(fragment\?early|slow\?id=)/.test(request.url())) return;
 				break;
+			case 'WF Playground: fragment-lifetime':
+				// a test makes the first request for the html of this fragment fail, to simulate a network failure
+				if (request.url().endsWith('/fragment-lifetime/fragment?id=unbound') && !request.isNavigationRequest()) return;
+				// removing a fragment aborts the request for its html, and the request for the document of its iframe
+				if (!isAborted(page, request)) break;
+				if (request.headers()['x-fragment-mode'] === 'embedded') return;
+				if (request.isNavigationRequest() && request.url().includes('/fragment-lifetime/')) return;
+				break;
+			case 'WF Playground: piercing': {
+				// removing a fragment that isn't ready aborts the request for the document of its iframe
+				const isForAnIframe = request.isNavigationRequest() && request.frame() !== page.mainFrame();
+				if (isAborted(page, request) && isForAnIframe && /\/piercing\/(\?|$)/.test(request.url())) return;
+				break;
+			}
 			case 'WF Playground: pierced-nested-iframe-order':
 				// the browser cancels the request of an iframe that's removed while it's loading
 				if (request.url().endsWith('/slow.html')) return;
@@ -141,6 +157,18 @@ export function failOnBrowserErrors({ page }: { page: Page }) {
 			return '';
 		}
 	}
+}
+
+/**
+ * Whether the browser gave the request up, as it does when the page aborts a fetch or removes an iframe, and not because
+ * the request failed. Only Chromium tells that reliably: it reports `net::ERR_ABORTED` for every such request. Firefox
+ * reports `NS_BINDING_ABORTED` and WebKit `cancelled`, but about one in a hundred of these requests gets another text
+ * there: `<unknown error>` or `NS_ERROR_FAILURE` in Firefox, which is also its text for a request that failed, and
+ * `Frame load interrupted` in WebKit. So only in Chromium does a request that fails for another reason fail the test.
+ */
+function isAborted(page: Page, request: Request): boolean {
+	const isChromium = page.context().browser()?.browserType().name() === 'chromium';
+	return !isChromium || request.failure()?.errorText === 'net::ERR_ABORTED';
 }
 
 export async function getFragmentContext(fragment: Locator): Promise<Frame> {

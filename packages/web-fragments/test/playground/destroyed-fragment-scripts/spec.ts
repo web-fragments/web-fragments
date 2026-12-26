@@ -13,6 +13,11 @@ declare global {
 		__fragmentCode?: (label: string) => void;
 		/** the element that the test works with */
 		__fragment: HTMLElement;
+		/**
+		 * The `<web-fragment-host>` in that element, which holds the DOM of its fragment. The element drops it when the
+		 * fragment is destroyed, and this is what code has in its hands that still refers to nodes of that fragment.
+		 */
+		__fragmentDom: Element;
 	}
 }
 
@@ -51,13 +56,16 @@ async function open(page: Page) {
 	await expect(page).toHaveTitle(`WF Playground: ${FRAGMENT_ID}`);
 	await expect(page.locator('web-fragment').getByRole('heading')).toHaveText(`${FRAGMENT_ID} fragment`);
 	await expect.poll(() => getRuns(page)).toEqual(['fragment: fragment realm', 'fragment loaded']);
-	await page.evaluate(() => (window.__fragment = document.querySelector('web-fragment')!));
+	await page.evaluate(() => {
+		window.__fragment = document.querySelector('web-fragment')!;
+		window.__fragmentDom = window.__fragment.shadowRoot!.querySelector('web-fragment-host')!;
+	});
 }
 
 const getRuns = (page: Page) => page.evaluate(() => window.__runs);
 
 /**
- * Inserts scripts into the DOM of the fragment in `window.__fragment`, in each way that reframed handles. That's what
+ * Inserts scripts into the DOM of a fragment, `window.__fragmentDom`, in each way that reframed handles. That's what
  * code does that still refers to the nodes of a fragment: the app shell's, or the fragment's own if something still
  * calls it.
  *
@@ -69,7 +77,7 @@ function insertScripts(page: Page, label: string, ways = WAYS) {
 			const code = (way: string) =>
 				`parent.__runs.push('${label} ${way}: ' + (window === parent ? 'host realm' : 'fragment realm'))`;
 			const script = (way: string) => Object.assign(document.createElement('script'), { textContent: code(way) });
-			const host = window.__fragment.shadowRoot!.querySelector('web-fragment-host')!;
+			const host = window.__fragmentDom;
 			// a fragment that never got its html has only its document element
 			const target = host.shadowRoot!.querySelector('#target') ?? host.shadowRoot!.querySelector('wf-document')!;
 
@@ -161,22 +169,39 @@ test('a script that is inserted after the element was removed never runs in the 
 		await insertScripts(page, 'removed');
 	});
 
-	await step('the app shell inserts the element again', async () => {
-		await page.evaluate(() => document.querySelector('#second-container')!.append(window.__fragment));
+	await step('the app shell inserts that DOM into its document, and something inserts more scripts', async () => {
+		await page.evaluate(() => document.querySelector('#second-container')!.append(window.__fragmentDom));
 		expect(await getRunsOf(page, 'removed')).toEqual(NOT_IN_HOST_REALM);
+		await insertScripts(page, 'left behind');
+		expect(await getRunsOf(page, 'left behind')).toEqual(NOT_IN_HOST_REALM);
+		await page.evaluate(() => window.__fragmentDom.remove());
 	});
 
-	await step('something inserts scripts into the DOM of the element', async () => {
+	await step('the app shell inserts the element again, which loads the fragment again', async () => {
+		await page.evaluate(() => document.querySelector('#second-container')!.append(window.__fragment));
+		const loadedAgain = ['fragment: fragment realm', 'fragment loaded', 'fragment: fragment realm', 'fragment loaded'];
+		await expect
+			.poll(async () => (await getRuns(page)).filter((run) => run.startsWith('fragment')))
+			.toEqual(loadedAgain);
+		await page.evaluate(() => {
+			window.__fragmentDom = window.__fragment.shadowRoot!.querySelector('web-fragment-host')!;
+		});
 		await insertScripts(page, 'inserted again');
-		expect(await getRunsOf(page, 'inserted again')).toEqual(NOT_IN_HOST_REALM);
+		expect(await getRunsOf(page, 'inserted again')).toEqual(
+			WAYS.map((way) => `inserted again ${way}: fragment realm`).sort(),
+		);
+		// and none of the scripts of the fragment that was destroyed
+		expect(await getRunsOf(page, 'removed')).toEqual(NOT_IN_HOST_REALM);
+		expect(await getRunsOf(page, 'left behind')).toEqual(NOT_IN_HOST_REALM);
 	});
 });
 
-test('a script that is inserted after the element was moved never runs in the host realm', async ({ page }) => {
+test('a script that is inserted after the element was moved runs in the fragment realm', async ({ page }) => {
 	await open(page);
+	// a move within the document keeps the fragment
 	await page.evaluate(() => document.querySelector('#second-container')!.append(window.__fragment));
 	await insertScripts(page, 'moved');
-	expect(await getRunsOf(page, 'moved')).toEqual(NOT_IN_HOST_REALM);
+	expect(await getRunsOf(page, 'moved')).toEqual(WAYS.map((way) => `moved ${way}: fragment realm`).sort());
 });
 
 test('a script that is inserted after the app shell removed the iframe of the fragment runs nowhere', async ({
@@ -203,6 +228,7 @@ test('a script that is inserted into a fragment that was removed before it was r
 		fragment.setAttribute('src', `/${id}/fragment?early`);
 		document.body.append(fragment);
 		window.__fragment = fragment;
+		window.__fragmentDom = fragment.shadowRoot!.querySelector('web-fragment-host')!;
 	}, FRAGMENT_ID);
 	await iframeDocument.requested;
 	await page.evaluate(() => window.__fragment.remove());
@@ -210,11 +236,12 @@ test('a script that is inserted into a fragment that was removed before it was r
 
 	// The fragment has no document and never ran, so there is only its DOM to insert into.
 	await insertScripts(page, 'early', DOM_WAYS);
-	await page.evaluate(() => document.querySelector('#second-container')!.append(window.__fragment));
+	// the app shell inserts that DOM into its document
+	await page.evaluate(() => document.querySelector('#second-container')!.append(window.__fragmentDom));
 	expect(await getRunsOf(page, 'early')).toEqual(NOT_IN_HOST_REALM);
 });
 
-test('the rest of the html that arrives after the element was moved never runs in the host realm', async ({ page }) => {
+test('the rest of the html that arrives after the element was moved runs in the fragment realm', async ({ page }) => {
 	await open(page);
 
 	// the script in the first half of the html, see serveSlowFragment() in vite.config.ts
@@ -249,5 +276,7 @@ test('the rest of the html that arrives after the element was moved never runs i
 	await expect(kept.fragment.getByRole('heading')).toHaveText(['loading', 'loaded']);
 	await expect.poll(() => getRuns(page)).toContain('kept late script: fragment realm');
 
-	expect(await getRunsOf(page, 'moved')).toEqual(NOT_IN_HOST_REALM);
+	// a move within the document keeps the fragment, which goes on loading
+	await expect(moved.fragment.getByRole('heading')).toHaveText(['loading', 'loaded']);
+	expect(await getRunsOf(page, 'moved')).toEqual(['moved late script: fragment realm']);
 });

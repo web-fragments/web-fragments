@@ -87,4 +87,23 @@ test('moving the fragment in the host page runs none of its scripts again', asyn
 
 	expect(await page.evaluate(() => window.__runs ?? null)).toBeNull();
 	await expect(page.locator('#second-container web-fragment h2')).toHaveText('script-run-once fragment');
+
+	// The heading alone doesn't tell: the DOM of a fragment can outlive the fragment.
+	await step(
+		'the moved fragment is alive: it has its iframe, its timers run, and it can run more scripts',
+		async () => {
+			await expect(page.locator('iframe[name="wf:script-run-once"]')).toHaveCount(1);
+			expect(
+				await fragmentContext.evaluate(() => new Promise((resolve) => setTimeout(() => resolve('timer ran')))),
+			).toBe('timer ran');
+			const runsBefore = (await fragmentContext.evaluate(() => window.__runs))!;
+			await fragmentContext.evaluate(() => {
+				const script = document.createElement('script');
+				script.textContent = "window.__runs.push('after-move');";
+				document.body.append(script);
+			});
+			expect(await fragmentContext.evaluate(() => window.__runs)).toEqual([...runsBefore, 'after-move']);
+			expect(await page.evaluate(() => window.__runs ?? null)).toBeNull();
+		},
+	);
 });
