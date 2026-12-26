@@ -72,3 +72,4 @@ controllerchange
 statechange
 updatefound
 urlpattern
+currententrychange

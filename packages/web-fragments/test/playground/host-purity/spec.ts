@@ -33,16 +33,11 @@ const knownHostRealmChanges = [
 	'EventTarget.prototype.addEventListener',
 	'EventTarget.prototype.removeEventListener',
 
-	// navigations, for bound fragments
-	'history.back',
-	'history.forward',
-	'history.go',
-	'history.pushState',
-	'history.replaceState',
+	// Bound fragments follow the app shell's navigations with the Navigation API, so history isn't patched. Only in
+	// browsers without the Navigation API, which this test doesn't cover, are pushState() and replaceState() patched.
 
-	// flags that keep the patches above from being installed twice
+	// flag that keeps the patches above from being installed twice
 	'window[Symbol(reframed:initialized)]',
-	'window[Symbol(reframed:initializedHistoryPatch)]',
 
 	// the browser exposes the fragment's iframe on the document by its name
 	'document.wf:host-purity',
