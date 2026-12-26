@@ -188,6 +188,21 @@ Don't deploy an app in development mode, because every visitor can see these det
 
 ## Requirements and conventions
 
+### Serve the application over https
+
+Browsers must load the application over `https:`, or from `localhost` during development. The gateway uses the [`Sec-Fetch-Dest`](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Sec-Fetch-Dest) request header to tell a page navigation from a request for an asset, and browsers don't send it to other `http:` addresses:
+
+| Address                    | Works                                      |
+| -------------------------- | ------------------------------------------ |
+| `https://app.example.com`  | Yes                                        |
+| `http://localhost:3000`    | Yes                                        |
+| `http://app.example.com`   | No, the fragment shows up without the app  |
+| `http://192.168.1.20:3000` | No, for example when you test with a phone |
+
+If a proxy or load balancer in front of the gateway handles `https:`, it can connect to the gateway over plain `http:`, as long as it forwards the `Sec-Fetch-Dest` header.
+
+### URL patterns of a fragment
+
 A typical fragment has two kinds of url patterns which you need to configure in `routePatterns` of a web fragment configuration:
 
 - The routable url pattern — navigating to a url matching this pattern with the browser should invoke a fragment
