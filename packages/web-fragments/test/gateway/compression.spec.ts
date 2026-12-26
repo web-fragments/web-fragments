@@ -947,7 +947,7 @@ for (const environment of ['connect', 'express'] as const) {
 
 					expect(response.status).toBe(500);
 					expect(response.text).toContain('Failed to fetch fragment!');
-					expect(response.text).toContain(`the gateway can't decode content-encoding "${UNKNOWN}"`);
+					expect(response.text).toContain(`the gateway can&#39;t decode content-encoding &#34;${UNKNOWN}&#34;`);
 				});
 
 				it(`should pierce the fragment's error fallback when the fragment answers in an encoding the gateway can't decode`, async () => {
@@ -958,7 +958,7 @@ for (const environment of ['connect', 'express'] as const) {
 					expect(response.status).toBe(200);
 					expect(response.text).toContain('<h1>app shell');
 					expect(response.text).toContain('Failed to fetch fragment!');
-					expect(response.text).toContain(`the gateway can't decode content-encoding "${UNKNOWN}"`);
+					expect(response.text).toContain(`the gateway can&#39;t decode content-encoding &#34;${UNKNOWN}&#34;`);
 					expect(response.text).not.toContain('fragment content');
 				});
 
@@ -975,7 +975,7 @@ for (const environment of ['connect', 'express'] as const) {
 
 					expect(response.status).toBe(200);
 					expect(response.text).toContain('Failed to fetch fragment!');
-					expect(response.text).toContain(`couldn't decode content-encoding "gzip": `);
+					expect(response.text).toContain(`decode content-encoding &#34;gzip&#34;: `);
 
 					// the gateway survived the malformed body and keeps serving requests
 					originOverride = undefined;
@@ -1302,7 +1302,7 @@ for (const environment of ['connect', 'express'] as const) {
 
 						const response = await sendTo('URL endpoint', 'pierced navigation');
 
-						expect(response.text).toContain('There was a problem fulfilling your request.');
+						expect(response.text).toContain('Sorry, something went wrong');
 						await vi.waitFor(() => expect(closed).toBe(true), { timeout: 2000 });
 						expect(await openConnections(originServer)).toBe(0);
 					});
@@ -1350,7 +1350,7 @@ for (const environment of ['connect', 'express'] as const) {
 					expect(response.status).toBe(500);
 					expect(response.text).toContain('Failed to fetch fragment!');
 					expect(response.text).toContain('Endpoint: a fetch function<br>');
-					expect(response.text).toContain(`couldn't decode content-encoding "br": `);
+					expect(response.text).toContain(`decode content-encoding &#34;br&#34;: `);
 				});
 
 				it(`should decode an encoded onEndpointFetchError response before piercing it`, async () => {

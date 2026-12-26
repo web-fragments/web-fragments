@@ -140,10 +140,11 @@ function isBodilessMethod(method: string): boolean {
 const PARTIAL_OR_CONDITIONAL_REQUEST_HEADERS = ['if-none-match', 'if-modified-since', 'range', 'if-range'];
 
 /**
- * Response headers that validate the app shell's html. They don't describe a page with a fragment pierced into it, so
- * a client that revalidates with them would keep a stale fragment. See https://github.com/web-fragments/web-fragments/issues/358
+ * Response headers that validate a response's html. Those of the app shell don't describe a page with a fragment pierced
+ * into it, so a client that revalidates with them would keep a stale fragment. Those of a failed fragment don't describe
+ * the error message shown in its place. See https://github.com/web-fragments/web-fragments/issues/358
  */
-const APP_SHELL_VALIDATOR_HEADERS = ['etag', 'last-modified'];
+const VALIDATOR_HEADERS = ['etag', 'last-modified'];
 
 let warnedAboutAppShell304 = false;
 
@@ -398,7 +399,7 @@ export function createGatewayMiddleware(
 				.then((combinedResponse) => {
 					// The app shell's validators describe the app shell alone, not the page with the fragment pierced into it.
 					// A client that revalidated the page with them would get a 304 and keep a stale fragment.
-					APP_SHELL_VALIDATOR_HEADERS.forEach((name) => combinedResponse.headers.delete(name));
+					VALIDATOR_HEADERS.forEach((name) => combinedResponse.headers.delete(name));
 					dropOriginalBodyHeaders(combinedResponse.headers);
 					// Append Vary header to prevent BFCache issues
 					combinedResponse.headers.append('vary', 'sec-fetch-dest');
@@ -412,10 +413,9 @@ export function createGatewayMiddleware(
 
 		const fragmentResponse = await fragmentResponsePromise!
 			.then(function rejectSoftNavigationErrorResponses(response: Response) {
-				// A soft navigation shows the same error html as a pierced page. Without an onEndpointFetchError, the fragment's own
-				// error page says more than the default one. Assets and data requests always get the fragment's real response.
-				if (requestType === 'soft-navigation' && matchedFragment.onEndpointFetchError && response.status >= 400)
-					throw response;
+				// A soft navigation shows the same error html as a pierced page. Assets and data requests always get the
+				// fragment's real response.
+				if (requestType === 'soft-navigation' && response.status >= 400) throw response;
 				return response;
 			})
 			.catch((error) =>
@@ -541,37 +541,76 @@ export function createGatewayMiddleware(
 		}
 
 		async function defaultOnEndpointFetchError(fragmentRequest: Request, fragmentResponseOrError: Response | Error) {
-			const { endpoint } = matchedFragment!;
-			const fetchError = fragmentResponseOrError instanceof Response;
-			// An onEndpointFetchError that threw may have read the body already. It can't be read twice. Production mode doesn't
-			// show the body, so don't wait for it there.
-			const body =
-				mode === 'development' && fetchError && !fragmentResponseOrError.bodyUsed
-					? await fragmentResponseOrError.text()
-					: '';
+			const failedResponse = fragmentResponseOrError instanceof Response ? fragmentResponseOrError : undefined;
+
+			// Keep the endpoint's headers that the app asked for, such as a Set-Cookie that ends a session on a 401, except for
+			// the ones that describe the body that the error message replaces.
+			const headers = new Headers();
+			if (failedResponse) forwardFragmentHeaders(failedResponse.headers, headers, matchedFragment!);
+			[...ORIGINAL_BODY_HEADERS, ...VALIDATOR_HEADERS].forEach((name) => headers.delete(name));
+			headers.set('content-type', 'text/html;charset=UTF-8');
+
 			return {
 				response: new Response(
 					mode === 'development'
-						? `<p>Failed to fetch fragment!<br>
-										Endpoint: ${typeof endpoint === 'function' ? 'a fetch function' : endpoint}<br>
-										Request: ${fragmentRequest.method} ${fragmentRequest.url}<br>
-										${
-											fetchError
-												? `Response: HTTP ${fragmentResponseOrError.status} ${fragmentResponseOrError.statusText}${
-														fragmentResponseOrError.status >= 300 &&
-														fragmentResponseOrError.status < 400 &&
-														fragmentResponseOrError.headers.has('location')
-															? `<br> Location: ${fragmentResponseOrError.headers.get('location')}`
-															: ''
-													}<br>${body}`
-												: `Internal exception: ${fragmentResponseOrError}<br>
-										 		Stack: <br>${fragmentResponseOrError.stack}`
-										}</p>`
-						: '<p>There was a problem fulfilling your request.</p>',
-					{ status: 500, headers: [['content-type', 'text/html']] },
+						? await renderDevelopmentError(fragmentRequest, fragmentResponseOrError)
+						: "<p>Sorry, something went wrong, and this content can't be shown right now.</p>",
+					{
+						// <web-fragment> reports the status of a failed soft navigation in its error event
+						status: failedResponse && failedResponse.status >= 400 ? failedResponse.status : 500,
+						headers,
+					},
 				),
 				overrideResponse: false,
 			};
+		}
+
+		/**
+		 * Renders what a developer needs to find out why a fragment failed, with the headers and the source of the endpoint's
+		 * response in collapsed code blocks. The source is escaped, so the scripts and styles of an error page don't affect
+		 * the page. It contains internals, such as the endpoint and stack traces, so don't serve it in production mode.
+		 */
+		async function renderDevelopmentError(fragmentRequest: Request, fragmentResponseOrError: Response | Error) {
+			const { fragmentId, endpoint } = matchedFragment!;
+			const details = [
+				'Failed to fetch fragment!',
+				`Fragment: ${fragmentId}`,
+				`Endpoint: ${typeof endpoint === 'function' ? 'a fetch function' : redactCredentials(endpoint)}`,
+				`Request: ${fragmentRequest.method} ${fragmentRequest.url}`,
+			];
+
+			if (!(fragmentResponseOrError instanceof Response)) {
+				details.push(`Internal exception: ${fragmentResponseOrError}`);
+				const stack = (fragmentResponseOrError as Error | undefined)?.stack;
+				return `<p>${details.map(escapeHtml).join('<br>')}</p>${stack ? `<pre>${escapeHtml(stack)}</pre>` : ''}`;
+			}
+
+			const { status, statusText, headers } = fragmentResponseOrError;
+			details.push(`Response: HTTP ${status} ${statusText}`.trim());
+			if (status >= 300 && status < 400 && headers.has('location'))
+				details.push(`Location: ${headers.get('location')}`);
+			// don't make the values of HttpOnly cookies readable for scripts
+			const headerLines = [...headers].map(
+				([name, value]) => `${name}: ${name === 'set-cookie' ? value.replace(/=[^;]*/, '=…') : value}`,
+			);
+			const collapsed = (summary: string, source: string) =>
+				source && `<details><summary>${summary}</summary><pre><code>${escapeHtml(source)}</code></pre></details>`;
+			return (
+				`<p>${details.map(escapeHtml).join('<br>')}</p>` +
+				collapsed('Response headers', headerLines.join('\n')) +
+				collapsed('Response body', await readErrorBody(fragmentResponseOrError))
+			);
+		}
+
+		/** Reads the body of a failed response. Never throws, because there is no other error message to fall back to. */
+		async function readErrorBody(response: Response): Promise<string> {
+			// an onEndpointFetchError that failed may have read the body already
+			if (response.bodyUsed) return '';
+			try {
+				return await response.text();
+			} catch (error) {
+				return `The response body can't be shown: ${String(error)}`;
+			}
 		}
 	};
 
@@ -1106,10 +1145,11 @@ export function neutralizeScriptAndLinkTags(fragmentResponse: Response): Respons
 }
 
 /**
- * Appends the headers listed in the fragment's `forwardFragmentHeaders` from the pierced fragment response to the
- * combined response. A header the fragment response doesn't have isn't added.
- * @param {Headers} fragmentHeaders - The headers of the fragment response pierced into the app shell.
- * @param {Headers} combinedHeaders - The headers of the combined response.
+ * Appends the headers listed in the fragment's `forwardFragmentHeaders` from a fragment response to the response that
+ * takes its place: the combined response of a pierced page, or the default error message. A header the fragment response
+ * doesn't have isn't added.
+ * @param {Headers} fragmentHeaders - The headers of the fragment response.
+ * @param {Headers} combinedHeaders - The headers of the response to add them to.
  * @param {FragmentConfig} fragmentConfig - Configuration object for the fragment.
  */
 function forwardFragmentHeaders(fragmentHeaders: Headers, combinedHeaders: Headers, fragmentConfig: FragmentConfig) {

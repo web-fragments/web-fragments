@@ -392,6 +392,12 @@ export interface FragmentConfig {
 	 *
 	 * The headers are copied from the fragment response that is pierced, or from the `onEndpointFetchError` response when that is pierced instead.
 	 * A listed header that this response doesn't have isn't added.
+	 *
+	 * When a fragment endpoint fails and there is no `onEndpointFetchError`, the gateway's default error message keeps the
+	 * listed headers of the endpoint's response, on a pierced page and on a soft navigation. For example, list `set-cookie`
+	 * if the endpoint ends a session with it when it answers with a 401. Headers that describe the body that the message
+	 * replaces, such as `content-type` and `etag`, aren't kept.
+	 *
 	 * The `x-web-fragment` and `x-web-fragment-*` headers are reserved for the gateway, so they are never forwarded.
 	 *
 	 * @example
@@ -444,8 +450,11 @@ export interface FragmentConfig {
 	 * document requests from others. There is no app shell to embed the response into for other requests, so there the
 	 * response is served as is, whatever `overrideResponse` says.
 	 *
-	 * Asset and data requests always get the endpoint's own 4xx or 5xx response. Without an `onEndpointFetchError`, soft
-	 * navigations do too.
+	 * Asset and data requests always get the endpoint's own 4xx or 5xx response.
+	 *
+	 * Without an `onEndpointFetchError`, the gateway serves a default error message, the same one on a pierced page and
+	 * on a soft navigation. In `development` mode it has the details of the failure, in `production` mode it's generic.
+	 * It keeps only the headers of the endpoint's response that are listed in `forwardFragmentHeaders`.
 	 *
 	 * @param req the request sent to the fragment
 	 * @param failedRes the failed response (with a 4xx or 5xx status) or the thrown error
