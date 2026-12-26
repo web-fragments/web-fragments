@@ -2624,6 +2624,23 @@ for (const environment of environments) {
 		});
 
 		describe(`fragment asset requests`, () => {
+			it(`should add Sec-Fetch-Dest to the Vary header of the fragment endpoint, for every kind of asset request`, async () => {
+				for (const destination of ['image', 'script', 'style', 'font']) {
+					mockFragmentFooResponse(
+						'/_fragment/foo/asset',
+						new Response('asset', { headers: { 'cache-control': 'public, max-age=3600', vary: 'Accept-Language' } }),
+					);
+
+					const response = await testRequest(
+						new Request('http://localhost/_fragment/foo/asset', { headers: { 'sec-fetch-dest': destination } }),
+					);
+
+					expect(await response.text()).toBe('asset');
+					expect(response.headers.get('vary')).toBe('Accept-Language, sec-fetch-dest');
+					expect(response.headers.get('cache-control')).toBe('public, max-age=3600');
+				}
+			});
+
 			it(`should serve a fragment asset`, async () => {
 				// fetch an image from the fooFragment
 				mockFragmentFooResponse(
@@ -2644,8 +2661,8 @@ for (const environment of environments) {
 				expect(imgResponse.headers.get('cache-control')).toBe('max-age=333');
 
 				expect(imgResponse.headers.get('custom-header')).toBe('my value');
-				// only data requests and soft navigations vary on how the request was made
-				expect(imgResponse.headers.get('vary')).toBeNull();
+				// a navigation to the same url gets the app shell instead, so caches must tell them apart
+				expect(imgResponse.headers.get('vary')).toBe('sec-fetch-dest');
 
 				// fetch a js file from the fooFragment
 				mockFragmentFooResponse(

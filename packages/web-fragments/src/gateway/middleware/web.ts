@@ -482,15 +482,13 @@ export function createGatewayMiddleware(
 		 */
 		const fragmentAssetResponse = new Response(fragmentResponse.body, fragmentResponse);
 		fragmentAssetResponse.headers.append('x-web-fragment-id', matchedFragment.fragmentId);
+		// The gateway answers a navigation to the same url with the app shell, so caches must tell them apart.
+		fragmentAssetResponse.headers.append('vary', 'sec-fetch-dest');
 		if (requestType === 'data') {
-			// Keep the browser from reusing a data response for a navigation or a soft navigation to the same url, or
-			// for a request to the same url that names another fragment in its X-Web-Fragment-Id header.
-			fragmentAssetResponse.headers.append('vary', 'sec-fetch-dest');
+			// Keep the browser from reusing a data response for a soft navigation to the same url, or for a request to
+			// the same url that names another fragment in its X-Web-Fragment-Id header.
 			fragmentAssetResponse.headers.append('vary', 'x-fragment-mode');
 			fragmentAssetResponse.headers.append('vary', 'x-web-fragment-id');
-		} else if (requestType === 'iframe' || requestType === 'fragment-page') {
-			// a hard navigation or a soft navigation to the same url gets other html, so caches must tell them apart
-			fragmentAssetResponse.headers.append('vary', 'sec-fetch-dest');
 		}
 
 		return fragmentAssetResponse;
