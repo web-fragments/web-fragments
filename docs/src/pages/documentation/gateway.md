@@ -80,7 +80,7 @@ function cartEndpoint(request) {
 }
 ```
 
-Create it from the request that the function received, as above, to keep its method, headers and body. The gateway doesn't add anything to it, except that outside of Cloudflare Workers it sets `Accept-Encoding`, because it decodes the response.
+Create it from the request that the function received, as above, to keep its method, headers and body. That includes the headers that the gateway adds before it calls the function: `X-Forwarded-Host`, `X-Forwarded-Proto`, `X-Fragment-Mode`, `Sec-Fetch-Dest` and your `additionalHeaders`. A `Request` built from scratch, such as `new Request('https://shop.example.com/apps/cart')`, has none of them, nor the visitor's cookies, so the fragment's server may render a full page or wrong absolute URLs. The gateway only sets `Accept-Encoding` on the `Request` you return, outside of Cloudflare Workers, because it decodes the response.
 
 **A `Response`: the answer to the request.** The gateway doesn't send a request, so a function with the signature of `fetch()` works too:
 
@@ -96,7 +96,7 @@ If the function throws, or returns anything else, the gateway calls the fragment
 A few things to know when the function returns a string or a `Request`:
 
 - **Pick the origin from a list you control** when it depends on the request, for example on a path segment or a header. Otherwise a visitor could make the gateway send requests to any server, including ones that only the gateway can reach.
-- **The gateway passes redirects on to the browser**, and doesn't follow them, even if the `Request` has `redirect: 'follow'`. A gateway in a Service Worker [handles them differently](/documentation/service-worker).
+- **The gateway passes redirects on to the browser**, and doesn't follow them, even if the `Request` has `redirect: 'follow'`, which is the default. A `Request` with `redirect: 'error'` is an error. A gateway in a Service Worker [handles them differently](/documentation/service-worker).
 - **Clone the request before you read its body.** A body can be read only once, and the gateway still has to send it:
 
 ```js

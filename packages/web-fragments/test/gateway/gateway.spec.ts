@@ -3101,6 +3101,26 @@ for (const environment of environments) {
 				});
 			});
 
+			it(`should ${environment === 'service-worker' ? 'send' : 'call onSsrFetchError for'} a Request with redirect: 'error'`, async () => {
+				endpointFunction = (request) => new Request(toApp(request), { redirect: 'error' });
+				mockApp();
+
+				const response = await requestFragment();
+
+				if (environment === 'service-worker') {
+					// a Service Worker handles redirects the way the page's request asked for
+					expect(await response.text()).toBe('from the app');
+					expect(fetchMock.mock.calls[0][1]).toEqual({ redirect: 'follow' });
+				} else {
+					expect(response.status).toBe(503);
+					expect((endpointFunctionError as Error).message).toBe(
+						'Web Fragments: the endpoint function of fragment "fragmentEndpointFunction" returned a Request with ' +
+							"redirect: 'error', but the gateway always passes redirects on to the browser. Remove the redirect option.",
+					);
+					expect(fetchMock).not.toHaveBeenCalled();
+				}
+			});
+
 			it(`should not change the Request that the function returned`, async () => {
 				const returned = new Request(`${APP_ORIGIN}/`, { headers: { 'accept-encoding': 'zstd' } });
 				endpointFunction = () => returned;

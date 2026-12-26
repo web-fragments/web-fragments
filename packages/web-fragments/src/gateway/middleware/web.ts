@@ -575,8 +575,17 @@ export function getWebMiddleware(
 			return new Request(url, inServiceWorker ? await serviceWorkerFragmentRequestInit(receivedReq) : receivedReq);
 		}
 
-		// copy it, because its headers may be immutable
-		if (result instanceof Request) return new Request(result);
+		if (result instanceof Request) {
+			// Unlike 'follow', which is the default, 'error' is always a choice, so don't ignore it silently.
+			if (result.redirect === 'error' && !inServiceWorker) {
+				throw new Error(
+					`Web Fragments: the endpoint function of fragment "${fragmentId}" returned a Request with redirect: 'error', ` +
+						'but the gateway always passes redirects on to the browser. Remove the redirect option.',
+				);
+			}
+			// copy it, because its headers may be immutable
+			return new Request(result);
+		}
 
 		// not instanceof, because the Response may come from another implementation, such as the undici package
 		if (typeof result === 'object' && result !== null && 'status' in result && 'headers' in result) {

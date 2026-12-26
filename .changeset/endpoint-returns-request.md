@@ -26,4 +26,4 @@ endpoint: (request) => {
 },
 ```
 
-A function that returns anything else, or a string that isn't an `http:` or `https:` origin, now fails with an error that says what is expected. It reaches `onSsrFetchError` like any other failed request. See [Endpoint functions](https://web-fragments.dev/documentation/gateway/#endpoint-functions).
+A function that returns anything else, a string that isn't an `http:` or `https:` origin, or a `Request` with `redirect: 'error'`, now fails with an error that says what is expected. It reaches `onSsrFetchError` like any other failed request. See [Endpoint functions](https://web-fragments.dev/documentation/gateway/#endpoint-functions).
