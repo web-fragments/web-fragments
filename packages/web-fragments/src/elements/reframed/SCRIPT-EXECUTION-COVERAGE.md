@@ -24,11 +24,11 @@ Each way is a page in [`test/playground/script-execution/cases`](../../../test/p
 | [Code in strings: eval(), Function() and string timers](#code-in-strings-eval-function-and-string-timers) | 6 | 4 | 2 | 0 |
 | [import() and import.meta in handlers, strings and scripts](#import-and-importmeta-in-handlers-strings-and-scripts) | 10 | 10 | 0 | 0 |
 | [Content Security Policy and Trusted Types for handler attributes, javascript: URLs and code in strings](#content-security-policy-and-trusted-types-for-handler-attributes-javascript-urls-and-code-in-strings) | 8 | 5 | 0 | 3 |
-| [Callbacks, custom elements and window events](#callbacks-custom-elements-and-window-events) | 75 | 55 | 0 | 20 |
+| [Callbacks, custom elements and window events](#callbacks-custom-elements-and-window-events) | 76 | 56 | 0 | 20 |
 | [Workers, worklets, WebAssembly, non-JavaScript modules and nested documents](#workers-worklets-webassembly-non-javascript-modules-and-nested-documents) | 85 | 62 | 0 | 23 |
 | [CSP, Trusted Types, integrity and fetching](#csp-trusted-types-integrity-and-fetching) | 81 | 59 | 0 | 22 |
 | [What popular libraries, build tools and services do](#what-popular-libraries-build-tools-and-services-do) | 11 | 10 | 0 | 1 |
-| **Total** | **807** | **598** | **38** | **171** |
+| **Total** | **808** | **599** | **38** | **171** |
 
 ## Scripts in the HTML
 
@@ -706,6 +706,7 @@ Without a test:
 | window.onerror and error listeners on window run for the same error, in the order they were added | [HTML](https://html.spec.whatwg.org/multipage/webappapis.html#report-an-exception) | ✅ | ✅ |  | `window-error-listener-and-onerror-order` |
 | An error event that a script dispatches on an element bubbles to the listeners of window | [DOM](https://dom.spec.whatwg.org/#concept-event-dispatch) | ✅ | ✅ |  | `window-error-event-dispatched-on-element` |
 | An error listener of window with once: true runs once, for an event from an element or for an uncaught error | [DOM](https://dom.spec.whatwg.org/#dom-addeventlisteneroptions-once) | ✅ | ✅ |  | `window-error-listener-once` |
+| when() of window and document gives an Observable of the events that reach them from elements | [observable](https://wicg.github.io/observable/#event-target-integration) | ✅ | ✅ | not in Firefox, WebKit | `window-document-when` |
 | window.onunhandledrejection runs for a rejected promise that nothing handles | [HTML](https://html.spec.whatwg.org/multipage/webappapis.html#notify-about-rejected-promises) | ✅ | ✅ |  | `window-onunhandledrejection` |
 | A promise that is handled after unhandledrejection fires rejectionhandled at listeners on window | [HTML](https://html.spec.whatwg.org/multipage/webappapis.html#unhandled-promise-rejections) | ✅ | ✅ |  | `window-rejectionhandled-listener` |
 | Changing location.hash fires hashchange at listeners on window | [HTML](https://html.spec.whatwg.org/multipage/webappapis.html#handler-window-onhashchange) | ✅ | ✅ |  | `window-hashchange-listener` |
