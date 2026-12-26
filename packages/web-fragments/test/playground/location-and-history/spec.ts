@@ -477,37 +477,65 @@ test('a bound fragment follows navigations that the host app intercepts with the
 	expect(await bound.locationHref()).toMatch(/\/intercepted$/);
 });
 
-/** Wraps history.pushState() inside the bound fragment, the way a router or an analytics script does. */
-async function wrapPushStateInBoundFragment() {
-	await boundContext.evaluate(() => {
-		const w = window as typeof window & { wrapperCalls: string[] };
-		w.wrapperCalls = [];
-		const pushState = history.pushState;
-		history.pushState = function (state, title, url) {
-			w.wrapperCalls.push(String(url));
-			return pushState.call(history, state, title, url);
-		};
+/** Registers the test that a bound fragment can patch its history methods, so it runs with and without the Navigation API. */
+function testFragmentHistoryPatches() {
+	test("a bound fragment can patch history methods without changing the app shell's methods", async ({ page }) => {
+		const appShellMethods = await page.evaluate(() => [history.pushState.name, history.replaceState.name]);
+
+		await step('patch pushState() by assignment and replaceState() with defineProperty, as routers do', async () => {
+			const patchesStick = await boundContext.evaluate(() => {
+				const w = window as typeof window & { patchCalls: string[] };
+				w.patchCalls = [];
+				const pushState = history.pushState;
+				const replaceState = history.replaceState;
+				const pushPatch = function (state: unknown, title: string, url?: string | URL | null) {
+					w.patchCalls.push(`pushState ${url}`);
+					return pushState.call(history, state, title, url);
+				};
+				const replacePatch = function (state: unknown, title: string, url?: string | URL | null) {
+					w.patchCalls.push(`replaceState ${url}`);
+					return replaceState.call(history, state, title, url);
+				};
+				history.pushState = pushPatch;
+				Object.defineProperty(history, 'replaceState', { value: replacePatch, writable: true, configurable: true });
+				return history.pushState === pushPatch && history.replaceState === replacePatch;
+			});
+			expect(patchesStick).toBe(true);
+			expect(await page.evaluate(() => [history.pushState.name, history.replaceState.name])).toEqual(appShellMethods);
+		});
+
+		await step("the fragment's own navigations run its patches and reach the app shell", async () => {
+			await boundContext.evaluate(() => history.pushState({}, '', '/from-fragment'));
+			await boundContext.evaluate(() => history.replaceState({}, '', '/replaced-by-fragment'));
+			expect(await main.locationHref()).toMatch(/\/replaced-by-fragment$/);
+			expect(await bound.locationHref()).toMatch(/\/replaced-by-fragment$/);
+			expect(
+				await boundContext.evaluate(() => (window as typeof window & { patchCalls: string[] }).patchCalls),
+			).toEqual(['pushState /from-fragment', 'replaceState /replaced-by-fragment']);
+		});
+
+		await step("the app shell's navigations don't run the fragment's patches", async () => {
+			await page.evaluate(() => history.pushState({}, '', '/from-app-shell'));
+			await page.evaluate(() => history.replaceState({}, '', '/replaced-by-app-shell'));
+			expect(await main.locationHref()).toMatch(/\/replaced-by-app-shell$/);
+			expect(await bound.locationHref()).toMatch(/\/replaced-by-app-shell$/);
+			expect(
+				await boundContext.evaluate(() => (window as typeof window & { patchCalls: string[] }).patchCalls.length),
+			).toBe(2);
+		});
+
+		await step('deleting a patch restores the original method in the fragment', async () => {
+			const restored = await boundContext.evaluate(() => {
+				const patch = history.pushState;
+				delete (history as Partial<History>).pushState;
+				return history.pushState !== patch && history.pushState === history.pushState;
+			});
+			expect(restored).toBe(true);
+		});
 	});
 }
 
-/** Checks that the bound fragment's history.pushState() wrapper didn't change the app shell's pushState(). */
-async function expectAppShellPushStateUnchanged(page: import('@playwright/test').Page) {
-	await page.evaluate(() => history.pushState({}, '', '/from-app-shell'));
-	expect(await main.locationHref()).toMatch(/\/from-app-shell$/);
-	expect(await bound.locationHref()).toMatch(/\/from-app-shell$/);
-	expect(
-		await boundContext.evaluate(() => (window as typeof window & { wrapperCalls: string[] }).wrapperCalls),
-	).toEqual([]);
-}
-
-test("a bound fragment that wraps history.pushState() does not change the app shell's pushState()", async ({
-	page,
-}) => {
-	await wrapPushStateInBoundFragment();
-
-	expect(await page.evaluate(() => Object.getOwnPropertyNames(history))).toEqual([]);
-	await expectAppShellPushStateUnchanged(page);
-});
+testFragmentHistoryPatches();
 
 test("a bound fragment gets a popstate event when the app shell redirects during the fragment's pushState()", async ({
 	page,
@@ -553,15 +581,7 @@ test.describe('in browsers without the Navigation API', () => {
 		expect(await takePopstateEvents()).toEqual(['/bar']);
 	});
 
-	test("a bound fragment that wraps history.pushState() does not change the app shell's pushState()", async ({
-		page,
-	}) => {
-		const appShellPushState = await page.evaluate(() => history.pushState.name);
-		await wrapPushStateInBoundFragment();
-
-		expect(await page.evaluate(() => history.pushState.name)).toBe(appShellPushState);
-		await expectAppShellPushStateUnchanged(page);
-	});
+	testFragmentHistoryPatches();
 
 	test('host app can wrap history methods after a bound fragment initializes', async ({ page }) => {
 		const takePopstateEvents = await recordBoundPopstateEvents();

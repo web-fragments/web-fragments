@@ -174,31 +174,61 @@ export function initializeIFrameContext(
 	if (boundNavigation) {
 		setInternalReference(iframeWindow, 'history');
 
-		const historyProxy = new Proxy(mainWindow.history, {
-			get(target, property, receiver) {
-				if (typeof Object.getOwnPropertyDescriptor(History.prototype, property)?.value === 'function') {
-					return function (this: unknown, ...args: unknown[]) {
-						const result = callHistoryFromFragment(() =>
-							Reflect.apply(History.prototype[property as keyof History], this === receiver ? target : this, args),
-						);
+		const isHistoryMethod = (property: PropertyKey) =>
+			typeof Object.getOwnPropertyDescriptor(History.prototype, property)?.value === 'function';
 
-						// dispatch a popstate event on the main window to inform listeners of a location change
-						mainWindow.dispatchEvent(new SyntheticPopStateEvent('popstate'));
-						return result;
-					};
+		// The history methods that the fragment sees: reframed's wrappers below, or whatever the fragment assigned instead,
+		// such as a router's or an analytics script's own wrappers. Just like on a page of its own, the fragment's code then
+		// calls what it assigned, but the assignment stays in the fragment: the app shell and other fragments keep their
+		// own methods, also after the fragment is removed.
+		const fragmentHistoryMethods = new Map<PropertyKey, unknown>();
+
+		const historyProxy: History = new Proxy(mainWindow.history, {
+			get(target, property) {
+				if (isHistoryMethod(property)) {
+					if (!fragmentHistoryMethods.has(property)) {
+						fragmentHistoryMethods.set(property, function (this: unknown, ...args: unknown[]) {
+							const result = callHistoryFromFragment(() =>
+								Reflect.apply(
+									History.prototype[property as keyof History],
+									this === historyProxy ? target : this,
+									args,
+								),
+							);
+
+							// dispatch a popstate event on the main window to inform listeners of a location change
+							mainWindow.dispatchEvent(new SyntheticPopStateEvent('popstate'));
+							return result;
+						});
+					}
+					return fragmentHistoryMethods.get(property);
 				}
 
 				return Reflect.get(target, property, target);
 			},
 			set(target, property, value) {
-				// The proxy hands the fragment the host realm's history object. A fragment that wraps a history method (a
-				// router or an analytics script) must not replace the app shell's own method, which would keep running the
-				// fragment's code for the app shell's navigations, even after the fragment is removed. Reads already return
-				// the proxy's own methods, so ignore such writes, as if the method weren't writable.
-				if (typeof Object.getOwnPropertyDescriptor(History.prototype, property)?.value === 'function') {
+				if (isHistoryMethod(property)) {
+					fragmentHistoryMethods.set(property, value);
 					return true;
 				}
 				return Reflect.set(target, property, value);
+			},
+			defineProperty(target, property, descriptor) {
+				if (isHistoryMethod(property)) {
+					// only plain, configurable values can be kept in the fragment without breaking the proxy's invariants
+					if (!('value' in descriptor) || descriptor.configurable === false) return false;
+					fragmentHistoryMethods.set(property, descriptor.value);
+					return true;
+				}
+				return Reflect.defineProperty(target, property, descriptor);
+			},
+			deleteProperty(target, property) {
+				if (isHistoryMethod(property)) {
+					// like deleting an own property that shadows the prototype's method: reads return reframed's wrapper again
+					fragmentHistoryMethods.delete(property);
+					return true;
+				}
+				return Reflect.deleteProperty(target, property);
 			},
 		});
 
