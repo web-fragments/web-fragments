@@ -7,7 +7,13 @@ const REPO_NAME = "web-fragments";
 // builds pass their read-only GITHUB_TOKEN.
 const GITHUB_TOKEN = process.env.GITHUB_TOKEN;
 
-const fetchContributors = async () => {
+interface Contributor {
+	login: string;
+	html_url: string;
+	avatar_url: string;
+}
+
+const fetchContributors = async (): Promise<Contributor[]> => {
 	const response = await fetch(`${GITHUB_API_URL}/${REPO_OWNER}/${REPO_NAME}/contributors`, {
 		headers: {
 			Accept: "application/vnd.github.v3+json",
@@ -19,7 +25,7 @@ const fetchContributors = async () => {
 		throw new Error(`GitHub API Error: ${response.status}`);
 	}
 
-	const contributors = await response.json();
+	const contributors: Contributor[] = await response.json();
 	// Filter out contributors with '[bot]' or 'GitHub' in their login names
 	return contributors.filter(
 		(contributor) => !contributor.login.includes("[bot]") && !contributor.login.includes("GitHub"),

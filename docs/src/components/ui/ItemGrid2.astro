@@ -2,6 +2,7 @@
 import { Icon } from "astro-icon/components";
 import { twMerge } from "tailwind-merge";
 import Button from "./Button.astro";
+import type { CallToAction } from "~/types";
 
 // ⭐ Add a proper type for itemClasses
 interface ItemClasses {
@@ -15,7 +16,7 @@ interface Item {
   title?: string;
   description?: string;
   icon?: string;
-  callToAction?: any;
+  callToAction?: CallToAction;
   classes?: ItemClasses;
 }
 
