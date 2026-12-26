@@ -314,13 +314,9 @@ async function reframeWithFetch(
 				`error fetching ${reframedSrc}: the fragment endpoint redirected to ${redirect.url}, ` +
 					`which is not served by fragment "${options.name}"`,
 			)
-		: reframedHtmlResponse.status === 200
-			? reframedHtmlResponse.body!
-			: stringToStream(
-					`error fetching ${reframedSrc} (HTTP Status = ${
-						reframedHtmlResponse.status
-					})<hr>${await reframedHtmlResponse.text()}`,
-				);
+		: // An error response is rendered as is, like in an <iframe>, so that it looks the same as in a pierced fragment.
+			// The error event tells the app about the failure.
+			(reframedHtmlResponse.body ?? stringToStream(''));
 
 	// The gateway tells us whether the fragment opted in to exportNamedIframes. Load the code for it in parallel with
 	// the iframe, so that named iframes are handled from the first element that's streamed in.

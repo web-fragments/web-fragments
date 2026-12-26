@@ -248,13 +248,20 @@ export function getWebMiddleware(
 				.catch(renderErrorResponse);
 		}
 
-		// There is no app shell to embed an error response into, so serve it even if onSsrFetchError asked to override.
-		const fragmentResponse = await fragmentResponsePromise!.catch((error) =>
-			handleFetchErrors(error).catch((response) => {
-				if (response instanceof Response) return response;
-				throw response;
-			}),
-		);
+		const fragmentResponse = await fragmentResponsePromise!
+			.then(function rejectSoftNavigationErrorResponses(response: Response) {
+				// A soft navigation shows the same error html as a pierced page. Assets and data requests always get the
+				// fragment's real response.
+				if (requestType === 'soft-navigation' && response.status >= 400) throw response;
+				return response;
+			})
+			.catch((error) =>
+				// There is no app shell to embed an error response into, so serve it even if onSsrFetchError asked to override.
+				handleFetchErrors(error).catch((response) => {
+					if (response instanceof Response) return response;
+					throw response;
+				}),
+			);
 		if (isOpaqueResponse(fragmentResponse) || serviceWorkerRedirects.has(fragmentResponse)) return fragmentResponse;
 
 		/**
@@ -371,30 +378,68 @@ export function getWebMiddleware(
 		}
 
 		async function defaultOnSsrFetchError(fragmentRequest: Request, fragmentResponseOrError: Response | Error) {
-			const fetchError = fragmentResponseOrError instanceof Response;
+			const failedResponse = fragmentResponseOrError instanceof Response ? fragmentResponseOrError : undefined;
 			return {
 				response: new Response(
 					mode === 'development'
-						? `<p>Failed to fetch fragment!<br>
-										Endpoint: ${matchedFragment!.endpoint}<br>
-										Request: ${fragmentRequest.method} ${fragmentRequest.url}<br>
-										${
-											fetchError
-												? `Response: HTTP ${fragmentResponseOrError.status} ${fragmentResponseOrError.statusText}${
-														fragmentResponseOrError.status >= 300 &&
-														fragmentResponseOrError.status < 400 &&
-														fragmentResponseOrError.headers.has('location')
-															? `<br> Location: ${fragmentResponseOrError.headers.get('location')}`
-															: ''
-													}<br>${await fragmentResponseOrError.text()}`
-												: `Internal exception: ${fragmentResponseOrError}<br>
-										 		Stack: <br>${fragmentResponseOrError.stack}`
-										}</p>`
-						: '<p>There was a problem fulfilling your request.</p>',
-					{ status: 500, headers: [['content-type', 'text/html']] },
+						? await renderDevelopmentError(fragmentRequest, fragmentResponseOrError)
+						: "<p>Sorry, something went wrong, and this content can't be shown right now.</p>",
+					{
+						// <web-fragment> reports the status of a failed soft navigation in its error event
+						status: failedResponse && failedResponse.status >= 400 ? failedResponse.status : 500,
+						headers: [['content-type', 'text/html;charset=UTF-8']],
+					},
 				),
 				overrideResponse: false,
 			};
+		}
+
+		/**
+		 * Renders what a developer needs to find out why a fragment failed, with the headers and the source of the endpoint's
+		 * response in collapsed code blocks. The source is escaped, so the scripts and styles of an error page don't affect
+		 * the page. It contains internals, such as the endpoint and stack traces, so don't serve it in production mode.
+		 */
+		async function renderDevelopmentError(fragmentRequest: Request, fragmentResponseOrError: Response | Error) {
+			const { fragmentId, endpoint } = matchedFragment!;
+			const details = [
+				'Failed to fetch fragment!',
+				`Fragment: ${fragmentId}`,
+				`Endpoint: ${typeof endpoint === 'function' ? 'a fetch function' : endpoint}`,
+				`Request: ${fragmentRequest.method} ${fragmentRequest.url}`,
+			];
+
+			if (!(fragmentResponseOrError instanceof Response)) {
+				details.push(`Internal exception: ${fragmentResponseOrError}`);
+				const stack = (fragmentResponseOrError as Error | undefined)?.stack;
+				return `<p>${details.map(escapeHtml).join('<br>')}</p>${stack ? `<pre>${escapeHtml(stack)}</pre>` : ''}`;
+			}
+
+			const { status, statusText, headers } = fragmentResponseOrError;
+			details.push(`Response: HTTP ${status} ${statusText}`.trim());
+			if (status >= 300 && status < 400 && headers.has('location'))
+				details.push(`Location: ${headers.get('location')}`);
+			// don't make the values of HttpOnly cookies readable for scripts
+			const headerLines = [...headers].map(
+				([name, value]) => `${name}: ${name === 'set-cookie' ? value.replace(/=[^;]*/, '=…') : value}`,
+			);
+			const collapsed = (summary: string, source: string) =>
+				source && `<details><summary>${summary}</summary><pre><code>${escapeHtml(source)}</code></pre></details>`;
+			return (
+				`<p>${details.map(escapeHtml).join('<br>')}</p>` +
+				collapsed('Response headers', headerLines.join('\n')) +
+				collapsed('Response body', await readErrorBody(fragmentResponseOrError))
+			);
+		}
+
+		/** Reads the body of a failed response. Never throws, because there is no other error message to fall back to. */
+		async function readErrorBody(response: Response): Promise<string> {
+			// an onSsrFetchError that failed may have read the body already
+			if (response.bodyUsed) return '';
+			try {
+				return await (await decodeFragmentHtmlToPierce(response)).text();
+			} catch (error) {
+				return `The response body can't be shown: ${describeError(error)}`;
+			}
 		}
 	};
 

@@ -40,7 +40,7 @@ For each registered fragment, check and flag:
 
 **SSR error handling:**
 
-- [ ] `onSsrFetchError` is present — without it, a failed fragment fetch is replaced by a generic "There was a problem fulfilling your request." message (fetch details in `development` mode)
+- [ ] `onSsrFetchError` is present — without it, a failed fragment is replaced by a generic error message (fetch details in `development` mode)
 - [ ] The returned `response` has `content-type: text/html`
 - [ ] If `overrideResponse: true` is used, the error response replaces the entire page (useful for auth redirects)
 

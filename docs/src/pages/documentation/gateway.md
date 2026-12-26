@@ -140,6 +140,44 @@ When the patterns of several fragments match, a request can pick one of them by 
 
 The `X-Web-Fragment` response header, and every response header that starts with `X-Web-Fragment-`, are reserved for the gateway, which uses them to tell the browser about a fragment. The gateway drops them from the responses of fragment endpoints and of `onSsrFetchError`, also when they are listed in `forwardFragmentHeaders`. Pick another name for your own headers, for example `X-Cart-Version`.
 
+### Errors of a fragment endpoint
+
+When a fragment endpoint answers with a 4xx or 5xx status, `onSsrFetchError` can replace its response, both on a page that the fragment is pierced into and on a soft navigation of `<web-fragment>`:
+
+```js
+gateway.registerFragment({
+	fragmentId: 'cart',
+	// ...
+	onSsrFetchError: (request, responseOrError) => {
+		const notFound = responseOrError instanceof Response && responseOrError.status === 404;
+		return {
+			response: new Response(notFound ? '<p>This cart does not exist.</p>' : '<p>The cart is unavailable.</p>', {
+				headers: { 'content-type': 'text/html' },
+			}),
+		};
+	},
+});
+```
+
+The fragment shows the html of `onSsrFetchError` as is, whether it's pierced or fetched by `<web-fragment>`. After a soft navigation, `<web-fragment>` also dispatches an [`error` event](/documentation/elements#load-and-error-events) if the status isn't `200`, so answer with a `200` status, as above, if the app doesn't need to know about the failure.
+
+Without an `onSsrFetchError`, the gateway shows a default error message in place of the fragment, also the same in both cases. It depends on the `mode` of the middleware:
+
+- `development`: the fragment's id and endpoint, the request, and the status of the endpoint's response with its headers and body in collapsed code blocks (without the values of cookies), or the error with its stack trace.
+- `production`: a generic message for end users, without any of these details.
+
+`development` is the default, so pass `production` when you deploy your app:
+
+```js
+const middleware = getWebMiddleware(gateway, { mode: 'production' });
+```
+
+| Request                                         | 4xx or 5xx response                             | The endpoint can't be reached                   |
+| ----------------------------------------------- | ----------------------------------------------- | ----------------------------------------------- |
+| Pierced page                                    | `onSsrFetchError`, or the default error message | `onSsrFetchError`, or the default error message |
+| Soft navigation                                 | `onSsrFetchError`, or the default error message | `onSsrFetchError`, or the default error message |
+| Assets, and a fragment's own `fetch()` requests | the response of the endpoint                    | `onSsrFetchError`, or the default error message |
+
 ### Form submissions and other navigations with a request body
 
 A hard navigation that isn't a `GET` or `HEAD`, such as a `<form method="post">` submitted without JavaScript, goes to the app shell with its request body, also when its URL matches the route of a piercing fragment. The app shell owns the document, so it handles the submission, just like it would without Web Fragments. The gateway then pierces each fragment with a `GET` of the same URL, without the body.

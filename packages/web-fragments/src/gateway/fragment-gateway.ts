@@ -396,9 +396,15 @@ export interface FragmentConfig {
 	 * It allows the gateway to serve the provided fallback response instead of an error response straight
 	 * from the server.
 	 *
-	 * It is also called when the fragment endpoint can't be reached for a non-document request (an asset, data or
-	 * soft navigation request). Check the request's `sec-fetch-dest` header to tell these apart. There is no app shell
-	 * to embed the response into for such requests, so the response is served as is, whatever `overrideResponse` says.
+	 * It is called when the fragment endpoint answers a document request or a soft navigation with a 4xx or 5xx status,
+	 * and when the endpoint can't be reached, for any request. Check the request's `sec-fetch-dest` header to tell
+	 * document requests from others. There is no app shell to embed the response into for other requests, so there the
+	 * response is served as is, whatever `overrideResponse` says.
+	 *
+	 * Asset and data requests always get the endpoint's own 4xx or 5xx response.
+	 *
+	 * Without an `onSsrFetchError`, the gateway serves a default error message, the same one on a pierced page and on a
+	 * soft navigation. In `development` mode it has the details of the failure, in `production` mode it's generic.
 	 *
 	 * @param req the request sent to the fragment
 	 * @param failedRes the failed response (with a 4xx or 5xx status) or the thrown error
