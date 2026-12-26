@@ -25,8 +25,8 @@ test('reframed: node.ownerDocument', async ({ page }) => {
 
 	const checkboxes = page.locator('input[type=checkbox]');
 
-	//7 in shell app, 6 in fragment
-	await expect(checkboxes).toHaveCount(13);
+	//7 in shell app, 9 in fragment
+	await expect(checkboxes).toHaveCount(16);
 
 	for (const checkbox of await checkboxes.all()) {
 		await expect(checkbox).toBeChecked();
