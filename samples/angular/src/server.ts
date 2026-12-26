@@ -23,7 +23,7 @@ const gateway = new FragmentGateway();
 const angularV21 = {
 	routePatterns: ['/angular-v21-page/:_*', '/__wf/dev.web-fragments.samples.angular-v21/:_*'],
 	endpoint: process.env['ANGULAR_V21_ENDPOINT']!,
-	onSsrFetchError: () => ({
+	onEndpointFetchError: () => ({
 		response: new Response('<p>The Angular 21 fragment is unavailable.</p>', {
 			headers: { 'content-type': 'text/html' },
 		}),
@@ -36,7 +36,7 @@ gateway.registerFragment({ fragmentId: 'angular-v21-no-piercing', ...angularV21,
 const angularV20 = {
 	routePatterns: ['/angular-v20-page/:_*', '/__wf/dev.web-fragments.samples.angular-v20/:_*'],
 	endpoint: process.env['ANGULAR_V20_ENDPOINT']!,
-	onSsrFetchError: () => ({
+	onEndpointFetchError: () => ({
 		response: new Response('<p>The Angular 20 fragment is unavailable.</p>', {
 			headers: { 'content-type': 'text/html' },
 		}),

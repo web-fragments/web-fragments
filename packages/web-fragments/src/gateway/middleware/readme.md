@@ -28,7 +28,7 @@ gateway.registerFragment({
 	piercingClassNames: ['remix'],
 	routePatterns: ['/remix-page/:_*', '/_fragment/remix/:_*'],
 	endpoint: 'http://localhost:3000',
-	onSsrFetchError: () => ({
+	onEndpointFetchError: () => ({
 		response: new Response('<p>Remix fragment not found</p>', {
 			headers: { 'content-type': 'text/html' },
 		}),
@@ -90,7 +90,7 @@ gateway.registerFragment({
 	piercingClassNames: ['example-class'],
 	routePatterns: ['/example-path', '/_fragment/example-path'],
 	endpoint: 'http://localhost:3001',
-	onSsrFetchError: () => ({
+	onEndpointFetchError: () => ({
 		response: new Response('<p>Fragment not found</p>', {
 			headers: { 'content-type': 'text/html' },
 		}),
