@@ -354,6 +354,8 @@ const products = await response.json(); // the body that the fragment endpoint s
 
 Only the soft navigations of `<web-fragment>`, which send the `X-Fragment-Mode: embedded` header, get the `<html>`, `<head>` and `<body>` tags of their html rewritten into `<wf-html>`, `<wf-head>` and `<wf-body>`. A data request and a soft navigation to the same URL can get different responses, and several fragments can match the same URL, so the gateway adds `Vary: Sec-Fetch-Dest, X-Fragment-Mode, X-Web-Fragment-Id` to both.
 
+Other responses of a fragment, such as images, scripts and styles, get `Vary: Sec-Fetch-Dest`, because a navigation to the same URL gets the app shell instead. If the fragment endpoint sends its own `Vary` header, the gateway adds to it.
+
 ### Caching and revalidation of pierced pages
 
 A page with a pierced fragment combines the app shell's html with the fragment's, so the app shell's `ETag` and `Last-Modified` don't describe it. The gateway doesn't send them with the page, and it sends the app shell request without the `If-None-Match`, `If-Modified-Since`, `Range` and `If-Range` headers, so that it always gets the app shell's full html to pierce the fragment into. Browsers then load the page again instead of revalidating it, and always get the current version of the fragment. Responses that the gateway doesn't pierce keep their validators.
