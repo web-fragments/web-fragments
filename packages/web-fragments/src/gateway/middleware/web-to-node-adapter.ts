@@ -25,9 +25,16 @@ export function webToNodeMiddleware(
 	return async function nodeMiddleware(
 		nodeRequest: http.IncomingMessage,
 		nodeResponse: http.ServerResponse,
-		nodeNext: () => void,
+		nodeNext: (error?: unknown) => void,
 	) {
-		const webRequest = nodeRequestToWebRequest(nodeRequest);
+		let webRequest: Request;
+		try {
+			webRequest = nodeRequestToWebRequest(nodeRequest);
+		} catch (error) {
+			// Not every HTTP request can be a web Request: a TRACE request can't, for example. Express 4 and connect don't
+			// handle rejected promises, so a rejection would terminate the process instead of failing the request.
+			return nodeNext(error);
+		}
 
 		let callNodeNextResolve: () => void;
 		const callNodeNextPromise = new Promise<void>((res) => {
