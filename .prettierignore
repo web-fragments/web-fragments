@@ -20,3 +20,6 @@ build
 
 # written by `pnpm wpt --update`
 packages/web-fragments/test/wpt/known-failures
+
+# types that `astro check` and `astro build` generate
+.astro
