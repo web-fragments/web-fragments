@@ -1,0 +1,18 @@
+<!doctype html>
+<html>
+	<head>
+		<meta charset="UTF-8" />
+		<title>WF Playground: fragment-monkey-patching</title>
+	</head>
+	<body>
+		<h1>WF Playground: fragment-monkey-patching</h1>
+
+		<web-fragment fragment-id="fragment-monkey-patching"></web-fragment>
+		<web-fragment fragment-id="other-fragment" src="/fragment-monkey-patching/fragment"></web-fragment>
+
+		<script type="module">
+			import { initializeWebFragments } from 'web-fragments';
+			initializeWebFragments();
+		</script>
+	</body>
+</html>

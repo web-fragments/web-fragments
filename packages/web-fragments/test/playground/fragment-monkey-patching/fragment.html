@@ -1,0 +1,34 @@
+<!doctype html>
+<html>
+	<head>
+		<meta charset="UTF-8" />
+		<title>fragment-monkey-patching fragment</title>
+		<style>
+			h2 {
+				font-style: italic;
+			}
+		</style>
+		<script>
+			// Patches from before the rest of the html is parsed, which reframed must not trip over
+			const { appendChild } = Node.prototype;
+			Node.prototype.appendChild = function (node) {
+				window.appended = [...(window.appended ?? []), node.localName];
+				return node.localName === 'script' ? node : appendChild.call(this, node);
+			};
+			const documentAddEventListener = document.addEventListener;
+			document.addEventListener = function patchOfDocument(...args) {
+				return documentAddEventListener.apply(document, args);
+			};
+			window.earlyStyleSheet = document.querySelector('style').sheet;
+		</script>
+		<script vite-ignore src="/fragment-monkey-patching/parser-blocking.js"></script>
+	</head>
+	<body>
+		<h2>fragment-monkey-patching fragment</h2>
+		<button id="button">click me</button>
+		<script>
+			Node.prototype.appendChild = appendChild;
+			delete document.addEventListener;
+		</script>
+	</body>
+</html>

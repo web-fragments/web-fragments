@@ -1,17 +1,12 @@
 import { type NestedIframes, ReframedShadowRoot, reframedMetadataSymbol } from './reframed';
 import { reframedDomInsertion, reframedMultiNodeDomInsertion } from './script-execution';
 
-export function initializeMainContext(patchHistory: boolean) {
+export function initializeMainContext() {
 	if (!(reframedInitializedSymbol in window)) {
 		Object.assign(window, { [reframedInitializedSymbol]: true });
 		monkeyPatchDOMInsertionMethods();
 		monkeyPatchMiscNodeMethods();
 		monkeyPatchEventListenerMethods();
-	}
-
-	if (patchHistory && !(reframedInitializedHistoryPatchSymbol in window)) {
-		Object.assign(window, { [reframedInitializedHistoryPatchSymbol]: true });
-		monkeyPatchHistoryAPI();
 	}
 }
 
@@ -42,33 +37,37 @@ const patchedCharacterDataMembers = ['replaceWith', 'before', 'after'] as const;
  *
  * The patched members are generic: for nodes outside of a fragment (such as the iframe's own document) they behave
  * like the unpatched ones.
+ *
+ * Each fragment gets functions of its own that call the main window's. Libraries mark a function that they already
+ * wrapped with a property, and one fragment's mark must not be on the function of the app shell or of another fragment.
  */
 export function initializeMainContextPatchesInFrame(iframeWindow: Window & typeof globalThis) {
-	for (const member of patchedNodeMembers) {
-		Object.defineProperty(
-			iframeWindow.Node.prototype,
-			member,
-			Object.getOwnPropertyDescriptor(Node.prototype, member)!,
-		);
-	}
-	for (const member of patchedElementMembers) {
-		Object.defineProperty(
-			iframeWindow.Element.prototype,
-			member,
-			Object.getOwnPropertyDescriptor(Element.prototype, member)!,
-		);
-	}
-	for (const member of patchedCharacterDataMembers) {
-		Object.defineProperty(
-			iframeWindow.CharacterData.prototype,
-			member,
-			Object.getOwnPropertyDescriptor(CharacterData.prototype, member)!,
-		);
-	}
+	const copyMembers = (prototype: object, mainPrototype: object, members: readonly string[]) => {
+		for (const member of members) {
+			const { value, get, ...descriptor } = Object.getOwnPropertyDescriptor(mainPrototype, member)!;
+			if (value) {
+				const method = {
+					[member](this: unknown, ...args: unknown[]) {
+						return Reflect.apply(value, this, args);
+					},
+				}[member];
+				Object.defineProperty(prototype, member, { ...descriptor, value: method });
+			} else {
+				Object.defineProperty(prototype, member, {
+					...descriptor,
+					get(this: unknown) {
+						return get!.call(this);
+					},
+				});
+			}
+		}
+	};
+	copyMembers(iframeWindow.Node.prototype, Node.prototype, patchedNodeMembers);
+	copyMembers(iframeWindow.Element.prototype, Element.prototype, patchedElementMembers);
+	copyMembers(iframeWindow.CharacterData.prototype, CharacterData.prototype, patchedCharacterDataMembers);
 }
 
 const reframedInitializedSymbol = Symbol('reframed:initialized');
-const reframedInitializedHistoryPatchSymbol = Symbol('reframed:initializedHistoryPatch');
 
 export const unpatchedNodeProto = {
 	appendChild: Node.prototype.appendChild,
@@ -243,7 +242,7 @@ export function registerFragmentRealm(iframeWindow: Window & typeof globalThis) 
  * The listener can be a proxy, whose prototype can't be read once it's revoked, or whose prototype chain never ends. The
  * browser accepts such listeners, so they count as the host page's instead of making addEventListener() throw or hang.
  */
-function getListenerFragmentWindow(listener: unknown) {
+export function getListenerFragmentWindow(listener: unknown) {
 	if (typeof listener !== 'function' && (typeof listener !== 'object' || listener === null)) return undefined;
 	let lastPrototype: object = listener;
 	try {
@@ -318,46 +317,4 @@ function monkeyPatchEventListenerMethods() {
 			},
 		});
 	}
-}
-
-function monkeyPatchHistoryAPI() {
-	/**
-	 * window.location is read-only and non-configurable, so we can't patch it
-	 *
-	 * In a browsing context with one or more iframes, the history all frames contribute to
-	 * is the joint history: https://www.w3.org/TR/2011/WD-html5-20110525/history.html#joint-session-history.
-	 * This means that we need to be careful not to add duplicate entries to the
-	 * history stack via pushState within the iframe as that would double the
-	 * number of history entries that back/forward button would have to work through
-	 *
-	 * Therefore we do the following:
-	 * - Store all the original history functions for both the iframe and the main window.
-	 * - intercept all history.pushState history.replaceState calls and replay them in the main window
-	 * - update the window.location within the iframe via history.replaceState
-	 * - intercept window.addEventListener('popstate', ...) registration and forward it onto the main window
-	 * - restore the main window history prototype when the iframe is removed
-	 *
-	 * Make sure we only patch main window history once
-	 */
-
-	const historyMethods: (keyof Omit<History, 'length'>)[] = ['pushState', 'replaceState', 'back', 'forward', 'go'];
-
-	historyMethods.forEach((historyMethod) => {
-		const originalFn = window.history[historyMethod];
-
-		Object.defineProperty(window.history, historyMethod, {
-			// TODO: come up with a better workaround that a no-op setter that doesn't break Qwik.
-			// QwikCity tries to monkey-patch `pushState` and `replaceState` which results in a runtime error:
-			//   TypeError: Cannot set property pushState of #<History> which only has a getter
-			// https://github.com/QwikDev/qwik/blob/3c5e5a7614c3f64cbf89f1304dd59609053eddf0/packages/qwik-city/runtime/src/spa-init.ts#L127-L135
-			set: () => {},
-			get: () => {
-				return function reframedHistoryGetter() {
-					Reflect.apply(originalFn, window.history, arguments);
-					window.dispatchEvent(new CustomEvent('reframed:navigate'));
-				};
-			},
-			configurable: true,
-		});
-	});
 }

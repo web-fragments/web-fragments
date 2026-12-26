@@ -107,6 +107,21 @@ describe('nested iframes', () => {
 		}
 	});
 
+	test('the fragment can replace the property of its window that a named iframe is found by', async ({ page }) => {
+		const fragmentContext = await getFragmentContext(page.locator('web-fragment'));
+		const result = await fragmentContext.evaluate(() => {
+			const container = document.createElement('div');
+			container.innerHTML = '<iframe name="replaced-name"></iframe>';
+			document.body.append(container);
+			const frames = window as unknown as Record<string, unknown>;
+			const before = typeof frames['replaced-name'];
+			frames['replaced-name'] = 'mine';
+			container.remove();
+			return [before, frames['replaced-name']];
+		});
+		expect(result).toEqual(['object', 'mine']);
+	});
+
 	test('the iframe is removed when the fragment is destroyed', async ({ page }) => {
 		await expect(page.locator('web-fragment').locator('#frame-mounted')).toBeChecked();
 

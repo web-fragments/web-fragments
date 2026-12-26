@@ -6,6 +6,7 @@ import {
 	executeScriptsInPiercedFragment,
 	isParserBlockingScript,
 	markParserInserted,
+	nativeDispatchEvent,
 	startParsing,
 } from './script-execution';
 import { warnAboutNamedIframes } from './named-iframes-warning';
@@ -53,7 +54,7 @@ export function reframed(
 	loaded: Promise<void>;
 	abort: () => void;
 } {
-	initializeMainContext(options.bound);
+	initializeMainContext();
 
 	const wfDocumentElement = options.wfDocumentElement;
 
@@ -233,12 +234,15 @@ export function reframed(
 						cancelable: false,
 					}),
 				);
-				iframe.contentWindow?.dispatchEvent(
-					new Event('load', {
-						bubbles: false,
-						cancelable: false,
-					}),
-				);
+				if (iframe.contentWindow) {
+					nativeDispatchEvent.call(
+						iframe.contentWindow,
+						new Event('load', {
+							bubbles: false,
+							cancelable: false,
+						}),
+					);
+				}
 
 				import.meta.env.DEV &&
 					console.debug('web-fragment loaded', {
