@@ -107,6 +107,21 @@ describe('nested iframes', () => {
 		}
 	});
 
+	test('the iframe keeps working when the app shell moves the fragment', async ({ page }) => {
+		const fragment = page.locator('web-fragment');
+		await expect(fragment.locator('#frame-mounted')).toBeChecked();
+		await fragment.locator('#frame-mounted').uncheck();
+
+		await page.evaluate(() => document.body.prepend(document.querySelector('web-fragment')!));
+
+		// The browser loads an iframe again when it's inserted again. So the iframe repeats its check, and its handshake
+		// with the fragment, which has to be alive for that.
+		await expect(fragment.locator('#frame-mounted')).toBeChecked();
+		await expect(fragment.locator('#frame-error')).toBeEmpty();
+		await expect(page.locator(frameSelector)).toHaveCount(1);
+		await expectIframeInPlace(page);
+	});
+
 	test('the iframe is removed when the fragment is destroyed', async ({ page }) => {
 		await expect(page.locator('web-fragment').locator('#frame-mounted')).toBeChecked();
 
@@ -145,22 +160,23 @@ async function portalAndCheckIframe(page: Page) {
 	await expect(fragment.locator('#frame-mounted')).toBeChecked();
 	await expect(fragment.locator('#frame-error')).toBeEmpty();
 
-	await step('the iframe is still found by name and renders inside the fragment', async () => {
-		// Browsers only find iframes in the document tree by name. Chromium keeps finding an iframe that moveBefore()
-		// moved into a shadow tree, so also check that the iframe is still in the document tree.
-		expect(await page.locator(frameSelector).evaluate((iframe) => iframe.getRootNode() === document)).toBe(true);
-		expect(
-			await page.evaluate(
-				() =>
-					(window.frames as unknown as Record<string, Window | undefined>)['__privateStripeFrame1234'] !== undefined,
-			),
-		).toBe(true);
-		const container = await fragment.locator('#payment-element').boundingBox();
-		const iframe = await page.locator(frameSelector).boundingBox();
-		expect(iframe!.y).toBe(container!.y + 1);
-		expect(iframe!.width).toBe(container!.width - 2);
-		await expect(page.frameLocator(frameSelector).locator('#status')).toHaveText('Card number');
-	});
+	await step('the iframe is still found by name and renders inside the fragment', () => expectIframeInPlace(page));
+}
+
+async function expectIframeInPlace(page: Page) {
+	// Browsers only find iframes in the document tree by name. Chromium keeps finding an iframe that moveBefore()
+	// moved into a shadow tree, so also check that the iframe is still in the document tree.
+	expect(await page.locator(frameSelector).evaluate((iframe) => iframe.getRootNode() === document)).toBe(true);
+	expect(
+		await page.evaluate(
+			() => (window.frames as unknown as Record<string, Window | undefined>)['__privateStripeFrame1234'] !== undefined,
+		),
+	).toBe(true);
+	const container = await page.locator('web-fragment').locator('#payment-element').boundingBox();
+	const iframe = await page.locator(frameSelector).boundingBox();
+	expect(iframe!.y).toBe(container!.y + 1);
+	expect(iframe!.width).toBe(container!.width - 2);
+	await expect(page.frameLocator(frameSelector).locator('#status')).toHaveText('Card number');
 }
 
 describe('named iframes in a fragment that did not set exportNamedIframes', () => {

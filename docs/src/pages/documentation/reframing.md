@@ -10,6 +10,7 @@ Each Web Fragment uses the `reframed` library that is an integral part of Web Fr
 
 When a Web Fragment is destroyed, this JavaScript context is also destroyed, which frees up all the resources associated with the application.
 This includes the data memory (objects created by the application), memory occupied by loaded code, the module registry, as well as any timers and listeners.
+A fragment is destroyed when its `<web-fragment>` element is removed from the document. Moving the element keeps the fragment and its JavaScript context, see [Removing and moving the element](/documentation/elements#removing-and-moving-the-element).
 
 Reframing is a differentiating and crucial feature of Web Fragments, and is enabled by default for all fragments.
 

@@ -200,24 +200,29 @@ async function configureGatewayMiddleware(server: ViteDevServer | PreviewServer)
 	server.middlewares.use((req, res, next) => void fragmentGatewayMiddleware(req, res, next));
 }
 
-type SlowFragment = { state: 'held' | 'closed' | 'released'; release: () => void };
+type SlowFragment = { id: string; state: 'held' | 'closed' | 'released'; release: () => void };
 
-/** What the server knows of each slow response, by the id in its url. */
+/** What the server knows of the last slow response for each id in a url. */
 const slowFragments = new Map<string, SlowFragment>();
+/** The slow responses that the server still holds, also earlier ones for an id that was requested again. */
+const heldSlowFragments = new Set<SlowFragment>();
 
 /** The urls of serveSlowFragment(), and the scenario that they belong to. */
-const SLOW_FRAGMENT_URL = /^\/(fragment-destruction|destroyed-fragment-scripts)\/slow(-state|-release)?\?/;
+const SLOW_FRAGMENT_URL =
+	/^\/(fragment-destruction|destroyed-fragment-scripts|fragment-lifetime)\/slow(-state|-release|-held)?(\?|$)/;
 
 /**
- * fragment-destruction and destroyed-fragment-scripts: a response to the fragment's own fetch that waits until the test
- * releases it, so that the test can remove or move the fragment while it loads, without a race against a timer.
+ * fragment-destruction, destroyed-fragment-scripts and fragment-lifetime: a response to the fragment's own fetch that
+ * waits until the test releases it, so that the test can remove or move the fragment while it loads, without a race
+ * against a timer.
  *
  * - `/<scenario>/slow?id=<id>` sends the first half of the html, and the rest once it's released. With `&hold=headers`
  *   it sends nothing until then, and `&status=<code>` sets the status.
  * - `/<scenario>/slow-state?id=<id>` answers `held`, `released`, or `closed` if the browser gave the request up.
  * - `/<scenario>/slow-release?id=<id>` releases it.
+ * - `/<scenario>/slow-held` answers with the ids of all responses that the server still holds, as JSON.
  *
- * `&run=<name>` on all of them tells the responses of one run of the tests from those of a run in another worker,
+ * `&run=<name>` on the first three tells the responses of one run of the tests from those of a run in another worker,
  * which uses the same ids.
  */
 function serveSlowFragment(req: http.IncomingMessage, res: http.ServerResponse): boolean {
@@ -229,6 +234,11 @@ function serveSlowFragment(req: http.IncomingMessage, res: http.ServerResponse):
 	const key = `${searchParams.get('run') ?? ''}/${id}`;
 	const slowFragment = slowFragments.get(key);
 
+	if (action === '-held') {
+		const ids = [...heldSlowFragments].map((held) => held.id).sort();
+		res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(ids));
+		return true;
+	}
 	if (action) {
 		if (action === '-release') slowFragment?.release();
 		res.writeHead(200, { 'content-type': 'text/plain' }).end(slowFragment?.state ?? 'unknown');
@@ -240,6 +250,41 @@ function serveSlowFragment(req: http.IncomingMessage, res: http.ServerResponse):
 	const headers = { 'content-type': 'text/html; charset=utf-8' };
 	const status = Number(searchParams.get('status') ?? 200);
 	const holdsHeaders = searchParams.get('hold') === 'headers';
+	const [firstHalf, rest] = getSlowFragmentHtml(scenario, id);
+	const body = status === 200 ? firstHalf + rest : 'The server of the fragment failed.';
+	const entry: SlowFragment = {
+		id,
+		state: 'held',
+		release() {
+			if (entry.state !== 'held') return;
+			entry.state = 'released';
+			heldSlowFragments.delete(entry);
+			if (holdsHeaders) res.writeHead(status, headers).end(body);
+			else res.end(rest);
+		},
+	};
+	slowFragments.set(key, entry);
+	heldSlowFragments.add(entry);
+	res.on('close', () => {
+		if (entry.state === 'held') entry.state = 'closed';
+		heldSlowFragments.delete(entry);
+	});
+	if (!holdsHeaders) {
+		res.writeHead(status, headers);
+		res.write(firstHalf);
+	}
+	return true;
+}
+
+/** The html of a slow fragment: what the server sends right away, and what it sends once the test releases it. */
+function getSlowFragmentHtml(scenario: string, id: string): [firstHalf: string, rest: string] {
+	if (scenario === 'fragment-lifetime') {
+		// The scenario's own fragment, cut at its comment. Its scripts are inline and classic, so the file is what Vite
+		// serves.
+		const html = fs.readFileSync(path.resolve(import.meta.dirname, 'fragment-lifetime/fragment.html'), 'utf8');
+		const cut = html.indexOf('<!-- slow:');
+		return [html.slice(0, cut), html.slice(cut)];
+	}
 	// The script blocks the parser, so the fragment preloads what follows it as soon as it arrives.
 	const firstHalf =
 		'<!doctype html><title>slow fragment</title><h2>loading</h2>' +
@@ -250,25 +295,7 @@ function serveSlowFragment(req: http.IncomingMessage, res: http.ServerResponse):
 		`(window === parent ? 'host realm' : 'fragment realm'))`;
 	const rest =
 		`<img src="/favicon.ico?late=${encodeURIComponent(id)}" alt="">` + `<script>${lateScript}</script><h2>loaded</h2>`;
-	const body = status === 200 ? firstHalf + rest : 'The server of the fragment failed.';
-	const entry: SlowFragment = {
-		state: 'held',
-		release() {
-			if (entry.state !== 'held') return;
-			entry.state = 'released';
-			if (holdsHeaders) res.writeHead(status, headers).end(body);
-			else res.end(rest);
-		},
-	};
-	slowFragments.set(key, entry);
-	res.on('close', () => {
-		if (entry.state === 'held') entry.state = 'closed';
-	});
-	if (!holdsHeaders) {
-		res.writeHead(status, headers);
-		res.write(firstHalf);
-	}
-	return true;
+	return [firstHalf, rest];
 }
 
 async function getFragmentGatewayMiddleware(getServerUrl: () => string) {

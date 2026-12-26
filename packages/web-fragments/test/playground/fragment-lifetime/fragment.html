@@ -1,0 +1,58 @@
+<!doctype html>
+<html>
+	<head>
+		<meta charset="UTF-8" />
+		<title>fragment-lifetime fragment</title>
+	</head>
+	<body>
+		<h2>fragment-lifetime fragment</h2>
+		<p>
+			<button>count</button>
+			clicks: <output id="clicks">0</output>, ticks: <output id="ticks">0</output>
+		</p>
+
+		<script>
+			// A function, so that a second run in the host realm, which the tests look for, records itself instead of failing
+			// on a variable that is already declared.
+			(() => {
+				const lifetime = parent.__lifetime;
+				const realm = window === parent ? 'host realm' : 'fragment realm';
+				// an unbound copy has the name of its element in its url, after the session if it's a slow one, see index.html
+				const id = new URL(location.href).searchParams.get('id') ?? 'bound';
+				const name = id.slice(id.indexOf('.') + 1);
+				// every time that the fragment starts, it's a new instance: `<name>#<count>`
+				const instance = (window.__instance = lifetime.start(name, realm));
+
+				// A fragment that is alive answers. Its timer ticks:
+				let ticks = 0;
+				setInterval(() => {
+					lifetime.ticks[instance] = ++ticks;
+					document.querySelector('#ticks').textContent = ticks;
+				}, 20);
+
+				// its listeners in the host realm are called:
+				window.addEventListener('resize', () => lifetime.resized.push(instance));
+				window.addEventListener('load', () => lifetime.log.push(`${instance} loaded`));
+
+				// and a click runs its code, which loads more code on demand, as many libraries do.
+				let clicks = 0;
+				document.querySelector('button').addEventListener('click', () => {
+					document.querySelector('#clicks').textContent = ++clicks;
+					const script = document.createElement('script');
+					script.textContent =
+						`parent.__lifetime.log.push(${JSON.stringify(`${instance} click: `)} + ` +
+						`(window === parent ? 'host realm' : 'fragment realm'))`;
+					document.head.append(script);
+				});
+			})();
+		</script>
+
+		<!-- slow: for /fragment-lifetime/slow, the server holds back what follows until the test releases it, see serveSlowFragment() in vite.config.ts -->
+		<p id="end">the end of the html</p>
+		<script>
+			parent.__lifetime.log.push(
+				`${window.__instance ?? 'unknown'} late script: ${window === parent ? 'host realm' : 'fragment realm'}`,
+			);
+		</script>
+	</body>
+</html>

@@ -19,6 +19,7 @@ vi.mock('./reframed/reframed', () => ({
 
 class FakeHTMLElement {
 	shadowRoot: unknown = null;
+	isConnected = false;
 
 	attachShadow() {
 		const root = {
@@ -56,42 +57,70 @@ describe('WebFragmentHost teardown', () => {
 	});
 
 	function createHost(fragmentId: string) {
-		const host = new WebFragmentHost();
+		const host = new WebFragmentHost() as InstanceType<typeof WebFragmentHost> & { isConnected: boolean };
 		host.getAttribute = (name: string) => (name === 'fragment-id' ? fragmentId : null);
 		return host;
 	}
+
+	/** What the browser does when the element is inserted into the document. */
+	async function connect(host: ReturnType<typeof createHost>) {
+		host.isConnected = true;
+		await host.connectedCallback();
+	}
+
+	/** What the browser does when the element is removed from the document. */
+	function disconnect(host: ReturnType<typeof createHost>) {
+		host.isConnected = false;
+		host.disconnectedCallback();
+	}
+
+	/** The code that removed or moved the element is done. */
+	const endOfTheCallersCode = () => Promise.resolve();
 
 	test('aborts the fragment listeners before removing the iframe', async () => {
 		order.length = 0;
 		calls.length = 0;
 
 		const host = createHost('frag-1');
-		await host.connectedCallback();
+		await connect(host);
 
 		expect(calls).toHaveLength(1);
 		expect(calls[0].src).toBe('/host?x=1');
 		expect(calls[0].options.bound).toBe(true);
 		expect(calls[0].options.wfDocumentElement).toBe(wfDocumentElement);
 
-		await host.disconnectedCallback();
+		disconnect(host);
+		// the fragment lives until the code that removed the element is done: that code can insert the element again
+		expect(order).toEqual([]);
+		await endOfTheCallersCode();
 
 		expect(order).toEqual(['abort', 'remove']);
 
-		await host.disconnectedCallback();
+		disconnect(host);
+		await endOfTheCallersCode();
 
 		expect(order).toEqual(['abort', 'remove']);
 	});
 
-	test('does not abort or remove the iframe while portaling', async () => {
+	test('does not abort or remove the iframe of an element that is moved', async () => {
 		order.length = 0;
+		calls.length = 0;
 
 		const host = createHost('frag-2');
-		await host.connectedCallback();
-		host.isPortaling = true;
+		await connect(host);
 
-		await host.disconnectedCallback();
+		// a move within the document, with appendChild() or moveBefore(), or into <web-fragment>
+		disconnect(host);
+		await connect(host);
+		await endOfTheCallersCode();
 
 		expect(order).toEqual([]);
-		expect(host.isPortaling).toBe(false);
+		// and the fragment isn't created a second time
+		expect(calls).toHaveLength(1);
+
+		disconnect(host);
+		await endOfTheCallersCode();
+
+		expect(order).toEqual(['abort', 'remove']);
 	});
 });

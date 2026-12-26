@@ -2,31 +2,68 @@ import { assert } from './reframed/utils/assert';
 import { fragmentLoaded, type WebFragmentHost } from './web-fragment-host';
 import { isBoundFragment } from '../is-bound-fragment';
 
+/** The element's own styles. One sheet for all elements, created when the first one loads its fragment. */
+let hostStyleSheet: CSSStyleSheet | undefined;
+
 /**
  * The web component that is used to render a web fragment.
  *
  * Like `<img>` and `<iframe>`, it dispatches a `load` event once the fragment has loaded, or an `error` event (an
- * `ErrorEvent` whose `error` property holds the reason) if it failed to load. Both are dispatched once, after the
- * element is connected, so listeners added right after inserting the element don't miss them. Neither bubbles.
+ * `ErrorEvent` whose `error` property holds the reason) if it failed to load. One of them is dispatched for each time
+ * that the element loads its fragment, after the element is connected, so listeners added right after inserting the
+ * element don't miss them. Neither bubbles.
  *
  * - `load` fires after the fragment's own `window` `load` event, once the fragment is displayed in this element.
  * - `error` fires if the fragment's html can't be fetched (network error or a non-200 response) or if its reframed
  *   context can't be initialized (for example because the gateway is missing a fragment registration for its url).
  *
  * A bound fragment shares the page's location, so it can be on a page only once. An element whose `fragment-id` is
- * taken by another bound `<web-fragment>` fails to load: it logs the error, fires `error`, and never loads afterwards.
- * Unbound fragments (with a `src`) can be on a page any number of times.
+ * taken by another bound `<web-fragment>` fails to load: it logs the error, fires `error`, shows nothing, and never
+ * loads afterwards. Unbound fragments (with a `src`) can be on a page any number of times.
  *
  * Like `<iframe src>`, `fragment-id` can be set after the element is inserted, as frameworks do with bound attributes:
  * the element waits for it. Changing `fragment-id` once the fragment has initialized is ignored, with a warning.
+ *
+ * The fragment lives as long as the element is in the document. Removing the element destroys the fragment, as removing
+ * an `<iframe>` destroys its document: the element is empty then, and if it's inserted again, it loads the fragment
+ * from the start and dispatches `load` or `error` again. Unlike an `<iframe>`, the element keeps its fragment when it
+ * is moved, which is when it's back in the document once the code that took it out is done:
+ *
+ * ```js
+ * // a move: the fragment keeps running, and keeps its state
+ * sidebar.append(document.querySelector('web-fragment'));
+ *
+ * // not a move: the fragment is destroyed, and loads again a second later
+ * const fragment = document.querySelector('web-fragment');
+ * fragment.remove();
+ * setTimeout(() => sidebar.append(fragment), 1000);
+ * ```
+ *
+ * The element shows its fragment only in the document that loaded Web Fragments. Moving it into another document, such
+ * as the one of an `<iframe>`, destroys the fragment like removing it, and the element loads again once it's moved back.
  */
 export class WebFragment extends HTMLElement {
 	/** The element that shows the bound fragment, for each fragment id. It can be on a page only once. */
 	static #active = new Map<string, WebFragment>();
 	static observedAttributes = ['fragment-id'];
+	/**
+	 * The element that waits for a pierced fragment to be moved into it, see portalHost(). It's the last one that asked:
+	 * an app can replace an element with another one before the fragment is ready.
+	 */
+	static #waiting = new WeakMap<WebFragmentHost, WebFragment>();
 
-	#loadEventsObserved = false;
-	/** Set once this element failed as a duplicate. Like any element that failed to load, it never loads afterwards. */
+	/**
+	 * The fragment that this element shows, or the pierced one that it waits for. It keeps it while it's moved, lets go
+	 * of it once it has left the document, see #unload(), and gets a new one when it's inserted again.
+	 */
+	#fragmentHost: WebFragmentHost | undefined;
+	/** How often this element got a fragment, see #dispatchLoadEvents(). */
+	#loads = 0;
+	/** The document in which this element got a fragment, known once it has left that document, see adoptedCallback(). */
+	#homeDocument: Document | undefined;
+	/** Whether this element is in another document than that one. It gets no fragment there. */
+	#isInAnotherDocument = false;
+	/** Set once this element failed as a duplicate. It never loads afterwards. */
 	#failed = false;
 	#activeAs: string | undefined;
 	#duplicateCheck: ReturnType<typeof setTimeout> | undefined;
@@ -54,6 +91,8 @@ export class WebFragment extends HTMLElement {
 	}
 
 	async connectedCallback() {
+		if (this.#isInAnotherDocument) return;
+
 		// a moved element keeps the fragment-id it initialized with
 		const fragmentId = this.#fragmentId ?? this.getAttribute('fragment-id');
 
@@ -86,17 +125,76 @@ export class WebFragment extends HTMLElement {
 		clearTimeout(this.#duplicateCheck);
 		this.#duplicateCheck = undefined;
 
+		// This callback also runs when the element is moved within the document, which connects it again before the code
+		// that moves it returns. So look once that code is done: an element that is still not in the document has left it.
+		queueMicrotask(() => {
+			if (!this.isConnected) this.#unload();
+		});
+
 		const fragmentId = this.#activeAs;
 		if (fragmentId === undefined) return;
 		this.#activeAs = undefined;
 
-		// This callback also runs when the element is moved within the document. Free the id only if the element really
-		// left, once the app's current task is done. By then its iframe is gone too.
+		// Free the id only if the element has left, for the same reason.
 		queueMicrotask(() => {
 			if (WebFragment.#active.get(fragmentId) !== this) return;
 			if (this.#activeAs === fragmentId) return;
 			WebFragment.#active.delete(fragmentId);
 		});
+	}
+
+	/**
+	 * Runs when this element is moved into another document, such as the one of an iframe or of a picture-in-picture
+	 * window. Its fragment can't follow it there: the fragment's iframe and what the fragment registered in the host realm
+	 * stay behind, and nothing tells the element when the other document goes away, so the fragment would run on. So this
+	 * isn't a move: the fragment is destroyed, like the document of an `<iframe>` that is moved into another document.
+	 * Unlike an `<iframe>`, the element doesn't load again over there, but once it's back.
+	 *
+	 * The browser passes the documents. `ownerDocument` can't tell them: reframed patches it for the elements in the DOM
+	 * of a fragment, and a `<web-fragment>` can be one of them.
+	 */
+	adoptedCallback(oldDocument: Document, newDocument: Document) {
+		// fragments work in the document in which this element got one
+		if (this.#loads > 0) this.#homeDocument ??= oldDocument;
+		this.#isInAnotherDocument = this.#homeDocument !== undefined && newDocument !== this.#homeDocument;
+		if (this.#isInAnotherDocument) this.#unload();
+	}
+
+	/**
+	 * Lets go of the fragment: once this element has left the document, for the place that it had or for another
+	 * document, or when it fails as a duplicate. Like an iframe that was removed, the element has no content then, and
+	 * loads from the start if it's inserted again.
+	 *
+	 * A fragment in this element destroys itself when it leaves the document, with this element or without it, see
+	 * `<web-fragment-host>`. This element lets go of it anyway: a fragment can't run again, and an element that an app
+	 * keeps for later would keep the DOM of the fragment in memory.
+	 */
+	#unload() {
+		const fragmentHost = this.#fragmentHost;
+		if (!fragmentHost) return;
+		this.#fragmentHost = undefined;
+
+		if (fragmentHost.parentNode === this.shadowRoot) {
+			fragmentHost.remove();
+			return;
+		}
+
+		// Otherwise it's a pierced fragment that still waits to be moved into this element. It's in the document, and
+		// removing it from there is what destroys it.
+		const destroy = () => {
+			if (WebFragment.#waiting.get(fragmentHost) !== this) return;
+			// this element is back in the document, and waits for the fragment again
+			if (this.#fragmentHost === fragmentHost) return;
+			WebFragment.#waiting.delete(fragmentHost);
+			fragmentHost.remove();
+		};
+		// An app can replace this element with a new one, which gets the fragment then. The app can have inserted the new
+		// one before it removed this one, and then the new one asks for the fragment only after its duplicate check, see
+		// connectedCallback(). Timers run in the order in which they were set, so that check is over when this one runs.
+		// An element in another document is still connected, so portalHost() would move the fragment over there as soon as
+		// it's ready: that one can't wait.
+		if (this.#isInAnotherDocument) destroy();
+		else setTimeout(destroy);
 	}
 
 	/** Whether another connected element shows the bound fragment. */
@@ -112,6 +210,9 @@ export class WebFragment extends HTMLElement {
 	}
 
 	#load(fragmentId: string) {
+		// a moved element keeps its fragment, or goes on waiting for it
+		if (this.#fragmentHost) return;
+
 		const fragmentSrc = this.getAttribute('src');
 		let settledFragmentHost = null;
 
@@ -128,19 +229,23 @@ export class WebFragment extends HTMLElement {
 		} else if (!this.shadowRoot) {
 			this.attachShadow({ mode: 'open' });
 		}
-		// Otherwise this element left the document, or was moved, before its pierced fragment was portaled into it, see
-		// portalHost(). Its shadow root is still empty, so it looks for the fragment again.
+		// Otherwise this element was in the document before, and has let go of the fragment that it had, see #unload().
+		// Its shadow root is empty, so it loads the fragment like an element that is inserted for the first time.
 
 		// Since fragments will most likely contain other block elements, they should be blocks themselves by default
 		// If the host's initial html was pierced, the html already contains the following sheet.
 		// However it is possible for piercing to be disabled or the web-fragment could be dynamically created and for these scenarios we create the sheet here again, even at risk of slight duplication.
-		const blockSheet = new CSSStyleSheet();
-		blockSheet.insertRule(':host { display: block; }');
-		this.shadowRoot?.adoptedStyleSheets.push(blockSheet);
+		if (!hostStyleSheet) {
+			hostStyleSheet = new CSSStyleSheet();
+			hostStyleSheet.insertRule(':host { display: block; }');
+		}
+		const { adoptedStyleSheets } = this.shadowRoot!;
+		if (!adoptedStyleSheets.includes(hostStyleSheet)) adoptedStyleSheets.push(hostStyleSheet);
 
 		if (settledFragmentHost) {
-			// The gateway pierced the fragment straight into this element, or this element was moved within the document.
-			void this.#dispatchLoadEvents(settledFragmentHost as WebFragmentHost, Promise.resolve());
+			// the gateway pierced the fragment straight into this element
+			this.#fragmentHost = settledFragmentHost as WebFragmentHost;
+			void this.#dispatchLoadEvents(this.#fragmentHost, Promise.resolve());
 			return;
 		}
 
@@ -148,18 +253,21 @@ export class WebFragment extends HTMLElement {
 			`web-fragment-host[fragment-id="${fragmentId}"]`,
 		) as WebFragmentHost;
 		if (piercedWebFragmentHost) {
+			this.#fragmentHost = piercedWebFragmentHost;
+			WebFragment.#waiting.set(piercedWebFragmentHost, this);
 			const portaled = piercedWebFragmentHost.portalHost(this.shadowRoot!);
 			void this.#dispatchLoadEvents(piercedWebFragmentHost, portaled);
 		} else {
 			// There is no <web-fragment-host> element in the document that could be adopted into this <web-fragment>.
 			// Instantiate a new <web-fragment-host> element to fetch the fragment
-			const fragmentHost = document.createElement('web-fragment-host');
+			const fragmentHost = document.createElement('web-fragment-host') as WebFragmentHost;
 			fragmentHost.setAttribute('fragment-id', fragmentId);
 			if (fragmentSrc) {
 				fragmentHost.setAttribute('src', fragmentSrc);
 			}
+			this.#fragmentHost = fragmentHost;
 			this.shadowRoot?.appendChild(fragmentHost);
-			void this.#dispatchLoadEvents(fragmentHost as WebFragmentHost, Promise.resolve());
+			void this.#dispatchLoadEvents(fragmentHost, Promise.resolve());
 		}
 	}
 
@@ -167,9 +275,12 @@ export class WebFragment extends HTMLElement {
 	 * Fails because another <web-fragment> in the page shows this bound fragment. Both would show the same thing,
 	 * because a bound fragment is loaded from the page's URL, and both would control the page's location.
 	 *
+	 * This element can still have a fragment of its own: it left the document, the other element took its place, and it
+	 * came back before the code that took it out was done, which keeps a fragment. It lets go of that one.
 	 */
 	#fail(fragmentId: string) {
 		this.#failed = true;
+		this.#unload();
 		const error = new Error(
 			`Web Fragments: this page contains more than one bound <web-fragment fragment-id="${fragmentId}">. ` +
 				"A bound fragment shares the page's location, so only the first element shows it. " +
@@ -177,14 +288,19 @@ export class WebFragment extends HTMLElement {
 				'https://web-fragments.dev/documentation/elements/#showing-a-fragment-more-than-once',
 		);
 		console.error(error.message);
-		this.#loadEventsObserved = true;
 		this.dispatchEvent(new ErrorEvent('error', { error, message: error.message }));
 	}
 
+	/**
+	 * Dispatches `load` or `error` once the fragment has loaded or failed to load, unless this element has let go of the
+	 * fragment by then. It's called each time that this element gets a fragment, so an element that is moved fires no
+	 * second event, and one that is inserted again does.
+	 */
 	async #dispatchLoadEvents(fragmentHost: WebFragmentHost, portaled: Promise<void>) {
-		// Dispatch the events only once, even if this element is moved within the document.
-		if (this.#loadEventsObserved) return;
-		this.#loadEventsObserved = true;
+		// An element that left the document for a moment can get the pierced fragment a second time, which it waited for
+		// before, see #unload(). Only the last call reports then.
+		const load = ++this.#loads;
+		const isStillShown = () => this.#loads === load && this.#fragmentHost === fragmentHost;
 
 		// <web-fragment> is defined before <web-fragment-host>, so the host might not be upgraded yet.
 		await customElements.whenDefined('web-fragment-host');
@@ -193,13 +309,13 @@ export class WebFragment extends HTMLElement {
 			// A pierced fragment can finish loading before it's portaled into this element, so wait for that too.
 			() =>
 				portaled.then(() => {
-					// It isn't portaled into an element that left the document meanwhile, see portalHost(). Nothing has loaded
-					// in this element then, and an iframe that was removed fires no load event either. The event is due once
-					// this element is inserted again, and gets the fragment.
-					if (fragmentHost.parentNode === this.shadowRoot) this.dispatchEvent(new Event('load'));
-					else this.#loadEventsObserved = false;
+					// Nothing has loaded in this element if the pierced fragment didn't get here, because the app shell removed
+					// it from the document, see portalHost().
+					if (isStillShown() && fragmentHost.parentNode === this.shadowRoot) this.dispatchEvent(new Event('load'));
 				}),
-			(error) => this.dispatchEvent(new ErrorEvent('error', { error, message: error?.message })),
+			(error) => {
+				if (isStillShown()) this.dispatchEvent(new ErrorEvent('error', { error, message: error?.message }));
+			},
 		);
 	}
 }

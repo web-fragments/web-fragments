@@ -1,0 +1,162 @@
+<!doctype html>
+<html>
+	<head>
+		<meta charset="UTF-8" />
+		<title>WF Playground: fragment-lifetime</title>
+		<style>
+			web-fragment {
+				border: 1px red dashed;
+			}
+			section {
+				min-height: 1em;
+				border: 1px solid silver;
+			}
+		</style>
+	</head>
+	<body>
+		<h1>WF Playground: fragment-lifetime</h1>
+		<p>
+			An app shell that inserts, removes and moves <code>&lt;web-fragment&gt;</code> elements, as keyed lists, drag and
+			drop and routers do. The tests call <code>__lifetime.run()</code>, for example
+			<code>__lifetime.run('insert', 'bound', 0)</code> and then <code>__lifetime.run('move', 'bound', 1)</code>.
+		</p>
+
+		<script>
+			window.__lifetime = {
+				// What the fragments report, see fragment.html:
+				/** how often a fragment has started for each element, by the name of the element */
+				starts: {},
+				/** the ticks of the timer of each instance of a fragment */
+				ticks: {},
+				/** the instances that answered the last resize event of the app shell's window */
+				resized: [],
+				/** what the instances did, and in which realm: `<instance> <what>: <realm>` */
+				log: [],
+				start(name, realm) {
+					const instance = `${name}#${(this.starts[name] = (this.starts[name] ?? 0) + 1)}`;
+					this.log.push(`${instance} started: ${realm}`);
+					return instance;
+				},
+
+				// What the app shell does:
+				/** the elements by their name, also those that aren't in the document */
+				elements: new Map(),
+				/** the load and error events of each element */
+				events: {},
+				/** Tells the slow responses for this page from those for the pages of tests that run at the same time. */
+				session: Math.random().toString(36).slice(2),
+				/**
+				 * Creates the element with this name: a bound one if its name starts with `bound`, or an unbound copy, whose
+				 * html is slow if its name says so.
+				 */
+				create(name) {
+					const element = document.createElement('web-fragment');
+					element.id = name;
+					element.setAttribute('fragment-id', 'fragment-lifetime');
+					if (!name.startsWith('bound')) {
+						const src = name.startsWith('slow') ? `slow?id=${this.session}.${name}` : `fragment?id=${name}`;
+						element.setAttribute('src', `/fragment-lifetime/${src}`);
+					}
+					const events = (this.events[name] = []);
+					for (const type of ['load', 'error']) {
+						element.addEventListener(type, () => events.push(element.isConnected ? type : `${type} while removed`));
+					}
+					this.elements.set(name, element);
+					return element;
+				},
+				/** Does one thing to the element with this name. `slot` is the number of the section that it goes to. */
+				run(operation, name, slot) {
+					const element = this.elements.get(name) ?? this.create(name);
+					const target = document.querySelector(`#slot-${slot}`);
+					switch (operation) {
+						case 'insert':
+						case 'move':
+							return void target.appendChild(element);
+						case 'remove':
+							return void element.remove();
+						case 'remove and append in one task':
+							element.remove();
+							return void target.append(element);
+						case 'insert and remove in one task':
+							target.append(element);
+							return void element.remove();
+						case 'move through a subtree that is not in the document':
+							document.createElement('div').append(element);
+							return void target.append(element);
+						case 'remove, and append a microtask later':
+							element.remove();
+							return void queueMicrotask(() => target.append(element));
+						case 'remove, and append in a microtask that was queued before':
+							queueMicrotask(() => target.append(element));
+							return void element.remove();
+						case 'move into another document': {
+							// the document of an iframe of the app shell
+							let frame = document.querySelector('#other-document');
+							if (!frame) {
+								frame = document.createElement('iframe');
+								frame.id = 'other-document';
+								document.body.append(frame);
+							}
+							return void frame.contentDocument.body.append(element);
+						}
+						case 'moveBefore':
+							return void target.moveBefore(element, null);
+						case 'move an ancestor': {
+							const section = element.parentElement;
+							const container = section.parentElement.id === 'aside' ? 'main' : '#aside';
+							return void document.querySelector(container).appendChild(section);
+						}
+					}
+					throw new Error(`unknown operation: ${operation}`);
+				},
+				/** What the page looks like now. It takes five ticks of the timers of the fragments. */
+				async observe() {
+					const ticksBefore = { ...this.ticks };
+					await new Promise((resolve) => setTimeout(resolve, 100));
+					this.resized = [];
+					window.dispatchEvent(new Event('resize'));
+					const elements = {};
+					for (const [name, element] of this.elements) {
+						const host = element.shadowRoot?.querySelector('web-fragment-host');
+						elements[name] = {
+							connected: element.isConnected,
+							events: [...this.events[name]],
+							// how much of the fragment's html the element shows
+							html: host?.shadowRoot?.querySelector('#end')
+								? 'all'
+								: host?.shadowRoot?.querySelector('h2')
+									? 'start'
+									: 'none',
+							styleSheets: element.shadowRoot?.adoptedStyleSheets.length ?? 0,
+						};
+					}
+					return {
+						elements,
+						// the instances whose timer ticks
+						running: Object.keys(this.ticks)
+							.filter((instance) => this.ticks[instance] > (ticksBefore[instance] ?? 0))
+							.sort(),
+						resized: [...this.resized].sort(),
+						iframes: document.querySelectorAll('iframe[name="wf:fragment-lifetime"]').length,
+						// a pierced fragment that the gateway rendered, and that isn't in a <web-fragment>
+						piercedFragments: document.querySelectorAll('web-fragment-host').length,
+						hostRealm: this.log.filter((entry) => entry.includes('host realm')),
+					};
+				},
+			};
+		</script>
+
+		<script type="module">
+			import { initializeWebFragments } from 'web-fragments';
+			initializeWebFragments();
+		</script>
+
+		<main>
+			<section id="slot-0"></section>
+			<section id="slot-1"></section>
+		</main>
+		<aside id="aside">
+			<section id="slot-2"></section>
+		</aside>
+	</body>
+</html>
