@@ -39,13 +39,14 @@ process.env.PIERCING !== 'false' &&
 					`the Service Worker ${piercing ? 'pierced' : "didn't pierce"} the fragment into the page`,
 					async () => {
 						// a pierced fragment comes with the page's html, as a <web-fragment-host> in the <web-fragment>
-						expect(await page.evaluate(() => window.piercedFragmentHost)).toBe(piercing);
+						// polling, because a pierced fragment is visible before the page's script, which sets this, has run
+						await expect.poll(() => page.evaluate(() => window.piercedFragmentHost)).toBe(piercing);
 					},
 				);
 
 				await step("the fragment's scripts run in its reframed context", async () => {
 					const fragmentContext = await getFragmentContext(fragment);
-					expect(await fragmentContext.evaluate(() => window.fragmentScriptRan)).toBe(true);
+					await expect.poll(() => fragmentContext.evaluate(() => window.fragmentScriptRan)).toBe(true);
 					await expect.poll(() => fragmentContext.evaluate(() => window.fragmentAssetRan)).toBe(true);
 					await expect(fragment.locator('#fragment-location')).toHaveText('/service-worker-gateway/');
 				});
@@ -66,7 +67,8 @@ process.env.PIERCING !== 'false' &&
 				'Hello from a fragment served by a Service Worker gateway!',
 			);
 			// piercing rewrites the page's html with the gateway's WebAssembly HTML rewriter
-			expect(await page.evaluate(() => window.piercedFragmentHost)).toBe(true);
+			// polling, because a pierced fragment is visible before the page's script, which sets this, has run
+			await expect.poll(() => page.evaluate(() => window.piercedFragmentHost)).toBe(true);
 		});
 
 		test("should drop the fragment endpoint's reserved x-web-fragment headers", async ({ page }) => {
