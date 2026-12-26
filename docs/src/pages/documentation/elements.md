@@ -126,6 +126,8 @@ Like `<img>` and `<iframe>`, `<web-fragment>` tells the application when its fra
 Each `<web-fragment>` dispatches one of the two events, once, after it's connected to the document, so a listener added right after inserting the element won't miss it.
 The events don't bubble, so add the listeners to the `<web-fragment>` element itself.
 
+An element that is removed from the document before its fragment has loaded stops loading it: the request for the fragment's HTML is aborted, and the element dispatches neither event, like an `<iframe>` that is removed while it loads.
+
 Use them, for example, to show a loading indicator, a fallback with a retry button, or to report errors to your error monitoring service:
 
 ```javascript

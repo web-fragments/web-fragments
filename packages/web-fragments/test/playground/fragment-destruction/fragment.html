@@ -19,8 +19,11 @@
 			sendMessage();
 			setInterval(sendMessage, 100);
 
-			// reframed moves these listeners to the main window; they must be removed together with the fragment
 			const hostWindow = window.parent;
+			// lets a test remove the fragment at the time at which it has loaded
+			window.addEventListener('load', () => hostWindow.__wfOnFragmentLoad?.(counter));
+
+			// reframed moves these listeners to the main window; they must be removed together with the fragment
 			window.addEventListener('resize', () => hostWindow.__wfListenerCalls.resize++);
 			window.addEventListener('popstate', () => hostWindow.__wfListenerCalls.popstate++);
 			// a listener with an app-provided signal must be removed both when the app aborts it and with the fragment
