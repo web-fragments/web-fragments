@@ -81,7 +81,7 @@ CI: `pull-request.yml` runs build, prettier and types on every PR (check `checks
   gateway.registerFragment({
   	fragmentId: 'cart',
   	// ...
-  	onSsrFetchError: () => ({ response: new Response('<p>The cart is unavailable.</p>') }),
+  	onEndpointFetchError: () => ({ response: new Response('<p>The cart is unavailable.</p>') }),
   });
   ```
 

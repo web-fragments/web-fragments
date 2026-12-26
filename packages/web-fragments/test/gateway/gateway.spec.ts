@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach, vi, type MockInstance } from 'vitest';
-import { FragmentGateway } from '../../src/gateway/fragment-gateway';
+import { FragmentGateway, type FragmentConfig } from '../../src/gateway/fragment-gateway';
 import { getNodeMiddleware } from '../../src/gateway/middleware/node';
 import { getWebMiddleware } from '../../src/gateway/middleware/web';
 import { WF_DOCUMENT_STYLES, WF_HOST_STYLES } from '../../src/gateway/default-styles';
@@ -58,6 +58,71 @@ describe('default styles', () => {
 	});
 });
 
+describe('deprecated onSsrFetchError', () => {
+	let warn: MockInstance<typeof console.warn>;
+
+	beforeEach(() => {
+		warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+	});
+
+	afterEach(() => {
+		warn.mockRestore();
+	});
+
+	const fallback = (text: string) => () => ({
+		response: new Response(`<p>${text}</p>`, { headers: { 'content-type': 'text/html' } }),
+	});
+
+	/** Registers a fragment whose endpoint always fails, and requests a page that it's pierced into. */
+	async function requestFailedFragment(
+		handlers: Pick<FragmentConfig, 'onEndpointFetchError' | 'onSsrFetchError'>,
+	): Promise<string> {
+		const gateway = new FragmentGateway();
+		gateway.registerFragment({
+			fragmentId: 'cart',
+			routePatterns: ['/cart/:_*'],
+			endpoint: async () => new Response('broken', { status: 500 }),
+			...handlers,
+		});
+		const response = await getWebMiddleware(gateway, { mode: 'production' })(
+			new Request('http://localhost/cart', { headers: { 'sec-fetch-dest': 'document' } }),
+			async () => new Response('<html><body>app shell</body></html>', { headers: { 'content-type': 'text/html' } }),
+		);
+		return response.text();
+	}
+
+	it('should still handle a failed fragment, and log a warning', async () => {
+		const html = await requestFailedFragment({ onSsrFetchError: fallback('old handler') });
+
+		expect(html).toContain('app shell');
+		expect(html).toContain('<p>old handler</p>');
+		expect(warn).toHaveBeenCalledOnce();
+		expect(warn.mock.calls[0][0]).toContain(
+			"You're using the deprecated `onSsrFetchError` property in the fragment config for fragment with id" +
+				' "cart". Please use `onEndpointFetchError` instead. `onSsrFetchError` will be removed in 1.0.',
+		);
+	});
+
+	it('should not log a warning for onEndpointFetchError', async () => {
+		const html = await requestFailedFragment({ onEndpointFetchError: fallback('new handler') });
+
+		expect(html).toContain('<p>new handler</p>');
+		expect(warn).not.toHaveBeenCalled();
+	});
+
+	it('should use onEndpointFetchError if both are set, and still log the warning', async () => {
+		const html = await requestFailedFragment({
+			onSsrFetchError: fallback('old handler'),
+			onEndpointFetchError: fallback('new handler'),
+		});
+
+		expect(html).toContain('<p>new handler</p>');
+		expect(html).not.toContain('old handler');
+		expect(warn).toHaveBeenCalledOnce();
+		expect(warn.mock.calls[0][0]).toContain('deprecated `onSsrFetchError` property');
+	});
+});
+
 // comment out some environments if you want to focus on testing just one or a few
 const environments = [];
 environments.push('web');
@@ -72,7 +137,7 @@ for (const environment of environments) {
 		 * @param hostResponse A response that should be served as if it came from the legacy host
 		 */
 		let testRequest: (request: Request, hostResponse?: Response) => Promise<Response>;
-		let customFragmentBarOnSsrFetchError:
+		let customFragmentBarOnEndpointFetchError:
 			((req: Request, responseOrError: Response | Error) => Promise<{ response: Response }>) | null = null;
 		// what the fragmentConfigurableFetcher endpoint returns
 		let configurableFetcherResponse: (request: Request) => Response | Promise<Response> = () => new Response('');
@@ -1139,10 +1204,10 @@ for (const environment of environments) {
 					expect(response.headers.has('x-web-fragment')).toBe(false);
 					expect(response.headers.has('x-web-fragment-foo')).toBe(false);
 
-					// the same goes for an onSsrFetchError response
+					// the same goes for an onEndpointFetchError response
 					mockShellAppResponse(shellResponse());
 					mockFragmentBarResponse('/bar', new Response('error', { status: 500 }));
-					customFragmentBarOnSsrFetchError = async () => ({
+					customFragmentBarOnEndpointFetchError = async () => ({
 						response: new Response('<p>bar fallback</p>', { headers: spoofedHeaders }),
 					});
 					const fallbackResponse = await testRequest(
@@ -1171,7 +1236,7 @@ for (const environment of environments) {
 					expect(response.headers.has('set-cookie')).toBe(false);
 				});
 
-				it(`should forward the listed headers of the onSsrFetchError response that is pierced in the fragment's place`, async () => {
+				it(`should forward the listed headers of the onEndpointFetchError response that is pierced in the fragment's place`, async () => {
 					mockShellAppResponse(
 						new Response('<html><body>app shell</body></html>', { headers: { 'content-type': 'text/html' } }),
 					);
@@ -1179,7 +1244,7 @@ for (const environment of environments) {
 						'/bar',
 						new Response('fragment failed to render 🙈', { status: 500, headers: { 'x-fragment-version': 'bar-v1' } }),
 					);
-					customFragmentBarOnSsrFetchError = async () => ({
+					customFragmentBarOnEndpointFetchError = async () => ({
 						response: new Response('<p>bar is unavailable</p>', { headers: { 'x-fragment-version': 'fallback' } }),
 					});
 
@@ -1438,7 +1503,7 @@ for (const environment of environments) {
 					);
 					mockFragmentBarResponse('/bar', new Response('fragment failed to render 🙈', { status: 500 }));
 
-					customFragmentBarOnSsrFetchError = async (req, responseOrError) => {
+					customFragmentBarOnEndpointFetchError = async (req, responseOrError) => {
 						return {
 							response: new Response(
 								`<p>custom error: Fetching Bar fragment failed!<br>url: ${req.url}<br>error: ${responseOrError instanceof Response ? await responseOrError.text() : responseOrError}</p>`,
@@ -1474,7 +1539,7 @@ for (const environment of environments) {
 
 					mockFragmentBarResponse('/bar', new Response('session expired', { status: 401 }));
 
-					customFragmentBarOnSsrFetchError = async (req, responseOrError) => {
+					customFragmentBarOnEndpointFetchError = async (req, responseOrError) => {
 						if (responseOrError instanceof Response && responseOrError.status === 401) {
 							return { response: Response.redirect('http://sso.test/login', 302), overrideResponse: true };
 						}
@@ -1490,12 +1555,12 @@ for (const environment of environments) {
 					expect(await response.text()).toBe('');
 				});
 
-				it('should handle non-document fragment fetch errors through onSsrFetchError', async () => {
+				it('should handle non-document fragment fetch errors through onEndpointFetchError', async () => {
 					fetchMock.doMockIf('http://bar.test:4321/_fragment/bar/image.jpg', () => {
 						throw new Error('fragment server unavailable');
 					});
 
-					customFragmentBarOnSsrFetchError = async () => ({
+					customFragmentBarOnEndpointFetchError = async () => ({
 						response: new Response('custom unavailable', {
 							status: 503,
 							headers: { 'content-type': 'text/plain' },
@@ -1511,11 +1576,11 @@ for (const environment of environments) {
 					expect(response.headers.get('x-web-fragment-id')).toBe('fragmentBar');
 				});
 
-				it('should serve an overriding onSsrFetchError response for non-document fragment fetch errors', async () => {
+				it('should serve an overriding onEndpointFetchError response for non-document fragment fetch errors', async () => {
 					fetchMock.doMockIf('http://bar.test:4321/_fragment/bar/image.jpg', () => {
 						throw new Error('fragment server unavailable');
 					});
-					customFragmentBarOnSsrFetchError = async () => ({
+					customFragmentBarOnEndpointFetchError = async () => ({
 						response: new Response('override unavailable', { status: 503 }),
 						overrideResponse: true,
 					});
@@ -2084,7 +2149,7 @@ for (const environment of environments) {
 				expect(html).toContain(`couldn't decode content-encoding "gzip": `);
 			});
 
-			it(`should decode an encoded onSsrFetchError response before piercing it`, async () => {
+			it(`should decode an encoded onEndpointFetchError response before piercing it`, async () => {
 				const response = await pierce('/encoded-fallback/x');
 
 				expect(response.status).toBe(200);
@@ -2856,16 +2921,16 @@ for (const environment of environments) {
 				// the x-web-fragment headers are reserved, so they aren't forwarded
 				forwardFragmentHeaders: ['x-fragment-version', 'x-web-fragment', 'x-web-fragment-id', 'x-web-fragment-foo'],
 				exportNamedIframes: true,
-				onSsrFetchError: async (...args) => {
-					if (!customFragmentBarOnSsrFetchError) {
+				onEndpointFetchError: async (...args) => {
+					if (!customFragmentBarOnEndpointFetchError) {
 						return {
 							response: new Response(
-								`customFragmentBarOnSsrFetchError not defined! Error url: ${args[0].url}\n${args[1] instanceof Response ? await args[1].text() : args[1]}`,
+								`customFragmentBarOnEndpointFetchError not defined! Error url: ${args[0].url}\n${args[1] instanceof Response ? await args[1].text() : args[1]}`,
 								{ status: 500 },
 							),
 						};
 					}
-					return customFragmentBarOnSsrFetchError(...args);
+					return customFragmentBarOnEndpointFetchError(...args);
 				},
 			});
 
@@ -2931,7 +2996,7 @@ for (const environment of environments) {
 						headers: { 'content-type': 'text/html', 'content-encoding': 'x-unknown' },
 					});
 				} as typeof fetch,
-				onSsrFetchError: async () => ({
+				onEndpointFetchError: async () => ({
 					response: new Response(await encode(ENCODED_FALLBACK_HTML, 'gzip'), {
 						headers: { 'content-type': 'text/html', 'content-encoding': 'gzip' },
 					}),
@@ -3197,7 +3262,7 @@ for (const environment of environments) {
 			mockShellAppResponse.response = null;
 			mockShellAppResponse.requestBody = null;
 			mockShellAppResponse.requestHeaders = null;
-			customFragmentBarOnSsrFetchError = null;
+			customFragmentBarOnEndpointFetchError = null;
 			configurableFetcherResponse = () => new Response('');
 		});
 	});

@@ -23,7 +23,7 @@ const reactRouter = {
 	piercingClassNames: ['react-router'],
 	routePatterns: ['/rr-page/:_*', '/_fragment/react-router/:_*'],
 	endpoint: env.REACT_ROUTER_ENDPOINT,
-	onSsrFetchError: () => ({
+	onEndpointFetchError: () => ({
 		response: new Response('<p>React Router fragment not found</p>', {
 			headers: { 'content-type': 'text/html' },
 		}),
@@ -37,7 +37,7 @@ const qwikV1 = {
 	routePatterns: ['/qwik-v1-page/:_*', '/_fragment/qwik-v1/:_*'],
 	endpoint: env.QWIK_V1_ENDPOINT,
 	forwardFragmentHeaders: ['x-fragment-name'],
-	onSsrFetchError: () => ({
+	onEndpointFetchError: () => ({
 		response: new Response('<p>Qwik fragment not found</p>', {
 			headers: { 'content-type': 'text/html' },
 		}),
@@ -51,7 +51,7 @@ const qwikV2 = {
 	routePatterns: ['/qwik-v2-page/:_*', '/_fragment/qwik-v2/:_*'],
 	endpoint: env.QWIK_V2_ENDPOINT,
 	forwardFragmentHeaders: ['x-fragment-name'],
-	onSsrFetchError: () => ({
+	onEndpointFetchError: () => ({
 		response: new Response('<p>Qwik 2 fragment not found</p>', {
 			headers: { 'content-type': 'text/html' },
 		}),

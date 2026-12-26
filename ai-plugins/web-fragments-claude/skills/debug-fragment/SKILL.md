@@ -21,7 +21,7 @@ Work through each category below. For each check, inspect actual project files â
 **Fragment endpoint reachability:**
 
 - Is the `endpoint` URL accessible from the gateway? In local dev, check the port is running.
-- Does the fragment endpoint return a 200 for the route? A 404 or 500 triggers `onSsrFetchError` (or a default error response if that handler is missing).
+- Does the fragment endpoint return a 200 for the route? A 404 or 500 triggers `onEndpointFetchError` (or a default error response if that handler is missing).
 - Does the browser console show `Reframed IFrame init error!`? The hidden iframe that runs the fragment's JS loaded something other than the gateway's stub document. Usually the route isn't covered by `routePatterns`, or the host origin sends `X-Frame-Options: DENY` for it (see section 5).
 
 **Client-side initialization:**
