@@ -1,0 +1,49 @@
+// Known failures of the "scripts" area: tests that Chromium passes on a normal page, but not
+// as a normal page with the patches that Web Fragments installs in the app shell.
+//
+// - tests: how many tests of this area count for the score
+// - failures: the tests that don't pass completely
+// 	- of: how many subtests pass on a normal page
+// 	- fails: the subtests that fail, by cause (see causes.ts): their names, how many they are, or "all"
+// 	- flaky: the subtests that only fail sometimes
+// 	- timesOut: the page never finishes
+//
+// Run these tests with `pnpm wpt scripts --mode host`. Generated with `--update`, which also writes this comment.
+// By hand, only change a cause, or remove a flaky subtest. How it works: packages/web-fragments/test/wpt/README.md
+//
+// About web-platform-tests: https://web-platform-tests.org/
+// The links show the latest version of the tests. We run the version in third_party/wpt.
+//
+// dom/nodes/insertion-removing-steps
+// - run the tests in your browser: https://wpt.live/dom/nodes/insertion-removing-steps/
+// - source: https://github.com/web-platform-tests/wpt/tree/master/dom/nodes/insertion-removing-steps
+// - results of the browsers: https://wpt.fyi/results/dom/nodes/insertion-removing-steps
+//
+// html/semantics/scripting-1
+// - run the tests in your browser: https://wpt.live/html/semantics/scripting-1/
+// - source: https://github.com/web-platform-tests/wpt/tree/master/html/semantics/scripting-1
+// - results of the browsers: https://wpt.fyi/results/html/semantics/scripting-1
+//
+// html/webappapis/dynamic-markup-insertion
+// - run the tests in your browser: https://wpt.live/html/webappapis/dynamic-markup-insertion/
+// - source: https://github.com/web-platform-tests/wpt/tree/master/html/webappapis/dynamic-markup-insertion
+// - results of the browsers: https://wpt.fyi/results/html/webappapis/dynamic-markup-insertion
+//
+// html/webappapis/microtask-queuing
+// - run the tests in your browser: https://wpt.live/html/webappapis/microtask-queuing/
+// - source: https://github.com/web-platform-tests/wpt/tree/master/html/webappapis/microtask-queuing
+// - results of the browsers: https://wpt.fyi/results/html/webappapis/microtask-queuing
+//
+// html/webappapis/scripting
+// - run the tests in your browser: https://wpt.live/html/webappapis/scripting/
+// - source: https://github.com/web-platform-tests/wpt/tree/master/html/webappapis/scripting
+// - results of the browsers: https://wpt.fyi/results/html/webappapis/scripting
+//
+// trusted-types
+// - run the tests in your browser: https://wpt.live/trusted-types/
+// - source: https://github.com/web-platform-tests/wpt/tree/master/trusted-types
+// - results of the browsers: https://wpt.fyi/results/trusted-types
+{
+	"tests": 783,
+	"failures": {}
+}

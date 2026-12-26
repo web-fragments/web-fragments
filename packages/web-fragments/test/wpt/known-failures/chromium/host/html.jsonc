@@ -1,0 +1,34 @@
+// Known failures of the "html" area: tests that Chromium passes on a normal page, but not
+// as a normal page with the patches that Web Fragments installs in the app shell.
+//
+// - tests: how many tests of this area count for the score
+// - failures: the tests that don't pass completely
+// 	- of: how many subtests pass on a normal page
+// 	- fails: the subtests that fail, by cause (see causes.ts): their names, how many they are, or "all"
+// 	- flaky: the subtests that only fail sometimes
+// 	- timesOut: the page never finishes
+//
+// Run these tests with `pnpm wpt html --mode host`. Generated with `--update`, which also writes this comment.
+// By hand, only change a cause, or remove a flaky subtest. How it works: packages/web-fragments/test/wpt/README.md
+//
+// About web-platform-tests: https://web-platform-tests.org/
+// The links show the latest version of the tests. We run the version in third_party/wpt.
+//
+// html/dom
+// - run the tests in your browser: https://wpt.live/html/dom/
+// - source: https://github.com/web-platform-tests/wpt/tree/master/html/dom
+// - results of the browsers: https://wpt.fyi/results/html/dom
+//
+// html/webappapis
+// - run the tests in your browser: https://wpt.live/html/webappapis/
+// - source: https://github.com/web-platform-tests/wpt/tree/master/html/webappapis
+// - results of the browsers: https://wpt.fyi/results/html/webappapis
+//
+// webstorage
+// - run the tests in your browser: https://wpt.live/webstorage/
+// - source: https://github.com/web-platform-tests/wpt/tree/master/webstorage
+// - results of the browsers: https://wpt.fyi/results/webstorage
+{
+	"tests": 257,
+	"failures": {}
+}

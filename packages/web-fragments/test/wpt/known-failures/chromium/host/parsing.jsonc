@@ -1,0 +1,29 @@
+// Known failures of the "parsing" area: tests that Chromium passes on a normal page, but not
+// as a normal page with the patches that Web Fragments installs in the app shell.
+//
+// - tests: how many tests of this area count for the score
+// - failures: the tests that don't pass completely
+// 	- of: how many subtests pass on a normal page
+// 	- fails: the subtests that fail, by cause (see causes.ts): their names, how many they are, or "all"
+// 	- flaky: the subtests that only fail sometimes
+// 	- timesOut: the page never finishes
+//
+// Run these tests with `pnpm wpt parsing --mode host`. Generated with `--update`, which also writes this comment.
+// By hand, only change a cause, or remove a flaky subtest. How it works: packages/web-fragments/test/wpt/README.md
+//
+// About web-platform-tests: https://web-platform-tests.org/
+// The links show the latest version of the tests. We run the version in third_party/wpt.
+//
+// domparsing
+// - run the tests in your browser: https://wpt.live/domparsing/
+// - source: https://github.com/web-platform-tests/wpt/tree/master/domparsing
+// - results of the browsers: https://wpt.fyi/results/domparsing
+//
+// html/syntax
+// - run the tests in your browser: https://wpt.live/html/syntax/
+// - source: https://github.com/web-platform-tests/wpt/tree/master/html/syntax
+// - results of the browsers: https://wpt.fyi/results/html/syntax
+{
+	"tests": 307,
+	"failures": {}
+}
