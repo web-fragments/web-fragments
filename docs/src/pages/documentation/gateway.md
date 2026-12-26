@@ -189,24 +189,98 @@ export default {
 };
 ```
 
-### Compressed responses from an `endpoint` function
+### Compression
 
-A fragment's `endpoint` can be a function with the signature of `fetch()`, for example one that wraps `fetch()` to rewrite the url or add headers. `fetch()` decodes a compressed response, but keeps its `Content-Encoding` and `Content-Length` headers. Outside of Cloudflare Workers, the gateway drops those headers from a `gzip` or `deflate` response when the body is already decoded.
+The gateway stays out of the way of compression. It passes the client's `Accept-Encoding` on to fragment endpoints and to the app shell, and every response that it doesn't change (assets, responses to a fragment's `fetch()` requests, pages without a pierced fragment) reaches the client byte for byte, in whatever encoding it was sent in.
 
-The gateway can't tell yet whether a `br` body is still encoded. If your `endpoint` function wraps `fetch()` and the fragment's server answers with `br`, drop the headers yourself:
+The gateway changes two kinds of responses: the app shell's html when it pierces a fragment into it, and a fragment's html for the soft navigations of `<web-fragment>`. To rewrite html it has to be decoded, and how that happens depends on the runtime.
+
+#### Cloudflare Workers
+
+Nothing to do. The runtime decodes compressed html when the gateway rewrites it. The rewritten html leaves your Worker uncompressed, so that it streams, and Cloudflare compresses it on its way to the client. Cloudflare doesn't do that for a response with `Cache-Control: no-transform`.
+
+In local development, use wrangler 4.176.2 or later, or `@cloudflare/vite-plugin` 2.2.2 or later. Older versions hold compressed responses back until they end.
+
+#### Netlify Edge Functions
+
+Nothing to do. Netlify runs edge functions on Deno, whose `fetch()` decodes `gzip` and `br` responses. The gateway drops the headers that still describe the compressed payload, so responses leave the gateway uncompressed.
+
+#### Service Workers
+
+Nothing to do. The browser decodes what the gateway fetches, and nothing is compressed between a Service Worker and its page.
+
+#### Node.js
+
+On Node.js, use `getNodeMiddleware()` from `web-fragments/gateway/node`. `getWebMiddleware()` isn't supported on Node.js: `fetch()` there decodes every compressed response but keeps its `Content-Encoding` and `Content-Length` headers, so clients fail to read what `getWebMiddleware()` passes on.
+
+On Node.js the gateway does that work itself, for html it rewrites only:
+
+- It asks the app shell and the fragment endpoint only for encodings it can decode: `gzip`, `deflate`, `br`, and `zstd` on Node.js 22.15 and later. The client's preferences are kept, minus the encodings the gateway can't decode. For example, a client's `br, dcb;q=0.9, gzip;q=0.5` becomes `br, gzip;q=0.5`.
+- A client that sends no `Accept-Encoding` gets uncompressed html, so the gateway sends the app shell and the fragment endpoint no `Accept-Encoding` either.
+- It decodes the html, rewrites it, and sends it in the encoding it arrived in, streaming all the way. Html that arrives uncompressed leaves uncompressed. Because the gateway compresses as the html streams, and `br` at a low, fast quality, rewritten html can come out somewhat bigger than the app's own compression made it.
+- It adds `Vary: Accept-Encoding` to the response.
+
+If the app shell answers a page that the gateway pierces in an encoding it wasn't asked for and the gateway can't decode, the gateway logs an error and responds with `502 Bad Gateway`. A fragment endpoint that does so is treated as an endpoint that failed, see `onSsrFetchError`.
+
+The gateway never compresses a response that arrived uncompressed. To compress those, mount compression middleware in front of the gateway, or leave it to a reverse proxy or CDN. Such a layer doesn't compress a response that has a `Content-Encoding` already, so it works side by side with the gateway. Make sure it streams the response instead of buffering it, or pierced pages lose their streaming.
 
 ```js
-async function cartEndpoint(request, init) {
+import compression from 'compression';
+
+app.use(compression());
+app.use(getNodeMiddleware(gateway));
+```
+
+If that layer does a better job than the gateway, for example with a higher compression level, turn the gateway's encoding of rewritten html off with `reEncodeHtml: false`. Rewritten html then leaves the gateway uncompressed, for the layer in front to compress:
+
+```js
+app.use(compression());
+app.use(getNodeMiddleware(gateway, { reEncodeHtml: false }));
+```
+
+#### Function endpoints on Node.js
+
+When a fragment's `endpoint` is a URL, the gateway requests it without decoding the response. An `endpoint` function that calls `fetch()` is less efficient: `fetch()` on Node.js decodes every compressed response, so assets and data reach the client uncompressed, unless something in front of the gateway compresses them again. Prefer a URL `endpoint` where you can.
+
+`fetch()` also keeps the `Content-Encoding` and `Content-Length` headers of the compressed payload on the response it decoded. The gateway drops them when the function returns the response of `fetch()` itself, and when the body doesn't start with the signature of its `gzip`, `deflate` or `zstd` encoding. One case is left: a function that builds a new response from a `br` response, since nothing tells whether a `br` body is still encoded. Drop the headers yourself there:
+
+```js
+async function cartEndpoint(request) {
 	const { pathname, search } = new URL(request.url);
-	const response = await fetch(new URL(pathname + search, 'https://mycart.example.com'), {
-		...init,
-		headers: request.headers,
-	});
-	const decoded = new Response(response.body, response);
-	decoded.headers.delete('content-encoding');
-	decoded.headers.delete('content-length');
-	return decoded;
+	const response = await fetch(new URL(pathname + search, 'https://mycart.example.com'), { headers: request.headers });
+	// a response rebuilt from the one fetch() decoded: say that its body isn't encoded anymore
+	const html = (await response.text()).replaceAll('http://localhost', 'https://example.com');
+	const headers = new Headers(response.headers);
+	headers.delete('content-encoding');
+	headers.delete('content-length');
+	return new Response(html, { status: response.status, headers });
 }
+```
+
+#### Proxies, certificates and timeouts on Node.js
+
+The gateway requests URL endpoints with `node:http` and `node:https`. They honor the `HTTP_PROXY`, `HTTPS_PROXY` and `NO_PROXY` environment variables when Node.js is started with `NODE_USE_ENV_PROXY=1`, as `fetch()` does. They time out after 10 seconds without a connection, or 5 minutes without data, as `fetch()` does.
+
+Settings that apply to `fetch()` only, such as undici's `setGlobalDispatcher()`, don't apply to URL endpoints. If your fragments use a private certificate authority, start Node.js with `NODE_EXTRA_CA_CERTS=/path/to/ca.pem`, or set it in code:
+
+```js
+import https from 'node:https';
+import tls from 'node:tls';
+
+https.globalAgent.options.ca = [...tls.rootCertificates, myCompanyCa];
+```
+
+For anything else, such as other timeouts or a mocked `fetch()` in tests, use an `endpoint` function that calls `fetch()`:
+
+```js
+gateway.registerFragment({
+	fragmentId: 'cart',
+	routePatterns: ['/cart/:_*'],
+	endpoint: (request) => {
+		const { pathname, search } = new URL(request.url);
+		return fetch(new Request(new URL(pathname + search, 'https://mycart.example.com'), request));
+	},
+});
 ```
 
 ---
