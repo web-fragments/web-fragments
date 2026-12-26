@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach, vi, type MockInstance } from 'vitest';
-import { FragmentGateway } from '../../src/gateway/fragment-gateway';
+import { type FragmentConfig, FragmentGateway } from '../../src/gateway/fragment-gateway';
 import { getNodeMiddleware } from '../../src/gateway/middleware/node';
 import { getWebMiddleware } from '../../src/gateway/middleware/web';
 import { WF_DOCUMENT_STYLES, WF_HOST_STYLES } from '../../src/gateway/default-styles';
@@ -7,6 +7,7 @@ import { WF_DOCUMENT_STYLES as ELEMENTS_WF_DOCUMENT_STYLES } from '../../src/ele
 import connect from 'connect';
 import express from 'express';
 import http from 'node:http';
+import type { AddressInfo } from 'node:net';
 import stream from 'node:stream';
 import zlib from 'node:zlib';
 import streamWeb from 'node:stream/web';
@@ -76,6 +77,9 @@ for (const environment of environments) {
 			((req: Request, responseOrError: Response | Error) => Promise<{ response: Response }>) | null = null;
 		// what the fragmentConfigurableFetcher endpoint returns
 		let configurableFetcherResponse: (request: Request) => Response | Promise<Response> = () => new Response('');
+		// the endpoint of fragmentEndpointFunction, and the last error its onSsrFetchError was called with
+		let endpointFunction: Extract<FragmentConfig['endpoint'], Function> = () => new Response('');
+		let endpointFunctionError: Response | Error | null = null;
 
 		if (environment === 'service-worker') {
 			// Node.js has no ServiceWorkerGlobalScope: pretend that globalThis is one, so the web middleware behaves as it
@@ -2833,6 +2837,469 @@ for (const environment of environments) {
 			}
 		});
 
+		describe(`endpoint functions`, () => {
+			const APP_ORIGIN = 'http://app.test:1234';
+			const URL_IN_APP = `${APP_ORIGIN}/endpoint-function/page?x=1&y=%20`;
+
+			/** Mocks the server that a string or a Request sends the request to, and returns the requests it got. */
+			function mockApp(
+				respond: (request: Request) => Response | Promise<Response> = () => new Response('from the app'),
+			) {
+				const requests: Request[] = [];
+				fetchMock.doMockIf(
+					(request) => request.url.startsWith(APP_ORIGIN),
+					(request) => {
+						requests.push(request);
+						return respond(request);
+					},
+				);
+				return requests;
+			}
+
+			/** Sends a request to the fragment whose endpoint is `endpointFunction`. */
+			function requestFragment(init: RequestInit = {}) {
+				return testRequest(
+					new Request('http://localhost/endpoint-function/page?x=1&y=%20', {
+						...init,
+						headers: { 'sec-fetch-dest': 'empty', ...(init.headers as Record<string, string>) },
+					}),
+				);
+			}
+
+			/** The same url on the app's origin, as a Request. */
+			function toApp(request: Request) {
+				const { pathname, search } = new URL(request.url);
+				return new Request(new URL(pathname + search, APP_ORIGIN), request);
+			}
+
+			const forms: [string, typeof endpointFunction][] = [
+				['a string', () => APP_ORIGIN],
+				['a promise of a string', async () => APP_ORIGIN],
+				['a Request', toApp],
+				['a promise of a Request', async (request) => toApp(request)],
+			];
+
+			for (const [form, endpoint] of forms) {
+				describe(`that return ${form}`, () => {
+					beforeEach(() => {
+						endpointFunction = endpoint;
+					});
+
+					it(`should serve a data request`, async () => {
+						const requests = mockApp(
+							() => new Response('<html>data</html>', { headers: { 'content-type': 'text/html' } }),
+						);
+
+						const response = await requestFragment({ headers: { 'x-from-client': 'yes' } });
+
+						expect(response.status).toBe(200);
+						expect(await response.text()).toBe('<html>data</html>');
+						expect(response.headers.get('x-web-fragment-id')).toBe('fragmentEndpointFunction');
+						expect(requests.map(({ method, url }) => [method, url])).toEqual([['GET', URL_IN_APP]]);
+						const { headers } = requests[0];
+						expect(headers.get('x-from-client')).toBe('yes');
+						expect(headers.get('x-fragment-mode')).toBe('embedded');
+						expect(headers.get('x-forwarded-host')).toContain('localhost');
+						expect(headers.get('x-color-mode')).toBe('dark');
+					});
+
+					it(`should pierce the fragment for a hard navigation`, async () => {
+						mockShellAppResponse(
+							new Response('<html><body>host</body></html>', { headers: { 'content-type': 'text/html' } }),
+						);
+						const requests = mockApp(() => new Response('<body>pierced</body>'));
+
+						const response = await requestFragment({ headers: { 'sec-fetch-dest': 'document' } });
+
+						expect(await response.text()).toContain('<wf-document><wf-body>pierced</wf-body></wf-document>');
+						expect(requests[0].url).toBe(URL_IN_APP);
+					});
+
+					it(`should serve a soft navigation`, async () => {
+						mockApp(() => new Response('<body>soft</body>', { headers: { 'content-type': 'text/html' } }));
+
+						const response = await requestFragment({ headers: SOFT_NAV_HEADERS });
+
+						expect(await response.text()).toBe('<wf-body>soft</wf-body>');
+					});
+
+					it(`should serve an asset`, async () => {
+						mockApp(() => new Response('let a;', { headers: { 'content-type': 'text/javascript' } }));
+
+						const response = await requestFragment({ headers: { 'sec-fetch-dest': 'script' } });
+
+						expect(await response.text()).toBe('let a;');
+						expect(response.headers.get('content-type')).toBe('text/javascript');
+					});
+
+					it(`should send the body of a POST request`, async () => {
+						const requests = mockApp(async (request) => new Response(`got ${await request.text()}`));
+
+						const response = await requestFragment({
+							method: 'POST',
+							headers: { 'content-type': 'application/json' },
+							body: '{"hello":"world"}',
+						});
+
+						expect(await response.text()).toBe('got {"hello":"world"}');
+						expect(requests[0].method).toBe('POST');
+						expect(requests[0].headers.get('content-type')).toBe('application/json');
+					});
+
+					it(`should send headers that the function set on the request it received`, async () => {
+						endpointFunction = (request, init) => {
+							request.headers.set('x-api-key', 'secret');
+							return endpoint(request, init);
+						};
+						const requests = mockApp();
+
+						await requestFragment();
+
+						expect(requests[0].headers.get('x-api-key')).toBe('secret');
+					});
+
+					it(`should decode a br response, and drop its stale headers`, async () => {
+						const script = 'globalThis.compressed = true;'.repeat(50);
+						let acceptEncoding: string | undefined;
+						const app = http.createServer((req, res) => {
+							acceptEncoding = req.headers['accept-encoding'] as string;
+							const body = zlib.brotliCompressSync(script);
+							res.writeHead(200, {
+								'content-type': 'text/javascript',
+								'content-encoding': 'br',
+								'content-length': body.length,
+								etag: '"br-bytes"',
+							});
+							res.end(body);
+						});
+						await new Promise<void>((resolve) => app.listen(0, resolve));
+						try {
+							// send the request to a real server, with the real fetch()
+							const port = (app.address() as AddressInfo).port;
+							mockApp((request) => fetch.unpatchedFetch(new Request(`http://localhost:${port}/`, request)));
+							let receivedAcceptEncoding: string | null = null;
+							endpointFunction = (request, init) => {
+								receivedAcceptEncoding = request.headers.get('accept-encoding');
+								// the gateway decodes the response, so what the function asks for doesn't apply
+								request.headers.set('accept-encoding', 'zstd');
+								return endpoint(request, init);
+							};
+
+							const response = await requestFragment({
+								headers: { 'sec-fetch-dest': 'script', 'accept-encoding': 'gzip, br' },
+							});
+
+							expect(await response.text()).toBe(script);
+							expect(response.headers.get('content-encoding')).toBeNull();
+							expect(response.headers.get('content-length')).toBeNull();
+							expect(response.headers.get('etag')).toBe('W/"br-bytes"');
+							expect(receivedAcceptEncoding).toBe('gzip, br');
+							expect(acceptEncoding).toBe('gzip, deflate, br');
+						} finally {
+							app.close();
+						}
+					});
+
+					it(`should call onSsrFetchError when the request fails`, async () => {
+						mockApp(() => {
+							throw new Error('the app is unavailable');
+						});
+
+						const response = await requestFragment();
+
+						expect(response.status).toBe(503);
+						expect(await response.text()).toBe('endpoint function fallback');
+						expect(endpointFunctionError).toMatchObject({ message: 'the app is unavailable' });
+					});
+
+					// the Node.js middleware doesn't tell the web middleware that the client went away
+					if (environment === 'web' || environment === 'service-worker') {
+						it(`should abort the request when the client aborts`, async () => {
+							const requests = mockApp();
+							const abortController = new AbortController();
+
+							await requestFragment({ signal: abortController.signal });
+
+							expect(requests[0].signal.aborted).toBe(false);
+							abortController.abort();
+							expect(requests[0].signal.aborted).toBe(true);
+						});
+					}
+
+					if (environment === 'service-worker') {
+						it(`should turn a redirect that it followed into a redirect on the app origin`, async () => {
+							mockApp(() => {
+								const target = new Response('redirect target');
+								Object.defineProperty(target, 'redirected', { value: true });
+								Object.defineProperty(target, 'url', { value: `${APP_ORIGIN}/endpoint-function/target?x=1` });
+								return target;
+							});
+
+							const response = await requestFragment({ headers: SOFT_NAV_HEADERS });
+
+							expect(response.status).toBe(302);
+							expect(response.headers.get('location')).toBe('http://localhost/endpoint-function/target?x=1');
+						});
+					} else {
+						it(`should pass a redirect on, and not follow it`, async () => {
+							mockApp(() => new Response(null, { status: 307, headers: { location: '/endpoint-function/target' } }));
+
+							const response = await requestFragment({ redirect: 'manual' });
+
+							expect(response.status).toBe(307);
+							expect(response.headers.get('location')).toBe('/endpoint-function/target');
+							expect(fetchMock.mock.calls).toHaveLength(1);
+							expect(fetchMock.mock.calls[0][1]).toEqual({ redirect: 'manual' });
+						});
+					}
+				});
+			}
+
+			if (environment === 'web') {
+				it(`should keep a path with repeated slashes on the returned origin`, async () => {
+					const catchAllGateway = new FragmentGateway();
+					catchAllGateway.registerFragment({
+						fragmentId: 'catch-all',
+						routePatterns: ['/:_(.*)'],
+						endpoint: () => APP_ORIGIN,
+					});
+					const requests = mockApp();
+
+					const response = await getWebMiddleware(catchAllGateway)(
+						new Request('http://localhost//assets/app.js?v=1', { headers: { 'sec-fetch-dest': 'script' } }),
+						() => Promise.reject(new Error('the app shell should not be called')),
+					);
+
+					expect(await response.text()).toBe('from the app');
+					expect(requests[0].url).toBe(`${APP_ORIGIN}//assets/app.js?v=1`);
+				});
+			}
+
+			it(`should send the url, method, headers and body of a Request`, async () => {
+				endpointFunction = () =>
+					new Request(`${APP_ORIGIN}/other/path?z=2`, {
+						method: 'PUT',
+						headers: { 'x-custom': 'custom', 'content-type': 'text/plain' },
+						body: 'other body',
+						redirect: 'follow',
+					});
+				const requests = mockApp(async (request) => new Response(await request.text()));
+
+				const response = await requestFragment();
+
+				expect(await response.text()).toBe('other body');
+				expect(requests[0].url).toBe(`${APP_ORIGIN}/other/path?z=2`);
+				expect(requests[0].method).toBe('PUT');
+				expect(requests[0].headers.get('content-type')).toBe('text/plain');
+				expect(requests[0].headers.get('x-custom')).toBe('custom');
+				// the gateway decides about redirects, whatever the Request says
+				expect(fetchMock.mock.calls[0][1]).toEqual({
+					redirect: environment === 'service-worker' ? 'follow' : 'manual',
+				});
+			});
+
+			it(`should ${environment === 'service-worker' ? 'send' : 'call onSsrFetchError for'} a Request with redirect: 'error'`, async () => {
+				endpointFunction = (request) => new Request(toApp(request), { redirect: 'error' });
+				mockApp();
+
+				const response = await requestFragment();
+
+				if (environment === 'service-worker') {
+					// a Service Worker handles redirects the way the page's request asked for
+					expect(await response.text()).toBe('from the app');
+					expect(fetchMock.mock.calls[0][1]).toEqual({ redirect: 'follow' });
+				} else {
+					expect(response.status).toBe(503);
+					expect((endpointFunctionError as Error).message).toBe(
+						'Web Fragments: the endpoint function of fragment "fragmentEndpointFunction" returned a Request with ' +
+							"redirect: 'error', but the gateway always passes redirects on to the browser. Remove the redirect option.",
+					);
+					expect(fetchMock).not.toHaveBeenCalled();
+				}
+			});
+
+			it(`should add the gateway's headers and the visitor's to a Request built from scratch`, async () => {
+				endpointFunction = () => new Request(`${APP_ORIGIN}/`, { headers: { 'x-custom': 'custom' } });
+				const requests = mockApp();
+
+				await requestFragment({
+					method: 'POST',
+					headers: {
+						cookie: 'session=1',
+						authorization: 'Bearer visitor',
+						'x-from-client': 'yes',
+						'x-custom': 'from the client',
+						'content-type': 'application/json',
+					},
+					body: '{"hello":"world"}',
+				});
+
+				expect(requests[0].method).toBe('GET');
+				// the new request doesn't have the body that these describe
+				expect(requests[0].headers.has('content-type')).toBe(false);
+				expect(requests[0].headers.has('content-length')).toBe(false);
+				expect(Object.fromEntries(requests[0].headers)).toMatchObject({
+					'accept-encoding': 'gzip, deflate, br',
+					'accept-language': 'sk-SK',
+					authorization: 'Bearer visitor',
+					cookie: 'session=1',
+					'sec-fetch-dest': 'empty',
+					'x-color-mode': 'dark',
+					'x-custom': 'custom',
+					'x-from-client': 'yes',
+					'x-forwarded-host': expect.stringMatching(/^localhost(:\d+)?$/),
+					'x-forwarded-proto': 'http',
+					'x-fragment-mode': 'embedded',
+				});
+			});
+
+			it(`should keep a Request's own values of the gateway's and the visitor's headers`, async () => {
+				endpointFunction = () =>
+					new Request(`${APP_ORIGIN}/`, {
+						headers: { 'x-forwarded-host': 'shop.example.com', 'x-color-mode': '', cookie: 'session=2' },
+					});
+				const requests = mockApp();
+
+				await requestFragment({ headers: { cookie: 'session=1' } });
+
+				expect(requests[0].headers.get('cookie')).toBe('session=2');
+
+				expect(requests[0].headers.get('x-forwarded-host')).toBe('shop.example.com');
+				expect(requests[0].headers.get('x-color-mode')).toBe('');
+				expect(requests[0].headers.get('x-fragment-mode')).toBe('embedded');
+			});
+
+			for (const [form, result] of [
+				['a string', () => APP_ORIGIN],
+				['a Request', toApp],
+				['a Request built from scratch', () => new Request(APP_ORIGIN)],
+			] as [string, typeof endpointFunction][]) {
+				it(`should not send a header that a function deleted from the received request when it returns ${form}`, async () => {
+					endpointFunction = (request, init) => {
+						request.headers.delete('cookie');
+						request.headers.delete('x-color-mode');
+						return result(request, init);
+					};
+					const requests = mockApp();
+
+					await requestFragment({ headers: { cookie: 'session=1', authorization: 'Bearer visitor' } });
+
+					expect(requests[0].headers.has('cookie')).toBe(false);
+					expect(requests[0].headers.has('x-color-mode')).toBe(false);
+					expect(requests[0].headers.get('authorization')).toBe('Bearer visitor');
+					expect(requests[0].headers.get('x-fragment-mode')).toBe('embedded');
+				});
+			}
+
+			it(`should not change the Request that the function returned`, async () => {
+				const returned = new Request(`${APP_ORIGIN}/`, { headers: { 'accept-encoding': 'zstd' } });
+				endpointFunction = () => returned;
+				const requests = mockApp();
+
+				await requestFragment();
+
+				expect(Object.fromEntries(returned.headers)).toEqual({ 'accept-encoding': 'zstd' });
+				expect(requests[0].headers.get('accept-encoding')).toBe('gzip, deflate, br');
+			});
+
+			it(`should let a function read the body of a clone`, async () => {
+				endpointFunction = async (request) => {
+					const { app } = await request.clone().json();
+					return app === 'one' ? APP_ORIGIN : 'http://unexpected.test';
+				};
+				mockApp(async (request) => new Response(await request.text()));
+
+				const response = await requestFragment({ method: 'POST', body: '{"app":"one"}' });
+
+				expect(await response.text()).toBe('{"app":"one"}');
+			});
+
+			for (const [form, result] of [
+				['a Response', () => new Response('answer', { status: 201 })],
+				['a promise of a Response', async () => new Response('answer', { status: 201 })],
+				[
+					'a Response from another implementation',
+					() => {
+						const { status, headers, body } = new Response('answer', { status: 201 });
+						return { status, headers, body } as Response;
+					},
+				],
+			] as [string, () => Response | Promise<Response>][]) {
+				it(`should serve ${form} without sending a request`, async () => {
+					endpointFunction = result;
+
+					const response = await requestFragment();
+
+					expect(response.status).toBe(201);
+					expect(await response.text()).toBe('answer');
+					expect(fetchMock).not.toHaveBeenCalled();
+				});
+			}
+
+			for (const [returned, shown] of [
+				[`${APP_ORIGIN}/apps/one`, `${APP_ORIGIN}/apps/one`],
+				[`${APP_ORIGIN}/?x=1`, `${APP_ORIGIN}/?x=1`],
+				[`${APP_ORIGIN}#hash`, `${APP_ORIGIN}#hash`],
+				['http://user:password@app.test', 'http://***@app.test'],
+				['/apps/one', '/apps/one'],
+				['app.test:1234', 'app.test:1234'],
+				['ftp://app.test', 'ftp://app.test'],
+				['', ''],
+				// the default error page shows the message as html in development
+				['<img src=x onerror=alert(1)>', '\\u003cimg src=x onerror=alert(1)>'],
+			]) {
+				it(`should call onSsrFetchError when a function returns the string "${returned}"`, async () => {
+					endpointFunction = () => returned;
+
+					const response = await requestFragment();
+
+					expect(response.status).toBe(503);
+					expect(await response.text()).toBe('endpoint function fallback');
+					expect((endpointFunctionError as Error).message).toBe(
+						`Web Fragments: the endpoint function of fragment "fragmentEndpointFunction" returned the string "${shown}", ` +
+							'but a string must be an http: or https: origin, such as "https://shop.example.com". The gateway adds the ' +
+							'path and query of the request itself. To change the path, return a Request.',
+					);
+					expect(fetchMock).not.toHaveBeenCalled();
+				});
+			}
+
+			for (const [returned, shown] of [
+				[undefined, 'undefined'],
+				[null, 'null'],
+				[42, 'number'],
+				[new URL(APP_ORIGIN), 'URL'],
+				[{ url: APP_ORIGIN, headers: {} }, 'Object'],
+				[Object.create(null), 'an object'],
+			]) {
+				it(`should call onSsrFetchError when a function returns ${shown}`, async () => {
+					endpointFunction = () => returned as string;
+
+					const response = await requestFragment();
+
+					expect(response.status).toBe(503);
+					expect((endpointFunctionError as Error).message).toBe(
+						'Web Fragments: the endpoint function of fragment "fragmentEndpointFunction" must return a string (the ' +
+							'origin to send the request to), a Request (an instance of the global Request class) or a Response, or a ' +
+							`promise of one of them, but it returned ${shown}.`,
+					);
+					expect(fetchMock).not.toHaveBeenCalled();
+				});
+			}
+
+			it(`should pierce the onSsrFetchError response when a function returns something invalid`, async () => {
+				endpointFunction = () => `${APP_ORIGIN}/path`;
+				mockShellAppResponse(
+					new Response('<html><body>host</body></html>', { headers: { 'content-type': 'text/html' } }),
+				);
+
+				const response = await requestFragment({ headers: { 'sec-fetch-dest': 'document' } });
+
+				expect(response.status).toBe(200);
+				expect(await response.text()).toContain('<wf-document>endpoint function fallback</wf-document>');
+			});
+		});
+
 		let server: http.Server;
 
 		beforeEach(async () => {
@@ -2955,6 +3422,16 @@ for (const environment of environments) {
 				endpoint: async function configurableFetcher(request: Request) {
 					return configurableFetcherResponse(request);
 				} as typeof fetch,
+			});
+
+			fragmentGateway.registerFragment({
+				fragmentId: 'fragmentEndpointFunction',
+				routePatterns: ['/endpoint-function/:_*'],
+				endpoint: (request, init) => endpointFunction(request, init),
+				onSsrFetchError: (_request, responseOrError) => {
+					endpointFunctionError = responseOrError;
+					return { response: new Response('endpoint function fallback', { status: 503 }) };
+				},
 			});
 
 			fragmentGateway.registerFragment({
@@ -3199,6 +3676,8 @@ for (const environment of environments) {
 			mockShellAppResponse.requestHeaders = null;
 			customFragmentBarOnSsrFetchError = null;
 			configurableFetcherResponse = () => new Response('');
+			endpointFunction = () => new Response('');
+			endpointFunctionError = null;
 		});
 	});
 }

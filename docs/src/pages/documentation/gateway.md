@@ -53,7 +53,71 @@ gateway.registerFragment({
 });
 ```
 
-The `endpoint` is the origin of the fragment's server: an `http:` or `https:` URL without a path, query, hash, username or password. The gateway adds the path and query of each request itself, and logs a warning if the `endpoint` contains anything else. This will be an error in 1.0. To send requests to a different path, use a function with the signature of `fetch()` as the `endpoint`.
+The `endpoint` is the origin of the fragment's server: an `http:` or `https:` URL without a path, query, hash, username or password. The gateway adds the path and query of each request itself, and logs a warning if the `endpoint` contains anything else. This will be an error in 1.0. To send requests to a different path, or to choose the origin for each request, use an [endpoint function](#endpoint-functions).
+
+### Endpoint functions
+
+The `endpoint` can also be a function. The gateway calls it with each request for the fragment, and it returns one of these, or a promise of it.
+
+**A string: send the request to this origin.** The gateway adds the path and query of the request, as it does for a string `endpoint`:
+
+```js
+gateway.registerFragment({
+	fragmentId: 'generated-apps',
+	routePatterns: ['/_generated/:appId/:_*'],
+	endpoint: (request) => lookUpAppOrigin(request), // 'https://app-42.example.com'
+});
+```
+
+The string must be an origin. Anything else, such as a URL with a path, is an error.
+
+**A `Request`: send this request.** Use it to change the path, for example:
+
+```js
+function cartEndpoint(request) {
+	const { pathname, search } = new URL(request.url);
+	return new Request(new URL(`/apps/cart${pathname}${search}`, 'https://shop.example.com'), request);
+}
+```
+
+The method and the body are sent only if you build the `Request` from the one that the function received, as above.
+
+**A `Response`: the answer to the request.** The gateway doesn't send a request, so a function with the signature of `fetch()` works too:
+
+```js
+async function generatedAppEndpoint(request) {
+	const html = await loadGeneratedApp(request);
+	return new Response(html, { headers: { 'content-type': 'text/html' } });
+}
+```
+
+If the function throws, or returns anything else, the gateway calls the fragment's `onSsrFetchError`, as when a request to the fragment's server fails.
+
+A few things to know when the function returns a string or a `Request`:
+
+- **Pick the origin from a list you control** when it depends on the request, for example on a path segment or a header. Otherwise a visitor could make the gateway send requests to any server, including ones that only the gateway can reach.
+- **The gateway passes redirects on to the browser**, and doesn't follow them, even if the `Request` has `redirect: 'follow'`, which is the default. A `Request` with `redirect: 'error'` is an error. A gateway in a Service Worker [handles them differently](/documentation/service-worker).
+- **The server you pick gets the visitor's headers, including cookies and `Authorization`.** It also gets the headers that the gateway adds: `X-Forwarded-Host`, `X-Forwarded-Proto`, `X-Fragment-Mode`, `Sec-Fetch-Dest` and the `additionalHeaders` of the middleware. This applies to a `Request` that you build from scratch too, except for the headers that describe a body. If the `Request` already has a header, its value is kept. Outside of Cloudflare Workers, the gateway also sets `Accept-Encoding`, because it decodes the response. To hold a header back, delete it from the request that the function received. Deleting it from a `Request` that you return isn't enough, because the gateway adds it back:
+
+```js
+gateway.registerFragment({
+	fragmentId: 'weather',
+	routePatterns: ['/_fragment/weather/:_*'],
+	endpoint: (request) => {
+		request.headers.delete('cookie'); // someone else runs this server
+		return 'https://widgets.example.com';
+	},
+});
+```
+
+- **Clone the request before you read its body.** A body can be read only once, and the gateway still has to send it:
+
+```js
+async function uploadEndpoint(request) {
+	const { region } = await request.clone().json();
+	return region === 'eu' ? 'https://eu.example.com' : 'https://us.example.com';
+}
+```
 
 ## Installing the middleware
 
@@ -191,9 +255,15 @@ export default {
 
 ### Compressed responses from an `endpoint` function
 
-A fragment's `endpoint` can be a function with the signature of `fetch()`, for example one that wraps `fetch()` to rewrite the url or add headers. `fetch()` decodes a compressed response, but keeps its `Content-Encoding` and `Content-Length` headers. Outside of Cloudflare Workers, the gateway drops those headers from a `gzip` or `deflate` response when the body is already decoded.
+If an [endpoint function](#endpoint-functions) only decides where a request goes, return a string or a `Request` instead of calling `fetch()`. The gateway then sends the request itself, and takes care of compressed responses:
 
-The gateway can't tell yet whether a `br` body is still encoded. If your `endpoint` function wraps `fetch()` and the fragment's server answers with `br`, drop the headers yourself:
+```js
+endpoint: () => 'https://mycart.example.com';
+```
+
+A function that changes the response has to call `fetch()` and return a `Response`. `fetch()` decodes a compressed response, but keeps its `Content-Encoding` and `Content-Length` headers. Outside of Cloudflare Workers, the gateway drops those headers from a `gzip` or `deflate` response when the body is already decoded.
+
+The gateway can't tell yet whether a `br` body is still encoded. If your function calls `fetch()` and the fragment's server answers with `br`, drop the headers yourself:
 
 ```js
 async function cartEndpoint(request, init) {
@@ -205,6 +275,7 @@ async function cartEndpoint(request, init) {
 	const decoded = new Response(response.body, response);
 	decoded.headers.delete('content-encoding');
 	decoded.headers.delete('content-length');
+	decoded.headers.set('cache-control', 'no-store'); // your change to the response
 	return decoded;
 }
 ```

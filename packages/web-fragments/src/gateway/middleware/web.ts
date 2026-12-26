@@ -2,7 +2,15 @@
  * The middleware provides support for Web request-response handling using fetch-like behavior, and for Node.js native http request and responses object, including using Connect framework, via the imported adaptor.
  */
 
-import { FragmentGateway, FragmentMiddlewareOptions, FragmentConfig, FragmentGatewayConfig } from '../fragment-gateway';
+import {
+	FragmentGateway,
+	FragmentMiddlewareOptions,
+	FragmentConfig,
+	FragmentGatewayConfig,
+	isHttpOrigin,
+	quote,
+	redactCredentials,
+} from '../fragment-gateway';
 import { HTMLRewriter } from '@web-fragments/html-rewriter';
 import { WF_DOCUMENT_STYLES, WF_HOST_STYLES } from '../default-styles';
 import { FragmentRequestType, identifyRequestType, isServiceWorker } from '../request-type';
@@ -418,12 +426,9 @@ export function getWebMiddleware(
 		const { endpoint } = fragmentConfig;
 		const requestUrl = new URL(originalRequest.url);
 
-		// if the endpoint is a fetcher function we'll use it
-		// otherwise we'll use the endpoint as a URL and fetch it
-		const [fragmentReqUrl, fragmentFetch] =
-			typeof endpoint === 'function'
-				? [requestUrl, endpoint]
-				: [new URL(`${requestUrl.pathname}${requestUrl.search}`, endpoint), globalThis.fetch];
+		// an endpoint function gets the request with the url that the client requested
+		const fragmentReqUrl =
+			typeof endpoint === 'function' ? requestUrl : new URL(`${requestUrl.pathname}${requestUrl.search}`, endpoint);
 
 		const fetchingToPierce = requestType === 'navigation';
 
@@ -489,18 +494,11 @@ export function getWebMiddleware(
 			fragmentReq.headers.set('Accept-Encoding', 'gzip, br');
 		}
 
-		const fetchDecodesBody = typeof endpoint !== 'function' && !runtimeReEncodesResponseBodies();
-		if (fetchDecodesBody) {
-			// Only ask for codings that fetch() is known to decode, so that dropStaleEncodingHeaders() can rely on it.
-			// The gateway sends the decoded body to the client, so the client's own Accept-Encoding doesn't apply here.
-			fragmentReq.headers.set('Accept-Encoding', 'gzip, deflate, br');
-		}
-
 		// the gateway rewrites the html of pierced fragments and of soft navigations
 		const mayRewriteHtml = fetchingToPierce || requestType === 'soft-navigation';
 		if (typeof endpoint === 'function' && mayRewriteHtml && !runtimeReEncodesResponseBodies()) {
-			// A fetcher may return a body that is still encoded, which the gateway must decode before rewriting its
-			// html (see decodeFragmentBody). Only ask for codings that it can decode.
+			// A function may return a Response with a body that is still encoded, which the gateway must decode before
+			// rewriting its html (see decodeFragmentBody). Only ask for codings that it can decode.
 			fragmentReq.headers.set('Accept-Encoding', 'gzip, deflate');
 		}
 
@@ -509,27 +507,105 @@ export function getWebMiddleware(
 		// this ensures that window.location is updated in the reframed iframe if the fragment returns a redirect
 		// A Service Worker can't pass a redirect on (fetch() turns it into an opaque response) unless it answers a
 		// navigation, so there it handles redirects the way the original request asked for.
-		const fetchedResponse = await fragmentFetch(fragmentReq, {
-			redirect: inServiceWorker ? originalRequest.redirect : 'manual',
-		});
+		const redirect = inServiceWorker ? originalRequest.redirect : 'manual';
+
+		// an endpoint function either answers the request itself, or says which request the gateway should send
+		const requestOrResponse =
+			typeof endpoint === 'function'
+				? await resolveEndpointResult(await endpoint(fragmentReq, { redirect }), fragmentReq, fragmentConfig.fragmentId)
+				: fragmentReq;
+		const requestToSend = requestOrResponse instanceof Request ? requestOrResponse : undefined;
+		if (requestToSend && !runtimeReEncodesResponseBodies()) {
+			// Only ask for codings that fetch() is known to decode, so that dropStaleEncodingHeaders() can rely on it.
+			// The gateway sends the decoded body to the client, so the client's own Accept-Encoding doesn't apply here.
+			requestToSend.headers.set('Accept-Encoding', 'gzip, deflate, br');
+		}
+
+		const fetchedResponse =
+			requestOrResponse instanceof Request
+				? await globalThis.fetch(requestOrResponse, { redirect })
+				: requestOrResponse;
 
 		if (inServiceWorker && fetchedResponse.redirected) {
-			return redirectThroughServiceWorker(fetchedResponse, fragmentReqUrl, requestUrl);
+			const sentUrl = requestToSend ? new URL(requestToSend.url) : requestUrl;
+			return redirectThroughServiceWorker(fetchedResponse, sentUrl, requestUrl);
 		}
 
 		const fragmentResponse = dropReservedHeaders(fetchedResponse);
+		if (runtimeReEncodesResponseBodies()) return fragmentResponse;
 
-		// Only our own fetch() is known to decode the body. A fetcher endpoint may return a body that is
+		// Only our own fetch() is known to decode the body. A function may return a Response with a body that is
 		// still encoded (e.g. an app with compression middleware), so its headers stay unless the body is decoded.
-		if (fetchDecodesBody) return await dropStaleEncodingHeaders(fragmentResponse);
-		const fetcherMayReturnStaleHeaders = typeof endpoint === 'function' && !runtimeReEncodesResponseBodies();
-		if (fetcherMayReturnStaleHeaders) return await dropStaleFetcherEncodingHeaders(fragmentResponse);
-		return fragmentResponse;
+		return requestToSend
+			? await dropStaleEncodingHeaders(fragmentResponse)
+			: await dropStaleFetcherEncodingHeaders(fragmentResponse);
 
 		// TODO: add timeout handling
 		// return fetch(fragmentReq, { signal: abortController.signal }).finally(
 		// 	() => timeoutTimer && clearTimeout(timeoutTimer),
 		// );
+	}
+
+	/**
+	 * Turns what an endpoint function returned into the request that the gateway should send, or the function's response.
+	 *
+	 * @param result what the function returned, which may be anything if the app isn't type-checked
+	 * @param receivedReq the request that the function was called with
+	 * @returns a new Request with mutable headers, or the Response as it is
+	 */
+	async function resolveEndpointResult(
+		result: unknown,
+		receivedReq: Request,
+		fragmentId: string,
+	): Promise<Request | Response> {
+		if (typeof result === 'string') {
+			if (!isHttpOrigin(result)) {
+				// The value may come from the request, and the error is shown as html in development, so escape `<`
+				const actual = quote(redactCredentials(result)).replaceAll('<', '\\u003c');
+				throw new Error(
+					`Web Fragments: the endpoint function of fragment "${fragmentId}" returned the string ${actual}, but a string ` +
+						'must be an http: or https: origin, such as "https://shop.example.com". The gateway adds the path and query ' +
+						'of the request itself. To change the path, return a Request.',
+				);
+			}
+			const { pathname, search } = new URL(receivedReq.url);
+			const url = new URL(result);
+			url.pathname = pathname;
+			url.search = search;
+			return new Request(url, inServiceWorker ? await serviceWorkerFragmentRequestInit(receivedReq) : receivedReq);
+		}
+
+		if (result instanceof Request) {
+			// Unlike 'follow', which is the default, 'error' is always a choice, so don't ignore it silently.
+			if (result.redirect === 'error' && !inServiceWorker) {
+				throw new Error(
+					`Web Fragments: the endpoint function of fragment "${fragmentId}" returned a Request with redirect: 'error', ` +
+						'but the gateway always passes redirects on to the browser. Remove the redirect option.',
+				);
+			}
+			// copy it, because its headers may be immutable
+			const request = new Request(result);
+			// Add the headers of the received request that it doesn't have, the visitor's (such as cookies) and the
+			// gateway's own, as with a string. Those that describe a body stay out: this request may have another one.
+			for (const [name, value] of receivedReq.headers) {
+				const describesBody = name.startsWith('content-') || name === 'transfer-encoding';
+				if (!describesBody && !request.headers.has(name)) request.headers.set(name, value);
+			}
+			return request;
+		}
+
+		// not instanceof, because the Response may come from another implementation, such as the undici package
+		if (typeof result === 'object' && result !== null && 'status' in result && 'headers' in result) {
+			return result as Response;
+		}
+
+		const actual =
+			result === null ? 'null' : typeof result === 'object' ? (result.constructor?.name ?? 'an object') : typeof result;
+		throw new Error(
+			`Web Fragments: the endpoint function of fragment "${fragmentId}" must return a string (the origin to send the ` +
+				'request to), a Request (an instance of the global Request class) or a Response, or a promise of one of them, ' +
+				`but it returned ${actual}.`,
+		);
 	}
 
 	/**
