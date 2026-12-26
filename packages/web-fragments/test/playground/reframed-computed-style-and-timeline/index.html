@@ -1,0 +1,31 @@
+<!doctype html>
+<html>
+	<head>
+		<meta charset="UTF-8" />
+		<title>WF Playground: reframed-computed-style-and-timeline</title>
+		<script>
+			// what the fragment tells the app shell, to check what is left of a fragment that is removed
+			window.finishedAnimations = 0;
+		</script>
+	</head>
+	<body>
+		<h1>WF Playground: reframed-computed-style-and-timeline</h1>
+
+		<button id="remove">remove fragment</button>
+
+		<web-fragment fragment-id="reframed-computed-style-and-timeline"></web-fragment>
+
+		<script type="module">
+			import { initializeWebFragments } from 'web-fragments';
+			// The fragment starts later than the app shell, so the time origin of its realm clearly differs from the app shell's.
+			setTimeout(() => initializeWebFragments(), 250);
+
+			// No variable refers to the fragment's element, which would keep it in memory when it's removed.
+			document.querySelector('button#remove').addEventListener('click', () => {
+				document.querySelector('web-fragment').remove();
+			});
+			// the fragment asks for it
+			document.querySelector('web-fragment').addEventListener('leave', ({ currentTarget }) => currentTarget.remove());
+		</script>
+	</body>
+</html>

@@ -119,6 +119,10 @@ export function initializeIFrameContext(
 
 	iframeWindow.matchMedia = createMatchMedia(mainWindow, fragmentAbortController.signal);
 
+	// Firefox doesn't render a hidden iframe, and computes no styles through its window: every computed style is empty
+	// there. The fragment's elements are in the app shell's document, whose window computes their styles in every browser.
+	iframeWindow.getComputedStyle = mainWindow.getComputedStyle.bind(mainWindow);
+
 	// Firefox doesn't run animation frame callbacks in hidden iframes, so schedule them on the main window,
 	// which also aligns them with the frames the fragment's DOM is rendered in
 	// The timestamp must be comparable to the fragment's `performance.now()`, which counts from when the iframe was created.
@@ -136,6 +140,43 @@ export function initializeIFrameContext(
 			}
 		});
 	iframeWindow.cancelAnimationFrame = mainWindow.cancelAnimationFrame.bind(mainWindow);
+
+	// Firefox doesn't advance the timeline of the document of an iframe that it doesn't render, so an animation that the
+	// fragment constructs never starts there. In that case, answer `document.timeline` with a timeline of the app shell's
+	// document that counts from when the iframe was created, like the iframe's own timeline and like the timestamps of
+	// the animation frames above. Where the browser advances the iframe's timeline, the fragment keeps it.
+	if (!isRendered(iframeWindow)) {
+		let timeline: DocumentTimeline | undefined;
+		const getTimeline = () => (timeline ??= new mainWindow.DocumentTimeline({ originTime: timeOriginOffset }));
+		defineReplaceableProperties(iframeDocument, { timeline: { get: getTimeline, enumerable: true } });
+
+		// `new Animation(effect)` uses the timeline of the iframe's document. A proxy leaves `Animation.prototype`, and with
+		// it the prototype of the animations and of the subclasses of Animation, as they are.
+		const NativeAnimation = iframeWindow.Animation;
+		iframeWindow.Animation = new Proxy(NativeAnimation, {
+			construct(target, args, newTarget) {
+				// like in the browser, `undefined` is no timeline given, and `null` is an animation without a timeline
+				if (args[1] === undefined) args[1] = getTimeline();
+				return Reflect.construct(target, args, newTarget);
+			},
+		});
+		NativeAnimation.prototype.constructor = iframeWindow.Animation;
+		// the browser's own subclasses inherit from the constructor behind the proxy
+		Object.setPrototypeOf(iframeWindow.CSSAnimation, iframeWindow.Animation);
+		Object.setPrototypeOf(iframeWindow.CSSTransition, iframeWindow.Animation);
+
+		// A timeline that the fragment constructs stands still too. So `new DocumentTimeline()` makes a timeline of the app
+		// shell's document, with the prototype of the fragment's realm, whose origin time counts from when the iframe was
+		// created.
+		const NativeDocumentTimeline = iframeWindow.DocumentTimeline;
+		iframeWindow.DocumentTimeline = new Proxy(NativeDocumentTimeline, {
+			construct(_target, [options]: [DocumentTimelineOptions?], newTarget) {
+				const originTime = timeOriginOffset + Number(options?.originTime ?? 0);
+				return Reflect.construct(mainWindow.DocumentTimeline, [{ originTime }], newTarget);
+			},
+		});
+		NativeDocumentTimeline.prototype.constructor = iframeWindow.DocumentTimeline;
+	}
 
 	// Firefox doesn't run view transition update callbacks in hidden iframes, which leaves the update (often a
 	// client-side navigation's DOM changes) pending forever. The fragment's DOM isn't rendered by the iframe, so a
@@ -1376,6 +1417,18 @@ function createEventHandlerProperty(property: string, eventName: string): Proper
 			state.handler = newHandler;
 		},
 	};
+}
+
+/**
+ * Whether the browser renders the document of this window.
+ *
+ * Firefox doesn't render the document of an iframe that isn't displayed, such as the hidden iframe of a fragment, and
+ * what needs rendering doesn't work there: computed styles are empty, and the timeline of the document stands still.
+ * Its `getSelection()` then returns null, which costs nothing to find out. Other browsers return a Selection.
+ * https://developer.mozilla.org/en-US/docs/Web/API/Window/getSelection#return_value
+ */
+function isRendered(window: Window) {
+	return window.getSelection() !== null;
 }
 
 /**
