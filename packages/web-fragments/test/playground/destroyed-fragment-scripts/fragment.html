@@ -1,0 +1,25 @@
+<!doctype html>
+<html>
+	<head>
+		<meta charset="UTF-8" />
+		<title>destroyed-fragment-scripts fragment</title>
+	</head>
+	<body>
+		<h2>destroyed-fragment-scripts fragment</h2>
+		<div id="target"></div>
+
+		<script>
+			const realm = () => (window === parent ? 'host realm' : 'fragment realm');
+			parent.__runs.push(`fragment: ${realm()}`);
+			window.addEventListener('load', () => parent.__runs.push('fragment loaded'));
+
+			// Code of the fragment that something still calls after the fragment was destroyed: WebKit still runs the click
+			// listeners of such a fragment, for example. It loads a script as many libraries do.
+			parent.__fragmentCode = (label) => {
+				const script = document.createElement('script');
+				script.textContent = `parent.__runs.push('${label} fragment code: ' + (window === parent ? 'host realm' : 'fragment realm'))`;
+				document.head.appendChild(script);
+			};
+		</script>
+	</body>
+</html>

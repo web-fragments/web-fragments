@@ -8,6 +8,7 @@ beforescriptexecute
 beforeunload
 bfcache
 autosquash
+domcontentloaded
 srcdoc
 unsquashed
 oneline

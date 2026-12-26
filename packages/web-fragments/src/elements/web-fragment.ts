@@ -119,16 +119,17 @@ export class WebFragment extends HTMLElement {
 			// In development mode the gateway renders its duplicate error into the extra elements. This one isn't a
 			// duplicate anymore, so it starts over as an element that wasn't pierced.
 			this.shadowRoot.replaceChildren();
-		} else if (this.shadowRoot) {
-			assert(this.shadowRoot.firstElementChild !== null, `<web-fragment> contains a shadowroot but no children!`);
+		} else if (this.shadowRoot?.firstElementChild) {
 			assert(
 				this.shadowRoot.firstElementChild.getAttribute('fragment-id') === fragmentId,
 				`<web-fragment> contains a <web-fragment-host> with mismatched fragment-id!`,
 			);
 			settledFragmentHost = this.shadowRoot.firstElementChild;
-		} else {
+		} else if (!this.shadowRoot) {
 			this.attachShadow({ mode: 'open' });
 		}
+		// Otherwise this element left the document, or was moved, before its pierced fragment was portaled into it, see
+		// portalHost(). Its shadow root is still empty, so it looks for the fragment again.
 
 		// Since fragments will most likely contain other block elements, they should be blocks themselves by default
 		// If the host's initial html was pierced, the html already contains the following sheet.
@@ -190,7 +191,14 @@ export class WebFragment extends HTMLElement {
 
 		fragmentHost[fragmentLoaded].then(
 			// A pierced fragment can finish loading before it's portaled into this element, so wait for that too.
-			() => portaled.then(() => this.dispatchEvent(new Event('load'))),
+			() =>
+				portaled.then(() => {
+					// It isn't portaled into an element that left the document meanwhile, see portalHost(). Nothing has loaded
+					// in this element then, and an iframe that was removed fires no load event either. The event is due once
+					// this element is inserted again, and gets the fragment.
+					if (fragmentHost.parentNode === this.shadowRoot) this.dispatchEvent(new Event('load'));
+					else this.#loadEventsObserved = false;
+				}),
 			(error) => this.dispatchEvent(new ErrorEvent('error', { error, message: error?.message })),
 		);
 	}

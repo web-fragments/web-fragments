@@ -127,6 +127,7 @@ Each `<web-fragment>` dispatches one of the two events, once, after it's connect
 The events don't bubble, so add the listeners to the `<web-fragment>` element itself.
 
 An element that is removed from the document before its fragment has loaded stops loading it: the request for the fragment's HTML is aborted, and the element dispatches neither event, like an `<iframe>` that is removed while it loads.
+A [pierced](#server-side-piercing) fragment that hasn't moved into the element by then stays where the gateway rendered it, and moves into the next `<web-fragment>` for it that is inserted, which then dispatches `load`.
 
 Use them, for example, to show a loading indicator, a fallback with a retry button, or to report errors to your error monitoring service:
 

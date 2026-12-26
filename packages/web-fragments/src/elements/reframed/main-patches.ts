@@ -1,6 +1,6 @@
 import { type NestedIframes, ReframedShadowRoot, reframedMetadataSymbol } from './reframed';
 import type { FragmentDocument } from './fragment-document';
-import { reframedDomInsertion } from './script-execution';
+import { DESTROYED_FRAGMENT, reframedDomInsertion } from './script-execution';
 
 export function initializeMainContext() {
 	if (!(reframedInitializedSymbol in window)) {
@@ -137,23 +137,48 @@ const DOCUMENT_FRAGMENT_NODE = 11;
  *
  * The fragment's shadow root is the boundary between the fragment's DOM and the host's, and code of both interacts with
  * it. Its `ownerDocument` is the host's document, because we don't want to expose the iframe document to the host.
+ *
+ * The DOM of a fragment outlives its iframe: the app shell can keep a `<web-fragment>` that it removed, or remove the
+ * iframe. The nodes then keep the document that they had. Code of the fragment that still runs would otherwise get the
+ * app shell's document from them, and a script that it inserts into the head of that one runs in the host realm.
  */
 function getIframeDocumentIfWithinReframedDom(node: Node) {
 	if ((node as ReframedShadowRoot)[reframedMetadataSymbol]) return undefined;
-	return getFragmentMetadata(node)?.iframe.contentDocument ?? undefined;
+	const metadata = getFragmentMetadata(node);
+	// not part of a fragment
+	if (!metadata) return undefined;
+	// The document of a fragment that was destroyed before it was ready is undefined: nothing of the fragment ever ran.
+	return metadata.iframe.contentDocument ?? metadata.fragmentDocument?.document;
 }
 
 type FragmentInsertion = {
-	fragmentDocument: FragmentDocument | undefined;
+	fragmentDocument: FragmentDocument | typeof DESTROYED_FRAGMENT | undefined;
 	nestedIframes: NestedIframes | undefined;
 };
 
+const NOT_INTO_A_FRAGMENT: FragmentInsertion = { fragmentDocument: undefined, nestedIframes: undefined };
+const INTO_A_DESTROYED_FRAGMENT: FragmentInsertion = { fragmentDocument: DESTROYED_FRAGMENT, nestedIframes: undefined };
+
 /**
  * Returns what's needed to insert into the parent, if it's part of a fragment.
+ *
+ * There are three cases:
+ * - The parent isn't part of a fragment, or the fragment isn't ready yet: `fragmentDocument` is undefined, and the
+ *   browser inserts the nodes as they are.
+ * - The parent is part of a fragment that has a document: `fragmentDocument` is that document.
+ * - The parent is part of what a fragment left behind that was destroyed before it was ready: `fragmentDocument` is
+ *   `DESTROYED_FRAGMENT`. Nothing can run the scripts that are inserted but the host realm, so they must not run at all.
+ *
+ * A fragment that was destroyed later, or whose iframe the app shell removed, keeps its document, which has no window
+ * anymore. It's the second case: reframedDomInsertion() marks the scripts as started, like all scripts that it handles,
+ * and their copies go to that document, where nothing runs them.
  */
 function getFragmentInsertion(parent: Node): FragmentInsertion {
 	const metadata = getFragmentMetadata(parent);
-	return { fragmentDocument: metadata?.fragmentDocument, nestedIframes: metadata?.nestedIframes };
+	if (!metadata) return NOT_INTO_A_FRAGMENT;
+	const { fragmentDocument } = metadata;
+	if (fragmentDocument) return { fragmentDocument, nestedIframes: metadata.nestedIframes };
+	return metadata.iframe.contentDocument ? NOT_INTO_A_FRAGMENT : INTO_A_DESTROYED_FRAGMENT;
 }
 
 function monkeyPatchDOMInsertionMethods() {
