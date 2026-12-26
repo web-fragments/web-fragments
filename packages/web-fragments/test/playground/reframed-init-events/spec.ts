@@ -23,12 +23,12 @@ test('reframed: init events', async ({ page }) => {
 		await expect(page.locator('h1')).toHaveText('WF Playground: reframed-init-events');
 	});
 
-	const checkboxes = await page.locator('input[type=checkbox]').all();
+	const checkboxes = page.locator('input[type=checkbox]');
 
 	//3 in shell app, 3 in fragment
-	expect(checkboxes.length).toBe(6);
+	await expect(checkboxes).toHaveCount(6);
 
-	for (const checkbox of checkboxes) {
+	for (const checkbox of await checkboxes.all()) {
 		await expect(checkbox).toBeChecked();
 	}
 });
