@@ -477,6 +477,57 @@ test('a bound fragment follows navigations that the host app intercepts with the
 	expect(await bound.locationHref()).toMatch(/\/intercepted$/);
 });
 
+/** Wraps history.pushState() inside the bound fragment, the way a router or an analytics script does. */
+async function wrapPushStateInBoundFragment() {
+	await boundContext.evaluate(() => {
+		const w = window as typeof window & { wrapperCalls: string[] };
+		w.wrapperCalls = [];
+		const pushState = history.pushState;
+		history.pushState = function (state, title, url) {
+			w.wrapperCalls.push(String(url));
+			return pushState.call(history, state, title, url);
+		};
+	});
+}
+
+/** Checks that the bound fragment's history.pushState() wrapper didn't change the app shell's pushState(). */
+async function expectAppShellPushStateUnchanged(page: import('@playwright/test').Page) {
+	await page.evaluate(() => history.pushState({}, '', '/from-app-shell'));
+	expect(await main.locationHref()).toMatch(/\/from-app-shell$/);
+	expect(await bound.locationHref()).toMatch(/\/from-app-shell$/);
+	expect(
+		await boundContext.evaluate(() => (window as typeof window & { wrapperCalls: string[] }).wrapperCalls),
+	).toEqual([]);
+}
+
+test("a bound fragment that wraps history.pushState() does not change the app shell's pushState()", async ({
+	page,
+}) => {
+	await wrapPushStateInBoundFragment();
+
+	expect(await page.evaluate(() => Object.getOwnPropertyNames(history))).toEqual([]);
+	await expectAppShellPushStateUnchanged(page);
+});
+
+test("a bound fragment gets a popstate event when the app shell redirects during the fragment's pushState()", async ({
+	page,
+}) => {
+	const takePopstateEvents = await recordBoundPopstateEvents();
+
+	// the app shell redirects /foo to /redirected, as a router can do from a currententrychange listener
+	await page.evaluate(() => {
+		navigation.addEventListener('currententrychange', () => {
+			if (location.pathname === '/foo') history.replaceState({}, '', '/redirected');
+		});
+	});
+
+	await boundContext.evaluate(() => history.pushState({}, '', '/foo'));
+
+	expect(await main.locationHref()).toMatch(/\/redirected$/);
+	expect(await bound.locationHref()).toMatch(/\/redirected$/);
+	expect(await takePopstateEvents()).toEqual(['/redirected']);
+});
+
 test.describe('in browsers without the Navigation API', () => {
 	// The outer beforeEach already loaded the page, so load it again without window.navigation.
 	beforeEach(async ({ page }) => {
@@ -500,6 +551,16 @@ test.describe('in browsers without the Navigation API', () => {
 		await main.back();
 		await expect.poll(() => main.popstateCount()).toBe('2');
 		expect(await takePopstateEvents()).toEqual(['/bar']);
+	});
+
+	test("a bound fragment that wraps history.pushState() does not change the app shell's pushState()", async ({
+		page,
+	}) => {
+		const appShellPushState = await page.evaluate(() => history.pushState.name);
+		await wrapPushStateInBoundFragment();
+
+		expect(await page.evaluate(() => history.pushState.name)).toBe(appShellPushState);
+		await expectAppShellPushStateUnchanged(page);
 	});
 
 	test('host app can wrap history methods after a bound fragment initializes', async ({ page }) => {

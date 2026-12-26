@@ -190,8 +190,15 @@ export function initializeIFrameContext(
 
 				return Reflect.get(target, property, target);
 			},
-			set(target, property, receiver) {
-				return Reflect.set(target, property, receiver);
+			set(target, property, value) {
+				// The proxy hands the fragment the host realm's history object. A fragment that wraps a history method (a
+				// router or an analytics script) must not replace the app shell's own method, which would keep running the
+				// fragment's code for the app shell's navigations, even after the fragment is removed. Reads already return
+				// the proxy's own methods, so ignore such writes, as if the method weren't writable.
+				if (typeof Object.getOwnPropertyDescriptor(History.prototype, property)?.value === 'function') {
+					return true;
+				}
+				return Reflect.set(target, property, value);
 			},
 		});
 

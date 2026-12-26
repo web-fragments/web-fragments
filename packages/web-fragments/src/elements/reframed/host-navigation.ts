@@ -12,7 +12,11 @@
 
 const historyPatchedSymbol = Symbol('reframed:historyPatched');
 
-let fragmentCallsHistory = false;
+/**
+ * While a bound fragment calls one of the host realm's history methods: the id of the entry that was current before the
+ * call, or null if the browser has no Navigation API. Undefined at all other times.
+ */
+let entryBeforeFragmentCall: string | null | undefined;
 
 /**
  * Runs a bound fragment's call to one of the host realm's history methods.
@@ -20,13 +24,18 @@ let fragmentCallsHistory = false;
  * currententrychange fires synchronously within the call and would also reach the fragment that made it, but just like
  * in a page of its own, a fragment gets no popstate for its own pushState(). The fragment's history proxy tells the
  * host realm and the other fragments about the call instead.
+ *
+ * Only the fragment's own navigation is skipped: if host realm code navigates again from a currententrychange listener
+ * during the call, such as to redirect, the fragments still learn about that navigation.
  */
 export function callHistoryFromFragment<T>(callHistory: () => T): T {
-	fragmentCallsHistory = true;
+	const navigation = window.navigation as Navigation | undefined;
+	const previousEntry = entryBeforeFragmentCall;
+	entryBeforeFragmentCall = navigation?.currentEntry?.id ?? null;
 	try {
 		return callHistory();
 	} finally {
-		fragmentCallsHistory = false;
+		entryBeforeFragmentCall = previousEntry;
 	}
 }
 
@@ -55,7 +64,11 @@ export function onHostNavigation(listener: (event: Event) => void, signal: Abort
 			if (event.navigationType !== 'push' && event.navigationType !== 'replace') return;
 
 			reportedEntryId = navigation.currentEntry?.id;
-			if (!fragmentCallsHistory) {
+
+			// The fragment's own push or replace is the one that leaves the entry that was current before its call.
+			const isFragmentsOwnNavigation =
+				entryBeforeFragmentCall !== undefined && event.from.id === entryBeforeFragmentCall;
+			if (!isFragmentsOwnNavigation) {
 				listener(event);
 			}
 		},
