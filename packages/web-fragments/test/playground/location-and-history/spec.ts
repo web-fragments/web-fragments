@@ -409,6 +409,112 @@ test('patched history methods on unbound fragment should be writable, configurab
 	expect(canMonkeyPatch).toBe(true);
 });
 
+test('host app can wrap history methods after a bound fragment initializes', async ({ page }) => {
+	await step('wrap pushState and replaceState the way Qwik Router does, by assigning to them', async () => {
+		const result = await page.evaluate(() => {
+			const w = window as typeof window & { wrappedCalls: string[] };
+			w.wrappedCalls = [];
+			const pushState = history.pushState;
+			const replaceState = history.replaceState;
+			const pushWrapper = (state: unknown, title: string, url?: string | URL | null) => {
+				w.wrappedCalls.push(`pushState ${url}`);
+				return pushState.call(history, state, title, url);
+			};
+			const replaceWrapper = (state: unknown, title: string, url?: string | URL | null) => {
+				w.wrappedCalls.push(`replaceState ${url}`);
+				return replaceState.call(history, state, title, url);
+			};
+			let error: string | null = null;
+			try {
+				history.pushState = pushWrapper;
+				history.replaceState = replaceWrapper;
+			} catch (e) {
+				error = String(e);
+			}
+			return {
+				error,
+				pushStateIsWrapper: history.pushState === pushWrapper,
+				replaceStateIsWrapper: history.replaceState === replaceWrapper,
+			};
+		});
+		expect(result).toEqual({ error: null, pushStateIsWrapper: true, replaceStateIsWrapper: true });
+	});
+
+	await step('navigations in the host app run the wrapper and still reach the bound fragment', async () => {
+		await main.softNavToFooButton.click();
+		expect(await main.locationHref()).toMatch(/http:\/\/localhost:\d+\/foo/);
+		expect(await bound.locationHref()).toMatch(/http:\/\/localhost:\d+\/foo/);
+		expect(await bound.popstateCount()).toBe('1');
+		expect(await unbound.popstateCount()).toBe('0');
+
+		await page.evaluate(() => history.replaceState({}, '', '/bar'));
+		expect(await main.locationHref()).toMatch(/http:\/\/localhost:\d+\/bar/);
+		expect(await bound.locationHref()).toMatch(/http:\/\/localhost:\d+\/bar/);
+		expect(await bound.popstateCount()).toBe('2');
+
+		expect(await page.evaluate(() => (window as typeof window & { wrappedCalls: string[] }).wrappedCalls)).toEqual([
+			'pushState /foo',
+			'replaceState /bar',
+		]);
+	});
+});
+
+test("a bound fragment can patch history methods without changing the app shell's methods", async ({ page }) => {
+	const appShellMethods = await page.evaluate(() => [history.pushState.name, history.replaceState.name]);
+
+	await step('patch pushState() by assignment and replaceState() with defineProperty, as routers do', async () => {
+		const patchesStick = await boundContext.evaluate(() => {
+			const w = window as typeof window & { patchCalls: string[] };
+			w.patchCalls = [];
+			const pushState = history.pushState;
+			const replaceState = history.replaceState;
+			const pushPatch = function (state: unknown, title: string, url?: string | URL | null) {
+				w.patchCalls.push(`pushState ${url}`);
+				return pushState.call(history, state, title, url);
+			};
+			const replacePatch = function (state: unknown, title: string, url?: string | URL | null) {
+				w.patchCalls.push(`replaceState ${url}`);
+				return replaceState.call(history, state, title, url);
+			};
+			history.pushState = pushPatch;
+			Object.defineProperty(history, 'replaceState', { value: replacePatch, writable: true, configurable: true });
+			return history.pushState === pushPatch && history.replaceState === replacePatch;
+		});
+		expect(patchesStick).toBe(true);
+		expect(await page.evaluate(() => [history.pushState.name, history.replaceState.name])).toEqual(appShellMethods);
+	});
+
+	await step("the fragment's own navigations run its patches and reach the app shell", async () => {
+		await boundContext.evaluate(() => history.pushState({}, '', '/from-fragment'));
+		await boundContext.evaluate(() => history.replaceState({}, '', '/replaced-by-fragment'));
+		expect(await main.locationHref()).toMatch(/\/replaced-by-fragment$/);
+		expect(await bound.locationHref()).toMatch(/\/replaced-by-fragment$/);
+		expect(await boundContext.evaluate(() => (window as typeof window & { patchCalls: string[] }).patchCalls)).toEqual([
+			'pushState /from-fragment',
+			'replaceState /replaced-by-fragment',
+		]);
+	});
+
+	await step("the app shell's navigations don't run the fragment's patches", async () => {
+		await page.evaluate(() => history.pushState({}, '', '/from-app-shell'));
+		await page.evaluate(() => history.replaceState({}, '', '/replaced-by-app-shell'));
+		expect(await main.locationHref()).toMatch(/\/replaced-by-app-shell$/);
+		expect(await bound.locationHref()).toMatch(/\/replaced-by-app-shell$/);
+		expect(
+			await boundContext.evaluate(() => (window as typeof window & { patchCalls: string[] }).patchCalls.length),
+		).toBe(2);
+	});
+
+	await step('deleting a patch restores the original method in the fragment', async () => {
+		const restored = await boundContext.evaluate(() => {
+			const patch = history.pushState;
+			delete (history as Partial<History>).pushState;
+			return history.pushState !== patch && history.pushState === history.pushState;
+		});
+		expect(restored).toBe(true);
+	});
+});
+
 test('hard nav and reload behavior in a bound fragment', async ({ page }) => {
 	// cause some navigations so that we update state and can verify that we actually reloaded
 	await bound.softNavToFooButton.click();
