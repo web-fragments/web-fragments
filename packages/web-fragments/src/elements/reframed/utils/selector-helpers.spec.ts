@@ -1,3 +1,4 @@
+// cspell:ignore bodybody htmlhead
 import { describe, test, expect } from 'vitest';
 import { rewriteQuerySelector } from './selector-helpers';
 
