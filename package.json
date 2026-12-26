@@ -8,7 +8,7 @@
 		"prettier": "prettier . --ignore-unknown",
 		"lint": "oxlint --deny-warnings",
 		"lint:fix": "oxlint --fix",
-		"cspell:check": "cspell . --config cspell.json",
+		"cspell:check": "cspell . \".changeset/*.md\" --config cspell.json",
 		"types:check": "pnpm --filter '*' types:check",
 		"prettier:check": "pnpm run prettier --check",
 		"prettier:fix": "pnpm run prettier --write",
