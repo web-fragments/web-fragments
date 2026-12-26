@@ -76,6 +76,10 @@ export function failOnBrowserErrors({ page }: { page: Page }) {
 				if (request.headers()['x-fragment-mode'] === 'embedded') return;
 				if (/\/fragment-destruction\/(slow\?|blocking\.js$)/.test(request.url())) return;
 				break;
+			case 'WF Playground: destroyed-fragment-scripts':
+				// removing or moving a fragment aborts the request for its html, and the requests of its iframe
+				if (/\/destroyed-fragment-scripts\/(fragment\?early|slow\?id=)/.test(request.url())) return;
+				break;
 			case 'WF Playground: pierced-nested-iframe-order':
 				// the browser cancels the request of an iframe that's removed while it's loading
 				if (request.url().endsWith('/slow.html')) return;

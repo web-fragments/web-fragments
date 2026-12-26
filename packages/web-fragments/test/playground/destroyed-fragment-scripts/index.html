@@ -1,0 +1,25 @@
+<!doctype html>
+<html>
+	<head>
+		<meta charset="UTF-8" />
+		<title>WF Playground: destroyed-fragment-scripts</title>
+	</head>
+	<body>
+		<h1>WF Playground: destroyed-fragment-scripts</h1>
+
+		<!-- What ran, and in which realm. The scripts of the fragment and the scripts that the tests insert add to it. -->
+		<script>
+			window.__runs = [];
+		</script>
+
+		<script type="module">
+			import { initializeWebFragments } from 'web-fragments';
+			initializeWebFragments();
+		</script>
+
+		<div id="first-container">
+			<web-fragment fragment-id="destroyed-fragment-scripts"></web-fragment>
+		</div>
+		<div id="second-container"></div>
+	</body>
+</html>

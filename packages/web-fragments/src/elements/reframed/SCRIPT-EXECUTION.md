@@ -224,6 +224,21 @@ Releasing the memory only works if nothing in the host realm refers to the fragm
 
 A development build logs the shadow root of each fragment, and the browser's console keeps it in memory. So look for memory leaks with a production build, or clear the console first.
 
+### The DOM that a fragment leaves behind
+
+The DOM of a fragment outlives its iframe. The app shell can keep a `<web-fragment>` that it removed and insert it again, it can move the element, which destroys the fragment too, and it can remove the hidden iframe itself. Code that still refers to the nodes can then insert a script into them: the app shell's code, or the fragment's own, because WebKit still calls the event listeners of a destroyed fragment. The fragment has no realm anymore, so the browser would run the script in the host realm, with the app shell's window and document.
+
+Such a script must not run at all. `reframedDomInsertion()` marks the scripts in what is inserted as [already started](#neutralizing-a-script), so they don't run either when the app shell inserts the element again. There are two ways to tell that a fragment is gone, and an insertion without a script into a fragment that runs costs the same as before:
+
+- A fragment that was destroyed before it was ready never got a document. `getFragmentInsertion()` looks at its iframe then, which no longer has one either, and `reframedDomInsertion()` only marks the scripts. Reading the iframe's document on every insertion instead, to tell every destroyed fragment, made 50,000 insertions take about 9 ms instead of 6.5 ms in Chromium.
+- A fragment that was destroyed later keeps its document, which has no window anymore. Nothing looks at that: an insertion is handled as in a fragment that runs, so the script is marked, and its copy goes to that document, where nothing runs it.
+
+The nodes also keep the fragment's document as their `ownerDocument`. With the app shell's document, a script that code of the fragment inserts into `ownerDocument.head` would run in the host realm.
+
+A pierced fragment is moved into its `<web-fragment>` once it's ready. If the element has left the document by then, the fragment stays where the gateway put it: moving it out of the document would leave a fragment that runs and that nothing destroys. The next `<web-fragment>` for the fragment that is inserted asks for it again.
+
+The `destroyed-fragment-scripts` scenario inserts scripts in each of these states, and `piercing` removes the element before the fragment is ready.
+
 ## Differences between browsers
 
 The code has workarounds for these. Remove them when the browsers have changed.

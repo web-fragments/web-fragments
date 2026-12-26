@@ -114,9 +114,23 @@ export class WebFragmentHost extends HTMLElement {
 		}
 	}
 
+	/**
+	 * Moves this element, which the gateway pierced into the page, into the shadow root of its `<web-fragment>`.
+	 *
+	 * @returns a promise that resolves once this element is in the shadow root, or once it's clear that it stays where it
+	 * is for now, because the `<web-fragment>` has left the document meanwhile
+	 */
 	async portalHost(targetShadowRoot: ShadowRoot) {
 		// Wait until reframed() has signaled that the new iframe context is ready.
 		await this.#ready;
+
+		// The app shell can have removed the <web-fragment> meanwhile, or this element. Moving this element out of the
+		// document would leave a fragment that runs on and that nothing can destroy: it's destroyed when this element is
+		// disconnected, which happens during the move, where it's ignored. moveBefore() throws instead. So this element
+		// stays where it is, and a <web-fragment> that is inserted later asks for it again.
+		if (!targetShadowRoot.isConnected || !this.isConnected) return;
+		// a <web-fragment> that was moved before this point has asked twice
+		if (this.parentNode === targetShadowRoot) return;
 
 		// Preserve the existing stylesheets to avoid a FOUC when reinserting this element into the DOM
 		const cleanupStyleSheetsAfterPortaling = this.#preserveStylesheets();

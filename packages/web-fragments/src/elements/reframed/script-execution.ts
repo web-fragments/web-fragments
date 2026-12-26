@@ -30,6 +30,12 @@ import {
 import { isScriptBlockingStylesheet, isStylesheetLoading, stylesheetSettled } from './stylesheets';
 
 /**
+ * Stands for the document of a fragment that was destroyed before it got one, see getFragmentInsertion() in
+ * main-patches.ts.
+ */
+export const DESTROYED_FRAGMENT = Symbol('web-fragments:destroyed');
+
+/**
  * Handles an insertion of one or more nodes into a fragment's DOM by any of the DOM methods.
  *
  * The browser runs the scripts in the inserted nodes once all of the nodes are inserted, in document order. They must run
@@ -38,18 +44,23 @@ import { isScriptBlockingStylesheet, isStylesheetLoading, stylesheetSettled } fr
  *
  * @param nodes the inserted nodes; strings become text nodes and can't carry scripts
  * @param doInsertTheNodes performs the native insertion of the nodes it's called with
- * @param fragmentDocument the fragment that the parent belongs to, or undefined outside of fragments
+ * @param fragmentDocument the fragment that the parent belongs to, undefined outside of fragments, or
+ * `DESTROYED_FRAGMENT` if the parent is part of the DOM of a fragment that was destroyed before it had a document
  * @param parentNode the node that the nodes are inserted into
  * @param nestedIframes the named-iframe handling of the fragment, if it opted in with exportNamedIframes
  */
 export function reframedDomInsertion<T>(
 	nodes: (Node | string)[],
 	doInsertTheNodes: (nodesToInsert: (Node | string)[]) => T,
-	fragmentDocument: FragmentDocument | undefined,
+	fragmentDocument: FragmentDocument | typeof DESTROYED_FRAGMENT | undefined,
 	parentNode?: Node | null,
 	nestedIframes?: NestedIframes,
 ): T {
 	if (!fragmentDocument) return doInsertTheNodes(nodes);
+	if (fragmentDocument === DESTROYED_FRAGMENT) {
+		keepScriptsFromRunning(nodes, parentNode);
+		return doInsertTheNodes(nodes);
+	}
 	// Most insertions don't have anything to do with scripts, so they have to be fast.
 	if (!nestedIframes && (parentNode as Element | undefined)?.localName !== 'script' && !nodes.some(needsHandling)) {
 		return doInsertTheNodes(nodes);
@@ -109,6 +120,28 @@ export function reframedDomInsertion<T>(
 	scripts.forEach((script) => runScript(script, fragmentDocument));
 	links.forEach((link) => executeInertPreloadLink(link, fragmentDocument));
 	return returnValue;
+}
+
+/**
+ * Keeps the scripts in nodes that are about to be inserted into the DOM of a destroyed fragment from ever running.
+ *
+ * The realm of the fragment is gone, so the browser would run them in the host realm, where they would work on the app
+ * shell's window and document. That also goes for the scripts that are connected only later, when the app shell inserts
+ * a `<web-fragment>` again that it had removed.
+ */
+function keepScriptsFromRunning(nodes: (Node | string)[], parentNode?: Node | null) {
+	for (const node of nodes) {
+		if (!isNode(node)) continue;
+		if (isScript(node)) {
+			markScriptAsStarted(node);
+		} else if (node.firstChild) {
+			for (const element of (node as ParentNode).querySelectorAll('script')) {
+				if (isScript(element)) markScriptAsStarted(element);
+			}
+		}
+	}
+	// Inserting text into a script that hasn't run yet runs it.
+	if (parentNode && isScript(parentNode)) markScriptAsStarted(parentNode);
 }
 
 const HANDLED_ELEMENTS = new Set(['script', 'link', 'base', 'meta', 'wf-html', 'wf-head', 'wf-body']);
