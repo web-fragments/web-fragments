@@ -18,7 +18,7 @@ metadata:
   openGraph:
     site_name: Web Fragments
     images:
-      - url: '~/assets/images/webfragmentsog.wepb'
+      - url: '~/assets/images/webfragmentsog.webp'
         width: 1200
         height: 630
     type: website

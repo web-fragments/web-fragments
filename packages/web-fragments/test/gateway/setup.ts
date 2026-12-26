@@ -1,3 +1,4 @@
+// cspell:ignore dont
 import createFetchMock from 'vitest-fetch-mock';
 import { vi } from 'vitest';
 

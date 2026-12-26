@@ -18,6 +18,14 @@
 		}
 	],
 	"dictionaries": ["wf-dictionary"],
-	"ignoreWords": [],
+	// names of image files
+	"ignoreWords": ["speakingwebfragments", "webfragmentslogo", "webfragmentsog"],
+	"overrides": [
+		{
+			// changesets thanks each contributor by their GitHub handle
+			"filename": "**/CHANGELOG.md",
+			"ignoreRegExpList": ["/@[\\w-]+/g"]
+		}
+	],
 	"import": []
 }

@@ -6,7 +6,7 @@ updateDate: 2024-03-19
 
 # Full API Reference
 
-## Fragment Gatway API reference
+## Fragment Gateway API reference
 
 For usage go to the [gateway](../documentation/gateway) document.
 
