@@ -63,3 +63,11 @@ jobs:
       - name: Run types check
         shell: bash
         run: pnpm types:check
+
+      - name: Run spelling check
+        shell: bash
+        run: pnpm cspell:check
+
+      - name: Lint and type-check the docs
+        shell: bash
+        run: pnpm -C docs check:eslint && pnpm -C docs check:astro

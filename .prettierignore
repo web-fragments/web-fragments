@@ -14,3 +14,6 @@ build
 
 # React Router generated types
 .react-router
+
+# types that `astro check` and `astro build` generate
+.astro
