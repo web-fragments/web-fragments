@@ -34,12 +34,12 @@ describe('reframed: event registration', () => {
 		});
 
 		const eventLog = await page.evaluate(() => window.eventLog);
-		expect(eventLog.length).toBe(0);
+		expect(eventLog).toHaveLength(0);
 	});
 
 	test('main click handling (<h1>)', async ({ page }) => {
 		let eventLog = await page.evaluate(() => window.eventLog);
-		expect(eventLog.length).toBe(0);
+		expect(eventLog).toHaveLength(0);
 
 		// clicking on h1 in the main document should not trigger any events in the fragment
 		await page.locator('h1').click();
@@ -61,7 +61,7 @@ describe('reframed: event registration', () => {
 
 	test('fragment click handling (<h2>)', async ({ page }) => {
 		let eventLog = await page.evaluate(() => window.eventLog);
-		expect(eventLog.length).toBe(0);
+		expect(eventLog).toHaveLength(0);
 
 		// clicking on h1 in the main document should not trigger any events in the fragment
 		await fragment.locator('h2').click();
@@ -91,10 +91,10 @@ describe('reframed: event registration', () => {
 
 	test('main click handling (<html>)', async ({ page }) => {
 		let eventLog = await page.evaluate(() => window.eventLog);
-		expect(eventLog.length).toBe(0);
+		expect(eventLog).toHaveLength(0);
 
 		// clicking on the body element of the main document should!
-		await page.click('html', { position: { x: 0, y: 0 } });
+		await page.locator('html').click({ position: { x: 0, y: 0 } });
 
 		eventLog = await page.evaluate(() => window.eventLog);
 
@@ -118,7 +118,7 @@ describe('reframed: event registration', () => {
 
 	test('fragment click handling (<html>)', async ({ page }) => {
 		let eventLog = await page.evaluate(() => window.eventLog);
-		expect(eventLog.length).toBe(0);
+		expect(eventLog).toHaveLength(0);
 
 		// clicking on the body element of the main document should!
 		await fragment.locator('wf-html').click();
@@ -149,10 +149,10 @@ describe('reframed: event registration', () => {
 
 	test('main click handling ("click me" button)', async ({ page, browserName }) => {
 		let eventLog = await page.evaluate(() => window.eventLog);
-		expect(eventLog.length).toBe(0);
+		expect(eventLog).toHaveLength(0);
 
 		// clicking on the body element of the main document should!
-		await page.click('#clickButton');
+		await page.locator('#clickButton').click();
 
 		eventLog = await page.evaluate(() => window.eventLog);
 
@@ -207,7 +207,7 @@ describe('reframed: event registration', () => {
 
 	test('fragment click handling ("click me" button)', async ({ page, browserName }) => {
 		let eventLog = await page.evaluate(() => window.eventLog);
-		expect(eventLog.length).toBe(0);
+		expect(eventLog).toHaveLength(0);
 
 		// clicking on the body element of the main document should!
 		await fragment.locator('#wfClickButton').click();
@@ -293,10 +293,10 @@ describe('reframed: event registration', () => {
 
 	test('main click handling ("focus input" button)', async ({ page, browserName }) => {
 		let eventLog = await page.evaluate(() => window.eventLog);
-		expect(eventLog.length).toBe(0);
+		expect(eventLog).toHaveLength(0);
 
 		// clicking on the body element of the main document should!
-		await page.click('#focusButton');
+		await page.locator('#focusButton').click();
 
 		eventLog = await page.evaluate(() => window.eventLog);
 
@@ -385,7 +385,7 @@ describe('reframed: event registration', () => {
 
 	test('fragment click handling ("focus input" button)', async ({ page, browserName }) => {
 		let eventLog = await page.evaluate(() => window.eventLog);
-		expect(eventLog.length).toBe(0);
+		expect(eventLog).toHaveLength(0);
 
 		// clicking on the body element of the main document should!
 		await fragment.locator('#wfFocusButton').click();
@@ -517,7 +517,7 @@ describe('reframed: event registration', () => {
 
 	test('main keydown handling (<body>)', async ({ page }) => {
 		let eventLog = await page.evaluate(() => window.eventLog);
-		expect(eventLog.length).toBe(0);
+		expect(eventLog).toHaveLength(0);
 
 		await page.keyboard.press('x');
 
@@ -549,9 +549,9 @@ describe('reframed: event registration', () => {
 
 	test('main keydown handling (<input>)', async ({ page }) => {
 		let eventLog = await page.evaluate(() => window.eventLog);
-		expect(eventLog.length).toBe(0);
+		expect(eventLog).toHaveLength(0);
 
-		await page.click('#focusableInput');
+		await page.locator('#focusableInput').click();
 
 		eventLog = await page.evaluate(() => window.eventLog);
 		// prettier-ignore
@@ -581,7 +581,7 @@ describe('reframed: event registration', () => {
 
 		await page.evaluate(() => (window.eventLog.length = 0));
 		eventLog = await page.evaluate(() => window.eventLog);
-		expect(eventLog.length).toBe(0);
+		expect(eventLog).toHaveLength(0);
 
 		await page.keyboard.press('x');
 
@@ -604,7 +604,7 @@ describe('reframed: event registration', () => {
 
 	test('fragment keydown handling (<input>)', async ({ page }) => {
 		let eventLog = await page.evaluate(() => window.eventLog);
-		expect(eventLog.length).toBe(0);
+		expect(eventLog).toHaveLength(0);
 
 		// oddly webkit refuses to click on the input and claims that the following:
 		//   <web-fragment fragment-id="reframed-event-registration"></web-fragment> intercepts pointer events
@@ -660,7 +660,7 @@ describe('reframed: event registration', () => {
 
 		await page.evaluate(() => (window.eventLog.length = 0));
 		eventLog = await page.evaluate(() => window.eventLog);
-		expect(eventLog.length).toBe(0);
+		expect(eventLog).toHaveLength(0);
 
 		await page.keyboard.press('x');
 
@@ -691,12 +691,12 @@ describe('reframed: event registration', () => {
 
 	test('custom event window dispatch', async ({ page }) => {
 		let eventLog = await page.evaluate(() => window.eventLog);
-		expect(eventLog.length).toBe(0);
+		expect(eventLog).toHaveLength(0);
 
 		await fragmentContext.evaluate(() => window.dispatchEvent(new CustomEvent('myCustomEvent')));
 
 		eventLog = await page.evaluate(() => window.eventLog);
-		expect(eventLog.length).toBe(2);
+		expect(eventLog).toHaveLength(2);
 		expect(eventLog).toEqual([
 			['myCustomEvent', 2, 'wf window', 'wf window', 'wf window', 'wf body', false, 'wf window'],
 			['myCustomEvent', 2, 'wf window', 'wf window', 'wf window', 'wf body', false, 'wf window'],

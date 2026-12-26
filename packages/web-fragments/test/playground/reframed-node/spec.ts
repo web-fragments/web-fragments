@@ -23,12 +23,12 @@ test('reframed: node.ownerDocument', async ({ page }) => {
 		await expect(page.locator('h1')).toHaveText('WF Playground: reframed-node');
 	});
 
-	const checkboxes = await page.locator('input[type=checkbox]').all();
+	const checkboxes = page.locator('input[type=checkbox]');
 
 	//7 in shell app, 6 in fragment
-	expect(checkboxes.length).toBe(13);
+	await expect(checkboxes).toHaveCount(13);
 
-	for (const checkbox of checkboxes) {
+	for (const checkbox of await checkboxes.all()) {
 		await expect(checkbox).toBeChecked();
 	}
 });

@@ -42,7 +42,8 @@ process.env.PIERCING !== 'false' &&
 					expect(cached['pages-document']).toContain('/service-worker-composition/');
 					expect(cached['pages-iframe']).toContain('/service-worker-composition/');
 					expect(cached.assets).toContain('/service-worker-composition/asset.js');
-					if (!piercing) expect(cached.fragments).toContain('/service-worker-composition/');
+					// the gateway fetches the html of a pierced fragment itself, so only a fragment that isn't pierced requests it
+					expect(cached.fragments).toEqual(piercing ? [] : ['/service-worker-composition/']);
 				});
 
 				await step('a cached page and the fragment html at the same URL are kept apart', async () => {
