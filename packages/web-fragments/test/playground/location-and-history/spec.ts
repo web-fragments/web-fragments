@@ -262,6 +262,65 @@ test('history.forward()/.back() in a unbound fragment should update location and
 	expect(await unbound.locationHref()).toMatch(/http:\/\/localhost:\d+\/bar/);
 });
 
+test('history.go() in an unbound fragment should update location and history within the fragment only', async ({
+	page,
+}) => {
+	// an entry that a traversal of the page's history would leave
+	await page.evaluate(() => history.pushState({}, '', '?app-shell'));
+	await unbound.softNavToFooButton.click();
+	await unbound.softNavToBarButton.click();
+
+	for (const [delta, expected] of [
+		[-1, /\/foo$/],
+		[1, /\/bar$/],
+		[-2, /\/location-and-history\/unbound/],
+		// there are no such entries
+		[-1, /\/location-and-history\/unbound/],
+		[5, /\/location-and-history\/unbound/],
+	] as const) {
+		await step(`go(${delta})`, async () => {
+			await unboundContext.evaluate((delta) => history.go(delta), delta);
+			expect(await unbound.locationHref()).toMatch(expected);
+		});
+	}
+	// traversing the page's history is asynchronous, so give it time to happen
+	// eslint-disable-next-line playwright/no-wait-for-timeout
+	await page.waitForTimeout(200);
+	expect(await main.locationHref()).toMatch(/\?app-shell$/);
+	expect(await bound.locationHref()).toMatch(/\?app-shell$/);
+	expect(await unbound.historyLength()).toBe(3);
+});
+
+test('history.go(0) in an unbound fragment should reload only the fragment', async ({ page }) => {
+	await page.evaluate(() => Object.assign(window, { sameDocument: true }));
+	await unboundContext.evaluate(() => Object.assign(window, { sameDocument: true }));
+	await unboundContext.evaluate(() => history.go(0));
+
+	const fragment = page.locator('web-fragment[fragment-id="unbound"]');
+	await expect
+		.poll(async () => {
+			const context = await getFragmentContext(fragment);
+			return context.evaluate(() => 'sameDocument' in window);
+		})
+		.toBe(false);
+	expect(await page.evaluate(() => 'sameDocument' in window)).toBe(true);
+});
+
+test("history.go() and history.scrollRestoration in a bound fragment act on the app shell's history", async ({
+	page,
+}) => {
+	await boundContext.evaluate(() => {
+		history.scrollRestoration = 'manual';
+		history.pushState({}, '', '/foo');
+	});
+	expect(await page.evaluate(() => history.scrollRestoration)).toBe('manual');
+	expect(await main.locationHref()).toMatch(/\/foo$/);
+
+	await boundContext.evaluate(() => history.go(-1));
+	await expect.poll(() => main.locationHref()).toMatch(/\/location-and-history\/$/);
+	await expect.poll(() => bound.locationHref()).toMatch(/\/location-and-history\/$/);
+});
+
 test('bfcache should not cause bound fragment to be mistaken for the shell app even though they share the same url', async ({
 	page,
 }) => {
@@ -374,15 +433,15 @@ test('patched history property on bound fragment window should be configurable a
 
 test('patched history methods on unbound fragment should be writable, configurable, and re-patchable', async () => {
 	const descriptors = await unboundContext.evaluate(() => ({
-		pushStateWritable: Object.getOwnPropertyDescriptor(history, 'pushState')?.writable === true,
-		pushStateConfigurable: Object.getOwnPropertyDescriptor(history, 'pushState')?.configurable === true,
-		backWritable: Object.getOwnPropertyDescriptor(history, 'back')?.writable === true,
-		backConfigurable: Object.getOwnPropertyDescriptor(history, 'back')?.configurable === true,
-		forwardWritable: Object.getOwnPropertyDescriptor(history, 'forward')?.writable === true,
-		forwardConfigurable: Object.getOwnPropertyDescriptor(history, 'forward')?.configurable === true,
-		replaceStateWritable: Object.getOwnPropertyDescriptor(history, 'replaceState')?.writable === true,
-		replaceStateConfigurable: Object.getOwnPropertyDescriptor(history, 'replaceState')?.configurable === true,
-		lengthConfigurable: Object.getOwnPropertyDescriptor(history, 'length')?.configurable === true,
+		pushStateWritable: Object.getOwnPropertyDescriptor(History.prototype, 'pushState')?.writable === true,
+		pushStateConfigurable: Object.getOwnPropertyDescriptor(History.prototype, 'pushState')?.configurable === true,
+		backWritable: Object.getOwnPropertyDescriptor(History.prototype, 'back')?.writable === true,
+		backConfigurable: Object.getOwnPropertyDescriptor(History.prototype, 'back')?.configurable === true,
+		forwardWritable: Object.getOwnPropertyDescriptor(History.prototype, 'forward')?.writable === true,
+		forwardConfigurable: Object.getOwnPropertyDescriptor(History.prototype, 'forward')?.configurable === true,
+		replaceStateWritable: Object.getOwnPropertyDescriptor(History.prototype, 'replaceState')?.writable === true,
+		replaceStateConfigurable: Object.getOwnPropertyDescriptor(History.prototype, 'replaceState')?.configurable === true,
+		lengthConfigurable: Object.getOwnPropertyDescriptor(History.prototype, 'length')?.configurable === true,
 	}));
 
 	expect(descriptors.pushStateWritable).toBe(true);
@@ -533,6 +592,49 @@ function testFragmentHistoryPatches() {
 			expect(restored).toBe(true);
 		});
 	});
+
+	test("a fragment can patch History.prototype without changing the app shell's methods", async ({ page }) => {
+		const patchPrototype = () => {
+			const w = window as typeof window & { patchCalls: string[] };
+			w.patchCalls = [];
+			for (const method of ['pushState', 'replaceState'] as const) {
+				const original = History.prototype[method];
+				History.prototype[method] = function (state, title, url) {
+					w.patchCalls.push(`${method} ${url}`);
+					return original.call(this, state, title, url);
+				};
+			}
+		};
+		const patchCalls = (context: Frame) =>
+			context.evaluate(() => (window as typeof window & { patchCalls: string[] }).patchCalls);
+		await boundContext.evaluate(patchPrototype);
+		await unboundContext.evaluate(patchPrototype);
+
+		await step("a bound fragment's navigations run its patches and reach the app shell", async () => {
+			await boundContext.evaluate(() => history.pushState({ from: 'bound' }, '', '/bound'));
+			expect(await main.locationHref()).toMatch(/\/bound$/);
+			expect(await bound.locationHref()).toMatch(/\/bound$/);
+			expect(await page.evaluate(() => history.state)).toEqual({ from: 'bound' });
+			expect(await boundContext.evaluate(() => history.state)).toEqual({ from: 'bound' });
+			expect(await patchCalls(boundContext)).toEqual(['pushState /bound']);
+		});
+
+		await step("an unbound fragment's navigations run its patches and stay in the fragment", async () => {
+			await unboundContext.evaluate(() => history.pushState({}, '', '/next'));
+			expect(await main.locationHref()).toMatch(/\/bound$/);
+			expect(await unbound.locationHref()).toMatch(/\/next$/);
+			await unboundContext.evaluate(() => history.back());
+			expect(await unbound.locationHref()).not.toMatch(/\/next$/);
+			expect(await patchCalls(unboundContext)).toEqual(['pushState /next']);
+		});
+
+		await step("the app shell's navigations don't run the patches", async () => {
+			await page.evaluate(() => history.replaceState({}, '', '/app-shell'));
+			expect(await bound.locationHref()).toMatch(/\/app-shell$/);
+			expect(await patchCalls(boundContext)).toEqual(['pushState /bound']);
+			expect(await patchCalls(unboundContext)).toEqual(['pushState /next']);
+		});
+	});
 }
 
 testFragmentHistoryPatches();
@@ -563,6 +665,7 @@ test.describe('in browsers without the Navigation API', () => {
 		await page.goto('/location-and-history/');
 		expect(await page.evaluate(() => 'navigation' in window)).toBe(false);
 		boundContext = await getFragmentContext(boundFragment);
+		unboundContext = await getFragmentContext(unboundFragment);
 	});
 
 	test('a bound fragment gets one popstate event for each navigation in the host app', async ({ page }) => {

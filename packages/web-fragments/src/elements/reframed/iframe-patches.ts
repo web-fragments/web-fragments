@@ -207,73 +207,34 @@ export function initializeIFrameContext(
 	// the same context it was dispatched from.
 	class SyntheticPopStateEvent extends PopStateEvent {}
 
+	// The fragment's code can patch its history object and History.prototype, and these are for reframed's own use
+	const { history: iframeHistory } = iframeWindow;
+	const nativeReplaceState = iframeHistory.replaceState.bind(iframeHistory);
+
 	if (boundNavigation) {
-		setInternalReference(iframeWindow, 'history');
+		// The fragment's history acts on the host realm's. It calls the methods of the host realm's History.prototype, and not
+		// those of its history object, where reframed's own patches can be.
+		const hostHistory = mainWindow.history;
+		const delegateToHost = (method: 'pushState' | 'replaceState' | 'back' | 'forward' | 'go') => ({
+			value(...args: unknown[]) {
+				const result = callHistoryFromFragment(() => Reflect.apply(History.prototype[method], hostHistory, args));
 
-		const isHistoryMethod = (property: PropertyKey) =>
-			typeof Object.getOwnPropertyDescriptor(History.prototype, property)?.value === 'function';
-
-		// The history methods that the fragment sees: reframed's wrappers below, or whatever the fragment assigned instead,
-		// such as a router's or an analytics script's own wrappers. Just like on a page of its own, the fragment's code then
-		// calls what it assigned, but the assignment stays in the fragment: the app shell and other fragments keep their
-		// own methods, also after the fragment is removed.
-		const fragmentHistoryMethods = new Map<PropertyKey, unknown>();
-
-		const historyProxy: History = new Proxy(mainWindow.history, {
-			get(target, property) {
-				if (isHistoryMethod(property)) {
-					if (!fragmentHistoryMethods.has(property)) {
-						fragmentHistoryMethods.set(property, function (this: unknown, ...args: unknown[]) {
-							const result = callHistoryFromFragment(() =>
-								Reflect.apply(
-									History.prototype[property as keyof History],
-									this === historyProxy ? target : this,
-									args,
-								),
-							);
-
-							// dispatch a popstate event on the main window to inform listeners of a location change
-							mainWindow.dispatchEvent(new SyntheticPopStateEvent('popstate'));
-							return result;
-						});
-					}
-					return fragmentHistoryMethods.get(property);
-				}
-
-				return Reflect.get(target, property, target);
-			},
-			set(target, property, value) {
-				if (isHistoryMethod(property)) {
-					fragmentHistoryMethods.set(property, value);
-					return true;
-				}
-				return Reflect.set(target, property, value);
-			},
-			defineProperty(target, property, descriptor) {
-				if (isHistoryMethod(property)) {
-					// only plain, configurable values can be kept in the fragment without breaking the proxy's invariants
-					if (!('value' in descriptor) || descriptor.configurable === false) return false;
-					fragmentHistoryMethods.set(property, descriptor.value);
-					return true;
-				}
-				return Reflect.defineProperty(target, property, descriptor);
-			},
-			deleteProperty(target, property) {
-				if (isHistoryMethod(property)) {
-					// like deleting an own property that shadows the prototype's method: reads return reframed's wrapper again
-					fragmentHistoryMethods.delete(property);
-					return true;
-				}
-				return Reflect.deleteProperty(target, property);
+				// dispatch a popstate event on the main window to inform listeners of a location change
+				mainWindow.dispatchEvent(new SyntheticPopStateEvent('popstate'));
+				return result;
 			},
 		});
-
-		Object.defineProperties(iframeWindow, {
-			history: {
-				get() {
-					return historyProxy;
-				},
-				configurable: true,
+		patchMembers(iframeHistory, {
+			pushState: delegateToHost('pushState'),
+			replaceState: delegateToHost('replaceState'),
+			back: delegateToHost('back'),
+			forward: delegateToHost('forward'),
+			go: delegateToHost('go'),
+			state: { get: () => hostHistory.state },
+			length: { get: () => hostHistory.length },
+			scrollRestoration: {
+				get: () => hostHistory.scrollRestoration,
+				set: (value: ScrollRestoration) => (hostHistory.scrollRestoration = value),
 			},
 		});
 	} else {
@@ -281,11 +242,19 @@ export function initializeIFrameContext(
 			{ state: iframeWindow.history.state, title: iframeDocument.title, url: iframeWindow.location.href },
 		];
 		let standaloneHistoryCursor = 0;
-		const nativeReplaceState = iframeWindow.history.replaceState.bind(iframeWindow.history);
+		const nativeGo = iframeHistory.go.bind(iframeHistory);
+
+		const traverseBy = (delta: number) => {
+			const entry = standaloneHistoryStack[standaloneHistoryCursor + delta];
+			// like the browser, stay on the current entry if there aren't that many
+			if (!entry) return;
+			standaloneHistoryCursor += delta;
+			nativeReplaceState(entry.state, entry.title, entry.url);
+		};
 
 		// for standalone fragments we should always use replaceState instead of pushState so that we don't create unexpected history entries
-		// in order for back() and forward() to work correctly, we need to implement our own history stack with the behavior similar to window.history
-		Object.defineProperties(iframeWindow.history, {
+		// in order for back(), forward() and go() to work correctly, we need to implement our own history stack with the behavior similar to window.history
+		patchMembers(iframeHistory, {
 			pushState: {
 				value: function reframedStandalonePushState(state: any, title: string, url?: string | null) {
 					if (standaloneHistoryCursor !== standaloneHistoryStack.length - 1) {
@@ -295,8 +264,6 @@ export function initializeIFrameContext(
 					standaloneHistoryCursor++;
 					nativeReplaceState(state, title, url);
 				},
-				writable: true,
-				configurable: true,
 			},
 
 			replaceState: {
@@ -305,41 +272,33 @@ export function initializeIFrameContext(
 					// keep the current entry in sync so that back() and forward() restore the replaced location
 					standaloneHistoryStack[standaloneHistoryCursor] = { state, title, url: iframeWindow.location.href };
 				},
-				writable: true,
-				configurable: true,
 			},
 
 			back: {
 				value: function reframedStandaloneBack() {
-					if (standaloneHistoryCursor === 0) return;
-
-					standaloneHistoryCursor--;
-
-					let { state, title, url } = standaloneHistoryStack[standaloneHistoryCursor];
-					nativeReplaceState(state, title, url);
+					traverseBy(-1);
 				},
-				writable: true,
-				configurable: true,
 			},
 
 			forward: {
 				value: function reframedStandaloneForward() {
-					if (standaloneHistoryCursor === standaloneHistoryStack.length - 1) return;
-
-					standaloneHistoryCursor++;
-
-					let { state, title, url } = standaloneHistoryStack[standaloneHistoryCursor];
-					nativeReplaceState(state, title, url);
+					traverseBy(1);
 				},
-				writable: true,
-				configurable: true,
+			},
+
+			go: {
+				value: function reframedStandaloneGo(delta?: number) {
+					const steps = Math.trunc(Number(delta)) || 0;
+					// reloads the fragment, like location.reload()
+					if (steps === 0) nativeGo(0);
+					else traverseBy(steps);
+				},
 			},
 
 			length: {
 				get() {
 					return standaloneHistoryStack.length;
 				},
-				configurable: true,
 			},
 		});
 	}
@@ -350,7 +309,7 @@ export function initializeIFrameContext(
 		// Finally, dispatch a PopStateEvent so that fragments that are listening to popstate event are
 		// made aware of a location change and retrigger their render updates.
 		const handleNavigate = (e: Event) => {
-			getInternalReference(iframeWindow, 'history').replaceState(window.history.state, '', window.location.href);
+			nativeReplaceState(window.history.state, '', window.location.href);
 
 			if (e instanceof SyntheticPopStateEvent) {
 				return;

@@ -2,7 +2,7 @@
  * Tells bound fragments about same-document navigations in the host realm.
  *
  * All frames of a page share one joint session history, so a bound fragment uses the host realm's history instead of
- * adding entries of its own (see the history proxy in iframe-patches.ts). It also has to follow the navigations that
+ * adding entries of its own (see the history patches in iframe-patches.ts). It also has to follow the navigations that
  * other code starts:
  *
  * - traversals (back and forward) and hash navigations fire a popstate event
@@ -22,7 +22,7 @@ let entryBeforeFragmentCall: string | null | undefined;
  * Runs a bound fragment's call to one of the host realm's history methods.
  *
  * currententrychange fires synchronously within the call and would also reach the fragment that made it, but just like
- * in a page of its own, a fragment gets no popstate for its own pushState(). The fragment's history proxy tells the
+ * in a page of its own, a fragment gets no popstate for its own pushState(). The fragment's patched history method tells the
  * host realm and the other fragments about the call instead.
  *
  * Only the fragment's own navigation is skipped: if host realm code navigates again from a currententrychange listener
@@ -78,7 +78,7 @@ export function onHostNavigation(listener: (event: Event) => void, signal: Abort
 	window.addEventListener(
 		'popstate',
 		(event) => {
-			// Untrusted popstate events come from a fragment's history proxy, or from host realm code that dispatches them.
+			// Untrusted popstate events come from a fragment's patched history methods, or from host realm code that dispatches them.
 			if (event.isTrusted) {
 				const alreadyReported = reportedEntryId !== undefined && reportedEntryId === navigation.currentEntry?.id;
 				reportedEntryId = undefined;
