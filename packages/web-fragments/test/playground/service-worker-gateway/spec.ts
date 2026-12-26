@@ -102,6 +102,54 @@ process.env.PIERCING !== 'false' &&
 				await expect(fragment.locator('#fragment-location')).toHaveText('/service-worker-gateway/redirected');
 			});
 		});
+
+		for (const [returned, fragmentId] of [
+			['an origin', 'service-worker-gateway-function'],
+			['a Request', 'service-worker-gateway-request'],
+		]) {
+			test(`should send requests where an endpoint function that returns ${returned} says`, async ({ page }) => {
+				await page.goto('/service-worker-gateway/');
+				await expect.poll(() => isControlledByServiceWorker(page)).toBe(true);
+
+				const request = (path: string, init: RequestInit = {}) =>
+					page.evaluate(
+						async ([path, init, fragmentId]) => {
+							const response = await fetch(path, {
+								...init,
+								headers: { ...init.headers, 'x-fragment-mode': 'embedded', 'x-web-fragment-id': fragmentId },
+							});
+							return {
+								status: response.status,
+								path: new URL(response.url).pathname,
+								fragmentId: response.headers.get('x-web-fragment-id'),
+								contentType: response.headers.get('content-type'),
+								body: await response.text(),
+							};
+						},
+						[path, init, fragmentId] as const,
+					);
+
+				await step('a redirect is handed on to the client', async () => {
+					// not response.redirected, which WebKit leaves false for a redirect that comes from a Service Worker
+					expect(await request('/service-worker-gateway/redirect-in')).toMatchObject({
+						status: 200,
+						path: '/service-worker-gateway/redirected',
+						fragmentId,
+					});
+				});
+
+				await step('a request body arrives', async () => {
+					// browsers can't stream a request body over HTTP/1.1, so it must not be sent as a stream
+					const init = { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{"hello":"world"}' };
+					expect(await request('/service-worker-gateway/echo', init)).toMatchObject({
+						status: 200,
+						fragmentId,
+						contentType: 'application/json',
+						body: '{"hello":"world"}',
+					});
+				});
+			});
+		}
 	});
 
 /**
