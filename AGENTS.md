@@ -70,6 +70,14 @@ CI: `pull-request.yml` runs build, prettier and types on every PR (check `checks
 - Public API changes need docs (TSDoc in source, and the docs site where relevant). Introduce a new feature or option with a short, concrete code example of it in use.
 - Follow the precedent of native web and DOM APIs when designing public API. `<web-fragment>` should behave like the closest built-in element, usually `<iframe>`: reuse native names and semantics (for example `load` and `error` events that don't bubble, like on `<iframe>` and `<img>`), and only invent new names or behavior where the platform has no equivalent. A developer who knows the platform should be able to guess how Web Fragments behaves.
 - reframed patches browser globals; check a change in Chromium, Firefox and WebKit, and with piercing on and off.
+- Fail or stay silent, don't warn: nobody reads warnings in CI. A lint rule, test or other check is either an error or off, for example `'playwright/no-focused-test': 'error'`, never `'warn'`, and linters run with `--max-warnings 0` or their equivalent.
+- At runtime, throw an error for a mistake, so that it surfaces early. Warnings are for developers who use Web Fragments, mainly to announce a deprecation:
+
+  ```ts
+  console.warn('`prePiercingStyles` is deprecated, use `piercingStyles` instead.');
+  ```
+
+  Turning an existing runtime warning into an error is a breaking change, see [Guardrails for agents](#guardrails-for-agents).
 
 ## Commits, changesets and pull requests
 
