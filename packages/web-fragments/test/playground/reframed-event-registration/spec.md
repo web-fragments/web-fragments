@@ -83,6 +83,21 @@ Special retargeting proxy listener should work as follows:
     - [x] call the original listener registered by the fragment application with the patched event
     - [x] after the listener is invoked, restore the event object to the original shape from before we patched it
 
+## Patches to event objects
+
+The app shell and the fragments around an event's target all get the same event object, and frameworks such as Angular patch it. See `event-patches.ts`.
+
+- [x] own properties that a fragment's listeners define on an event, and that hide a built-in member, are only on the event while the fragment's listeners run
+- [x] the app shell can define the same properties, even if the fragment's weren't configurable
+- [x] the app shell's own patches to the event are restored after a fragment's listener replaced them
+- [x] other properties, such as a custom `event.handled` flag, stay visible to everyone, unless a listener adds them together with a patch: libraries mark the events that they patched this way
+- [x] the app shell's listeners never see a fragment's patches, also not after the event was dispatched, or on elements that the fragment created
+
+## Patches to `addEventListener()` and `removeEventListener()`
+
+- [x] the retargeting is installed on the fragment realm's `EventTarget.prototype`, so that the fragment's patches, such as those of zone.js, go on top: they get the fragment's own targets and listeners, and never the app shell's
+- [x] the browser gets an object of the fragment's realm as the listener, so that it reports errors to the fragment's `window.onerror`, and, except in WebKit, stops calling the listener once the fragment is gone
+
 ## `document.activeElement` handling
 
 `document.activeElement` requires the following custom handling to work correctly:

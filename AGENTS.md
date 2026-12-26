@@ -14,7 +14,7 @@ pnpm workspace monorepo.
 
 - `packages/web-fragments/` — the published package
   - `src/elements/` — `<web-fragment>`, `<web-fragment-host>`, `initializeWebFragments()` (export `.`)
-  - `src/elements/reframed/` — JS isolation: `reframed.ts`, `main-patches.ts` (main window), `iframe-patches.ts` (fragment context), `script-execution.ts`
+  - `src/elements/reframed/` — JS isolation: `reframed.ts`, `main-patches.ts` (main window), `iframe-patches.ts` (fragment context), `realm-patches.ts` and `event-patches.ts` (keep a fragment's own patches in the fragment), `script-execution.ts`
   - `src/gateway/` — `FragmentGateway` and `registerFragment()` (export `./gateway`); `middleware/web.ts` for fetch-API runtimes such as Cloudflare Workers (`getWebMiddleware`), `middleware/node.ts` for Express/Connect (`getNodeMiddleware`, export `./gateway/node`)
   - `test/playground/` — Playwright browser tests, one scenario per directory (see `.claude/skills/fragment-test/SKILL.md`)
   - `test/gateway/` — gateway integration tests (vitest)
@@ -70,6 +70,7 @@ CI: `pull-request.yml` runs build, prettier and types on every PR (check `checks
 - Public API changes need docs (TSDoc in source, and the docs site where relevant). Introduce a new feature or option with a short, concrete code example of it in use.
 - Follow the precedent of native web and DOM APIs when designing public API. `<web-fragment>` should behave like the closest built-in element, usually `<iframe>`: reuse native names and semantics (for example `load` and `error` events that don't bubble, like on `<iframe>` and `<img>`), and only invent new names or behavior where the platform has no equivalent. A developer who knows the platform should be able to guess how Web Fragments behaves.
 - reframed patches browser globals; check a change in Chromium, Firefox and WebKit, and with piercing on and off.
+- Apps in fragments must be able to monkey-patch browser APIs themselves, and we expect them to do it correctly. Their patches must work for them, and must never affect the host realm (the app shell) or other fragments. This applies to everything that Web Fragments itself patches: neither silently ignore a fragment's patch, nor let it through to the host realm. In reframed, install patches with the helpers in `realm-patches.ts`, which keep them as patchable as the native members, and cover new ones in the `fragment-monkey-patching` playground scenario.
 
 ## Commits, changesets and pull requests
 

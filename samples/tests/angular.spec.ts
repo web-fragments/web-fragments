@@ -17,16 +17,10 @@ import {
 
 failOnPageErrors();
 
-// Events in a fragment that uses incremental hydration reach the event dispatchers of both the fragment's and the host's
-// Angular. Both patch `stopPropagation` on the same event, and the second one throws.
-const eventDispatchIssue = 'https://github.com/web-fragments/web-fragments/issues/400';
-
 type AngularFragment = Fragment & {
 	navLabel: string;
 	/** The fragment is rendered on the server, and Angular hydrates that DOM in the browser */
 	hydrates: boolean;
-	/** Why clicks in the fragment make the host's Angular log errors, a link to the issue */
-	hostErrorsKnownIssue?: string;
 };
 
 const fragments: AngularFragment[] = [
@@ -34,7 +28,6 @@ const fragments: AngularFragment[] = [
 		...angularV21,
 		navLabel: 'Angular 21',
 		hydrates: true,
-		hostErrorsKnownIssue: eventDispatchIssue,
 	},
 	{
 		...angularV20,
@@ -182,8 +175,8 @@ for (const fragment of fragments) {
 			});
 		}
 
+		// The host's and the fragment's Angular both patch the same click event
 		test('clicks in the fragment log no errors', async ({ page }) => {
-			test.fixme(!!fragment.hostErrorsKnownIssue, fragment.hostErrorsKnownIssue);
 			const errors: string[] = [];
 			page.on('console', (message) => message.type() === 'error' && errors.push(message.text()));
 			await page.goto(fragment.path);

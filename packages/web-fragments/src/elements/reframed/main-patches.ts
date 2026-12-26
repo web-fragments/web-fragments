@@ -42,29 +42,34 @@ const patchedCharacterDataMembers = ['replaceWith', 'before', 'after'] as const;
  *
  * The patched members are generic: for nodes outside of a fragment (such as the iframe's own document) they behave
  * like the unpatched ones.
+ *
+ * Each fragment gets functions of its own that call the main window's. Libraries mark a function that they already
+ * wrapped with a property, and one fragment's mark must not be on the function of the app shell or of another fragment.
  */
 export function initializeMainContextPatchesInFrame(iframeWindow: Window & typeof globalThis) {
-	for (const member of patchedNodeMembers) {
-		Object.defineProperty(
-			iframeWindow.Node.prototype,
-			member,
-			Object.getOwnPropertyDescriptor(Node.prototype, member)!,
-		);
-	}
-	for (const member of patchedElementMembers) {
-		Object.defineProperty(
-			iframeWindow.Element.prototype,
-			member,
-			Object.getOwnPropertyDescriptor(Element.prototype, member)!,
-		);
-	}
-	for (const member of patchedCharacterDataMembers) {
-		Object.defineProperty(
-			iframeWindow.CharacterData.prototype,
-			member,
-			Object.getOwnPropertyDescriptor(CharacterData.prototype, member)!,
-		);
-	}
+	const copyMembers = (prototype: object, mainPrototype: object, members: readonly string[]) => {
+		for (const member of members) {
+			const { value, get, ...descriptor } = Object.getOwnPropertyDescriptor(mainPrototype, member)!;
+			if (value) {
+				const method = {
+					[member](this: unknown, ...args: unknown[]) {
+						return Reflect.apply(value, this, args);
+					},
+				}[member];
+				Object.defineProperty(prototype, member, { ...descriptor, value: method });
+			} else {
+				Object.defineProperty(prototype, member, {
+					...descriptor,
+					get(this: unknown) {
+						return get!.call(this);
+					},
+				});
+			}
+		}
+	};
+	copyMembers(iframeWindow.Node.prototype, Node.prototype, patchedNodeMembers);
+	copyMembers(iframeWindow.Element.prototype, Element.prototype, patchedElementMembers);
+	copyMembers(iframeWindow.CharacterData.prototype, CharacterData.prototype, patchedCharacterDataMembers);
 }
 
 const reframedInitializedSymbol = Symbol('reframed:initialized');
@@ -243,7 +248,7 @@ export function registerFragmentRealm(iframeWindow: Window & typeof globalThis) 
  * The listener can be a proxy, whose prototype can't be read once it's revoked, or whose prototype chain never ends. The
  * browser accepts such listeners, so they count as the host page's instead of making addEventListener() throw or hang.
  */
-function getListenerFragmentWindow(listener: unknown) {
+export function getListenerFragmentWindow(listener: unknown) {
 	if (typeof listener !== 'function' && (typeof listener !== 'object' || listener === null)) return undefined;
 	let lastPrototype: object = listener;
 	try {
