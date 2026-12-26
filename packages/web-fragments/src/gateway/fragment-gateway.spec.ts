@@ -332,6 +332,28 @@ describe('registerFragment() with an endpoint that is not an origin', () => {
 		expect(warn).not.toHaveBeenCalled();
 	});
 
+	test('accepts endpoint functions that return a string, a Request or a Response, or a promise of one', () => {
+		// checked by the compiler
+		const fetchLike = async (_input: RequestInfo | URL, _init?: RequestInit): Promise<Response> => new Response('ok');
+		const endpoints: FragmentConfig['endpoint'][] = [
+			fetch,
+			fetchLike,
+			() => 'https://shop.example.com',
+			async () => 'https://shop.example.com',
+			(request) => new Request('https://shop.example.com/apps/cart', request),
+			async (request) => new Request('https://shop.example.com/apps/cart', request),
+			() => new Response('ok'),
+			async () => new Response('ok'),
+			(request, init) => (request.method === 'GET' ? 'https://shop.example.com' : fetch(request, init)),
+			// @ts-expect-error a URL is neither a string nor a Request
+			() => new URL('https://shop.example.com'),
+			// @ts-expect-error nothing to send or to answer with
+			() => undefined,
+		];
+		endpoints.forEach(register);
+		expect(warn).not.toHaveBeenCalled();
+	});
+
 	test('does not read an endpoint getter', () => {
 		const endpoint = vi.fn(() => 'https://shop.example.com');
 		new FragmentGateway().registerFragment({
