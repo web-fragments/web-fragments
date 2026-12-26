@@ -320,7 +320,10 @@ function monkeyPatchMiscNodeMethods() {
 		if (iframeDocument) {
 			return iframeDocument;
 		}
-		return !options ? realRoot : _Node_getRootNode.call(this, options);
+		if (!options) return realRoot;
+		const root = _Node_getRootNode.call(this, options);
+		// From a shadow root inside of a fragment, the composed root is the fragment's document too, and not the main one.
+		return (root !== realRoot && getFragmentMetadata(realRoot)?.iframe.contentDocument) || root;
 	};
 }
 

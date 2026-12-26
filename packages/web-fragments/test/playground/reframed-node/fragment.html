@@ -32,9 +32,35 @@
 				<code>element.getRootNode() === document</code> for an element first reached through a MutationObserver
 				<input id="observed-node-getrootnode" type="checkbox" />
 			</li>
+			<li>
+				<code>element.getRootNode() === shadowRoot</code> for an element in a shadow root
+				<input id="shadow-getrootnode" type="checkbox" />
+			</li>
+			<li>
+				<code>element.getRootNode({ composed: true }) === document</code> for an element in a shadow root
+				<input id="shadow-composed-getrootnode" type="checkbox" />
+			</li>
+			<li>
+				<code>element.getRootNode({ composed: true }) === document</code> for an element in a shadow root inside of a
+				shadow root
+				<input id="nested-shadow-composed-getrootnode" type="checkbox" />
+			</li>
 		</ul>
 		<div id="observed-container"></div>
+		<div id="shadow-host"></div>
 		<script>
+			const shadowRoot = document.querySelector('#shadow-host').attachShadow({ mode: 'open' });
+			const inShadowRoot = shadowRoot.appendChild(document.createElement('div'));
+			const inNestedShadowRoot = inShadowRoot
+				.attachShadow({ mode: 'closed' })
+				.appendChild(document.createElement('span'));
+			document.querySelector('#shadow-getrootnode').checked =
+				inShadowRoot.getRootNode() === shadowRoot && inShadowRoot.getRootNode({ composed: false }) === shadowRoot;
+			document.querySelector('#shadow-composed-getrootnode').checked =
+				inShadowRoot.getRootNode({ composed: true }) === document;
+			document.querySelector('#nested-shadow-composed-getrootnode').checked =
+				inNestedShadowRoot.getRootNode({ composed: true }) === document;
+
 			// innerHTML creates the <p> without a JS object for it. The first one is created when the MutationObserver
 			// callback, which is a function of the fragment's window, reads the record's addedNodes.
 			const observedContainer = document.querySelector('#observed-container');
