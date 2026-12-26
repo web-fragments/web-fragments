@@ -31,6 +31,7 @@ For each registered fragment, check and flag:
 
 - `upstream` → rename to `endpoint`
 - `prePiercingClassNames` → rename to `piercingClassNames`
+- `onSsrFetchError` → rename to `onEndpointFetchError`
 - `prePiercingStyles` on `FragmentGatewayConfig` → rename to `piercingStyles`
 
 **Header forwarding:**
@@ -38,9 +39,9 @@ For each registered fragment, check and flag:
 - [ ] If the fragment sets response headers that the host app needs (e.g. `Cache-Control`, custom fragment headers, `Set-Cookie`), they must be listed in `forwardFragmentHeaders`
 - [ ] `iframeHeaders` is only needed for custom auth or tracing headers on the iframe stub request
 
-**SSR error handling:**
+**Endpoint error handling:**
 
-- [ ] `onSsrFetchError` is present — without it, a failed fragment fetch is replaced by a generic "There was a problem fulfilling your request." message (fetch details in `development` mode)
+- [ ] `onEndpointFetchError` is present — without it, a failed fragment fetch is replaced by a generic "There was a problem fulfilling your request." message (fetch details in `development` mode)
 - [ ] The returned `response` has `content-type: text/html`
 - [ ] If `overrideResponse: true` is used, the error response replaces the entire page (useful for auth redirects)
 
@@ -62,7 +63,7 @@ For each registered fragment, check and flag:
 Report findings as a prioritized list:
 
 1. **Errors** — things that will definitely break (missing required fields, deprecated fields still in use)
-2. **Warnings** — things that may cause subtle issues (missing `onSsrFetchError`, unscoped piercing styles)
+2. **Warnings** — things that may cause subtle issues (missing `onEndpointFetchError`, unscoped piercing styles)
 3. **Suggestions** — optional improvements (adding `forwardFragmentHeaders`, tightening route patterns)
 
 If the user asked to fix issues, apply them directly with the Edit tool. Show a diff summary of what changed.

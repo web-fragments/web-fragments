@@ -214,11 +214,11 @@ export function getWebMiddleware(
 				})
 				.then(decodeFragmentHtmlToPierce)
 				.catch(async function handleFetchErrorsAndDecode(error: Response | Error) {
-					// an onSsrFetchError response is built by the app, so it may be encoded too
+					// an onEndpointFetchError response is built by the app, so it may be encoded too
 					return decodeFragmentHtmlToPierce(await handleFetchErrors(error));
 				})
 				.then((piercedResponse) => {
-					// the headers to forward come from the response that is pierced: the fragment's, or its onSsrFetchError fallback
+					// the headers to forward come from the response that is pierced: the fragment's, or its onEndpointFetchError fallback
 					piercedFragmentHeaders = piercedResponse.headers;
 					return piercedResponse;
 				})
@@ -248,7 +248,7 @@ export function getWebMiddleware(
 				.catch(renderErrorResponse);
 		}
 
-		// There is no app shell to embed an error response into, so serve it even if onSsrFetchError asked to override.
+		// There is no app shell to embed an error response into, so serve it even if onEndpointFetchError asked to override.
 		const fragmentResponse = await fragmentResponsePromise!.catch((error) =>
 			handleFetchErrors(error).catch((response) => {
 				if (response instanceof Response) return response;
@@ -340,7 +340,7 @@ export function getWebMiddleware(
 		return fragmentAssetResponse;
 
 		/**
-		 * Decodes a fragment response (or an onSsrFetchError response) that is still encoded before piercing it.
+		 * Decodes a fragment response (or an onEndpointFetchError response) that is still encoded before piercing it.
 		 * The html transforms rewrite text, so they would rewrite the compressed bytes and produce garbage.
 		 * A response that can't be decoded throws, so that the fragment fetch error is served instead.
 		 */
@@ -353,24 +353,26 @@ export function getWebMiddleware(
 		}
 
 		async function handleFetchErrors(fragmentResponseOrError: Response | Error) {
-			const { endpoint, onSsrFetchError = defaultOnSsrFetchError } = matchedFragment!;
+			const { endpoint, onEndpointFetchError = defaultOnEndpointFetchError } = matchedFragment!;
 
-			let onSsrFetchErrorResponse;
+			let onEndpointFetchErrorResponse;
 			try {
-				onSsrFetchErrorResponse = await onSsrFetchError(request, fragmentResponseOrError);
+				onEndpointFetchErrorResponse = await onEndpointFetchError(request, fragmentResponseOrError);
 			} catch (error) {
-				console.error('onSsrFetchError failed! Using defaultOnSsrFetchError handler instead', { cause: error });
-				onSsrFetchErrorResponse = await defaultOnSsrFetchError(request, fragmentResponseOrError);
+				console.error('onEndpointFetchError failed! Using defaultOnEndpointFetchError handler instead', {
+					cause: error,
+				});
+				onEndpointFetchErrorResponse = await defaultOnEndpointFetchError(request, fragmentResponseOrError);
 			}
-			const { overrideResponse } = onSsrFetchErrorResponse;
+			const { overrideResponse } = onEndpointFetchErrorResponse;
 			// the app may have built this response from a fragment endpoint's response
-			const response = dropReservedHeaders(onSsrFetchErrorResponse.response);
+			const response = dropReservedHeaders(onEndpointFetchErrorResponse.response);
 
 			if (overrideResponse) throw response;
 			return response;
 		}
 
-		async function defaultOnSsrFetchError(fragmentRequest: Request, fragmentResponseOrError: Response | Error) {
+		async function defaultOnEndpointFetchError(fragmentRequest: Request, fragmentResponseOrError: Response | Error) {
 			const fetchError = fragmentResponseOrError instanceof Response;
 			return {
 				response: new Response(
@@ -875,7 +877,7 @@ type DecodeResult = { response: Response } | { error: string; undecoded: Respons
 
 /**
  * A fetcher endpoint may return a body that is still encoded (e.g. an app with compression middleware), and an
- * onSsrFetchError response, which the app builds, may be encoded too. The gateway's html transforms rewrite text,
+ * onEndpointFetchError response, which the app builds, may be encoded too. The gateway's html transforms rewrite text,
  * so the gateway decodes such a body first and drops the headers that described the encoded payload.
  *
  * A fetcher that wraps `fetch()` returns a decoded body that still carries the encoded payload's headers, and the
