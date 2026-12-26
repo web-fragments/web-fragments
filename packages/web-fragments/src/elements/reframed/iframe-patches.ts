@@ -1333,6 +1333,24 @@ export function initializeIFrameContext(
 	iframeWindow.addEventListener = iframeDocument.addEventListener = reframedAddEventListener;
 	iframeWindow.removeEventListener = iframeDocument.removeEventListener = reframedRemoveEventListener;
 
+	// when() of the window and the document adds its listener to the iframe's window or document itself, where the events
+	// of the fragment's elements never arrive. So here it adds the listener like addEventListener() above does, with the
+	// options that the browser's when() uses: https://wicg.github.io/observable/#event-target-integration
+	type Subscriber = { next(event: Event): void; signal: AbortSignal };
+	const { Observable } = iframeWindow as { Observable?: new (subscribe: (subscriber: Subscriber) => void) => object };
+	if (Observable && 'when' in iframeWindow) {
+		const when = function when(this: EventTarget, type: string, options?: { capture?: boolean; passive?: boolean }) {
+			const target = this ?? iframeWindow;
+			return new Observable((subscriber) => {
+				const listenerOptions: AddEventListenerOptions = { capture: !!options?.capture, signal: subscriber.signal };
+				if (options?.passive !== undefined) listenerOptions.passive = options.passive;
+				reframedAddEventListener.call(target, type, (event) => subscriber.next(event), listenerOptions);
+			});
+		};
+		Object.assign(iframeWindow, { when });
+		Object.assign(iframeDocument, { when });
+	}
+
 	patchEventHandlerProperties();
 
 	/**

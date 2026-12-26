@@ -219,6 +219,28 @@ export const callbacksAndEvents: CaseGroup = {
 			expected: ['once p', 'every time p', 'every time window'],
 		},
 		{
+			id: 'window-document-when',
+			title: 'when() of window and document gives an Observable of the events that reach them from elements',
+			spec: 'https://wicg.github.io/observable/#event-target-integration',
+			html: `<!doctype html>
+<html>
+	<body>
+		<button id="button">button</button>
+		<script>
+			document.when('click').subscribe((event) => log('document', event.target.id, event.currentTarget === document));
+			window.when('click').subscribe((event) => log('window', event.target.id, event.currentTarget === window));
+			window.when('click', { capture: true }).subscribe(() => log('window, capturing'));
+			const controller = new AbortController();
+			document.when('click').subscribe(() => log('BAD: unsubscribed'), { signal: controller.signal });
+			controller.abort();
+			document.getElementById('button').click();
+		</script>
+	</body>
+</html>`,
+			expected: ['window, capturing', 'document button true', 'window button true'],
+			native: { firefox: 'unsupported', webkit: 'unsupported' },
+		},
+		{
 			id: 'window-onunhandledrejection',
 			title: 'window.onunhandledrejection runs for a rejected promise that nothing handles',
 			spec: `${HTML}webappapis.html#notify-about-rejected-promises`,
