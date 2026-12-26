@@ -200,6 +200,67 @@ async function configureGatewayMiddleware(server: ViteDevServer | PreviewServer)
 	server.middlewares.use((req, res, next) => void fragmentGatewayMiddleware(req, res, next));
 }
 
+type SlowFragment = { state: 'held' | 'closed' | 'released'; release: () => void };
+
+/** What the server knows of each slow response of the fragment-destruction scenario, by the id in its url. */
+const slowFragments = new Map<string, SlowFragment>();
+
+/**
+ * fragment-destruction: a response to the fragment's own fetch that waits until the test releases it, so that the test
+ * can remove the fragment while it loads, without a race against a timer.
+ *
+ * - `/fragment-destruction/slow?id=<id>` sends the first half of the html, and the rest once it's released. With
+ *   `&hold=headers` it sends nothing until then, and `&status=<code>` sets the status.
+ * - `/fragment-destruction/slow-state?id=<id>` answers `held`, `released`, or `closed` if the browser gave the request up.
+ * - `/fragment-destruction/slow-release?id=<id>` releases it.
+ *
+ * `&run=<name>` on all of them tells the responses of one run of the tests from those of a run in another worker,
+ * which uses the same ids.
+ */
+function serveSlowFragment(req: http.IncomingMessage, res: http.ServerResponse): boolean {
+	const { pathname, searchParams } = new URL(req.url!, 'http://localhost');
+	const id = searchParams.get('id') ?? '';
+	// the same test runs in several browsers at the same time, with the same ids
+	const key = `${searchParams.get('run') ?? ''}/${id}`;
+	const slowFragment = slowFragments.get(key);
+
+	if (pathname === '/fragment-destruction/slow-state' || pathname === '/fragment-destruction/slow-release') {
+		if (pathname.endsWith('release')) slowFragment?.release();
+		res.writeHead(200, { 'content-type': 'text/plain' }).end(slowFragment?.state ?? 'unknown');
+		return true;
+	}
+	// the hidden iframe of the fragment requests the same url, and gets its document from the gateway
+	if (pathname !== '/fragment-destruction/slow' || req.headers['x-fragment-mode'] !== 'embedded') return false;
+
+	const headers = { 'content-type': 'text/html; charset=utf-8' };
+	const status = Number(searchParams.get('status') ?? 200);
+	const holdsHeaders = searchParams.get('hold') === 'headers';
+	// The script blocks the parser, so the fragment preloads what follows it as soon as it arrives.
+	const firstHalf =
+		'<!doctype html><title>slow fragment</title><h2>loading</h2>' +
+		'<script src="/fragment-destruction/blocking.js"></script><p>after the script</p>';
+	const rest = `<img src="/favicon.ico?late=${encodeURIComponent(id)}" alt=""><h2>loaded</h2>`;
+	const body = status === 200 ? firstHalf + rest : 'The server of the fragment failed.';
+	const entry: SlowFragment = {
+		state: 'held',
+		release() {
+			if (entry.state !== 'held') return;
+			entry.state = 'released';
+			if (holdsHeaders) res.writeHead(status, headers).end(body);
+			else res.end(rest);
+		},
+	};
+	slowFragments.set(key, entry);
+	res.on('close', () => {
+		if (entry.state === 'held') entry.state = 'closed';
+	});
+	if (!holdsHeaders) {
+		res.writeHead(status, headers);
+		res.write(firstHalf);
+	}
+	return true;
+}
+
 async function getFragmentGatewayMiddleware(getServerUrl: () => string) {
 	const fragmentGateway = new FragmentGateway();
 	(await glob('**/', { ignore: ['dist/**', 'public/**', 'node_modules/**'] })).forEach((appDir) => {
@@ -310,6 +371,8 @@ async function getFragmentGatewayMiddleware(getServerUrl: () => string) {
 				return;
 			}
 		}
+
+		if (req.url?.startsWith('/fragment-destruction/slow') && serveSlowFragment(req, res)) return;
 
 		// If the request is from the gateway middleware then bypass the gateway middleware and serve the request from Vite directly.
 		// There isn't conclusive way to identify requests from the gateway, but this combo should do for now.

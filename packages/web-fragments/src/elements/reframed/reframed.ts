@@ -115,9 +115,18 @@ export function reframed(
 	 * or failed to load (rejects with the reason). The host turns this into load and error events.
 	 * Only the first outcome counts: for example a fragment that failed to fetch still goes through its init.
 	 */
-	const { promise: loaded, resolve: resolveLoaded, reject: rejectLoaded } = Promise.withResolvers<void>();
+	const { promise: loaded, resolve, reject } = Promise.withResolvers<void>();
 	// The caller decides whether and how to report the failure, so don't let it surface as an unhandled rejection.
 	loaded.catch(() => {});
+	// A fragment that was destroyed reports nothing anymore, so `loaded` never settles then. An iframe that was removed
+	// fires neither load nor error either.
+	const { signal } = fragmentAbortController;
+	const resolveLoaded = () => {
+		if (!signal.aborted) resolve();
+	};
+	const rejectLoaded = (reason: unknown) => {
+		if (!signal.aborted) reject(reason);
+	};
 
 	let alreadyLoaded = false;
 	let markedReloadAttempted = false;
@@ -134,7 +143,7 @@ export function reframed(
 
 			// The fragment's JS context is gone, so remove the listeners it registered on the main window and document.
 			// We don't rely on the iframe's "unload" event for this, because Chromium blocks it.
-			fragmentAbortController.abort();
+			fragmentAbortController.abort(FRAGMENT_DESTROYED);
 
 			if (options.bound) {
 				// Workaround for a weird Safari (v26) bug
@@ -251,36 +260,54 @@ export function reframed(
 		ready = reframing.then(() => {});
 		ready.catch(() => {}); // reported via parsed
 	} else {
-		parsed = reframeWithFetch(reframedSrc, options, iframeReady, rejectLoaded);
+		parsed = reframeWithFetch(reframedSrc, options, iframeReady, rejectLoaded, signal);
 		ready = parsed;
 	}
 
 	// The fragment's html has been parsed, so the browser can do the rest: it runs the module and defer scripts, and fires
 	// DOMContentLoaded and load. A fragment that failed to load must be closed too, because the load event of the page waits
-	// for it, as for any iframe.
+	// for it, as for any iframe. A fragment that was destroyed has no document to close anymore.
 	parsed
 		.catch(rejectLoaded)
-		.then(async () => (await iframeReady).close())
+		.then(async () => signal.aborted || (await iframeReady).close())
 		.catch(rejectLoaded);
 
 	return {
 		iframe,
 		ready,
 		loaded,
-		abort: () => fragmentAbortController.abort(),
+		abort: () => fragmentAbortController.abort(FRAGMENT_DESTROYED),
 	};
 }
 
+/**
+ * The reason that the signal of every fragment is aborted with, which the request for the fragment's html and the stream
+ * of its response then reject with.
+ *
+ * It's created once. `abort()` without a reason creates an exception each time, and in Chromium the stack data of that
+ * exception keeps the fragments that the app shell removed in the same loop in memory for as long as one of them leaks.
+ */
+const FRAGMENT_DESTROYED = new DOMException('The web fragment was destroyed.', 'AbortError');
+
+/**
+ * Fetches the html of a fragment, and streams it into the fragment's DOM.
+ *
+ * @param signal aborted when the fragment is destroyed, which ends the request and the stream. Whatever this function
+ * reports or rejects with after that is ignored, see `rejectLoaded` in `reframed()`.
+ */
 async function reframeWithFetch(
 	reframedSrc: string,
 	options: ReframedOptions,
 	iframeReady: Promise<FragmentDocument>,
 	reportLoadError: (error: WebFragmentError) => void,
+	signal: AbortSignal,
 ): Promise<void> {
 	let reframedHtmlResponse: Response;
 	try {
 		reframedHtmlResponse = await fetch(reframedSrc, {
 			headers: { accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8', ...options.headers },
+			// It has to be an option of the call: WebKit loses the signal of a Request object.
+			signal,
 		});
 	} catch (error) {
 		// The fetch rejects on network errors, for example when the device is offline.
@@ -355,10 +382,11 @@ async function reframeWithFetch(
 	try {
 		await reframedHtmlStream
 			.pipeThrough(new TextDecoderStream())
-			.pipeTo(new WritableStream({ write: (chunk) => input.append(chunk) }));
+			.pipeTo(new WritableStream({ write: (chunk) => input.append(chunk) }), { signal });
 	} catch (error) {
 		// The response can fail after it started, for example when the connection is lost, or when the browser
 		// cancels it because the page is navigating away. What was streamed so far stays in the fragment.
+		// The stream of a fragment that was destroyed ends here too, and its error is ignored.
 		input.abort();
 		reportLoadError(new WebFragmentError(`Failed to stream fragment from ${reframedSrc}`, { cause: error }));
 	}
