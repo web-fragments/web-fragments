@@ -11,6 +11,13 @@ gateway.registerFragment({
 	// the vite server serves fragment.html to requests from a gateway, see vite.config.ts
 	endpoint: self.location.origin,
 });
+// the same fragment with an endpoint function, for requests that name it in their X-Web-Fragment-Id header
+gateway.registerFragment({
+	fragmentId: 'service-worker-gateway-function',
+	piercing: false,
+	routePatterns: ['/service-worker-gateway/:_*'],
+	endpoint: () => self.location.origin,
+});
 
 const middleware = getWebMiddleware(gateway);
 

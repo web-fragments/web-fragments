@@ -100,6 +100,44 @@ process.env.PIERCING !== 'false' &&
 				await expect(fragment.locator('#fragment-location')).toHaveText('/service-worker-gateway/redirected');
 			});
 		});
+
+		test('should send requests to the origin that an endpoint function returns', async ({ page }) => {
+			await page.goto('/service-worker-gateway/');
+			await expect.poll(() => isControlledByServiceWorker(page)).toBe(true);
+
+			const request = (path: string, init: RequestInit = {}) =>
+				page.evaluate(
+					async ([path, init]) => {
+						const headers = { 'x-fragment-mode': 'embedded', 'x-web-fragment-id': 'service-worker-gateway-function' };
+						const response = await fetch(path, { ...init, headers });
+						return {
+							status: response.status,
+							path: new URL(response.url).pathname,
+							fragmentId: response.headers.get('x-web-fragment-id'),
+							body: await response.text(),
+						};
+					},
+					[path, init] as const,
+				);
+
+			await step('a redirect is handed on to the client', async () => {
+				// not response.redirected, which WebKit leaves false for a redirect that comes from a Service Worker
+				expect(await request('/service-worker-gateway/redirect-in')).toMatchObject({
+					status: 200,
+					path: '/service-worker-gateway/redirected',
+					fragmentId: 'service-worker-gateway-function',
+				});
+			});
+
+			await step('a request body arrives', async () => {
+				// browsers can't stream a request body over HTTP/1.1, so the gateway must not try to
+				expect(await request('/service-worker-gateway/echo', { method: 'POST', body: 'hello' })).toMatchObject({
+					status: 200,
+					fragmentId: 'service-worker-gateway-function',
+					body: 'hello',
+				});
+			});
+		});
 	});
 
 /**

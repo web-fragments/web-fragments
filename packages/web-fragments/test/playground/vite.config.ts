@@ -273,6 +273,10 @@ async function getFragmentGatewayMiddleware(getServerUrl: () => string) {
 				res.end();
 				return;
 			}
+			if (req.url === '/service-worker-gateway/echo') {
+				req.pipe(res);
+				return;
+			}
 			if (req.url === '/fragment-redirects/app/redirected') {
 				req.url = '/fragment-redirects/fragment.html';
 			}

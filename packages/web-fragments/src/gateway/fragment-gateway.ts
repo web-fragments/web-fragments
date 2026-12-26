@@ -54,7 +54,7 @@ function compilePattern(
 const MAX_ROUTING_WARNINGS = 100;
 
 /** Quotes and truncates a value that comes from a request, so that it can't forge or flood the log. */
-function quote(value: string): string {
+export function quote(value: string): string {
 	return JSON.stringify(value.length > 100 ? `${value.slice(0, 100)}…` : value);
 }
 
@@ -67,12 +67,12 @@ interface RequestUrl {
 }
 
 /** Whether an `endpoint` string is an `http:` or `https:` origin, with an optional trailing slash. */
-function isHttpOrigin(endpoint: string): boolean {
+export function isHttpOrigin(endpoint: string): boolean {
 	return /^https?:\/\/[^/\\?#@]+\/?$/i.test(endpoint) && URL.canParse(endpoint);
 }
 
 /** Removes the username and password from an `endpoint` string, which may not be a valid URL. */
-function redactCredentials(endpoint: string): string {
+export function redactCredentials(endpoint: string): string {
 	// hide everything up to the last `@`, because a password in a malformed URL can end up in any part of it
 	return endpoint.replace(/^([a-z][a-z\d+.-]*:\/\/)?.*@/is, '$1***@');
 }
@@ -333,11 +333,39 @@ export interface FragmentConfig {
 	routePatterns: string[];
 
 	/**
-	 * The origin of the fragment application, such as `https://shop.example.com`, without a path, query, hash or
-	 * credentials. Or a `fetch` function compatible with the standard [Fetch API](https://developer.mozilla.org/en-US/docs/Web/API/Fetch_API).
-	 * This will be fetched on any request paths matching the specified `routePatterns`
+	 * Where the fragment is served from. The gateway uses it for every request that matches the `routePatterns`.
+	 *
+	 * Either the origin of the fragment application, such as `https://shop.example.com`, without a path, query, hash or
+	 * credentials. The gateway adds the path and query of each request.
+	 *
+	 * Or a function that is called for each request, and returns one of these, or a promise of it:
+	 *
+	 * - a string: the origin to send this request to. The gateway adds the path and query of the request.
+	 * - a `Request`: the gateway sends it as it is, with its url, method, headers and body.
+	 * - a `Response`: the answer to the request. A function compatible with the standard
+	 *   [Fetch API](https://developer.mozilla.org/en-US/docs/Web/API/Fetch_API) works as it is.
+	 *
+	 * Pick an origin that depends on the request from a list you control. Otherwise a visitor could make the gateway
+	 * send requests to any server.
+	 *
+	 * @example
+	 * A string: choose the origin for each request.
+	 * ```ts
+	 * endpoint: (request) => (request.headers.get('x-beta') ? 'https://beta.example.com' : 'https://shop.example.com'),
+	 * ```
+	 *
+	 * @example
+	 * A `Request`: change the path.
+	 * ```ts
+	 * endpoint: (request) => {
+	 * 	const { pathname, search } = new URL(request.url);
+	 * 	return new Request(new URL(`/apps/cart${pathname}${search}`, 'https://shop.example.com'), request);
+	 * },
+	 * ```
 	 */
-	endpoint: string | typeof fetch;
+	endpoint:
+		| string
+		| ((request: Request, init?: RequestInit) => string | Request | Response | Promise<string | Request | Response>);
 
 	/**
 	 * @deprecated use `endpoint` instead
