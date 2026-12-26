@@ -1,5 +1,5 @@
 import { assert } from './utils/assert';
-import { getInternalReference } from './iframe-patches';
+import { adoptStyleSheets, getInternalReference } from './iframe-patches';
 import type { NestedIframes } from './reframed';
 
 export function reframedDomInsertion<T extends Node>(
@@ -34,16 +34,14 @@ export function reframedDomInsertion<T extends Node>(
 
 	// a DocumentFragment inserts all of its children at once, so treat it like a container element
 	if (nodeToInsert instanceof DocumentFragment) {
-		nodeToInsert
-			.querySelectorAll('wf-html, wf-head, wf-body')
-			.forEach((element) => patchSpecialHtmlElement(element, iframeDocument));
+		nodeToInsert.querySelectorAll('wf-html, wf-head, wf-body').forEach(patchSpecialHtmlElement);
 	} else if (!(nodeToInsert instanceof HTMLElement)) {
 		return doInsertTheNode();
 	}
 
 	// if the child is a wf-html/wf-head/wf-body element, then make it act like the html/head/body element
 	if (nodeToInsert instanceof HTMLElement) {
-		patchSpecialHtmlElement(nodeToInsert, iframeDocument);
+		patchSpecialHtmlElement(nodeToInsert);
 	}
 
 	// if the child is a script, then append and execute it in a reframed context
@@ -125,11 +123,9 @@ export function reframedMultiNodeDomInsertion(
 		}
 
 		if (node instanceof DocumentFragment) {
-			node
-				.querySelectorAll('wf-html, wf-head, wf-body')
-				.forEach((element) => patchSpecialHtmlElement(element, iframeDocument));
+			node.querySelectorAll('wf-html, wf-head, wf-body').forEach(patchSpecialHtmlElement);
 		} else if (node instanceof HTMLElement) {
-			patchSpecialHtmlElement(node, iframeDocument);
+			patchSpecialHtmlElement(node);
 		}
 
 		if (node instanceof HTMLScriptElement || isScriptPreloadLink(node)) {
@@ -215,7 +211,7 @@ function prepareScript(script: HTMLScriptElement, iframeDocument: Document) {
 	// The copy must be made before the script is marked as started, because cloning copies that flag. For the same
 	// reason, a script the browser has already marked as started produces a copy that doesn't run: scripts parsed by
 	// innerHTML, insertAdjacentHTML() or outerHTML never run, exactly as they wouldn't outside of a fragment.
-	execCopies.set(script, iframeDocument.importNode(script, true));
+	execCopies.set(script, nativeImportNode.call(iframeDocument, script, true) as HTMLScriptElement);
 	markScriptAsStarted(script);
 }
 
@@ -230,6 +226,9 @@ const scriptlessDocument = document.implementation.createHTMLDocument('');
 const nativeAppendChild = Node.prototype.appendChild;
 const nativeInsertBefore = Node.prototype.insertBefore;
 const nativeRemoveChild = Node.prototype.removeChild;
+// The fragment can patch the methods of its iframe's document and elements, and must not see what reframed does with them.
+const nativeImportNode = Document.prototype.importNode;
+export const nativeDispatchEvent = EventTarget.prototype.dispatchEvent;
 
 /**
  * Marks a script as "already started", so the browser never runs it, wherever it is inserted later.
@@ -340,9 +339,7 @@ export async function executeScriptsInPiercedFragment(
 
 	// In addition to executing scripts, we also need to patch wf- tags if they are present so that the scripts see them
 	// without the prefix.
-	[...shadowRoot.querySelectorAll('wf-html, wf-body, wf-head')].forEach((element) =>
-		patchSpecialHtmlElement(element, iframeDocument),
-	);
+	[...shadowRoot.querySelectorAll('wf-html, wf-body, wf-head')].forEach(patchSpecialHtmlElement);
 
 	const scriptsAndLinks = [
 		...shadowRoot.querySelectorAll(
@@ -502,7 +499,10 @@ function preloadScript(inertScript: HTMLScriptElement, iframeDocument: Document)
 	// Like the src of the script that runs in the iframe, the url is resolved against the iframe document.
 	link.setAttribute('href', inertScript.getAttribute('src')!);
 
-	getInternalReference(iframeDocument, 'body').appendChild(iframeDocument.importNode(link, true));
+	nativeAppendChild.call(
+		getInternalReference(iframeDocument, 'body'),
+		nativeImportNode.call(iframeDocument, link, true),
+	);
 }
 
 /**
@@ -599,7 +599,7 @@ function executeInlineModuleScript(
 	const startedSymbolKey = `web-fragments:inline-module-started:${++inlineModuleCount}`;
 	const startedSymbol = Symbol.for(startedSymbolKey);
 	// copied before the script runs, because a copy of a script that already started doesn't run
-	const unmodifiedCopy = iframeDocument.importNode(execScript, true);
+	const unmodifiedCopy = nativeImportNode.call(iframeDocument, execScript, true) as HTMLScriptElement;
 
 	return new Promise<void>((resolve) => {
 		let gracePeriodTimer: ReturnType<typeof setTimeout> | undefined;
@@ -679,7 +679,7 @@ function insertIntoEmptyInlineScript(
 		// Browsers hide the nonce attribute of connected elements, so read the property.
 		if (inertScript.nonce) execCopy.nonce = inertScript.nonce;
 		for (const child of inertScript.childNodes) {
-			nativeAppendChild.call(execCopy, iframeDocument.importNode(child, true));
+			nativeAppendChild.call(execCopy, nativeImportNode.call(iframeDocument, child, true));
 		}
 
 		executeInertScript(inertScript, iframeDocument);
@@ -747,23 +747,23 @@ export function executeInertPreloadLink(inertLink: HTMLLinkElement, iframeDocume
 	// If the link does not have a valid href attribute then skip
 	if (!inertLink.href) return false;
 
-	const execLink = iframeDocument.importNode(inertLink, true);
+	const execLink = nativeImportNode.call(iframeDocument, inertLink, true) as HTMLLinkElement;
 	restoreLinkRel(execLink);
 
 	// Grab the Event constructor from the iframe
 	const Event = iframeDocument.defaultView!.Event;
 
 	// Redispatch the load event onto the inert link in the reframed dom
-	execLink.addEventListener('load', () => {
-		inertLink.dispatchEvent(new Event('load', { cancelable: false }));
+	unpatchedAddEventListener.call(execLink, 'load', () => {
+		nativeDispatchEvent.call(inertLink, new Event('load', { cancelable: false }));
 	});
 
 	// Redispatch the error event onto the inert link in the reframed dom
-	execLink.addEventListener('error', () => {
-		inertLink.dispatchEvent(new Event('error', { cancelable: false }));
+	unpatchedAddEventListener.call(execLink, 'error', () => {
+		nativeDispatchEvent.call(inertLink, new Event('error', { cancelable: false }));
 	});
 
-	getInternalReference(iframeDocument, 'body').appendChild(execLink);
+	nativeAppendChild.call(getInternalReference(iframeDocument, 'body'), execLink);
 	alreadyExecutedScriptsAndLinks.add(inertLink);
 
 	return true;
@@ -788,18 +788,20 @@ function connectExecScript(inertScript: HTMLScriptElement, execScript: HTMLScrip
 	execToInertScriptMap.set(execScript, inertScript);
 
 	// redispatch the load event onto the inert script in the reframed dom
-	execScript.addEventListener('load', () => {
-		inertScript.dispatchEvent(new Event('load', { cancelable: false }));
+	unpatchedAddEventListener.call(execScript, 'load', () => {
+		nativeDispatchEvent.call(inertScript, new Event('load', { cancelable: false }));
 	});
 
 	// redispatch the error event onto the inert script in the reframed dom
-	execScript.addEventListener('error', () => {
-		inertScript.dispatchEvent(new Event('error', { cancelable: false }));
+	unpatchedAddEventListener.call(execScript, 'error', () => {
+		nativeDispatchEvent.call(inertScript, new Event('error', { cancelable: false }));
 	});
 }
 
 function appendExecScript(inertScript: HTMLScriptElement, execScript: HTMLScriptElement, iframeDocument: Document) {
-	getInternalReference(iframeDocument, 'body').appendChild(execScript);
+	// the script can patch CSSStyleSheet.prototype, which must apply to the style sheets that are there already
+	adoptStyleSheets(iframeDocument);
+	nativeAppendChild.call(getInternalReference(iframeDocument, 'body'), execScript);
 	alreadyExecutedScriptsAndLinks.add(inertScript);
 }
 
@@ -855,40 +857,35 @@ const WF_CUSTOM_ELEMENTS = new Map([
 	['WF-HEAD', document.head],
 	['WF-BODY', document.body],
 ]);
-function patchSpecialHtmlElement(node: Element, iframeDocument: Document) {
+function patchSpecialHtmlElement(node: Element) {
 	const originalTagName = node.tagName;
 	const mappedElement = WF_CUSTOM_ELEMENTS.get(originalTagName);
 	if (mappedElement) {
 		Object.defineProperties(node, {
 			clientWidth: {
+				configurable: true,
 				get() {
 					return mappedElement.clientWidth;
 				},
 			},
 			clientHeight: {
+				configurable: true,
 				get() {
 					return mappedElement.clientHeight;
 				},
 			},
 			nodeName: {
+				configurable: true,
 				get() {
 					return originalTagName.replace(/^WF-/i, '');
 				},
 			},
 			tagName: {
+				configurable: true,
 				get() {
 					return originalTagName.replace(/^WF-/i, '');
 				},
 			},
 		});
-
-		// if the node is WF-HEAD, we are done
-		if (node.tagName === 'HEAD') {
-			return;
-		}
-
-		// otherwise we need to patch addEventListener and removeEventListener to support retargeting to main <html> and <body> elements
-		node.addEventListener = iframeDocument.addEventListener;
-		node.removeEventListener = iframeDocument.removeEventListener;
 	}
 }

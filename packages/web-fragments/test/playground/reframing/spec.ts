@@ -17,8 +17,10 @@ beforeEach(async ({ page }) => {
 });
 
 test('window sizing in fragment should delegate to the main context', async ({ page }) => {
-	const sizeProperties = ['innerWidth', 'innerHeight', 'outerWidth', 'outerHeight', 'visualViewport'];
-	for (const property of sizeProperties) {
+	const sizeProperties = ['innerWidth', 'innerHeight', 'outerWidth', 'outerHeight'];
+	// the fragment has a visualViewport of its own to patch, see fragment-monkey-patching
+	const viewportProperties = ['width', 'height', 'scale', 'pageTop'].map((property) => `visualViewport.${property}`);
+	for (const property of [...sizeProperties, ...viewportProperties]) {
 		await step(`should delegate ${property} to the main context`, async () => {
 			expect(await page.evaluate(`window.${property} === fragmentContext().${property}`)).toBe(true);
 		});
@@ -41,7 +43,10 @@ test('DOM related observers should be delegate to the main context', async ({ pa
 	const observers = ['IntersectionObserver', 'MutationObserver', 'ResizeObserver'];
 	for (const property of observers) {
 		await step(`should delegate ${property} to the main context`, async () => {
-			expect(await page.evaluate(`window.${property} === fragmentContext().${property}`)).toBe(true);
+			// the fragment has a constructor of its own to patch, see fragment-monkey-patching
+			expect(await page.evaluate(`new (fragmentContext().${property})(() => {}) instanceof window.${property}`)).toBe(
+				true,
+			);
 		});
 	}
 });
@@ -103,11 +108,19 @@ test('matchMedia should delegate to the main context', async () => {
 });
 
 test('navigator API should delegate to the main context', async ({ page }) => {
-	expect(await page.evaluate(`navigator === fragmentContext().navigator`)).toBe(true);
+	// the fragment has a navigator of its own to patch, see fragment-monkey-patching
+	const readNavigator = () => [
+		navigator instanceof Navigator,
+		navigator.userAgent,
+		navigator.languages,
+		navigator.userActivation.hasBeenActive,
+	];
+	await page.locator('h2').first().click();
+	expect(await fragmentContext.evaluate(readNavigator)).toEqual(await page.evaluate(readNavigator));
 });
 
 test('navigator.clipboard should delegate to the main context', async ({ page, browserName }) => {
-	// Since navigator is shared, the clipboard should also be the same object
+	// The fragment's navigator reads its properties from the main context's
 	expect(await page.evaluate(`navigator.clipboard === fragmentContext().navigator.clipboard`)).toBe(true);
 
 	// playwright + webkit doesn't seem to support granting Clipboard API permissions
