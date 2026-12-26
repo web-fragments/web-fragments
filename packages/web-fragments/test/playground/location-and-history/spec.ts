@@ -459,6 +459,31 @@ test('host app can wrap history methods after a bound fragment initializes', asy
 	});
 });
 
+test("a bound fragment that wraps history.pushState() does not change the app shell's pushState()", async ({
+	page,
+}) => {
+	const appShellPushState = await page.evaluate(() => history.pushState.name);
+
+	// wrap pushState() inside the bound fragment, the way a router or an analytics script does
+	await boundContext.evaluate(() => {
+		const w = window as typeof window & { wrapperCalls: string[] };
+		w.wrapperCalls = [];
+		const pushState = history.pushState;
+		history.pushState = function (state, title, url) {
+			w.wrapperCalls.push(String(url));
+			return pushState.call(history, state, title, url);
+		};
+	});
+	expect(await page.evaluate(() => history.pushState.name)).toBe(appShellPushState);
+
+	await page.evaluate(() => history.pushState({}, '', '/from-app-shell'));
+	expect(await main.locationHref()).toMatch(/\/from-app-shell$/);
+	expect(await bound.locationHref()).toMatch(/\/from-app-shell$/);
+	expect(
+		await boundContext.evaluate(() => (window as typeof window & { wrapperCalls: string[] }).wrapperCalls),
+	).toEqual([]);
+});
+
 test('hard nav and reload behavior in a bound fragment', async ({ page }) => {
 	// cause some navigations so that we update state and can verify that we actually reloaded
 	await bound.softNavToFooButton.click();
