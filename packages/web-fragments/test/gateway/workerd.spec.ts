@@ -145,6 +145,48 @@ describe('web middleware on workerd: content encoding', () => {
 		expect(response).toEqual({ status: 200, contentEncoding: 'gzip', text: '' });
 	});
 
+	// workerd doesn't flush what it encodes, so html that leaves the gateway with a Content-Encoding arrives all at once
+	for (const contentEncoding of ['gzip', 'br'] as const) {
+		for (const [name, url, headers] of [
+			['a soft navigation', '/url/page', SOFT_NAVIGATION],
+			['the app shell of a pierced page', '/app-shell', NAVIGATION],
+		] as const) {
+			it(`should stream html that arrives in ${contentEncoding} and is rewritten: ${name}`, async () => {
+				let sendRest!: () => void;
+				let restSent = false;
+				originOverride = (req, res) => {
+					if (req.url !== url) return false;
+					res.writeHead(200, { 'content-type': 'text/html', 'content-encoding': contentEncoding });
+					const encoder = codecs[contentEncoding].encoder();
+					encoder.pipe(res);
+					encoder.write('<html><head></head><body><p>first</p>');
+					encoder.flush();
+					sendRest = () => {
+						restSent = true;
+						encoder.end('<p>second</p></body></html>');
+					};
+					return true;
+				};
+				// if the first part is held back, send the rest anyway, so that the test fails on its expectation
+				const timer = setTimeout(() => sendRest(), 1000);
+
+				const response = await request('/url/page', { ...headers, 'accept-encoding': 'identity' });
+				let text = '';
+				let firstArrivedAlone = false;
+				for await (const chunk of response) {
+					text += chunk;
+					if (!restSent && text.includes('<p>first</p>')) {
+						firstArrivedAlone = true;
+						clearTimeout(timer);
+						sendRest();
+					}
+				}
+				expect(text).toContain('<p>second</p>');
+				expect(firstArrivedAlone).toBe(true);
+			}, 3000);
+		}
+	}
+
 	for (const contentEncoding of ['gzip', 'br'] as const) {
 		it(`should stream a ${contentEncoding} asset chunk by chunk`, async () => {
 			let sendRest!: () => void;

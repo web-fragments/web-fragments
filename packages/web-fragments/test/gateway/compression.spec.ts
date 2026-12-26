@@ -1153,8 +1153,9 @@ describe('web middleware: content encoding', () => {
 			expect(fragmentRequest.headers.get('accept-encoding')).toBe(acceptEncoding);
 			expect(response.headers.get('x-wf-decoded-encoding')).toBeNull();
 			if (requestType !== 'a pierced navigation') {
-				// workerd encodes the body it sends to match these headers
-				expect(response.headers.get('content-encoding')).toBe('gzip');
+				// Workerd encodes the body it sends to match this header. Html that the gateway rewrote is sent without it,
+				// because workerd would hold it back until the end.
+				expect(response.headers.get('content-encoding')).toBe(requestType === 'an asset' ? 'gzip' : null);
 				// a strong ETag doesn't fit html that the gateway rewrote
 				expect(response.headers.get('etag')).toBe(requestType === 'an asset' ? '"v1"' : 'W/"v1"');
 				expect(response.headers.get('vary') ?? '').not.toContain('Accept-Encoding');

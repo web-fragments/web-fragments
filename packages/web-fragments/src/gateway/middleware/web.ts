@@ -83,7 +83,6 @@ function dropStaleEncodingHeaders(response: Response): Response {
 	if (!response.url || !response.body || !encoding || !DENO_DECODED_ENCODINGS.includes(encoding)) return response;
 
 	const decodedResponse = new Response(response.body, response);
-	decodedResponse.headers.delete('content-encoding');
 	dropOriginalBodyHeaders(decodedResponse.headers);
 	return decodedResponse;
 }
@@ -802,6 +801,9 @@ export function canBePierced(appShellResponse: Response): boolean {
 
 /** Headers that describe the exact bytes of a body, or offer parts of it. */
 const ORIGINAL_BODY_HEADERS = [
+	// A rewritten body is decoded. With this header, workerd would encode it again without flushing, and hold the html
+	// back until the end. Without it, Cloudflare's edge compresses the html, and streams.
+	'content-encoding',
 	'content-length',
 	'content-digest',
 	'repr-digest',
