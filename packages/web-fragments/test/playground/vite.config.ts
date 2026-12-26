@@ -273,6 +273,12 @@ async function getFragmentGatewayMiddleware(getServerUrl: () => string) {
 				res.end();
 				return;
 			}
+			if (req.url === '/fragment-errors/') {
+				// this fragment always fails, with an error page of its own
+				res.writeHead(404, { 'content-type': 'text/html; charset=utf-8' });
+				res.end('<!doctype html><html><body><h2>No such cart</h2></body></html>');
+				return;
+			}
 			if (req.url === '/fragment-redirects/app/redirected') {
 				req.url = '/fragment-redirects/fragment.html';
 			}

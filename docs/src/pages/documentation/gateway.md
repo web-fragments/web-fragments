@@ -159,13 +159,24 @@ gateway.registerFragment({
 });
 ```
 
-Answer with a `200` status, as above, to show only your html after a soft navigation. For any other status, `<web-fragment>` dispatches an `error` event and shows the status in front of the html.
+The fragment shows the html of `onSsrFetchError` as is, whether it's pierced or fetched by `<web-fragment>`. After a soft navigation, `<web-fragment>` also dispatches an [`error` event](/documentation/elements#load-and-error-events) if the status isn't `200`, so answer with a `200` status, as above, if the app doesn't need to know about the failure.
 
-| Request                                         | 4xx or 5xx response                                                                         | The endpoint can't be reached                   |
-| ----------------------------------------------- | ------------------------------------------------------------------------------------------- | ----------------------------------------------- |
-| Pierced page                                    | `onSsrFetchError`, or the gateway's default error message                                   | `onSsrFetchError`, or the default error message |
-| Soft navigation                                 | `onSsrFetchError`, or the response of the endpoint if the fragment has no `onSsrFetchError` | `onSsrFetchError`, or the default error message |
-| Assets, and a fragment's own `fetch()` requests | the response of the endpoint                                                                | `onSsrFetchError`, or the default error message |
+Without an `onSsrFetchError`, the gateway shows a default error message in place of the fragment, also the same in both cases. It depends on the `mode` of the middleware:
+
+- `development`: the fragment's id and endpoint, the request, and the status of the endpoint's response with its headers and body in collapsed code blocks (without the values of cookies), or the error with its stack trace.
+- `production`: a generic message for end users, without any of these details.
+
+`development` is the default, so pass `production` when you deploy your app:
+
+```js
+const middleware = getWebMiddleware(gateway, { mode: 'production' });
+```
+
+| Request                                         | 4xx or 5xx response                             | The endpoint can't be reached                   |
+| ----------------------------------------------- | ----------------------------------------------- | ----------------------------------------------- |
+| Pierced page                                    | `onSsrFetchError`, or the default error message | `onSsrFetchError`, or the default error message |
+| Soft navigation                                 | `onSsrFetchError`, or the default error message | `onSsrFetchError`, or the default error message |
+| Assets, and a fragment's own `fetch()` requests | the response of the endpoint                    | `onSsrFetchError`, or the default error message |
 
 ### Form submissions and other navigations with a request body
 

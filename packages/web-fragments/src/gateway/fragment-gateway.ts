@@ -401,8 +401,10 @@ export interface FragmentConfig {
 	 * document requests from others. There is no app shell to embed the response into for other requests, so there the
 	 * response is served as is, whatever `overrideResponse` says.
 	 *
-	 * Asset and data requests always get the endpoint's own 4xx or 5xx response. Without an `onSsrFetchError`, soft
-	 * navigations do too.
+	 * Asset and data requests always get the endpoint's own 4xx or 5xx response.
+	 *
+	 * Without an `onSsrFetchError`, the gateway serves a default error message, the same one on a pierced page and on a
+	 * soft navigation. In `development` mode it has the details of the failure, in `production` mode it's generic.
 	 *
 	 * @param req the request sent to the fragment
 	 * @param failedRes the failed response (with a 4xx or 5xx status) or the thrown error

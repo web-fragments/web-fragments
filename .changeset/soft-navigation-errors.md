@@ -19,5 +19,5 @@ gateway.registerFragment({
 });
 ```
 
-Nothing changes for fragments without an `onSsrFetchError`, for assets, and for the requests that a fragment makes itself:
-they still get the endpoint's response with its real status.
+Nothing changes for assets, and for the requests that a fragment makes itself: they still get the endpoint's response with
+its real status.
