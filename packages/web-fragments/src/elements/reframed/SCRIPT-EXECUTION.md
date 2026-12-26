@@ -230,6 +230,8 @@ The same `AbortSignal` that ends the fragment's listeners in the host realm ends
 
 Releasing the memory only works if nothing in the host realm refers to the fragment's realm anymore. Some APIs of the fragment are those of the main window, because the hidden iframe has no size and renders no frames: its events (such as `resize`), `requestAnimationFrame()`, `matchMedia()`, and an `IntersectionObserver` whose root is the document. All of them end when the fragment's `AbortSignal` is aborted. If you add another API of the main window that calls back into the fragment, do the same, and extend the `fragment-destruction` scenario, which also checks that the memory is released.
 
+`getComputedStyle()` is that of the app shell's window too, and never calls back. In Firefox, `document.timeline` and the timelines that `new DocumentTimeline()` makes are timelines of the app shell's document, because Firefox doesn't advance the timeline of a hidden iframe. They count from when the iframe was created, like the iframe's own timeline and the time stamps of the fragment's animation frames. The first test of the `reframed-computed-style-and-timeline` scenario compares that clock, and the animations on it, with the fragment's page on its own. The animations that the fragment constructs on these timelines are objects of the fragment's realm, and the browser ends them with the iframe: they fire no events afterwards, and they don't keep the realm in memory. The other two tests of the scenario guard against a leak there. They don't tell this design from another one: in Firefox they also pass for an animation on the app shell's own `document.timeline`.
+
 A development build logs the shadow root of each fragment, and the browser's console keeps it in memory. So look for memory leaks with a production build, or clear the console first.
 
 ### The DOM that a fragment leaves behind
@@ -268,6 +270,8 @@ The code has workarounds for these. Remove them when the browsers have changed.
 | Firefox, WebKit  | `pageshow` isn't fired for a document that was opened by a script                                                | `#start()`                                       |
 | Chromium, WebKit | `readyState` is `complete` too early if the parser is closed while it's idle                                     | `#closeInThisTask()`                             |
 | Firefox          | Ignores whitespace around `type="module"`, unlike [the specification](https://github.com/whatwg/html/pull/13031) | `canRun()`                                       |
+| Firefox          | Computes no styles through the window of a hidden iframe: every computed style is empty                          | `iframeWindow.getComputedStyle`                  |
+| Firefox          | Doesn't advance the timelines of the document of a hidden iframe, so an animation on one never starts            | `isRendered()`                                   |
 
 ## What it costs
 

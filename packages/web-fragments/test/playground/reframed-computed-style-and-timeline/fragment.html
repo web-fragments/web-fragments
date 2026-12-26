@@ -1,0 +1,171 @@
+<!doctype html>
+<html>
+	<head>
+		<meta charset="UTF-8" />
+		<title>reframed-computed-style-and-timeline fragment</title>
+		<style>
+			#box {
+				position: relative;
+				color: rgb(1, 2, 3);
+				--accent: teal;
+			}
+			#box::before {
+				content: 'before';
+			}
+		</style>
+	</head>
+	<body>
+		<h2>reframed-computed-style-and-timeline fragment</h2>
+		<div id="box">box</div>
+		<div id="shadow-host"></div>
+		<button id="animate">animate</button>
+		<button id="animate-and-leave">animate and leave</button>
+		<p>What this page reads: <output id="readings"></output></p>
+
+		<script>
+			// The fragment's scripts run in a hidden iframe. Firefox doesn't render hidden iframes: it computes no styles
+			// through their window, and doesn't advance the timeline of their document. This page reads what depends on
+			// that. The test compares the readings in a fragment with those of this page on its own.
+			const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+			const nextFrame = () => new Promise((resolve) => requestAnimationFrame(resolve));
+			const box = document.getElementById('box');
+			const fade = [{ opacity: 0 }, { opacity: 1 }];
+			const newTarget = () => document.body.appendChild(document.createElement('div'));
+
+			function readComputedStyle() {
+				const style = getComputedStyle(box);
+				const shadowRoot = document.getElementById('shadow-host').attachShadow({ mode: 'open' });
+				shadowRoot.innerHTML = '<style>span { color: rgb(7, 8, 9); }</style><span>in a shadow root</span>';
+				const readings = {
+					position: style.position,
+					color: style.color,
+					customProperty: style.getPropertyValue('--accent'),
+					pseudoElement: getComputedStyle(box, '::before').content,
+					length: style.length,
+					inNestedShadowRoot: getComputedStyle(shadowRoot.querySelector('span')).color,
+					// how jQuery reads styles
+					throughDefaultView: box.ownerDocument.defaultView.getComputedStyle(box).position,
+				};
+				box.style.color = 'rgb(9, 9, 9)';
+				readings.afterChange = style.color;
+				return readings;
+			}
+
+			async function readTimeline() {
+				const { timeline } = document;
+				const earlier = timeline.currentTime;
+				await sleep(50);
+				const timestamp = await nextFrame();
+				return {
+					isDocumentTimeline: timeline instanceof DocumentTimeline,
+					staysTheSame: timeline === document.timeline,
+					advances: timeline.currentTime > earlier,
+					// in a frame, the time of the timeline is the timestamp of the frame
+					hasClockOfAnimationFrames: Math.abs(timestamp - timeline.currentTime) < 5,
+				};
+			}
+
+			// an animation on a timeline that stands still never ends
+			const ends = (animation) => Promise.race([animation.finished.then(() => true), sleep(1000).then(() => false)]);
+
+			async function readConstructedTimeline() {
+				const timeline = new DocumentTimeline();
+				const withOriginTime = new DocumentTimeline({ originTime: 1000 });
+				const earlier = timeline.currentTime;
+				const animation = new Animation(new KeyframeEffect(newTarget(), fade, 100), timeline);
+				animation.play();
+				const animationEnds = await ends(animation);
+				await nextFrame();
+				return {
+					isDocumentTimeline: timeline instanceof DocumentTimeline && timeline.constructor === DocumentTimeline,
+					hasPrototypeOfDocumentTimeline: Object.getPrototypeOf(timeline) === DocumentTimeline.prototype,
+					advances: timeline.currentTime > earlier,
+					hasClockOfDocumentTimeline: Math.abs(timeline.currentTime - document.timeline.currentTime) < 5,
+					countsFromOriginTime: Math.abs(document.timeline.currentTime - withOriginTime.currentTime - 1000) < 5,
+					animationEnds,
+				};
+			}
+
+			async function readAnimations() {
+				const constructed = new Animation(new KeyframeEffect(newTarget(), fade, 100));
+				const firesFinish = new Promise((resolve) => (constructed.onfinish = () => resolve(true)));
+				constructed.play();
+
+				const onDocumentTimeline = new Animation(new KeyframeEffect(newTarget(), fade, 100), document.timeline);
+				onDocumentTimeline.play();
+
+				class Fade extends Animation {}
+				const subclassed = new Fade(new KeyframeEffect(newTarget(), fade, 100));
+				subclassed.play();
+
+				const ofElement = newTarget().animate(fade, 100);
+
+				const halfway = newTarget();
+				new Animation(new KeyframeEffect(halfway, fade, 100)).currentTime = 50;
+
+				const [constructedEnds, onDocumentTimelineEnds, subclassedEnds, ofElementEnds] = await Promise.all(
+					[constructed, onDocumentTimeline, subclassed, ofElement].map(ends),
+				);
+
+				return {
+					constructed: {
+						usesDocumentTimeline: constructed.timeline === document.timeline,
+						isAnimation: constructed instanceof Animation && constructed.constructor === Animation,
+						ends: constructedEnds,
+						firesFinish: await Promise.race([firesFinish, sleep(200).then(() => false)]),
+						currentTime: constructed.currentTime,
+					},
+					onDocumentTimeline: { ends: onDocumentTimelineEnds },
+					subclassed: {
+						isAnimation: subclassed instanceof Animation,
+						isSubclass: subclassed instanceof Fade,
+						usesDocumentTimeline: subclassed.timeline === document.timeline,
+						ends: subclassedEnds,
+					},
+					withoutTimeline: { timeline: new Animation(new KeyframeEffect(newTarget(), fade, 100), null).timeline },
+					ofElement: { isAnimation: ofElement instanceof Animation, ends: ofElementEnds },
+					// the classes of the animations that the browser makes for CSS
+					builtInSubclasses: {
+						inheritFromAnimation:
+							Object.getPrototypeOf(CSSAnimation) === Animation && Object.getPrototypeOf(CSSTransition) === Animation,
+					},
+					pausedHalfway: { opacity: getComputedStyle(halfway).opacity },
+				};
+			}
+
+			(async () => {
+				const readings = {
+					computedStyle: readComputedStyle(),
+					timeline: await readTimeline(),
+					constructedTimeline: await readConstructedTimeline(),
+					animations: await readAnimations(),
+				};
+				document.getElementById('readings').textContent = JSON.stringify(readings);
+			})();
+
+			// For the tests that remove the fragment: animations that tell the app shell when they finish, and one that never
+			// ends and refers to an object. Only the app shell's window can tell what happens once the fragment is gone.
+			const appShellWindow = window.parent;
+			const playAndTellWhenFinished = (duration) => {
+				const animation = new Animation(new KeyframeEffect(newTarget(), fade, duration));
+				animation.onfinish = () => appShellWindow.finishedAnimations++;
+				animation.play();
+				return animation;
+			};
+			document.getElementById('animate').addEventListener('click', () => {
+				playAndTellWhenFinished(50);
+				const garbage = { referredToBy: 'the animation' };
+				const endless = new Animation(new KeyframeEffect(newTarget(), fade, { duration: 100, iterations: Infinity }));
+				endless.oncancel = () => garbage;
+				endless.play();
+				appShellWindow.garbage = new appShellWindow.WeakRef(garbage);
+			});
+			// The app shell removes the fragment when it gets this event, so the animation is running then, however busy the
+			// computer is.
+			document.getElementById('animate-and-leave').addEventListener('click', async ({ target }) => {
+				await playAndTellWhenFinished(300).ready;
+				target.dispatchEvent(new CustomEvent('leave', { bubbles: true, composed: true }));
+			});
+		</script>
+	</body>
+</html>
