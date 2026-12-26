@@ -231,8 +231,7 @@ export function getWebMiddleware(
 					return piercedResponse;
 				})
 				.then(stripDoctype)
-				.then(prefixHtmlHeadBody)
-				.then(neutralizeScriptAndLinkTags)
+				.then((response) => rewriteFragmentHtml(response, { fragmentId: matchedFragment.fragmentId, pierced: true }))
 				.then((fragmentResponse) =>
 					embedFragmentIntoShellApp({
 						appShellResponse,
@@ -288,7 +287,7 @@ export function getWebMiddleware(
 				!runtimeReEncodesResponseBodies() &&
 				fragmentResponse.headers.get('content-type')?.toLowerCase().startsWith('text/html')
 			) {
-				// prefixHtmlHeadBody() can't rewrite encoded bytes, and rewriting them would corrupt them. Html that the
+				// rewriteFragmentHtml() can't rewrite encoded bytes, and rewriting them would corrupt them. Html that the
 				// gateway can't decode goes to the client untouched, so that the client can still decode it.
 				const result = await decodeFragmentBody(fragmentResponse);
 				if ('response' in result) {
@@ -314,7 +313,9 @@ export function getWebMiddleware(
 				);
 			}
 
-			return rewriteHtml ? prefixHtmlHeadBody(fragmentSoftNavResponse) : fragmentSoftNavResponse;
+			return rewriteHtml
+				? rewriteFragmentHtml(fragmentSoftNavResponse, { fragmentId: matchedFragment.fragmentId, pierced: false })
+				: fragmentSoftNavResponse;
 		}
 
 		/**
@@ -1064,17 +1065,28 @@ export function stripDoctype(fragmentResponse: Response): Response {
 }
 
 /**
- * Rewrites html so that any <html>, <head>, and <body> tags are replaced with <wf-html>, <wf-head>, and <wf-body> tags.
+ * Rewrites the html of a fragment, so that it can be added to the main document:
  *
- * DOM doesn't allow duplicates of these three elements in the document, and the main document already contains them.
+ * - <html>, <head>, and <body> tags are replaced with <wf-html>, <wf-head>, and <wf-body> tags. The main document already
+ *   contains these three elements, and the DOM silently drops duplicates.
+ * - In a pierced fragment, script tags and script preload/prefetch links become inert and don't execute.
  *
- * We need to replace these tags, to prevent the DOM from silently dropping them when the content is added to the main document.
+ * HTMLRewriter refuses html such as `<select><title>`, because it can't tell how a browser reads what follows. The page
+ * has already started by then, so the fragment ends there, and the rest of the page is sent as usual.
  *
- * @param {Response} fragmentResponse response to rewrite
- * @returns {Response} rewritten response
+ * @param fragmentResponse response to rewrite
+ * @param options.fragmentId the fragment to name in errors
+ * @param options.pierced whether the html is pierced into the app shell
+ * @returns rewritten response
  */
-export function prefixHtmlHeadBody(fragmentResponse: Response): Response {
-	return new HTMLRewriter()
+function rewriteFragmentHtml(
+	fragmentResponse: Response,
+	{ fragmentId, pierced }: { fragmentId: string; pierced: boolean },
+): Response {
+	let openSelects = 0;
+	let openTemplates = 0;
+
+	const rewriter = new HTMLRewriter()
 		.on('html', {
 			element(element: any) {
 				element.tagName = 'wf-html';
@@ -1090,35 +1102,89 @@ export function prefixHtmlHeadBody(fragmentResponse: Response): Response {
 				element.tagName = 'wf-body';
 			},
 		})
-		.transform(fragmentResponse);
+		.on('template', {
+			element(element: any) {
+				openTemplates++;
+				element.onEndTag(() => {
+					openTemplates--;
+				});
+			},
+		})
+		// HTMLRewriter passes on content that no handler matches as it arrives, even half a tag. In a <select>, these
+		// handlers match everything, so the html that was passed on never ends inside of a tag or a comment.
+		.on('select', {
+			element(element: any) {
+				openSelects++;
+				element.onEndTag(() => {
+					openSelects--;
+				});
+			},
+			comments() {},
+			text() {},
+		})
+		.on('select *', { element() {} });
+
+	if (pierced) {
+		rewriter
+			.on('link', {
+				element(element: any) {
+					const linkType = element.getAttribute('rel');
+					if (linkType && (linkType === 'preload' || linkType === 'prefetch' || linkType === 'modulepreload')) {
+						element.setAttribute('rel', 'inert-' + linkType);
+					}
+				},
+			})
+			.on('script', {
+				element(element: any) {
+					const scriptType = element.getAttribute('type');
+					if (scriptType) {
+						element.setAttribute('data-script-type', scriptType);
+					}
+					element.setAttribute('type', 'inert');
+				},
+			});
+	}
+
+	const rewritten = rewriter.transform(new Response(fragmentResponse.body, fragmentResponse));
+	if (!rewritten.body) return rewritten;
+
+	return new Response(
+		endOnError(rewritten.body, (error) => {
+			// other failures, such as a lost connection, still fail the response
+			if (!openSelects || !/text content tag/.test(String(error))) return;
+			console.error(`WF Gateway: the html of fragment "${fragmentId}" is cut off at a tag in a <select>`, error);
+			// Whatever comes next closes the other open elements, but can't get out of a <template>
+			return '</template>'.repeat(openTemplates);
+		}),
+		rewritten,
+	);
 }
 
 /**
- * Rewrites html so that any script tags and script preload/prefetch links become inert and don't execute.
- *
- * @param {Response} fragmentResponse response to rewrite
- * @returns {Response} rewritten response
+ * Returns a stream with the content of the given one. If that fails, and the callback returns a string for the error, the
+ * stream ends with that string instead of failing.
  */
-export function neutralizeScriptAndLinkTags(fragmentResponse: Response): Response {
-	return new HTMLRewriter()
-		.on('link', {
-			element(element: any) {
-				const linkType = element.getAttribute('rel');
-				if (linkType && (linkType === 'preload' || linkType === 'prefetch' || linkType === 'modulepreload')) {
-					element.setAttribute('rel', 'inert-' + linkType);
-				}
+function endOnError(
+	source: ReadableStream<Uint8Array>,
+	getEnd: (error: unknown) => string | undefined,
+): ReadableStream<Uint8Array> {
+	const reader = source.getReader();
+	return new ReadableStream<Uint8Array>(
+		{
+			async pull(controller) {
+				const { done, value } = await reader.read().catch((error) => {
+					const end = getEnd(error);
+					if (end === undefined) throw error;
+					if (end) controller.enqueue(new TextEncoder().encode(end));
+					return { done: true, value: undefined };
+				});
+				if (value) controller.enqueue(value);
+				if (done) controller.close();
 			},
-		})
-		.on('script', {
-			element(element: any) {
-				const scriptType = element.getAttribute('type');
-				if (scriptType) {
-					element.setAttribute('data-script-type', scriptType);
-				}
-				element.setAttribute('type', 'inert');
-			},
-		})
-		.transform(new Response(fragmentResponse.body, fragmentResponse));
+			cancel: (reason) => reader.cancel(reason),
+		},
+		{ highWaterMark: 0 },
+	);
 }
 
 /**

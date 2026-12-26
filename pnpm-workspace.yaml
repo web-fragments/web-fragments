@@ -90,3 +90,6 @@ allowBuilds:
   '@parcel/watcher': false
   lmdb: false
   msgpackr-extract: false
+
+minimumReleaseAgeExclude:
+  - '@web-fragments/html-rewriter@0.2.2'
