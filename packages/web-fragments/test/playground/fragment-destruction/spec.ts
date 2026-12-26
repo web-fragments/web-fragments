@@ -81,7 +81,6 @@ describe('fragment destruction', () => {
 	});
 
 	test('memory cleanup', async ({ page, browserName }) => {
-		// eslint-disable-next-line playwright/no-skipped-test
 		test.skip(
 			browserName === 'webkit' || browserName === 'firefox',
 			`Fails on webkit and firefox but it's unclear why.

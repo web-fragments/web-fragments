@@ -4,6 +4,14 @@ import eslint from '@eslint/js';
 import tseslint from 'typescript-eslint';
 import playwright from 'eslint-plugin-playwright';
 
+// Nobody reads warnings in CI, so a rule is either an error or off.
+const playwrightRules = Object.fromEntries(
+	Object.entries(playwright.configs['flat/recommended'].rules).map(([rule, level]) => [
+		rule,
+		level === 'warn' ? 'error' : level,
+	]),
+);
+
 export default tseslint.config(
 	// Base configuration for all files
 	eslint.configs.recommended,
@@ -29,15 +37,17 @@ export default tseslint.config(
 		},
 		rules: {
 			'playwright/missing-playwright-await': 'error',
-			...playwright.configs['flat/recommended'].rules,
+			...playwrightRules,
 			// Playwright-specific customizations
 			'playwright/expect-expect': 'error',
 			'playwright/max-nested-describe': ['error', { max: 3 }],
 			'playwright/no-conditional-in-test': 'error',
 			'playwright/no-nested-step': 'error',
-			'playwright/no-networkidle': 'warn',
+			// Two hooks are deliberate: a shared one (failOnBrowserErrors), and one that opens the scenario's page
+			'playwright/no-duplicate-hooks': 'off',
+			'playwright/no-networkidle': 'error',
 			'playwright/no-page-pause': 'error',
-			'playwright/no-skipped-test': 'warn',
+			'playwright/no-skipped-test': ['error', { allowConditional: true }],
 			'playwright/no-useless-await': 'error',
 			'playwright/prefer-web-first-assertions': 'error',
 			// TODO: consider enabling this rule and restructuring the tests
