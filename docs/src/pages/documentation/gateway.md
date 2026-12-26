@@ -197,11 +197,9 @@ The gateway changes two kinds of responses: the app shell's html when it pierces
 
 #### Cloudflare Workers
 
-Nothing to do. The runtime decodes a compressed response when the gateway reads its body, and compresses the response again on its way to the client.
+Nothing to do. The runtime decodes compressed html when the gateway rewrites it. The rewritten html leaves your Worker uncompressed, so that it streams, and Cloudflare compresses it on its way to the client. Cloudflare doesn't do that for a response with `Cache-Control: no-transform`.
 
 In local development, use wrangler 4.176.2 or later, or `@cloudflare/vite-plugin` 2.2.2 or later. Older versions hold compressed responses back until they end.
-
-One case still doesn't stream in local development: html that the gateway rewrites, when your app shell or fragment server sent it compressed. It does stream once deployed. To see it stream locally, turn compression off in the servers that your local Worker fetches from.
 
 #### Netlify Edge Functions
 
