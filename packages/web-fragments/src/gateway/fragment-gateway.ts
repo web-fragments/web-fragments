@@ -141,6 +141,15 @@ export class FragmentGateway {
 			);
 		}
 
+		if (fragmentConfig.onSsrFetchError) {
+			console.warn(
+				"\x1b[31m You're using the deprecated `onSsrFetchError` property" +
+					` in the fragment config for fragment with id "${fragmentConfig.fragmentId}".` +
+					' Please use `onEndpointFetchError` instead. `onSsrFetchError` will be removed in 1.0. \x1b[0m',
+			);
+			fragmentConfig.onEndpointFetchError ??= fragmentConfig.onSsrFetchError;
+		}
+
 		// TODO: defensively deep clone the config object, but preserve any functions or property getters
 
 		// default to true
@@ -347,7 +356,7 @@ export interface FragmentConfig {
 	/**
 	 * An optional list of fragment response headers to append to the combined response from the fragment gateway created by piercing the fragment into the host response.
 	 *
-	 * The headers are copied from the fragment response that is pierced, or from the `onSsrFetchError` response when that is pierced instead.
+	 * The headers are copied from the fragment response that is pierced, or from the `onEndpointFetchError` response when that is pierced instead.
 	 * A listed header that this response doesn't have isn't added.
 	 * The `x-web-fragment` and `x-web-fragment-*` headers are reserved for the gateway, so they are never forwarded.
 	 *
@@ -392,7 +401,7 @@ export interface FragmentConfig {
 	iframeHeaders?: Record<string, string>;
 
 	/**
-	 * Handler/Fallback to apply when the fetch for a fragment ssr code fails.
+	 * Handler/Fallback to apply when a request to the fragment's `endpoint` fails.
 	 * It allows the gateway to serve the provided fallback response instead of an error response straight
 	 * from the server.
 	 *
@@ -401,20 +410,36 @@ export interface FragmentConfig {
 	 * document requests from others. There is no app shell to embed the response into for other requests, so there the
 	 * response is served as is, whatever `overrideResponse` says.
 	 *
-	 * Asset and data requests always get the endpoint's own 4xx or 5xx response. Without an `onSsrFetchError`, soft
+	 * Asset and data requests always get the endpoint's own 4xx or 5xx response. Without an `onEndpointFetchError`, soft
 	 * navigations do too.
 	 *
 	 * @param req the request sent to the fragment
 	 * @param failedRes the failed response (with a 4xx or 5xx status) or the thrown error
-	 * @returns the response to use for the document's ssr
+	 * @returns the response to use instead of the fragment's response
+	 *
+	 * @example
+	 * ```ts
+	 * gateway.registerFragment({
+	 * 	fragmentId: 'cart',
+	 * 	// ...
+	 * 	onEndpointFetchError: () => ({
+	 * 		response: new Response('<p>The cart is unavailable.</p>', { headers: { 'content-type': 'text/html' } }),
+	 * 	}),
+	 * });
+	 * ```
 	 */
-	onSsrFetchError?: (
+	onEndpointFetchError?: (
 		req: Request,
 		failedResOrError: Response | Error,
-	) => SSRFetchErrorResponse | Promise<SSRFetchErrorResponse>;
+	) => EndpointFetchErrorResponse | Promise<EndpointFetchErrorResponse>;
+
+	/**
+	 * @deprecated use `onEndpointFetchError` instead. `onSsrFetchError` will be removed in 1.0.
+	 */
+	onSsrFetchError?: FragmentConfig['onEndpointFetchError'];
 }
 
-export interface SSRFetchErrorResponse {
+export interface EndpointFetchErrorResponse {
 	response: Response;
 	overrideResponse?: boolean;
 }

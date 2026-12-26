@@ -39,7 +39,7 @@ gateway.registerFragment({
 	endpoint: '<endpoint>',
 	piercing: true,
 	piercingClassNames: ['<fragmentId>'],
-	onSsrFetchError: () => ({
+	onEndpointFetchError: () => ({
 		response: new Response('<p><fragmentId> is unavailable.</p>', {
 			headers: { 'content-type': 'text/html' },
 		}),
@@ -69,7 +69,7 @@ gateway.registerFragment({
 	routePatterns: ['<routePattern>'],
 	endpoint: '<endpoint>',
 	piercing: true,
-	onSsrFetchError: () => ({
+	onEndpointFetchError: () => ({
 		response: new Response('<p><fragmentId> is unavailable.</p>', {
 			headers: { 'content-type': 'text/html' },
 		}),

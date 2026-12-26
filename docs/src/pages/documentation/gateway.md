@@ -138,17 +138,17 @@ When the patterns of several fragments match, a request can pick one of them by 
 
 ### Reserved response headers
 
-The `X-Web-Fragment` response header, and every response header that starts with `X-Web-Fragment-`, are reserved for the gateway, which uses them to tell the browser about a fragment. The gateway drops them from the responses of fragment endpoints and of `onSsrFetchError`, also when they are listed in `forwardFragmentHeaders`. Pick another name for your own headers, for example `X-Cart-Version`.
+The `X-Web-Fragment` response header, and every response header that starts with `X-Web-Fragment-`, are reserved for the gateway, which uses them to tell the browser about a fragment. The gateway drops them from the responses of fragment endpoints and of `onEndpointFetchError`, also when they are listed in `forwardFragmentHeaders`. Pick another name for your own headers, for example `X-Cart-Version`.
 
 ### Errors of a fragment endpoint
 
-When a fragment endpoint answers with a 4xx or 5xx status, `onSsrFetchError` can replace its response, both on a page that the fragment is pierced into and on a soft navigation of `<web-fragment>`:
+When a fragment endpoint answers with a 4xx or 5xx status, `onEndpointFetchError` can replace its response, both on a page that the fragment is pierced into and on a soft navigation of `<web-fragment>`:
 
 ```js
 gateway.registerFragment({
 	fragmentId: 'cart',
 	// ...
-	onSsrFetchError: (request, responseOrError) => {
+	onEndpointFetchError: (request, responseOrError) => {
 		const notFound = responseOrError instanceof Response && responseOrError.status === 404;
 		return {
 			response: new Response(notFound ? '<p>This cart does not exist.</p>' : '<p>The cart is unavailable.</p>', {
@@ -161,13 +161,13 @@ gateway.registerFragment({
 
 Answer with a `200` status, as above, to show only your html after a soft navigation. For any other status, `<web-fragment>` dispatches an `error` event and shows the status in front of the html.
 
-`<web-fragment>` makes soft navigations with `fetch()`, so [CORS](https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/CORS) usually blocks a redirect to a login page on another origin, and the fragment stays empty. If your `onSsrFetchError` redirects a `401`, check for the `X-Fragment-Mode: embedded` request header, which only soft navigations send to it, and answer with html instead, for example a link to the login page.
+`<web-fragment>` makes soft navigations with `fetch()`, so [CORS](https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/CORS) usually blocks a redirect to a login page on another origin, and the fragment stays empty. If your `onEndpointFetchError` redirects a `401`, check for the `X-Fragment-Mode: embedded` request header, which only soft navigations send to it, and answer with html instead, for example a link to the login page.
 
-| Request                                         | 4xx or 5xx response                                                                         | The endpoint can't be reached                   |
-| ----------------------------------------------- | ------------------------------------------------------------------------------------------- | ----------------------------------------------- |
-| Pierced page                                    | `onSsrFetchError`, or the gateway's default error message                                   | `onSsrFetchError`, or the default error message |
-| Soft navigation                                 | `onSsrFetchError`, or the response of the endpoint if the fragment has no `onSsrFetchError` | `onSsrFetchError`, or the default error message |
-| Assets, and a fragment's own `fetch()` requests | the response of the endpoint                                                                | `onSsrFetchError`, or the default error message |
+| Request                                         | 4xx or 5xx response                                                                                   | The endpoint can't be reached                        |
+| ----------------------------------------------- | ----------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
+| Pierced page                                    | `onEndpointFetchError`, or the gateway's default error message                                        | `onEndpointFetchError`, or the default error message |
+| Soft navigation                                 | `onEndpointFetchError`, or the response of the endpoint if the fragment has no `onEndpointFetchError` | `onEndpointFetchError`, or the default error message |
+| Assets, and a fragment's own `fetch()` requests | the response of the endpoint                                                                          | `onEndpointFetchError`, or the default error message |
 
 ### Form submissions and other navigations with a request body
 
