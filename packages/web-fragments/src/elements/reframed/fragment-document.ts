@@ -567,9 +567,13 @@ export class FragmentDocument {
 	 * The browser compiles the attribute of an element in the iframe, so that the Content-Security-Policy applies. The code
 	 * can use the properties of the element and of its form like variables, which are looked up in the real ones.
 	 *
-	 * @returns the handler, or null if the code has a syntax error or the Content-Security-Policy blocks it
+	 * @returns the handler, or null if the code has a syntax error, if the Content-Security-Policy blocks it, or if the
+	 * fragment was destroyed
 	 */
 	compileEventHandler(element: Element, attribute: string, code: string): EventListener | null {
+		// The DOM of a fragment outlives its iframe, and nothing runs for a fragment that is gone. Its window has no
+		// policy for Trusted Types in WebKit, which throws, and the browser would then run the attribute in the host realm.
+		if (!this.document.defaultView) return null;
 		const { Document, Object: FragmentObject } = this.window as Window & typeof globalThis;
 		const create = ({ namespaceURI, localName }: Element) =>
 			Document.prototype.createElementNS.call(this.document, namespaceURI, localName);

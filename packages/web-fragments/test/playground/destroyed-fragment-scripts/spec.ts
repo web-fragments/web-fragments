@@ -38,7 +38,12 @@ const DOM_WAYS = [
 ];
 /** The ways that go through the document of the fragment, so they need a fragment whose scripts ran. */
 const DOCUMENT_WAYS = ['owner document', 'fragment code'];
-const WAYS = [...DOM_WAYS, ...DOCUMENT_WAYS];
+/**
+ * Code in event handler attributes, which the browser would compile in the host realm. reframed compiles it when the
+ * event arrives, so these need a fragment that got ready too.
+ */
+const HANDLER_WAYS = ['onclick attribute', 'onerror attribute', 'onload attribute of a script'];
+const WAYS = [...DOM_WAYS, ...DOCUMENT_WAYS, ...HANDLER_WAYS];
 
 const NOT_IN_HOST_REALM = expect.not.arrayContaining([expect.stringContaining('host realm')]);
 
@@ -65,15 +70,15 @@ async function open(page: Page) {
 const getRuns = (page: Page) => page.evaluate(() => window.__runs);
 
 /**
- * Inserts scripts into the DOM of a fragment, `window.__fragmentDom`, in each way that reframed handles. That's what
- * code does that still refers to the nodes of a fragment: the app shell's, or the fragment's own if something still
- * calls it.
+ * Inserts scripts into the DOM of a fragment, `window.__fragmentDom`, in each way that reframed handles, and elements
+ * with code in an event handler attribute. That's what code does that still refers to the nodes of a fragment: the app
+ * shell's, or the fragment's own if something still calls it.
  *
- * Each script records its label, the way it was inserted, and the realm that it ran in.
+ * Each script and handler records its label, the way it was inserted, and the realm that it ran in.
  */
 function insertScripts(page: Page, label: string, ways = WAYS) {
 	return page.evaluate(
-		([label, id, ways]) => {
+		async ([label, id, ways]) => {
 			const code = (way: string) =>
 				`parent.__runs.push('${label} ${way}: ' + (window === parent ? 'host realm' : 'fragment realm'))`;
 			const script = (way: string) => Object.assign(document.createElement('script'), { textContent: code(way) });
@@ -101,7 +106,26 @@ function insertScripts(page: Page, label: string, ways = WAYS) {
 
 			const external = document.createElement('script');
 			external.src = `/${id}/inserted.js?label=${encodeURIComponent(label)}`;
+			if (ways.includes('onload attribute of a script')) {
+				external.setAttribute('onload', code('onload attribute of a script'));
+			}
 			target.append(external);
+
+			if (ways.includes('onclick attribute')) {
+				const button = document.createElement('button');
+				button.setAttribute('onclick', code('onclick attribute'));
+				target.append(button);
+				button.click();
+			}
+			if (ways.includes('onerror attribute')) {
+				const image = document.createElement('img');
+				image.setAttribute('onerror', code('onerror attribute'));
+				// the handler of the attribute comes before this listener
+				const failed = new Promise((resolve) => image.addEventListener('error', resolve));
+				image.src = 'data:image/png,not an image';
+				target.append(image);
+				await failed;
+			}
 
 			if (ways.includes('owner document')) {
 				// a library that asks a node for its document, to load a script into the head of that
