@@ -1,0 +1,41 @@
+// Known differences of the playground's scenarios: what their fragments do differently from the same page without Web
+// Fragments, when the fragment is pierced into the app shell.
+//
+// Each scenario has its differences by cause (see causes.ts):
+// - missing: a function call that only happens without Web Fragments
+// - extra: a function call that only happens with Web Fragments
+// - replaced: another function is called instead
+//
+// Compare them with `PIERCING=true pnpm compare-executions`. Generated with `--update`, which also writes this
+// comment. By hand, only change a cause. How it works: packages/web-fragments/test/playground/_callamity_/README.md
+{
+	"reframed-view-transitions": {
+		"skipped-view-transitions": [
+			"replaced startViewTransition(() => …)",
+			"replaced update"
+		]
+	},
+	"script-run-once": {
+		"script-copies": [
+			"missing (top level)"
+		]
+	},
+	"web-components": {
+		"custom-element-registry": [
+			"missing (anonymous class)#connectedCallback"
+		]
+	},
+	"zone-js": {
+		"window-event-methods": [
+			"extra getOnEventNames › filter((name) => …)"
+		],
+		"uninvestigated": [
+			"extra makeAddListener › return function () {…}"
+		]
+	},
+	"zone-js-host": {
+		"window-event-methods": [
+			"extra getOnEventNames › filter((name) => …)"
+		]
+	}
+}

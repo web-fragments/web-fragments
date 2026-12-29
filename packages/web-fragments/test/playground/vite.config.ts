@@ -174,16 +174,13 @@ async function configureThirdPartyOrigin(server: ViteDevServer | PreviewServer) 
 }
 
 /**
- * Serves the fragment of each scenario for execution-comparison/run.ts: `vite preview --mode native` as a page of its own,
+ * Serves the fragment of each scenario for _callamity_/run.ts: `vite preview --mode native` as a page of its own,
  * and `--mode minimal-shell` in the same small app shell for every scenario, instead of in the scenario's own.
  */
 function configureExecutionComparison({ config, middlewares }: PreviewServer) {
 	const { mode } = config;
 	if (mode !== 'native' && mode !== 'minimal-shell') return;
-	const shell = fs.readFileSync(
-		path.resolve(config.root, config.build.outDir, 'execution-comparison/index.html'),
-		'utf8',
-	);
+	const shell = fs.readFileSync(path.resolve(config.root, config.build.outDir, '_callamity_/index.html'), 'utf8');
 
 	middlewares.use(function executionComparisonMiddleware(req, res, next) {
 		const scenario = /^\/([\w-]+)\/(?:app\/redirected)?$/.exec(req.url ?? '')?.[1];

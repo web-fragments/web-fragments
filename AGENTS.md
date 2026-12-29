@@ -50,7 +50,7 @@ pnpm -C test/playground install-browsers   # once
 pnpm test:playground       # Playwright, all browsers, PIERCING=true then PIERCING=false
 ```
 
-`PIERCING=true pnpm -C test/playground compare-executions [scenario...]` checks that the playground's fragments execute as they do without Web Fragments (see [the playground's README](./packages/web-fragments/test/playground/README.md)). A bug fix that removes a known difference also has to remove its entry in `execution-comparison/known-differences.ts`.
+`pnpm -C test/playground compare-executions [scenario...]` checks, with and without piercing, that the playground's fragments execute as they do without Web Fragments. When it fails, it prints where the executions start to diverge, and which reports to read. When a change fixes a known difference, run it with `--update` and commit the result. Never add a new difference to the known ones without a maintainer's approval (see its [README](./packages/web-fragments/test/playground/_callamity_/README.md)).
 
 Compatibility with the web platform, from the root of the repo:
 

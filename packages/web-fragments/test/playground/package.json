@@ -21,7 +21,7 @@
 		"preview": "pnpm build && vite preview",
 		"test": "eslint --max-warnings 0 && node script-execution/generate-coverage.mjs --check && playwright test",
 		"generate:coverage": "node script-execution/generate-coverage.mjs",
-		"compare-executions": "vite build --sourcemap && node execution-comparison/run.ts",
+		"compare-executions": "vite build --sourcemap && node _callamity_/run.ts",
 		"install-browsers": "playwright install"
 	}
 }
