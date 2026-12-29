@@ -64,6 +64,21 @@ test('a bound fragment that is redirected outside of the fragment navigates the 
 	expect(await historyLength(page)).toBe(historyLengthBefore + 1);
 });
 
+test('a redirect outside of a bound fragment does not wait for the iframe of the fragment', async ({ page }) => {
+	// never respond to the iframe's request, so that it's still loading when the host navigates away
+	let iframeRequested = false;
+	await page.route('**/fragment-redirects/app/redirect-out', async (route) => {
+		if (!route.request().isNavigationRequest()) return route.continue();
+		iframeRequested = true;
+	});
+
+	await insertBoundFragment(page, '/fragment-redirects/app/redirect-out');
+
+	await page.waitForURL(/\/fragment-redirects\/\?out$/);
+	await expect(page.locator('h1')).toHaveText('WF Playground: fragment-redirects');
+	expect(iframeRequested).toBe(true);
+});
+
 test('an unbound fragment follows a redirect by replacing only its own location', async ({ page }) => {
 	const historyLengthBefore = await historyLength(page);
 	const fragment = await insertUnboundFragment(page, '/fragment-redirects/app/redirect-in');
