@@ -1,0 +1,21 @@
+<!doctype html>
+<html>
+	<head>
+		<meta charset="UTF-8" />
+		<title>WF Playground: request-tagging-path</title>
+	</head>
+	<body>
+		<h1>WF Playground: request-tagging-path</h1>
+
+		<script type="module">
+			import { initializeWebFragments } from 'web-fragments';
+			initializeWebFragments();
+		</script>
+
+		<!-- this fragment has no requestTagging config, so it uses 'path' -->
+		<web-fragment fragment-id="request-tagging-path"></web-fragment>
+
+		<!-- and this one has requestTagging: 'query' -->
+		<web-fragment fragment-id="request-tagging-query" src="/request-tagging-query/"></web-fragment>
+	</body>
+</html>

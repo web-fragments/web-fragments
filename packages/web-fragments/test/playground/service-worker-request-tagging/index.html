@@ -1,0 +1,28 @@
+<!doctype html>
+<html>
+	<head>
+		<meta charset="UTF-8" />
+		<title>WF Playground: service-worker-request-tagging</title>
+	</head>
+	<body>
+		<h1>WF Playground: service-worker-request-tagging</h1>
+
+		<script type="module">
+			import { initializeWebFragments } from 'web-fragments';
+
+			if (navigator.serviceWorker.controller) {
+				initializeWebFragments();
+			} else {
+				// the hash configures the gateway: #tagging=path&piercing=false&endpoint=function
+				const swUrl = new URL(import.meta.env.DEV ? 'sw.ts' : 'sw.js', location.href);
+				swUrl.search = location.hash.slice(1);
+				swUrl.searchParams.set('server', await (await fetch('/service-worker-request-tagging-server')).text());
+				await navigator.serviceWorker.register(swUrl, { type: 'module' });
+				await navigator.serviceWorker.ready;
+				location.reload();
+			}
+		</script>
+
+		<web-fragment fragment-id="service-worker-request-tagging"></web-fragment>
+	</body>
+</html>

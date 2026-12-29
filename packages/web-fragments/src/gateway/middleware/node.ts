@@ -1,4 +1,5 @@
 import http from 'node:http';
+import type { Duplex } from 'node:stream';
 
 import { FragmentGateway, FragmentMiddlewareOptions } from 'web-fragments/gateway';
 import { createGatewayMiddleware, type GatewayRuntime } from './web';
@@ -6,6 +7,8 @@ import { removeReframedIframeMarker } from '../request-type';
 import { isInFragmentDirectory } from '../../fragment-directory';
 import { urlPatternLoader } from '../url-pattern';
 import { webToNodeMiddleware, nodeRequestToUrl } from './web-to-node-adapter';
+import { tunnelHandshake } from './node-upgrade';
+import { parseRequestTag } from '../../request-tag';
 import { narrowAcceptEncoding, receiveResponse } from './node-encoding';
 import { fetchUndecoded } from './node-fetch';
 
@@ -56,7 +59,7 @@ const nodeRuntime: GatewayRuntime = {
  * @param {FragmentGateway} gateway - The fragment gateway instance.
  * @param {NodeMiddlewareOptions} [options={}] - Optional middleware settings. Without a `mode`, the middleware runs in
  * production mode.
- * @returns {Function} - Connect/Express-style middleware function.
+ * @returns {Function} - Connect/Express-style middleware function, with an `upgrade()` method for WebSockets.
  */
 export function getNodeMiddleware(gateway: FragmentGateway, options: NodeMiddlewareOptions = {}) {
 	const { recompressHtml = true, ...gatewayOptions } = options;
@@ -64,7 +67,7 @@ export function getNodeMiddleware(gateway: FragmentGateway, options: NodeMiddlew
 		recompressHtml,
 	});
 
-	return async (
+	const middleware = async (
 		nodeRequest: http.IncomingMessage,
 		nodeResponse: http.ServerResponse,
 		nodeNext: (error?: unknown) => void,
@@ -75,7 +78,7 @@ export function getNodeMiddleware(gateway: FragmentGateway, options: NodeMiddlew
 			const urlPatternLoading = urlPatternLoader.load();
 			if (urlPatternLoading) await urlPatternLoading;
 
-			matchesFragment = Boolean(nodeRequest.url && matchNodeRequestToFragment(gateway, nodeRequest));
+			matchesFragment = Boolean(nodeRequest.url && isGatewayRequest(gateway, nodeRequest));
 		} catch (error) {
 			// The polyfill isn't installed, or a route pattern is invalid. Express 4 and connect don't handle rejected
 			// promises, so a rejection would terminate the process instead of failing the request.
@@ -89,17 +92,46 @@ export function getNodeMiddleware(gateway: FragmentGateway, options: NodeMiddlew
 
 		return nodeMiddleware(nodeRequest, nodeResponse, nodeNext);
 	};
+
+	return Object.assign(middleware, {
+		/**
+		 * Connects a WebSocket of a fragment to the fragment's endpoint. Call it first in the server's `'upgrade'` listener:
+		 * Node.js doesn't pass WebSocket handshakes to middleware.
+		 *
+		 * It takes the handshakes that name a fragment in their url: `<web-fragment>` adds the id to those of a fragment, see
+		 * `requestTagging` in the fragment's config, and those to `/__wf/<fragmentId>/` already have it.
+		 *
+		 * @example
+		 * ```ts
+		 * const webFragments = getNodeMiddleware(gateway);
+		 * app.use(webFragments);
+		 *
+		 * const server = http.createServer(app);
+		 * server.on('upgrade', (request, socket, head) => {
+		 * 	if (webFragments.upgrade(request, socket, head)) return;
+		 * 	socket.destroy(); // or let the app's own WebSocket server handle it
+		 * });
+		 * ```
+		 *
+		 * @returns true if the gateway handles the handshake, also when it fails. If false, the app has to handle the
+		 * handshake or close the socket, otherwise the browser waits for an answer.
+		 */
+		upgrade(request: http.IncomingMessage, socket: Duplex, head: Buffer): boolean {
+			return tunnelHandshake(gateway, options, request, socket, head);
+		},
+	});
 }
 
 /**
- * Matches a request the same way as the web middleware does, so that both agree on which requests a fragment serves.
+ * Whether the web middleware has to handle a request, because a fragment serves it or because its url names a fragment.
+ * Matches it the same way as the web middleware does, so that both agree.
  */
-function matchNodeRequestToFragment(gateway: FragmentGateway, nodeRequest: http.IncomingMessage) {
-	const { pathname, search } = nodeRequestToUrl(nodeRequest);
+function isGatewayRequest(gateway: FragmentGateway, nodeRequest: http.IncomingMessage) {
+	const url = nodeRequestToUrl(nodeRequest);
 	const fragmentIdHeader = nodeRequest.headers['x-web-fragment-id'];
 	const requestFragmentId = Array.isArray(fragmentIdHeader) ? fragmentIdHeader[0] : fragmentIdHeader;
 
 	// the web middleware answers requests for unknown ids with a 404
-	if (isInFragmentDirectory(pathname)) return true;
-	return gateway.matchRequestToFragment(`${pathname}${removeReframedIframeMarker(search)}`, requestFragmentId);
+	if (isInFragmentDirectory(url.pathname) || parseRequestTag(url)) return true;
+	return gateway.matchRequestToFragment(`${url.pathname}${removeReframedIframeMarker(url.search)}`, requestFragmentId);
 }

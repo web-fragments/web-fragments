@@ -27,7 +27,7 @@ const gateway = new FragmentGateway();
 gateway.registerFragment({
 	fragmentId: 'cart',
 	routePatterns: ['/_fragment/cart/:_*', '/shop/:_*'],
-	endpoint: 'https://mycart.example.com',
+	endpoint: 'https://cart.example.com',
 });
 
 const middleware = getWebMiddleware(gateway);
@@ -75,9 +75,35 @@ if (!('serviceWorker' in navigator) || navigator.serviceWorker.controller) {
 The browser fetches the fragments, not your server:
 
 - **Reachable from browsers.** A fragment endpoint must be reachable from your visitors' browsers, not only from your servers.
-- **CORS.** An endpoint on another origin must allow [CORS](https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/CORS) requests from your application's origin, including the headers that the gateway and `<web-fragment>` add: `x-forwarded-host`, `x-forwarded-proto`, `x-fragment-mode`, `x-web-fragment-id` and any `additionalHeaders`.
+- **CORS.** An endpoint on another origin must allow [CORS](https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/CORS) requests from your application's origin, including the headers that the gateway and `<web-fragment>` add: `x-forwarded-host`, `x-forwarded-proto`, `x-fragment-mode`, `x-web-fragment-id` and any `additionalHeaders`. If the fragment uses `EventSource`, also allow `last-event-id`, which browsers send when they reconnect.
 - **Preflight requests.** Those headers make the browser send a preflight request first, so set `Access-Control-Max-Age` to cache it.
 - **Cookies** are only sent to an endpoint on your application's origin. If a fragment needs them, serve it from your origin, for example with your host's or CDN's proxy rewrites.
+
+### WebSockets and beacons
+
+A Service Worker never sees WebSocket handshakes, so the gateway can't connect them. A fragment's [WebSockets](/documentation/gateway#websockets-eventsource-and-beacons) connect to its server directly instead, and the fragment's code stays the same:
+
+```
+the cart calls       new WebSocket('/updates')
+the browser requests wss://cart.example.com/updates
+```
+
+Beacons that the fragment sends with `navigator.sendBeacon()` go there directly too, because Firefox doesn't pass those sent while the user leaves the page to a Service Worker. `EventSource` requests do go through it.
+
+The gateway tells the browser where that server is with the `x-web-fragment-direct-endpoint` response header, or the `direct-endpoint` attribute of a pierced fragment. Most fragments work well this way. Check these points:
+
+- **Origin.** The fragment's server must accept your application's origin in the `Origin` header.
+- **Headers.** Requests that go there directly don't have the headers that the gateway adds, such as `x-forwarded-host` and your `additionalHeaders`.
+- **JSON beacons.** For a beacon with a type such as `application/json`, the browser first sends a CORS preflight request. The fragment's server must answer it with `Access-Control-Allow-Origin` set to your application's origin, `Access-Control-Allow-Headers: content-type` and `Access-Control-Allow-Credentials: true`. Beacons with text, form data or URL parameters work without that.
+- **Content Security Policy.** If the fragment has a policy in its `iframeHeaders`, its `connect-src` must allow the server's origin, with `wss:` for WebSockets and `https:` for beacons.
+- **Cookies.** If the server is on another site than your application, browsers may not send its cookies, depending on the browser and the cookie's `SameSite` attribute. Use a server on the same site, or a token.
+- **Endpoint functions.** If the function returns an origin, or a `Request` with the same path and query, the gateway uses the origin that it returned for the fragment's html. The function isn't called for WebSockets and beacons then, so it has to treat their URLs in the same way. If it changes the path or query, or returns a `Response`, the browser can't know where a WebSocket should go. The fragment's beacons then go through the Service Worker, and its WebSockets go to your own host, at `/__wf/_/request/<fragmentId>/` by default. Forward that path to a server that runs the gateway as middleware.
+
+Use edge or server middleware instead if:
+
+- browsers can't reach the fragment's server, or it doesn't accept your application's origin
+- the sockets need cookies from another site
+- the fragment's endpoint function changes the path or query, or returns a `Response`, and your host can't forward a path
 
 **The gateway's configuration is public.** Everything you pass to the gateway ships to the browser in `sw.js`, so don't put API keys or other secrets in `additionalHeaders` or endpoint URLs. The gateway's routing runs on your visitors' devices, so it can't be used for access control either.
 
@@ -148,7 +174,7 @@ const gateway = new FragmentGateway();
 gateway.registerFragment({
 	fragmentId: 'cart',
 	routePatterns: ['/_fragment/cart/:_*', '/shop/:_*'],
-	endpoint: 'https://mycart.example.com',
+	endpoint: 'https://cart.example.com',
 });
 
 const middleware = getWebMiddleware(gateway);

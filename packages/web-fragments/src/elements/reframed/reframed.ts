@@ -15,6 +15,8 @@ import {
 	hasReframedIframeMarker,
 	removeReframedIframeMarker,
 } from './utils/reframed-iframe-url';
+import { isRequestTagging } from '../../request-tag';
+import type { FragmentRequestTag } from './tagged-requests';
 
 type ReframedOptions = {
 	pierced: boolean;
@@ -28,12 +30,30 @@ type ReframedOptions = {
 	 * fragment config). For a fetched fragment, the gateway's response header decides instead.
 	 */
 	exportNamedIframes?: boolean;
+	/**
+	 * How reframed names the fragment in the urls of its WebSocket, EventSource and sendBeacon() requests (`requestTagging`
+	 * in the gateway's fragment config). For a fetched fragment, the gateway's response header decides instead.
+	 */
+	requestTagging?: string | null;
+	/** The origin that the fragment's WebSockets and beacons go to directly, if the gateway runs in a Service Worker. */
+	directEndpoint?: string | null;
 };
 
 /**
  * Response header with which the gateway tells the browser the fragment's `exportNamedIframes` config.
  */
 export const EXPORT_NAMED_IFRAMES_HEADER = 'x-web-fragment-export-named-iframes';
+
+/**
+ * Response header with which the gateway tells the browser the fragment's `requestTagging` config.
+ */
+const REQUEST_TAGGING_HEADER = 'x-web-fragment-request-tagging';
+
+/**
+ * Response header with which a gateway in a Service Worker, which never sees WebSocket handshakes, tells the browser where
+ * the fragment's WebSockets and beacons go directly.
+ */
+const DIRECT_ENDPOINT_HEADER = 'x-web-fragment-direct-endpoint';
 
 /**
  * Creates a new reframed context for a fragment that virtualizes the DOM and browser APIs using a monkey-patched hidden iframe.
@@ -99,6 +119,13 @@ export function reframed(
 	});
 
 	reframeMetadata.exportNamedIframes = options.exportNamedIframes;
+	if (isRequestTagging(options.requestTagging)) {
+		reframeMetadata.requestTag = {
+			fragmentId: options.name,
+			tagging: options.requestTagging,
+			directEndpoint: options.directEndpoint,
+		};
+	}
 
 	// When the fragment is destroyed, remove the iframes it inserted into the light DOM of its host (see nested-iframes.ts)
 	fragmentAbortController.signal.addEventListener('abort', () => reframeMetadata.nestedIframes?.destroy(), {
@@ -365,6 +392,17 @@ async function reframeWithFetch(
 	const exportNamedIframes = reframedHtmlResponse.headers.get(EXPORT_NAMED_IFRAMES_HEADER);
 	if (exportNamedIframes !== null) {
 		root[reframedMetadataSymbol].exportNamedIframes = exportNamedIframes === 'true';
+	}
+	const requestTagging = reframedHtmlResponse.headers.get(REQUEST_TAGGING_HEADER);
+	if (isRequestTagging(requestTagging)) {
+		// The element's fragment-id can be one that the gateway doesn't know, for example for a second instance of a
+		// fragment, so use the id that the gateway answered with. It comes last if the fragment's server sent one too.
+		const fragmentId = reframedHtmlResponse.headers.get('x-web-fragment-id')?.split(',').at(-1)?.trim();
+		root[reframedMetadataSymbol].requestTag = {
+			fragmentId: fragmentId || options.name,
+			tagging: requestTagging,
+			directEndpoint: reframedHtmlResponse.headers.get(DIRECT_ENDPOINT_HEADER),
+		};
 	}
 	const nestedIframesReady = root[reframedMetadataSymbol].exportNamedIframes ? enableNestedIframes(root) : undefined;
 
@@ -654,6 +692,11 @@ type ReframedMetadata = {
 	 * The fragment's `exportNamedIframes` config, or undefined if it isn't set.
 	 */
 	exportNamedIframes?: boolean;
+	/**
+	 * The fragment's `requestTagging` config, with the id that the gateway knows the fragment by. Undefined if the
+	 * gateway didn't send it, as an older one.
+	 */
+	requestTag?: FragmentRequestTag;
 	/**
 	 * The named-iframe handling of a fragment that opted in with `exportNamedIframes`, once it's loaded.
 	 */

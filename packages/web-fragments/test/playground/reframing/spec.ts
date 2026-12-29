@@ -103,11 +103,26 @@ test('matchMedia should delegate to the main context', async () => {
 });
 
 test('navigator API should delegate to the main context', async ({ page }) => {
-	expect(await page.evaluate(`navigator === fragmentContext().navigator`)).toBe(true);
+	const result = await page.evaluate(() => {
+		const fragmentNavigator = (window as unknown as { fragmentContext(): Window }).fragmentContext().navigator;
+		const readOnly = ['userAgent', 'language', 'onLine', 'cookieEnabled', 'hardwareConcurrency'] as const;
+		const objects = ['serviceWorker', 'mediaDevices', 'permissions', 'plugins'] as const;
+		const added = Object.assign(fragmentNavigator, { addedByTheFragment: {} }).addedByTheFragment;
+		return {
+			values: readOnly.every((name) => fragmentNavigator[name] === navigator[name]),
+			objects: objects.every((name) => fragmentNavigator[name] === navigator[name]),
+			added:
+				(navigator as unknown as typeof fragmentNavigator & { addedByTheFragment: object }).addedByTheFragment ===
+				added,
+			// a fragment has its own sendBeacon(), which names the fragment in the request, see request-tagging-path
+			sendBeacon: fragmentNavigator.sendBeacon === navigator.sendBeacon,
+		};
+	});
+	expect(result).toEqual({ values: true, objects: true, added: true, sendBeacon: false });
 });
 
 test('navigator.clipboard should delegate to the main context', async ({ page, browserName }) => {
-	// Since navigator is shared, the clipboard should also be the same object
+	// Since the fragment's navigator delegates to the page's, the clipboard should be the same object
 	expect(await page.evaluate(`navigator.clipboard === fragmentContext().navigator.clipboard`)).toBe(true);
 
 	// playwright + webkit doesn't seem to support granting Clipboard API permissions
