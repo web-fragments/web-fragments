@@ -12,7 +12,7 @@ gateway.registerFragment({
 	routePatterns: ['/_fragment/remote/:_*'],
 	endpoint: (request, init) => {
 		const { pathname, search } = new URL(request.url);
-		return fetch(new URL(pathname + search, 'https://remote.example.com'), { ...init, headers: request.headers });
+		return fetch(`https://remote.example.com${pathname}${search}`, { ...init, headers: request.headers });
 	},
 });
 ```

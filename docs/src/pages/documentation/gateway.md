@@ -316,7 +316,7 @@ The gateway can't tell yet whether a `br` body is still encoded. If your functio
 ```js
 async function cartEndpoint(request, init) {
 	const { pathname, search } = new URL(request.url);
-	const response = await fetch(new URL(pathname + search, 'https://mycart.example.com'), {
+	const response = await fetch(`https://mycart.example.com${pathname}${search}`, {
 		...init,
 		headers: request.headers,
 	});

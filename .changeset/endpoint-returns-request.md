@@ -10,7 +10,7 @@ An `endpoint` function can now decide where a request goes and leave the sending
 // before: call fetch(), and deal with redirects and compressed responses yourself
 endpoint: (request, init) => {
 	const { pathname, search } = new URL(request.url);
-	return fetch(new Request(new URL(pathname + search, lookUpAppOrigin(request)), request), init);
+	return fetch(new Request(`${lookUpAppOrigin(request)}${pathname}${search}`, request), init);
 },
 
 // after: return the origin, and the gateway adds the path and query
