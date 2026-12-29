@@ -443,8 +443,7 @@ export function getWebMiddleware(
 		const requestUrl = new URL(originalRequest.url);
 
 		// an endpoint function gets the request with the url that the client requested
-		const fragmentReqUrl =
-			typeof endpoint === 'function' ? requestUrl : new URL(`${requestUrl.pathname}${requestUrl.search}`, endpoint);
+		const fragmentReqUrl = typeof endpoint === 'function' ? requestUrl : withPathAndSearch(endpoint, requestUrl);
 
 		const fetchingToPierce = requestType === 'navigation';
 
@@ -584,10 +583,7 @@ export function getWebMiddleware(
 						'of the request itself. To change the path, return a Request.',
 				);
 			}
-			const { pathname, search } = new URL(receivedReq.url);
-			const url = new URL(result);
-			url.pathname = pathname;
-			url.search = search;
+			const url = withPathAndSearch(result, new URL(receivedReq.url));
 			return new Request(url, inServiceWorker ? await serviceWorkerFragmentRequestInit(receivedReq) : receivedReq);
 		}
 
@@ -786,8 +782,7 @@ const serviceWorkerRedirects = new WeakSet<Response>();
 function redirectThroughServiceWorker(response: Response, fragmentReqUrl: URL, requestUrl: URL): Response {
 	response.body?.cancel();
 	const target = new URL(response.url);
-	const appTarget =
-		target.origin === fragmentReqUrl.origin ? new URL(`${target.pathname}${target.search}`, requestUrl.origin) : target;
+	const appTarget = target.origin === fragmentReqUrl.origin ? withPathAndSearch(requestUrl.origin, target) : target;
 	const redirect = Response.redirect(appTarget.href, 302);
 	serviceWorkerRedirects.add(redirect);
 	return redirect;
@@ -1137,6 +1132,15 @@ function forwardFragmentHeaders(fragmentHeaders: Headers, combinedHeaders: Heade
 			if (value !== null) combinedHeaders.append(header, value);
 		}
 	}
+}
+
+/** Returns a url on the given origin with the path and search of another url, exactly as they are there. */
+function withPathAndSearch(origin: string, { pathname, search }: URL): URL {
+	const url = new URL(origin);
+	url.pathname = pathname;
+	url.search = search;
+	url.hash = '';
+	return url;
 }
 
 /**
