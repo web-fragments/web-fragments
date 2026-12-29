@@ -20,8 +20,9 @@ export const causes = {
 	},
 	'skipped-view-transitions': {
 		title: 'View transitions are skipped',
-		status: 'wont-fix',
-		reason: "The document of a fragment isn't rendered, so reframed skips its view transitions on purpose.",
+		status: 'gap',
+		issue: 532,
+		reason: "The document of a fragment isn't rendered, so reframed skips the animation and only runs the update.",
 	},
 	'inline-module-marker': {
 		title: 'Callamity takes an inline module script for another script',
