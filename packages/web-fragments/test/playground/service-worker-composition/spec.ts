@@ -39,12 +39,17 @@ process.env.PIERCING !== 'false' &&
 				});
 
 				await step("the page's and the fragment's requests went through the Service Worker's own caching", async () => {
-					const cached = await cachedPaths(page);
-					expect(cached['pages-document']).toContain('/service-worker-composition/');
-					expect(cached['pages-iframe']).toContain('/service-worker-composition/');
-					expect(cached.assets).toContain('/service-worker-composition/asset.js');
-					// the gateway fetches the html of a pierced fragment itself, so only a fragment that isn't pierced requests it
-					expect(cached.fragments).toEqual(piercing ? [] : ['/service-worker-composition/']);
+					// polling, because the Service Worker writes to its caches in the background, after it responded
+					await expect
+						.poll(() => cachedPaths(page))
+						.toEqual({
+							'pages-document': expect.arrayContaining(['/service-worker-composition/']),
+							'pages-iframe': expect.arrayContaining(['/service-worker-composition/']),
+							assets: expect.arrayContaining(['/service-worker-composition/asset.js']),
+							// The gateway fetches the html of a pierced fragment itself, so only a fragment that isn't pierced requests it.
+							// It would do so before it requests its asset, so once the asset is cached, its html would be too.
+							fragments: piercing ? [] : ['/service-worker-composition/'],
+						});
 				});
 
 				await step('a cached page and the fragment html at the same URL are kept apart', async () => {
@@ -54,7 +59,7 @@ process.env.PIERCING !== 'false' &&
 					);
 					expect(fragmentHtml).toContain('Hello from a fragment served by a combined Service Worker!');
 					expect(fragmentHtml).not.toContain('WF Playground: service-worker-composition');
-					expect((await cachedPaths(page)).fragments).toContain('/service-worker-composition/');
+					await expect.poll(async () => (await cachedPaths(page)).fragments).toContain('/service-worker-composition/');
 
 					const cachedPage = await page.evaluate(async () =>
 						(await (await caches.open('pages-document')).match('/service-worker-composition/'))!.text(),
