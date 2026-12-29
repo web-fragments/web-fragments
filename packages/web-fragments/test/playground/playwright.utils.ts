@@ -29,6 +29,17 @@ export function failOnBrowserErrors({ page }: { page: Page }) {
 
 	// Abort a test if an network request fails (e.g. aborted requests)
 	page.on('requestfailed', async (request: Request) => {
+		// When the endpoint of a bound fragment redirects outside of the fragment, the host navigates to the redirect target
+		// right away. If the fragment's iframe is still loading then, the browser cancels its request, like it does for any
+		// iframe when its page navigates away. Check this before asking for the title, which can be empty during navigation.
+		if (
+			request.isNavigationRequest() &&
+			request.frame() !== page.mainFrame() &&
+			new URL(request.url()).pathname === '/fragment-redirects/app/redirect-out'
+		) {
+			return;
+		}
+
 		// ignore/allow errors for tests that test error handling
 		switch (await getPageTitle()) {
 			case 'WF Playground: fragment-x-frame-options-deny':
