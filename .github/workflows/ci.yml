@@ -243,6 +243,57 @@ jobs:
           path: packages/web-fragments/test/playground/node_modules/.wf-playground-tests/playwright-report-piercing-${{ env.PIERCING }}/
           retention-days: 30
 
+  # Checks that the fragments of the playground execute as they do without Web Fragments:
+  # Callamity records the function calls of both versions, and any difference that isn't in
+  # test/playground/execution-comparison/known-differences.ts fails.
+  execution-comparison:
+    needs: changes
+    if: needs.changes.outputs.playground == 'true'
+    timeout-minutes: 20
+    runs-on: ubuntu-latest
+    strategy:
+      # Let both modes finish so one failure doesn't hide the other.
+      fail-fast: false
+      matrix:
+        piercing: ['piercing: on', 'piercing: off']
+    env:
+      PIERCING: "${{ matrix.piercing == 'piercing: on' }}"
+    defaults:
+      run:
+        working-directory: 'packages/web-fragments/test/playground'
+    steps:
+      - name: Checkout Repo
+        uses: actions/checkout@v7
+
+      - name: Install pnpm
+        uses: pnpm/setup@v3
+        with:
+          install: false
+
+      - name: Install Node.js 22
+        uses: actions/setup-node@v7
+        with:
+          # No `cache: 'pnpm'`: restoring the ~360 MB pnpm store takes longer than a cold pnpm 12 install.
+          node-version: 22
+
+      - name: Install pnpm Dependencies
+        shell: bash
+        run: pnpm install --frozen-lockfile
+
+      - name: Install Chromium
+        run: pnpm exec playwright install --with-deps chromium
+
+      - name: Compare executions
+        run: pnpm compare-executions
+
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          # Artifact names can't contain ':', so use "piercing-on" / "piercing-off".
+          name: execution-comparison-piercing-${{ env.PIERCING == 'true' && 'on' || 'off' }}
+          path: packages/web-fragments/test/playground/node_modules/.wf-playground-tests/execution-comparison-piercing-${{ env.PIERCING }}/
+          retention-days: 30
+
   # Runs the sample apps with their gateways and fragments, and tests them end to end
   # (samples/tests): hard and soft navigations, pierced and lazily loaded fragments.
   samples-tests:
@@ -419,7 +470,8 @@ jobs:
   # didn't change count as passing.
   ci-passed:
     if: always()
-    needs: [changes, unit-tests, gateway-tests, playground-tests, samples-tests, wpt, commit-messages]
+    needs:
+      [changes, unit-tests, gateway-tests, playground-tests, execution-comparison, samples-tests, wpt, commit-messages]
     runs-on: ubuntu-latest
     steps:
       - name: Check job results

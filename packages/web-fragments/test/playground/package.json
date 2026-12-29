@@ -5,6 +5,7 @@
 	"devDependencies": {
 		"@eslint/js": "^10.0.1",
 		"@playwright/test": "catalog:",
+		"callamity": "0.2.0",
 		"eslint": "^10.16.0",
 		"eslint-plugin-playwright": "^2.12.2",
 		"glob": "^15.0.2",
@@ -20,6 +21,7 @@
 		"preview": "pnpm build && vite preview",
 		"test": "eslint --max-warnings 0 && node script-execution/generate-coverage.mjs --check && playwright test",
 		"generate:coverage": "node script-execution/generate-coverage.mjs",
+		"compare-executions": "vite build --sourcemap && node execution-comparison/run.ts",
 		"install-browsers": "playwright install"
 	}
 }

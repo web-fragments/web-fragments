@@ -33,6 +33,19 @@ Start the (vite) preview server (no HMR):
 pnpm preview
 ```
 
+### Compare fragments with their native execution
+
+A fragment should run as if Web Fragments weren't there. To check that, [Callamity](https://github.com/IgorMinar/callamity) records the function calls of each `fragment.html` in Chromium, once as a page of its own, and once as a fragment in a minimal app shell (`execution-comparison/index.html`), and compares them:
+
+```sh
+PIERCING=true pnpm compare-executions
+PIERCING=false pnpm compare-executions web-components zone-js
+```
+
+A new difference fails, and leaves an html report that shows where the executions start to diverge. The differences that we know about are in `execution-comparison/known-differences.ts`, each with the reason. If you fix one, the comparison fails until you remove it from the list.
+
+Only the page load is compared, not what the specs do afterwards. The scenarios' own app shells aren't used, because their scripts would be differences as well.
+
 ### VSCode development support
 
 Playwright which is used for authoring and running all tests has a very good [VSCode extension](https://marketplace.visualstudio.com/items?itemName=ms-playwright.playwright) which allows you to run and rerun (individual) tests, which is handy during development.

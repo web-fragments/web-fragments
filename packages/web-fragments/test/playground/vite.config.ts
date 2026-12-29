@@ -75,6 +75,10 @@ export default defineConfig({
 			configurePreviewServer: configureGatewayMiddleware,
 		},
 		{
+			name: 'execution-comparison',
+			configurePreviewServer: configureExecutionComparison,
+		},
+		{
 			// A smoke test registers the service-worker-gateway scenario's Service Worker as a classic script, to check that
 			// the gateway, and the WebAssembly file of its HTML rewriter, still load from a classic bundle.
 			name: 'classic-service-worker',
@@ -169,7 +173,34 @@ async function configureThirdPartyOrigin(server: ViteDevServer | PreviewServer) 
 	});
 }
 
+/**
+ * Serves the fragment of each scenario for execution-comparison/run.ts: `vite preview --mode native` as a page of its own,
+ * and `--mode minimal-shell` in the same small app shell for every scenario, instead of in the scenario's own.
+ */
+function configureExecutionComparison({ config, middlewares }: PreviewServer) {
+	const { mode } = config;
+	if (mode !== 'native' && mode !== 'minimal-shell') return;
+	const shell = fs.readFileSync(
+		path.resolve(config.root, config.build.outDir, 'execution-comparison/index.html'),
+		'utf8',
+	);
+
+	middlewares.use(function executionComparisonMiddleware(req, res, next) {
+		const scenario = /^\/([\w-]+)\/(?:app\/redirected)?$/.exec(req.url ?? '')?.[1];
+		// requests from the gateway are for the fragment
+		if (!scenario || req.headers['sec-fetch-dest'] !== 'document' || req.headers['x-fragment-mode']) return next();
+		if (mode === 'native') {
+			req.url = `/${scenario}/fragment.html`;
+			return next();
+		}
+		res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+		res.end(shell.replace('SCENARIO', scenario));
+	});
+}
+
 async function configureGatewayMiddleware(server: ViteDevServer | PreviewServer) {
+	if (server.config.mode === 'native') return;
+
 	let serverUrl: string;
 
 	// Vite doesn't make it easy to get the server URL.

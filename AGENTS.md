@@ -50,6 +50,8 @@ pnpm -C test/playground install-browsers   # once
 pnpm test:playground       # Playwright, all browsers, PIERCING=true then PIERCING=false
 ```
 
+`PIERCING=true pnpm -C test/playground compare-executions [scenario...]` checks that the playground's fragments execute as they do without Web Fragments (see [the playground's README](./packages/web-fragments/test/playground/README.md)). A bug fix that removes a known difference also has to remove its entry in `execution-comparison/known-differences.ts`.
+
 Compatibility with the web platform, from the root of the repo:
 
 ```sh
@@ -74,7 +76,7 @@ Servers for development, samples and tests listen on `127.0.0.1`, and their URLs
 - `docs/**`: `pnpm -C docs build`, `pnpm -C docs check:eslint` and `pnpm -C docs check:astro`; the PR gets a docs preview link (see `docs/README.md`)
 - Always: `pnpm lint`, `pnpm types:check`, `pnpm format:check`, `pnpm cspell:check`
 
-CI: `pull-request.yml` runs build, Oxfmt, lint, types, cspell, and the docs' ESLint and `astro check`, on every PR (check `checks`). `ci.yml` runs the unit, gateway, playground, samples and web-platform-tests (`wpt`) jobs only when their paths change, and its `commit-messages` job on every PR; its `ci-passed` job gates them; `checks`, `ci-passed` and `fixups` are the required checks. `fixup-commits.yml` sets the `fixups` status on every PR; it's a `pull_request_target` workflow, so it runs from `main` with write access to statuses and must never check out or run code from the PR. `docs-preview-build.yml` builds the docs of PRs that change them, without secrets, and `docs-preview-deploy.yml` (a `workflow_run` workflow, so it always runs from `main`) uploads that build as a Cloudflare Workers preview and comments its URL; it must never run code from the PR. The `wpt` jobs fail when a test does something else than what `packages/web-fragments/test/wpt/known-failures` says, also when a known failure passes: commit the updated files with the change that fixes it. The playground job runs on `ubuntu-latest`; Playwright's browser versions come from the `@playwright/test` version in the `catalog` of `pnpm-workspace.yaml`.
+CI: `pull-request.yml` runs build, Oxfmt, lint, types, cspell, and the docs' ESLint and `astro check`, on every PR (check `checks`). `ci.yml` runs the unit, gateway, playground, execution comparison, samples and web-platform-tests (`wpt`) jobs only when their paths change, and its `commit-messages` job on every PR; its `ci-passed` job gates them; `checks`, `ci-passed` and `fixups` are the required checks. `fixup-commits.yml` sets the `fixups` status on every PR; it's a `pull_request_target` workflow, so it runs from `main` with write access to statuses and must never check out or run code from the PR. `docs-preview-build.yml` builds the docs of PRs that change them, without secrets, and `docs-preview-deploy.yml` (a `workflow_run` workflow, so it always runs from `main`) uploads that build as a Cloudflare Workers preview and comments its URL; it must never run code from the PR. The `wpt` jobs fail when a test does something else than what `packages/web-fragments/test/wpt/known-failures` says, also when a known failure passes: commit the updated files with the change that fixes it. The playground job runs on `ubuntu-latest`; Playwright's browser versions come from the `@playwright/test` version in the `catalog` of `pnpm-workspace.yaml`.
 
 ## Code conventions
 
