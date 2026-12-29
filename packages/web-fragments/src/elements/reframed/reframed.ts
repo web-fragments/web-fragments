@@ -405,6 +405,8 @@ function createWritableDOMStream(target: HTMLElement): WritableStream<string> {
 						} else {
 							continueStreamAfter(importedNode);
 						}
+					} else if (importedNode instanceof HTMLLinkElement) {
+						continueStreamAfterStylesheet(importedNode, target, () => aborted);
 					}
 					return importedNode;
 				};
@@ -471,18 +473,109 @@ function continueStreamAfter(script: HTMLScriptElement) {
  * so the fragment's code would get our answer instead.
  */
 function continueStreamAfterRemoved(script: HTMLScriptElement, isAborted: () => boolean) {
-	const answerParentNodeOnce = () => {
-		if (script.parentNode || isAborted()) return;
-		Object.defineProperty(script, 'parentNode', {
-			configurable: true,
-			get() {
-				Reflect.deleteProperty(script, 'parentNode');
-				return document;
-			},
-		});
+	const answerParentNode = () => {
+		if (!script.parentNode && !isAborted()) answerParentNodeOnce(script);
 	};
-	script.addEventListener('load', answerParentNodeOnce, { once: true });
-	script.addEventListener('error', answerParentNodeOnce, { once: true });
+	script.addEventListener('load', answerParentNode, { once: true });
+	script.addEventListener('error', answerParentNode, { once: true });
+}
+
+/**
+ * Makes writable-dom go on with the html after a stylesheet when it has loaded or failed to load, or when the browser
+ * won't load it, whichever comes first. After that, the stylesheet can't make writable-dom go on again.
+ *
+ * writable-dom waits for the load or error event of a stylesheet, but browsers fire neither for a stylesheet that isn't
+ * in the DOM anymore, or that they don't load, for example because it's disabled (see `isLoadableStylesheet()`). So we
+ * watch the fragment's DOM while writable-dom waits, and when there is nothing left to wait for, we call writable-dom's
+ * handler ourselves. We don't dispatch an event, because the fragment's code would see it.
+ *
+ * A stylesheet that is only moved loads again in its new place, so writable-dom keeps waiting for it.
+ *
+ * writable-dom sets `onload` and `onerror`, and never clears them. The fragment's code can replace them, which stops the
+ * stream, and if the stylesheet loads again later, they end the wait for the next stylesheet, or resume an aborted
+ * stream. So we take the handler off the stylesheet, and call it from our own listeners, which we remove afterwards.
+ *
+ * When updating to a writable-dom release that includes https://github.com/marko-js/writable-dom/pull/23, keep this
+ * override, but drop its call to `answerParentNodeOnce()`. That release goes on without reading `parentNode`, so the
+ * fragment's code would get our answer instead. It still waits for stylesheets that are removed or never load, so drop
+ * the whole override only when writable-dom handles those too.
+ */
+function continueStreamAfterStylesheet(link: HTMLLinkElement, target: HTMLElement, isAborted: () => boolean) {
+	// writable-dom doesn't wait for other links
+	if (link.rel !== 'stylesheet' || (link.media && !matchMedia(link.media).matches)) return;
+
+	let continueStream: () => void;
+	let waiting = true;
+
+	const stopWaiting = () => {
+		if (!waiting) return;
+		waiting = false;
+		observer.disconnect();
+		link.removeEventListener('load', stopWaiting);
+		link.removeEventListener('error', stopWaiting);
+
+		// writable-dom removes the stylesheet itself when the stream is aborted
+		if (isAborted()) return;
+		// writable-dom goes on only if the stylesheet has a parent
+		if (!link.parentNode) answerParentNodeOnce(link);
+		continueStream();
+	};
+	const stopWaitingIfNotLoading = () => {
+		if (!target.contains(link) || !isLoadableStylesheet(link)) stopWaiting();
+	};
+	const observer = new MutationObserver(stopWaitingIfNotLoading);
+
+	// writable-dom sets the same function as onerror and then as onload, right before it inserts the stylesheet. We take
+	// it at that moment, because inserting the stylesheet can already run code that replaces the handlers or removes the
+	// stylesheet, such as the connectedCallback() of a custom element.
+	Object.defineProperty(link, 'onload', {
+		configurable: true,
+		set(handler: () => void) {
+			Reflect.deleteProperty(link, 'onload');
+			continueStream = handler;
+			link.onload = link.onerror = null;
+			link.addEventListener('load', stopWaiting);
+			link.addEventListener('error', stopWaiting);
+
+			observer.observe(target, {
+				childList: true,
+				subtree: true,
+				attributeFilter: ['disabled', 'href', 'rel', 'type'],
+			});
+			// The observer doesn't see a stylesheet that is inserted into an element that was already removed, or one that
+			// the browser doesn't load in the first place.
+			queueMicrotask(stopWaitingIfNotLoading);
+		},
+	});
+}
+
+/**
+ * @returns whether browsers load the stylesheet, and fire its load or error event, while it's in the DOM
+ */
+function isLoadableStylesheet(link: HTMLLinkElement) {
+	const type = link.getAttribute('type');
+	return (
+		link.relList.contains('stylesheet') &&
+		!link.disabled &&
+		// `href` is the url of the document if the attribute is empty, and the attribute's value if it isn't a valid url
+		!!link.getAttribute('href')?.trim() &&
+		URL.canParse(link.href) &&
+		// WebKit doesn't load a stylesheet with an empty type
+		(type === null || /^\s*text\/css\s*(;|$)/i.test(type))
+	);
+}
+
+/**
+ * Answers the next read of the element's `parentNode` with a node, after which it has its native `parentNode` again.
+ */
+function answerParentNodeOnce(element: HTMLElement) {
+	Object.defineProperty(element, 'parentNode', {
+		configurable: true,
+		get() {
+			Reflect.deleteProperty(element, 'parentNode');
+			return document;
+		},
+	});
 }
 
 /**

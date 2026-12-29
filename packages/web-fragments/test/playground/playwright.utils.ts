@@ -48,6 +48,10 @@ export function failOnBrowserErrors({ page }: { page: Page }) {
 				// this script doesn't exist on purpose
 				if (request.url().endsWith('/missing.js')) return;
 				break;
+			case 'WF Playground: reframed-removed-stylesheets':
+				// the browser cancels the request of a stylesheet that's removed while it's loading
+				if (request.url().endsWith('/slow.css')) return;
+				break;
 			case 'WF Playground: fragment-load-events':
 				// the tests abort requests for this fragment, or cut their responses off, to simulate network failures
 				if (/\/fragment-load-events\/fragment\?widget=(recommendations|cut-off)$/.test(request.url())) return;
@@ -109,4 +113,54 @@ export async function getFragmentContext(fragment: Locator): Promise<Frame> {
 	const context = fragment.page().frame({ name: `wf:${fragmentId}` })!;
 	expect(context).toBeDefined();
 	return context;
+}
+
+/**
+ * Opens the page of a scenario, and adds a fragment to it whose response is written by the test, so that the test
+ * decides where its chunks end and when they arrive. The fragment is unbound, so it's never pierced.
+ */
+export async function addStreamedFragment(page: Page, scenarioPath: string) {
+	await page.goto(scenarioPath);
+	await page.evaluate((src) => {
+		const body = new ReadableStream<Uint8Array>({
+			start(controller) {
+				window.streamedResponse = controller;
+			},
+		});
+		const originalFetch = window.fetch;
+		window.fetch = async (input, init) => (input === src ? new Response(body) : originalFetch(input, init));
+
+		const fragment = document.createElement('web-fragment');
+		fragment.setAttribute('fragment-id', 'streamed');
+		fragment.setAttribute('src', src);
+		document.body.append(fragment);
+	}, `${scenarioPath}streamed`);
+
+	return {
+		fragment: page.locator('web-fragment[fragment-id="streamed"]'),
+		response: {
+			write: (html: string) =>
+				page.evaluate((html) => window.streamedResponse.enqueue(new TextEncoder().encode(html)), html),
+			close: () => page.evaluate(() => window.streamedResponse.close()),
+			fail: () => page.evaluate(() => window.streamedResponse.error(new Error('connection lost'))),
+		},
+	};
+}
+
+/**
+ * Makes requests for the url wait until they are released.
+ */
+export async function holdRequests(page: Page, url: string, response?: { contentType: string; body: string }) {
+	const { promise, resolve } = Promise.withResolvers<void>();
+	await page.route(url, async (route) => {
+		await promise;
+		await (response ? route.fulfill(response) : route.continue());
+	});
+	return { release: resolve };
+}
+
+declare global {
+	interface Window {
+		streamedResponse: ReadableStreamDefaultController<Uint8Array>;
+	}
 }
