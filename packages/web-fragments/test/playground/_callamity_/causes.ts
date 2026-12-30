@@ -29,6 +29,11 @@ export const causes = {
 		status: 'false-alarm',
 		reason: 'Web Fragments adds a line of its own to these scripts. Callamity has to learn to ignore it.',
 	},
+	'late-script-text': {
+		title: "Callamity doesn't record a script that gets its code after it was inserted",
+		status: 'false-alarm',
+		reason: 'The script runs in both, but only the recording with Web Fragments has it.',
+	},
 } satisfies Record<string, Cause>;
 
 export type CauseId = keyof typeof causes;
