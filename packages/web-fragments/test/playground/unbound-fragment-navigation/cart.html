@@ -1,0 +1,15 @@
+<!doctype html>
+<html>
+	<head>
+		<meta charset="UTF-8" />
+		<title>unbound-fragment-navigation cart</title>
+	</head>
+	<body>
+		<h2>Cart</h2>
+		<p></p>
+		<script>
+			console.log('script runs: cart');
+			document.querySelector('p').textContent = location.pathname + location.search + location.hash;
+		</script>
+	</body>
+</html>

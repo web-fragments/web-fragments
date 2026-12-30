@@ -1,17 +1,26 @@
 import { assert } from './reframed/utils/assert';
-import { fragmentLoaded, type WebFragmentHost } from './web-fragment-host';
+import {
+	fragmentLoaded,
+	fragmentNavigation,
+	fragmentNavigationObserver,
+	type WebFragmentHost,
+} from './web-fragment-host';
+import type { UnboundNavigation } from './reframed/unbound-history';
 import { isBoundFragment } from '../is-bound-fragment';
 
 /**
  * The web component that is used to render a web fragment.
  *
  * Like `<img>` and `<iframe>`, it dispatches a `load` event once the fragment has loaded, or an `error` event (an
- * `ErrorEvent` whose `error` property holds the reason) if it failed to load. Both are dispatched once, after the
- * element is connected, so listeners added right after inserting the element don't miss them. Neither bubbles.
+ * `ErrorEvent` whose `error` property holds the reason) if it failed to load. One of them is dispatched after the
+ * element is connected, so listeners added right after inserting the element don't miss it. Neither bubbles.
  *
  * - `load` fires after the fragment's own `window` `load` event, once the fragment is displayed in this element.
  * - `error` fires if the fragment's html can't be fetched (network error or a non-200 response) or if its reframed
  *   context can't be initialized (for example because the gateway is missing a fragment registration for its url).
+ *
+ * An unbound fragment (with a `src`) that reloads or navigates to another document loads the new page in place, like an
+ * `<iframe>`. The element then dispatches `load` or `error` again, and its `src` attribute stays the same.
  *
  * A bound fragment shares the page's location, so it can be on a page only once. An element whose `fragment-id` is
  * taken by another bound `<web-fragment>` fails to load: it logs the error, fires `error`, and never loads afterwards.
@@ -25,7 +34,10 @@ export class WebFragment extends HTMLElement {
 	static #active = new Map<string, WebFragment>();
 	static observedAttributes = ['fragment-id'];
 
-	#loadEventsObserved = false;
+	/** The <web-fragment-host> whose outcome this element reports with its load and error events. */
+	#observedHost: WebFragmentHost | undefined;
+	/** Identifies the load that is reported next. The outcome of an earlier load is ignored. */
+	#currentLoad: object | undefined;
 	/** Set once this element failed as a duplicate. Like any element that failed to load, it never loads afterwards. */
 	#failed = false;
 	#activeAs: string | undefined;
@@ -176,22 +188,54 @@ export class WebFragment extends HTMLElement {
 				'https://web-fragments.dev/documentation/elements/#showing-a-fragment-more-than-once',
 		);
 		console.error(error.message);
-		this.#loadEventsObserved = true;
 		this.dispatchEvent(new ErrorEvent('error', { error, message: error.message }));
 	}
 
 	async #dispatchLoadEvents(fragmentHost: WebFragmentHost, portaled: Promise<void>) {
-		// Dispatch the events only once, even if this element is moved within the document.
-		if (this.#loadEventsObserved) return;
-		this.#loadEventsObserved = true;
+		// Dispatch the events only once for each load, even if this element is moved within the document.
+		if (this.#observedHost === fragmentHost) return;
+		this.#observedHost = fragmentHost;
+		const load = (this.#currentLoad = {});
 
 		// <web-fragment> is defined before <web-fragment-host>, so the host might not be upgraded yet.
 		await customElements.whenDefined('web-fragment-host');
 
+		fragmentHost[fragmentNavigationObserver] = {
+			navigated: (navigation) => this.#navigate(fragmentHost, navigation),
+			failed: (error) => {
+				this.#currentLoad = undefined;
+				this.#dispatchError(error);
+			},
+		};
+
 		fragmentHost[fragmentLoaded].then(
 			// A pierced fragment can finish loading before it's portaled into this element, so wait for that too.
-			() => portaled.then(() => this.dispatchEvent(new Event('load'))),
-			(error) => this.dispatchEvent(new ErrorEvent('error', { error, message: error?.message })),
+			async () => {
+				await portaled;
+				if (this.#currentLoad === load) this.dispatchEvent(new Event('load'));
+			},
+			(error) => {
+				if (this.#currentLoad === load) this.#dispatchError(error);
+			},
 		);
+	}
+
+	#dispatchError(error: Error) {
+		this.dispatchEvent(new ErrorEvent('error', { error, message: error?.message }));
+	}
+
+	/**
+	 * Loads the page that an unbound fragment navigated to. The fragment gets a new <web-fragment-host>, and with it a new
+	 * JavaScript context. Removing the old one cleans up everything that belongs to the old page.
+	 */
+	#navigate(previousHost: WebFragmentHost, navigation: UnboundNavigation) {
+		if (!previousHost.isConnected) return;
+
+		const fragmentHost = document.createElement('web-fragment-host') as WebFragmentHost;
+		fragmentHost.setAttribute('fragment-id', this.#fragmentId!);
+		fragmentHost.setAttribute('src', navigation.url);
+		fragmentHost[fragmentNavigation] = navigation;
+		previousHost.replaceWith(fragmentHost);
+		void this.#dispatchLoadEvents(fragmentHost, Promise.resolve());
 	}
 }

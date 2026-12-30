@@ -63,6 +63,10 @@ export function failOnBrowserErrors({ page }: { page: Page }) {
 				// Chromium aborts the navigation to a blob when it turns into a download
 				if (request.url().startsWith('blob:') && request.failure()?.errorText === 'net::ERR_ABORTED') return;
 				break;
+			case 'WF Playground: unbound-fragment-navigation':
+				// the tests leave these pages while they load, by navigating again or by removing the fragment
+				if (/\/unbound-fragment-navigation\/(cart\?first|payment\?removed)\b/.test(request.url())) return;
+				break;
 			case 'WF Playground: reframed-self-removing-scripts':
 				// this script doesn't exist on purpose
 				if (request.url().endsWith('/missing.js')) return;

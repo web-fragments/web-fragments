@@ -8,6 +8,12 @@ import {
 	markParserInserted,
 	startParsing,
 } from './script-execution';
+import {
+	createUnboundHistory,
+	recordNavigation,
+	type UnboundNavigation,
+	type UnboundNavigationType,
+} from './unbound-history';
 import { warnAboutNamedIframes } from './named-iframes-warning';
 import { WebFragmentError } from './utils/web-fragment-error';
 import {
@@ -28,6 +34,12 @@ type ReframedOptions = {
 	 * fragment config). For a fetched fragment, the gateway's response header decides instead.
 	 */
 	exportNamedIframes?: boolean;
+	/** Set if an unbound fragment navigated here from another document. */
+	navigation?: UnboundNavigation;
+	/** Called when an unbound fragment left its document. Its new page has to be loaded with a new reframed context. */
+	onNavigated?: (navigation: UnboundNavigation) => void;
+	/** Called when an unbound fragment left its document for a page that can't be shown as this fragment. */
+	onNavigationFailed?: (error: WebFragmentError) => void;
 };
 
 /**
@@ -128,6 +140,36 @@ export function reframed(
 	let markedReloadAttempted = false;
 	let pendingHardNavigationHref: string | null = null;
 
+	const unboundHistory = options.navigation?.history ?? createUnboundHistory(new URL(reframedSrc, location.href).href);
+	let unboundNavigationType: UnboundNavigationType | undefined;
+
+	const navigateUnbound = (url: string) => {
+		// if this page didn't answer yet, the page before it tells which fragment this is
+		const servedBy = reframeMetadata.servedBy ?? options.navigation?.servedBy ?? null;
+		options.onNavigated?.({ url, history: unboundHistory, servedBy });
+	};
+
+	const loadUnboundNavigation = () => {
+		const href = getSameOriginUrl(iframe);
+		const url = href && removeReframedIframeMarker(href);
+		let error: WebFragmentError | undefined;
+		if (!url) {
+			error = new WebFragmentError(
+				`Fragment "${options.name}" navigated to a page of another origin, which can't be shown as a fragment`,
+			);
+		} else if (hasReframedIframeMarker(href) && !hasLoadedStub(iframe)) {
+			// the gateway serves the stub for every marked url that belongs to a fragment
+			error = createNotServedError(url, options.name);
+		} else {
+			recordNavigation(unboundHistory, url, unboundNavigationType);
+			navigateUnbound(url);
+			return;
+		}
+		iframe.remove();
+		wfDocumentElement.textContent = error.message;
+		options.onNavigationFailed?.(error);
+	};
+
 	iframe.addEventListener('load', () => {
 		if (alreadyLoaded) {
 			// iframe reload detected!
@@ -157,12 +199,11 @@ export function reframed(
 					iframe.contentWindow!.location.href = addReframedIframeMarker(location.href);
 				}
 			} else {
-				// TODO: what to do here?
-				// should we recreate the fragment with the new src?
-				// the current fragment is broken because the JS code was unloaded, so we can't resurrect it any more
-				// for now we just blow away the content
-				console.warn('unbound fragment reload detected, clearing fragment content!');
-				reframedShadowRoot.innerHTML = '';
+				// An unbound fragment has a location of its own, so it loads the new page in place, like an iframe.
+				// Do it in a new task: WebKit cancels the iframe's request if the iframe is removed during its load event.
+				setTimeout(() => {
+					if (iframe.isConnected) loadUnboundNavigation();
+				});
 			}
 			return;
 		}
@@ -170,10 +211,7 @@ export function reframed(
 		// When the user goes back to the host page, Safari can load a recreated iframe from the url in its session
 		// history instead of from iframe[src] (see the Safari workaround above). That url doesn't carry the marker, since
 		// reframed removes it, so the gateway serves the fragment's page instead of the stub. Load the stub once more.
-		const loadedStub =
-			iframe.contentDocument?.title === 'Web Fragments: reframed' ||
-			// TODO: remove in version 0.9 or later (but before 1.0)
-			iframe.contentDocument?.title === '';
+		const loadedStub = hasLoadedStub(iframe);
 
 		if (!loadedStub && !markedReloadAttempted && isUnmarkedSameOriginDocument(iframe)) {
 			markedReloadAttempted = true;
@@ -202,12 +240,15 @@ export function reframed(
 		// The fragment must see its own url, so remove the marker before any fragment script runs.
 		const iframeWindow = iframe.contentWindow!;
 		iframeWindow.history.replaceState(
-			iframeWindow.history.state,
+			// an unbound fragment that reloaded, or went back or forward to this page, gets the state of its history entry
+			options.bound ? iframeWindow.history.state : unboundHistory.entries[unboundHistory.cursor].state,
 			'',
 			removeReframedIframeMarker(iframeWindow.location.href),
 		);
 		updateNavigationActivation(iframeWindow);
-		keepReframedIframeMarkerOnNavigations(iframeWindow);
+		keepReframedIframeMarkerOnNavigations(iframeWindow, options.bound, (type) => {
+			unboundNavigationType = type;
+		});
 
 		initializeIFrameContext(
 			iframe,
@@ -216,6 +257,12 @@ export function reframed(
 			options.bound,
 			fragmentAbortController,
 			options.name,
+			options.bound
+				? undefined
+				: {
+						history: unboundHistory,
+						loadCurrentEntry: () => navigateUnbound(unboundHistory.entries[unboundHistory.cursor].url),
+					},
 		);
 		startParsing(iframe.contentDocument!);
 		resolveIframeReady(iframe);
@@ -323,13 +370,23 @@ async function reframeWithFetch(
 		);
 	}
 
+	const root = options.shadowRoot as ReframedShadowRoot;
+	const servedBy = reframedHtmlResponse.headers.get('x-web-fragment-id');
+	root[reframedMetadataSymbol].servedBy = servedBy;
+	// An unbound fragment can navigate to a page of another fragment. Compare with the fragment that served the previous
+	// page, because the gateway can serve a fragment under another id than the element has.
+	if (options.navigation?.servedBy && servedBy && servedBy !== options.navigation.servedBy) {
+		const error = createNotServedError(requestedUrlWithoutHash(reframedSrc), options.name);
+		reportLoadError(error);
+		options.wfDocumentElement.textContent = error.message;
+		throw error;
+	}
+
 	// fetch() follows redirects, so a redirect returned by the fragment endpoint is only visible via response.redirected.
 	// WebKit reports redirected: false when a Service Worker answered with the redirect, so compare the URLs too.
-	const requestedUrl = new URL(reframedSrc, location.href);
-	requestedUrl.hash = '';
+	const requestedUrl = requestedUrlWithoutHash(reframedSrc);
 	const redirected =
-		reframedHtmlResponse.redirected ||
-		(reframedHtmlResponse.url !== '' && reframedHtmlResponse.url !== requestedUrl.href);
+		reframedHtmlResponse.redirected || (reframedHtmlResponse.url !== '' && reframedHtmlResponse.url !== requestedUrl);
 	const redirect = redirected ? classifyRedirect(reframedHtmlResponse, options.name) : null;
 
 	if (redirect?.leavesFragment && options.bound) {
@@ -361,7 +418,6 @@ async function reframeWithFetch(
 
 	// The gateway tells us whether the fragment opted in to exportNamedIframes. Load the code for it in parallel with
 	// the iframe, so that named iframes are handled from the first element that's streamed in.
-	const root = options.shadowRoot as ReframedShadowRoot;
 	const exportNamedIframes = reframedHtmlResponse.headers.get(EXPORT_NAMED_IFRAMES_HEADER);
 	if (exportNamedIframes !== null) {
 		root[reframedMetadataSymbol].exportNamedIframes = exportNamedIframes === 'true';
@@ -651,6 +707,10 @@ type ReframedMetadata = {
 	iframeDocumentReadyState: DocumentReadyState;
 	iframe: HTMLIFrameElement;
 	/**
+	 * The `x-web-fragment-id` response header of the fragment's page.
+	 */
+	servedBy?: string | null;
+	/**
 	 * The fragment's `exportNamedIframes` config, or undefined if it isn't set.
 	 */
 	exportNamedIframes?: boolean;
@@ -768,7 +828,11 @@ function updateNavigationActivation(iframeWindow: Window) {
  * This needs the Navigation API. In browsers without it, such a navigation loads the fragment's page into the hidden
  * iframe before reframed handles it.
  */
-function keepReframedIframeMarkerOnNavigations(iframeWindow: Window) {
+function keepReframedIframeMarkerOnNavigations(
+	iframeWindow: Window,
+	bound: boolean,
+	onRestart: (type: UnboundNavigationType) => void,
+) {
 	const navigation = (iframeWindow as Window & { navigation?: Navigation }).navigation;
 	if (!navigation) return;
 
@@ -813,8 +877,10 @@ function keepReframedIframeMarkerOnNavigations(iframeWindow: Window) {
 		// The fragment didn't cancel this navigation, so its event must not look cancelled to the fragment.
 		Object.defineProperty(event, 'defaultPrevented', { get: () => false, configurable: true });
 		lastCancelledEvent = event;
+		onRestart(event.navigationType);
 		const restarted = nativeNavigate.call(navigation, addReframedIframeMarker(destination), {
-			history: event.navigationType === 'push' ? 'push' : 'replace',
+			// The iframe of an unbound fragment is about to be replaced, so don't add an entry to the page's history for it.
+			history: bound && event.navigationType === 'push' ? 'push' : 'replace',
 			state: event.destination.getState(),
 		});
 		if (currentCall?.event === event) {
@@ -937,4 +1003,37 @@ function isUnmarkedSameOriginDocument(iframe: HTMLIFrameElement): boolean {
 		// a cross-origin document, such as the error page of a response with X-Frame-Options: deny
 		return false;
 	}
+}
+
+/**
+ * Returns the url of the document in the iframe, or null if it's a document of another origin.
+ */
+function getSameOriginUrl(iframe: HTMLIFrameElement): string | null {
+	try {
+		const { href } = iframe.contentWindow!.location;
+		return new URL(href).origin === location.origin ? href : null;
+	} catch {
+		return null;
+	}
+}
+
+/**
+ * Whether the iframe has the stub document that the gateway serves for the pages of fragments, see web.ts.
+ */
+function hasLoadedStub(iframe: HTMLIFrameElement): boolean {
+	return (
+		iframe.contentDocument?.title === 'Web Fragments: reframed' ||
+		// TODO: remove in version 0.9 or later (but before 1.0)
+		iframe.contentDocument?.title === ''
+	);
+}
+
+function requestedUrlWithoutHash(src: string): string {
+	const url = new URL(src, location.href);
+	url.hash = '';
+	return url.href;
+}
+
+function createNotServedError(url: string, fragmentId: string): WebFragmentError {
+	return new WebFragmentError(`Failed to load ${url}, because it is not served by fragment "${fragmentId}"`);
 }

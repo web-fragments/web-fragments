@@ -231,6 +231,10 @@ async function getFragmentGatewayMiddleware(getServerUrl: () => string) {
 				// only the fragment's "app" is a fragment route, so that /fragment-redirects/ is served by the app shell
 				fragmentConfig.routePatterns = ['/fragment-redirects/app/:_*'];
 				break;
+			case 'unbound-fragment-navigation':
+				// only the pages of the widget, so that /unbound-fragment-navigation/ is served by the app shell
+				fragmentConfig.routePatterns = ['/unbound-fragment-navigation/:page(cart|payment)'];
+				break;
 			case 'nested-iframes':
 			case 'nested-iframes-portaled':
 				fragmentConfig.exportNamedIframes = true;
