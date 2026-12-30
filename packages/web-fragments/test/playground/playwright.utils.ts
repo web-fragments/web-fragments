@@ -11,6 +11,16 @@ export default function globalSetup({ webServer }: { webServer: { command: strin
 export function failOnBrowserErrors({ page }: { page: Page }) {
 	// Abort a test if an exception in the browser is detected
 	page.on('pageerror', async (error) => {
+		// The fragment-request-tagging tests make requests that fail on purpose, and WebKit reports those as page errors too:
+		// the first attempt of the redirected download, and the keepalive request with a body that's too large. The tests can
+		// end right after such a request, so check this before asking for the title, which fails once the page is closed.
+		if (
+			isRequestTaggingPage() &&
+			/\/(download\.txt|fragment-request-tagging\/echo) due to access control checks/.test(error.message)
+		) {
+			return;
+		}
+
 		// ignore/allow errors for tests that test error handling
 		switch (await getPageTitle()) {
 			case 'WF Playground: fragment-infinite-recursion-breaker':
@@ -39,6 +49,11 @@ export function failOnBrowserErrors({ page }: { page: Page }) {
 		) {
 			return;
 		}
+
+		// The file host rejects the CORS preflight that the tagged request triggers after the redirect, on purpose. WebKit
+		// reports the failure for the redirecting url, the other browsers for the file host's. The test can end right after
+		// that, so check this before asking for the title too.
+		if (isRequestTaggingPage() && /\/download(\.txt)?$/.test(request.url())) return;
 
 		// ignore/allow errors for tests that test error handling
 		switch (await getPageTitle()) {
@@ -98,6 +113,10 @@ export function failOnBrowserErrors({ page }: { page: Page }) {
 		page.on('console', async (msg) => {
 			console.log('[browser]:', msg);
 		});
+	}
+
+	function isRequestTaggingPage(): boolean {
+		return new URL(page.url()).pathname === '/fragment-request-tagging/';
 	}
 
 	async function getPageTitle(): Promise<string> {
