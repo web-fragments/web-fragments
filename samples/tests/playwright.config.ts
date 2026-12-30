@@ -1,4 +1,5 @@
 import { defineConfig, devices } from '@playwright/test';
+import { fragmentServers } from './fragment-servers';
 
 /**
  * Tests the sample apps end to end: each host app with its gateway, and the fragments it embeds.
@@ -12,21 +13,12 @@ import { defineConfig, devices } from '@playwright/test';
  * globalSetup read the URLs from there.
  */
 
-// The fragments, and the variables that the hosts' gateways read the fragments' URLs from
-const fragments = [
-	{ filter: 'pierced-react___react-router-fragment', command: 'preview', urlVariable: 'REACT_ROUTER_ENDPOINT' },
-	{ filter: 'pierced-react___qwik-v1-fragment', command: 'serve', urlVariable: 'QWIK_V1_ENDPOINT' },
-	{ filter: 'pierced-react___qwik-v2-fragment', command: 'serve', urlVariable: 'QWIK_V2_ENDPOINT' },
-	{ filter: 'angular___angular-v21-fragment', command: 'start', urlVariable: 'ANGULAR_V21_ENDPOINT' },
-	{ filter: 'angular___angular-v20-fragment', command: 'start', urlVariable: 'ANGULAR_V20_ENDPOINT' },
-];
-
 // A local stand-in for the party button, a fragment deployed on its own origin that some hosts embed on their home page,
 // so the tests don't depend on that deployment
 const partyButton = { command: 'node party-button/server.mjs', urlVariable: 'PARTY_BUTTON_ENDPOINT' };
 
 // The host apps, and the spec file that tests each kind of host
-const hosts = [
+const hosts: { name: string; spec: string; urlVariable: string; command: string; hostname?: string }[] = [
 	{
 		name: 'pierced-react-dev',
 		spec: 'pierced-react',
@@ -43,6 +35,7 @@ const hosts = [
 		name: 'netlify',
 		spec: 'netlify',
 		urlVariable: 'NETLIFY_URL',
+		hostname: 'localhost',
 		// Netlify Dev doesn't forward shell variables to Edge Functions. Bundle the fragment URL once it's known.
 		command: 'pnpm -C ../netlify build && pnpm -C ../netlify dev',
 	},
@@ -72,9 +65,12 @@ const hosts = [
 	},
 ];
 
-// Matches the line in which a server prints its URL, and stores the URL in the variable
-const waitForUrl = (variable: string) => ({
-	stdout: new RegExp(`(?:Local:|Ready on|server ready:|running at)\\s+(?<${variable}>http://localhost:\\d+)(?:/|\\s)`),
+// Matches the line in which a server prints its URL, and stores the URL in the variable. Netlify Dev can't be told which
+// address to listen on. It listens on all of them, and prints a URL with `localhost`.
+const waitForUrl = (variable: string, hostname = '127\\.0\\.0\\.1') => ({
+	stdout: new RegExp(
+		`(?:Local:|Ready on|server ready:|running at)\\s+(?<${variable}>http://${hostname}:\\d+)(?:/|\\s)`,
+	),
 });
 
 const browsers = [
@@ -115,7 +111,7 @@ export default defineConfig({
 	globalSetup: './global-setup.ts',
 
 	webServer: [
-		...fragments.map((fragment) => ({
+		...fragmentServers.map((fragment) => ({
 			name: fragment.filter,
 			command: `pnpm --filter ${fragment.filter} ${fragment.command}`,
 			wait: waitForUrl(fragment.urlVariable),
@@ -130,7 +126,7 @@ export default defineConfig({
 		...hosts.map((host) => ({
 			name: host.name,
 			command: host.command,
-			wait: waitForUrl(host.urlVariable),
+			wait: waitForUrl(host.urlVariable, host.hostname),
 			env: { PORT: '0' },
 			timeout: 60_000,
 		})),
