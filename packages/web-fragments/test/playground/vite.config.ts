@@ -143,6 +143,10 @@ async function configureThirdPartyOrigin(server: ViteDevServer | PreviewServer) 
 			}
 			return;
 		}
+		if (pathname === '/invoice.csv') {
+			res.writeHead(200, { 'Content-Type': 'text/csv', 'Content-Disposition': 'attachment' }).end('total\n42\n');
+			return;
+		}
 		const filePath = path.join(thirdPartyDir, path.normalize(pathname.replace(/^\/third-party-origin\//, '/')));
 		if (!filePath.startsWith(thirdPartyDir + path.sep) || !fs.existsSync(filePath)) {
 			res.writeHead(404).end();

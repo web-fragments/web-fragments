@@ -377,6 +377,8 @@ async function reframeWithFetch(
 	// page, because the gateway can serve a fragment under another id than the element has.
 	if (options.navigation?.servedBy && servedBy && servedBy !== options.navigation.servedBy) {
 		const error = createNotServedError(requestedUrlWithoutHash(reframedSrc), options.name);
+		// read the response to the end, because a cancelled request shows up as a failed request in devtools
+		await reframedHtmlResponse.arrayBuffer().catch(() => {});
 		reportLoadError(error);
 		options.wfDocumentElement.textContent = error.message;
 		throw error;
@@ -853,6 +855,8 @@ function keepReframedIframeMarkerOnNavigations(
 	// The call of navigate() or reload() that is running, with its event and the result of the restarted navigation.
 	type NavigationCall = { event?: NavigateEvent; restarted?: NavigationResult };
 	let currentCall: NavigationCall | undefined;
+	/** Whether markNavigation is starting a navigation right now, which dispatches its event synchronously. */
+	let restarting = false;
 
 	const markNavigation = (event: NavigateEvent) => {
 		if (
@@ -871,18 +875,31 @@ function keepReframedIframeMarkerOnNavigations(
 		// Only http(s) urls go to the gateway. The origin check below isn't enough, because a blob: url has the origin of
 		// the page that created it, and adding the marker would make it invalid.
 		if (destination.protocol !== 'http:' && destination.protocol !== 'https:') return;
-		if (destination.origin !== iframeWindow.location.origin || hasReframedIframeMarker(destination)) return;
+		const sameOrigin = destination.origin === iframeWindow.location.origin;
+		// Only same-origin urls get the marker. An unbound fragment's navigation to another origin is restarted too, just to
+		// keep it out of the page's history, see below.
+		if (sameOrigin ? hasReframedIframeMarker(destination) : bound || event.navigationType !== 'push') return;
 
 		event.preventDefault();
 		// The fragment didn't cancel this navigation, so its event must not look cancelled to the fragment.
 		Object.defineProperty(event, 'defaultPrevented', { get: () => false, configurable: true });
 		lastCancelledEvent = event;
 		onRestart(event.navigationType);
-		const restarted = nativeNavigate.call(navigation, addReframedIframeMarker(destination), {
-			// The iframe of an unbound fragment is about to be replaced, so don't add an entry to the page's history for it.
-			history: bound && event.navigationType === 'push' ? 'push' : 'replace',
-			state: event.destination.getState(),
-		});
+		restarting = true;
+		let restarted: NavigationResult;
+		try {
+			restarted = nativeNavigate.call(
+				navigation,
+				sameOrigin ? addReframedIframeMarker(destination) : destination.href,
+				{
+					// The iframe of an unbound fragment is about to be replaced, so don't add an entry to the page's history for it.
+					history: bound && event.navigationType === 'push' ? 'push' : 'replace',
+					state: event.destination.getState(),
+				},
+			);
+		} finally {
+			restarting = false;
+		}
 		if (currentCall?.event === event) {
 			currentCall.restarted = restarted;
 		} else {
@@ -915,7 +932,7 @@ function keepReframedIframeMarkerOnNavigations(
 	addListener(
 		'navigate',
 		(event) => {
-			if (hasReframedIframeMarker(event.destination.url)) {
+			if (restarting || hasReframedIframeMarker(event.destination.url)) {
 				// our own navigation from markNavigation, which the fragment's listeners already saw without the marker
 				event.stopImmediatePropagation();
 				return;

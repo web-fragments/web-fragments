@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import { test, expect, type Frame, type Locator, type Page } from '@playwright/test';
 const { beforeEach, step } = test;
 import { failOnBrowserErrors } from '../playwright.utils';
@@ -179,6 +180,7 @@ for (const [name, url, message] of [
 	['of another origin', 'third-party:/payment-frame.html', /navigated to a page of another origin/],
 ] as const) {
 	test(`an unbound fragment that navigates to a page ${name} shows an error`, async ({ page }) => {
+		const hostHistoryLength = await page.evaluate(() => history.length);
 		const context = await getWidgetContext(page);
 		await context.evaluate(async (url) => {
 			const thirdPartyOrigin = await (await fetch('/third-party-origin')).text();
@@ -192,6 +194,59 @@ for (const [name, url, message] of [
 
 		await expect(page).toHaveURL('/unbound-fragment-navigation/');
 		await expect(copy.getByRole('paragraph')).toHaveText(CART);
+
+		expect(await page.evaluate(() => history.length)).toBe(hostHistoryLength);
+		await page.goBack();
+		await expect(page).toHaveURL('/');
+	});
+}
+
+for (const [name, navigate] of [
+	['location.assign()', (url: string) => location.assign(url)],
+	[
+		'navigation.navigate()',
+		(url: string) => {
+			// A download leaves the promises pending. The next navigation rejects them, like on a plain page.
+			const { committed, finished } = navigation.navigate(url);
+			committed.catch(() => {});
+			finished.catch(() => {});
+		},
+	],
+] as const) {
+	test(`an unbound fragment can download a file from another origin with ${name}`, async ({ page }) => {
+		test.skip(
+			name === 'navigation.navigate()' && !(await page.evaluate(() => 'navigation' in window)),
+			'no Navigation API',
+		);
+		const hostHistoryLength = await page.evaluate(() => history.length);
+		const context = await getWidgetContext(page);
+		const url = `${await context.evaluate(async () => (await fetch('/third-party-origin')).text())}/invoice.csv`;
+		await context.evaluate(() => {
+			const w = window as typeof window & { navigatedTo: string[] };
+			w.navigatedTo = [];
+			w.navigation?.addEventListener('navigate', (event) => w.navigatedTo.push(event.destination.url));
+		});
+
+		const downloadStarted = page.waitForEvent('download');
+		await context.evaluate(`setTimeout(() => (${navigate.toString()})(${JSON.stringify(url)}))`);
+		const download = await downloadStarted;
+		expect(download.url()).toBe(url);
+		expect(await readFile(await download.path(), 'utf8')).toBe('total\n42\n');
+
+		await step('the fragment still works, and saw the navigation once', async () => {
+			await expectPage('Cart', CART);
+			const hasNavigationApi = await page.evaluate(() => 'navigation' in window);
+			expect(await context.evaluate(() => (window as typeof window & { navigatedTo: string[] }).navigatedTo)).toEqual(
+				hasNavigationApi ? [url] : [],
+			);
+			expect(await fragmentEvents(page)).toEqual([]);
+			expect(await page.evaluate(() => history.length)).toBe(hostHistoryLength);
+		});
+
+		await step('and can navigate to its next page', async () => {
+			await run(page, () => (location.href = '/unbound-fragment-navigation/payment'));
+			await expectPage('Payment', PAYMENT);
+		});
 	});
 }
 

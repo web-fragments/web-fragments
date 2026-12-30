@@ -64,6 +64,8 @@ export function failOnBrowserErrors({ page }: { page: Page }) {
 				if (request.url().startsWith('blob:') && request.failure()?.errorText === 'net::ERR_ABORTED') return;
 				break;
 			case 'WF Playground: unbound-fragment-navigation':
+				// Chromium and WebKit abort a navigation when it turns into a download
+				if (request.url().endsWith('/invoice.csv')) return;
 				// the tests leave these pages while they load, by navigating again or by removing the fragment
 				if (/\/unbound-fragment-navigation\/(cart\?first|payment\?removed)\b/.test(request.url())) return;
 				break;
