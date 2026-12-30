@@ -31,6 +31,16 @@ What works now:
 - **`load` events** that wait for the fragment's scripts, stylesheets, images and same-origin iframes, and scripts that wait for the stylesheets before them.
 - `document.currentScript` in every script, `document.scripts`, `document.images` and `document.forms`, `window.event`, import maps after the first module, SVG scripts, and scripts in declarative shadow roots.
 - Scripts that come from `Range` methods, templates, or another document run in the fragment instead of the host page.
+- **An app shell can start Web Fragments before the page has arrived.** The scripts of a pierced fragment run as they arrive, and its `DOMContentLoaded` and `load` events wait for the rest of its HTML. Before, scripts that arrived after the start never ran:
+
+  ```html
+  <!-- in the app shell -->
+  <script type="module" async>
+  	import { initializeWebFragments } from 'web-fragments';
+  	initializeWebFragments();
+  </script>
+  ```
+
 - **Events of the fragment's own window:** a fragment gets the `message` events of what it posts to itself and of the answers to its messages, the `error` and `unhandledrejection` events of its own code, and `storage` events for what other documents store, such as the app shell:
 
   ```js
@@ -58,4 +68,5 @@ What works now:
 - A fragment's `error` and `unhandledrejection` listeners, `window.onerror` and `window.onunhandledrejection` now get the errors of the fragment's own code, like those of a page in an iframe. They no longer get the errors of the app shell's code. To report those too, listen in the app shell.
 - The app shell's `error` listeners and `window.onerror` no longer get what a fragment's listeners of `window` and `document` throw, such as a `keydown` or `resize` listener. Like every other error of the fragment's code, it now goes to the fragment's own `error` listeners.
 - A fragment's `storage` listeners no longer get an event for what the fragment itself stores, like those of every page. They now get one for what the app shell or another fragment stores.
+- Update the gateway together with the elements. The gateway now ends the HTML of a pierced fragment with an empty `<wf-end hidden>` element, which the library removes, and renames the `async` attribute of inline scripts to `data-script-async` until they run. With an older gateway, a pierced fragment that is still arriving is complete only once the whole page is.
 - While a pierced fragment loads, each script that didn't run yet is a hidden `<wf-script>` element in its DOM, so that scripts don't find the scripts after them.

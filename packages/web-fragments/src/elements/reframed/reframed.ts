@@ -254,7 +254,7 @@ export function reframed(
 	let parsed: Promise<void>;
 
 	if (options.pierced) {
-		const reframing = reframeFromTarget(reframedShadowRoot, iframeReady);
+		const reframing = reframeFromTarget(reframedShadowRoot, iframeReady, signal);
 		parsed = reframing.then(({ scriptsRun }) => scriptsRun);
 		// Don't make portaling wait for parser-blocking scripts, which can take long to load.
 		ready = reframing.then(() => {});
@@ -400,6 +400,7 @@ async function reframeWithFetch(
 async function reframeFromTarget(
 	source: ShadowRoot,
 	iframeReady: Promise<FragmentDocument>,
+	signal: AbortSignal,
 ): Promise<{ scriptsRun: Promise<void> }> {
 	const fragmentDocument = await iframeReady;
 	const root = source as ReframedShadowRoot;
@@ -409,8 +410,7 @@ async function reframeFromTarget(
 		await enableNestedIframes(root);
 	}
 	const { nestedIframes } = root[reframedMetadataSymbol];
-	// this moves the named iframes out of the shadow root, so the held back ones must be found first
-	return executeScriptsInPiercedFragment(source, fragmentDocument, () => nestedIframes?.projectExisting());
+	return executeScriptsInPiercedFragment(source, fragmentDocument, signal, () => nestedIframes?.projectExisting());
 }
 
 /**

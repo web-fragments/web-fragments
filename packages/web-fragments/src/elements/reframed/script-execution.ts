@@ -16,17 +16,9 @@ import {
 } from './scripts';
 import type { ScriptElement } from './scripts';
 import type { NestedIframes } from './reframed';
-import {
-	compileEventHandlerAttributes,
-	hasEventHandlerAttribute,
-	patchBodyEventHandlers,
-} from './event-handler-attributes';
-import {
-	isHeldBackNestedIframe,
-	loadHeldBackNestedIframe,
-	loadLateNestedIframes,
-	nestedIframesReadyToLoad,
-} from './held-back-nested-iframes';
+import { compileEventHandlerAttributes, patchBodyEventHandlers } from './event-handler-attributes';
+import { isHeldBackNestedIframe, loadHeldBackNestedIframe, nestedIframesReadyToLoad } from './held-back-nested-iframes';
+import { PiercedHtml, restoreLinkRel, restoreScriptType } from './pierced-html';
 import { isScriptBlockingStylesheet, isStylesheetLoading, stylesheetSettled } from './stylesheets';
 
 /**
@@ -539,131 +531,177 @@ function hideInertRel(link: HTMLLinkElement, rel: string) {
 }
 
 /**
- * Reverses the `setInertLinkRel` operation.
- */
-function restoreLinkRel(link: HTMLLinkElement) {
-	const rel = link.getAttribute('rel');
-	if (rel?.includes('inert-')) link.setAttribute('rel', rel.replace(/(^|\s)inert-/g, '$1'));
-}
-
-/**
- * Runs the scripts of a pierced fragment, which the browser's parser has inserted into the fragment's DOM without
- * running them, in the order in which it would have run them.
+ * Runs the scripts of a pierced fragment, which the browser's parser inserts into the fragment's DOM without running
+ * them, in the order in which it would have run them. If the html is still arriving, then each script runs once it's
+ * there.
  *
- * @param onFound called once the scripts are found, and before the first one runs
- * @returns a promise that resolves once the first script that the parser waits for starts to load (or all scripts ran),
- * to an object with a promise that resolves once all of them ran
+ * @param onHtml called when html has arrived, before any script in it runs
+ * @returns a promise that resolves once the first script that the parser waits for starts to load, or once all scripts
+ * that have arrived ran, to an object with a promise that resolves once the html is complete and all of them ran
  */
 export async function executeScriptsInPiercedFragment(
 	root: ShadowRoot,
 	fragmentDocument: FragmentDocument,
-	onFound?: () => void,
+	signal: AbortSignal,
+	onHtml?: () => void,
 ): Promise<{ scriptsRun: Promise<void> }> {
-	const elements = findElements(root);
-	onFound?.();
-
-	// Prepare all the scripts before the first one runs, so that the fragment's code can't observe it. This also keeps
-	// the scripts that wait for their turn from running in the host's realm when the fragment is portaled meanwhile.
-	const scripts = new Set<ScriptElement>();
+	const elements: Element[] = [];
+	const stylesheets: Element[] = [];
 	const placeholders = new Map<Element, Element>();
 	const ancestors = new Map<Element, Node[]>();
-	for (const element of elements) {
-		if (element.localName === 'script') restoreScriptType(element);
+	/** The scripts that haven't run yet, and the one that is running. */
+	const waitingScripts = new Set<ScriptElement>();
+	/** The scripts whose end tag hadn't arrived when we last looked. */
+	const incompleteScripts = new Set<ScriptElement>();
+	const preloader = fragmentDocument.createPreloader();
+	let preloads = false;
+
+	// The parser wouldn't have inserted a script yet when the ones before it run. Scripts can observe that: some look for
+	// the last script of the document to find themselves, and those of cookie consent tools block the scripts that are
+	// inserted after them. Something has to keep its place, so that nothing moves.
+	const hide = (script: ScriptElement) => {
+		const placeholder = document.createElement('wf-script');
+		placeholder.hidden = true;
+		nativeReplaceWith.call(script, placeholder);
+		placeholders.set(script, placeholder);
+	};
+
+	const neutralize = (script: ScriptElement) => {
+		restoreScriptType(script);
+		if (!canRun(script)) return;
+		markScriptAsStarted(script);
+		if (isEmptyScript(script)) return;
+		// scripts created by the parser aren't async on their own, unless they are empty
+		if (!script.hasAttribute('async')) (script as HTMLScriptElement).async = false;
+		markScriptAsHandled(script);
+	};
+
+	// Prepare all the scripts that have arrived before the first one runs, so that the fragment's code can't observe it.
+	// This also keeps the scripts that wait for their turn from running in the host's realm when the fragment is portaled
+	// meanwhile.
+	const prepare = (element: Element) => {
+		elements.push(element);
+		if (isScriptBlockingStylesheet(element)) stylesheets.push(element);
 		if (isScript(element)) {
 			ancestors.set(element, getAncestors(element));
-			// The parser wouldn't have inserted this script yet when the ones before it run. Scripts can observe that: some
-			// look for the last script of the document to find themselves, and those of cookie consent tools block the scripts
-			// that are inserted after them. Something has to keep its place, so that nothing moves.
-			if (scripts.size) {
-				const placeholder = document.createElement('wf-script');
-				placeholder.hidden = true;
-				nativeReplaceWith.call(element, placeholder);
-				placeholders.set(element, placeholder);
+			if (!html.isScriptComplete(element)) {
+				incompleteScripts.add(element);
+				waitingScripts.add(element);
+				return;
 			}
-			if (!canRun(element)) continue;
-			markScriptAsStarted(element);
-			if (!isEmptyScript(element)) {
-				// scripts created by the parser aren't async on their own, unless they are empty
-				if (!element.hasAttribute('async')) (element as HTMLScriptElement).async = false;
-				markScriptAsHandled(element);
-			}
-			scripts.add(element);
+			if (waitingScripts.size) hide(element);
+			neutralize(element);
+			if (canRun(element)) waitingScripts.add(element);
+			if (preloads) preloader.preload(element);
+		} else if (element.localName === 'script') {
+			restoreScriptType(element);
 		} else if (isHtmlElement(element, 'link')) {
 			const link = element as HTMLLinkElement;
 			if (link.rel.includes('inert-') && isPreloadForMainDocument(link.getAttribute('as'))) restoreLinkRel(link);
 		} else {
 			patchSpecialHtmlElement(element, fragmentDocument);
 		}
-	}
-
-	const loadNestedIframe = (iframe: HTMLIFrameElement) => {
-		loadHeldBackNestedIframe(iframe, root);
-		// its onload attribute was held back too
-		compileEventHandlerAttributes(iframe, fragmentDocument);
 	};
+
+	const html = new PiercedHtml(
+		root,
+		(newElements) => {
+			onHtml?.();
+			newElements.forEach(prepare);
+		},
+		signal,
+	);
+	html.start();
 
 	const parserWaits = Promise.withResolvers<void>();
 	const scriptsRun = (async () => {
-		const preloader = fragmentDocument.createPreloader();
-		let preloaded = false;
 		let isNew = true;
 		let previousScript: Element | undefined;
-		const stylesheets = elements.filter(isScriptBlockingStylesheet);
 		const waitForStylesheets = async (isBlocking: (stylesheet: Element) => boolean) => {
 			const loading = stylesheets.filter((stylesheet) => isBlocking(stylesheet) && isStylesheetLoading(stylesheet));
 			if (!loading.length) return;
 			parserWaits.resolve();
 			await Promise.all(loading.map((stylesheet) => stylesheetSettled(stylesheet)));
 		};
-		for (const [index, element] of elements.entries()) {
-			if (!isScript(element)) {
-				prepareParsedElement(element, fragmentDocument, isNew);
-				if (isHeldBackNestedIframe(element)) {
-					await nestedIframesReadyToLoad();
-					loadNestedIframe(element);
-					continue;
-				}
-				if (isHtmlElement(element, 'link') && element.getAttribute('rel')?.includes('inert-')) {
-					executeInertPreloadLink(element as HTMLLinkElement, fragmentDocument);
-				}
-				continue;
-			}
-			const placeholder = placeholders.get(element);
+
+		const runNext = async (script: ScriptElement, index: number) => {
+			const placeholder = placeholders.get(script);
 			if (placeholder) {
-				restoreRemovedElement(placeholder, ancestors.get(element)!, ancestors.get(previousScript!)!);
-				nativeReplaceWith.call(placeholder, element);
+				restoreRemovedElement(placeholder, ancestors.get(script)!, ancestors.get(previousScript!) ?? []);
+				nativeReplaceWith.call(placeholder, script);
 				// mutation observers can change or remove the script before it runs
 				await Promise.resolve();
 			}
-			previousScript = element;
-			// the scripts before it could have removed what it's in too
-			if (!element.isConnected) continue;
-			if (!canRun(element)) {
-				runScript(element, fragmentDocument);
-				continue;
+			previousScript = script;
+			if (incompleteScripts.delete(script)) {
+				if (!html.isScriptComplete(script)) {
+					parserWaits.resolve();
+					await html.scriptCompleted(script);
+				}
+				if (signal.aborted) return;
+				neutralize(script);
 			}
-			if (isEmptyScript(element)) {
-				handleEmptyParserScript(element, fragmentDocument);
-				continue;
+			// the scripts before it could have removed what it's in too
+			if (!script.isConnected) return;
+			if (!canRun(script)) {
+				runScript(script, fragmentDocument);
+				return;
+			}
+			if (isEmptyScript(script)) {
+				handleEmptyParserScript(script, fragmentDocument);
+				return;
 			}
 			if (stylesheets.length) {
 				await waitForStylesheets((stylesheet) => elements.indexOf(stylesheet) < index);
-				if (!element.isConnected) continue;
+				if (!script.isConnected) return;
 			}
-			compileEventHandlerAttributes(element, fragmentDocument);
+			html.restoreTemplates();
+			for (const laterScript of incompleteScripts) {
+				if (!html.isScriptComplete(laterScript)) continue;
+				incompleteScripts.delete(laterScript);
+				if (laterScript.isConnected) hide(laterScript);
+				neutralize(laterScript);
+			}
+			compileEventHandlerAttributes(script, fragmentDocument);
 			isNew = false;
-			const run = fragmentDocument.runExistingScript(element);
-			if (!preloaded && getScriptUrl(element) !== null) {
-				preloaded = true;
+			const run = fragmentDocument.runExistingScript(script);
+			if (!preloads && getScriptUrl(script) !== null) {
+				preloads = true;
 				parserWaits.resolve();
 				elements.slice(index + 1).forEach((laterElement) => {
 					if (isScript(laterElement)) preloader.preload(laterElement);
 				});
 			}
 			await run;
-			if (fragmentDocument.isReplaced) return;
+		};
+
+		for (let index = 0; ; index++) {
+			while (index === elements.length && !html.isComplete) {
+				parserWaits.resolve();
+				await html.change();
+			}
+			if (index === elements.length || signal.aborted) break;
+			const element = elements[index];
+			if (isScript(element)) {
+				await runNext(element, index);
+				waitingScripts.delete(element);
+				if (fragmentDocument.isReplaced) return;
+				continue;
+			}
+			prepareParsedElement(element, fragmentDocument, isNew);
+			if (isHeldBackNestedIframe(element)) {
+				await nestedIframesReadyToLoad();
+				if (signal.aborted) break;
+				loadHeldBackNestedIframe(element, root);
+				// its onload attribute was held back too
+				compileEventHandlerAttributes(element, fragmentDocument);
+				continue;
+			}
+			if (isHtmlElement(element, 'link') && element.getAttribute('rel')?.includes('inert-')) {
+				executeInertPreloadLink(element as HTMLLinkElement, fragmentDocument);
+			}
 		}
-		loadLateNestedIframes(root, loadNestedIframe);
+		html.restoreTemplates();
 		if (fragmentDocument.hasDeferredScripts) await waitForStylesheets(() => true);
 	})();
 	await Promise.race([scriptsRun, parserWaits.promise]);
@@ -692,45 +730,6 @@ function restoreRemovedElement(placeholder: Element, ancestors: Node[], ancestor
 	) {
 		nativeAppendChild.call(parent, element);
 	}
-}
-
-/** The scripts, links and special elements of a pierced fragment, including those in declarative shadow roots. */
-function findElements(root: ShadowRoot): Element[] {
-	const elements: Element[] = [];
-	const walker = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT);
-	while (walker.nextNode()) {
-		const element = walker.currentNode as Element;
-		const { localName } = element;
-		if (
-			/^(script|link|style|base|meta|wf-html|wf-head|wf-body)$/.test(localName) ||
-			hasEventHandlerAttribute(element) ||
-			isHeldBackNestedIframe(element)
-		) {
-			elements.push(element);
-		}
-		if (element.shadowRoot) elements.push(...findElements(element.shadowRoot));
-		if (localName === 'template') restoreTemplate(element as HTMLTemplateElement);
-	}
-	return elements;
-}
-
-/** Undoes what the gateway did to the scripts in a template, so that they run when the fragment uses the template. */
-function restoreTemplate({ content }: HTMLTemplateElement) {
-	if (!content) return;
-	content.querySelectorAll('script').forEach(restoreScriptType);
-	content.querySelectorAll<HTMLLinkElement>('link[rel*=inert-]').forEach(restoreLinkRel);
-	content.querySelectorAll('template').forEach(restoreTemplate);
-}
-
-/**
- * Restore the original script type and erase any signs of us making the script inert.
- */
-function restoreScriptType(script: Element) {
-	const scriptType = script.getAttribute('data-script-type');
-	if (script.getAttribute('type') !== 'inert') return;
-	script.removeAttribute('data-script-type');
-	if (scriptType !== null) script.setAttribute('type', scriptType);
-	else script.removeAttribute('type');
 }
 
 // Rewrite the tagname for special custom elements that the gateway creates.

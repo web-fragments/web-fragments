@@ -903,7 +903,7 @@ export function createGatewayMiddleware(
 		const fragmentHost = streamOf.bind(
 			null,
 			logFragmentError,
-		)`<web-fragment-host class="${piercingClassNames.join(' ')}" fragment-id="${fragmentId}"${exportNamedIframesAttr} data-piercing="true"><template shadowrootmode="open"><style>${WF_DOCUMENT_STYLES}</style><wf-document>${fragmentResponse.body ?? ''}</wf-document></template></web-fragment-host>`;
+		)`<web-fragment-host class="${piercingClassNames.join(' ')}" fragment-id="${fragmentId}"${exportNamedIframesAttr} data-piercing="true"><template shadowrootmode="open"><style>${WF_DOCUMENT_STYLES}</style><wf-document>${fragmentResponse.body ?? ''}</wf-document><wf-end hidden></wf-end></template></web-fragment-host>`;
 		let fragmentPierced = false;
 
 		/**
@@ -1240,6 +1240,12 @@ export function neutralizeScriptAndLinkTags(fragmentResponse: Response): Respons
 					element.setAttribute('data-script-type', scriptType);
 				}
 				element.setAttribute('type', 'inert');
+				// tells the browser part that the end tag of an inline script has arrived, see pierced-html.ts
+				const async = element.getAttribute('async');
+				if (async !== null && !element.hasAttribute('src')) {
+					element.setAttribute('data-script-async', async);
+					element.removeAttribute('async');
+				}
 			},
 		})
 		.transform(new Response(fragmentResponse.body, fragmentResponse));
