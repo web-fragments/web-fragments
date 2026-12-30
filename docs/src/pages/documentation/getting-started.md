@@ -149,6 +149,14 @@ app.use(getNodeMiddleware(myGateway));
 
 See also: [express example](https://github.com/web-fragments/web-fragments/blob/main/samples/node-servers/app/server/src/express.ts) or [connect example](https://github.com/web-fragments/web-fragments/blob/main/samples/node-servers/app/server/src/connect.ts)
 
+#### See why a fragment fails to load
+
+By default, visitors see only a generic message when a fragment fails to load. To see the details on the page while you develop your application, turn on [development mode](/documentation/gateway#development-mode):
+
+```js
+getWebMiddleware(myGateway, { mode: 'development' });
+```
+
 #### Can't run middleware?
 
 If your host can't run middleware, for example a static host, you can put a proxy in front of it, or run the gateway in a Service Worker with the same `getWebMiddleware()` and move to middleware later. Edge or server middleware remains the preferred production setup: see [Deploying the gateway](/documentation/deployment) to choose an option.

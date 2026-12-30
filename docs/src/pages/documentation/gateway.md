@@ -165,6 +165,27 @@ app.use(getNodeMiddleware(gateway));
 
 When you can't run middleware, `getWebMiddleware()` can also run in the browser, in a [Service Worker](/documentation/service-worker).
 
+### Development mode
+
+Both functions create a middleware that runs in production mode, unless you opt in to development mode:
+
+```javascript
+// Vite, also with the Cloudflare plugin
+const middleware = getWebMiddleware(gateway, { mode: import.meta.env.DEV ? 'development' : 'production' });
+```
+
+```javascript
+// Node.js, with NODE_ENV=development set on your machine
+app.use(getNodeMiddleware(gateway, { mode: process.env.NODE_ENV === 'development' ? 'development' : 'production' }));
+```
+
+Development mode helps you find mistakes:
+
+- **When a fragment fails to load** and has no [`onEndpointFetchError`](#errors-of-a-fragment-endpoint), the page shows the fragment's endpoint, the request, and the body of the error response or a stack trace. In production mode it shows a generic message.
+- **When the app shell has a [second bound `<web-fragment>`](/documentation/elements#showing-a-fragment-more-than-once)** for the same fragment, the page shows the error that production mode only logs on the server.
+
+Don't deploy an app in development mode, because every visitor can see these details.
+
 ## Requirements and conventions
 
 A typical fragment has two kinds of url patterns which you need to configure in `routePatterns` of a web fragment configuration:
@@ -253,11 +274,7 @@ Without an `onEndpointFetchError`, the gateway shows a default error message in 
 - `development`: the fragment's id and endpoint, the request, and the status of the endpoint's response with its headers and body in collapsed code blocks (without the values of cookies), or the error with its stack trace.
 - `production`: a generic message for end users, without any of these details.
 
-`development` is the default, so pass `production` when you deploy your app:
-
-```js
-const middleware = getWebMiddleware(gateway, { mode: 'production' });
-```
+`production` is the default. To see the details while you develop your application, turn on [development mode](#development-mode).
 
 The default error message replaces the endpoint's response, so it doesn't have that response's headers. If the browser needs some of them, list them in `forwardFragmentHeaders`. For example, an endpoint may end a session with a `Set-Cookie` header when it answers with a `401`:
 

@@ -39,7 +39,7 @@ gateway.registerFragment({
 Implement the corresponding handlers, for example for Cloudflare Pages
 
 ```javascript
-const middleware = getWebMiddleware(gateway, { mode: 'production' });
+const middleware = getWebMiddleware(gateway);
 
 // CF Pages specific handler
 export const onRequest: PagesFunction = async (context) => {
@@ -99,7 +99,8 @@ gateway.registerFragment({
 
 // Create the middleware
 const middleware = getNodeMiddleware(gateway, {
-	mode: 'production', // Use 'development' for dev mode
+	// the default is 'production'; development mode shows the details of fragment errors on the page
+	mode: process.env.NODE_ENV === 'development' ? 'development' : 'production',
 });
 
 // Use the middleware in Express

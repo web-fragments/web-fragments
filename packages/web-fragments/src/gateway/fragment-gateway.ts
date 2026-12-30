@@ -497,6 +497,18 @@ export interface FragmentGatewayConfig {
 
 export interface FragmentMiddlewareOptions {
 	additionalHeaders?: HeadersInit;
+	/**
+	 * Pass `'development'` while you develop your app, to see on the page why a fragment failed to load, and which
+	 * `<web-fragment>` elements the gateway can't pierce.
+	 *
+	 * Don't use it in production: the details include the fragment's endpoint, the body of its error response and stack
+	 * traces, and every visitor can see them. In production mode visitors see a generic message instead.
+	 *
+	 * @example
+	 * getWebMiddleware(gateway, { mode: import.meta.env.DEV ? 'development' : 'production' });
+	 *
+	 * @default 'production'
+	 */
 	mode?: 'production' | 'development';
 	/**
 	 * Serve the reframed stub document to every iframe request that matches a fragment, as older gateways did,

@@ -172,7 +172,8 @@ const MAX_DUPLICATE_ERRORS = 100;
  * requests that follow redirects).
  *
  * @param {FragmentGateway} gateway - The fragment gateway instance.
- * @param {FragmentMiddlewareOptions} [options={}] - Optional middleware settings.
+ * @param {FragmentMiddlewareOptions} [options={}] - Optional middleware settings. Without a `mode`, the middleware runs
+ * in production mode.
  * @returns {Function} - A middleware function for processing web requests.
  */
 export function getWebMiddleware(
@@ -205,7 +206,7 @@ export function createGatewayMiddleware(
 	runtime: GatewayRuntime,
 ): GatewayMiddleware {
 	const inServiceWorker = isServiceWorker();
-	const { additionalHeaders = {}, mode = 'development', stubAllIframes = false }: FragmentMiddlewareOptions = options;
+	const { additionalHeaders = {}, mode = 'production', stubAllIframes = false }: FragmentMiddlewareOptions = options;
 
 	if (stubAllIframes) {
 		console.warn(
