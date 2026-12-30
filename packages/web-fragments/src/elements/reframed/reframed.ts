@@ -209,7 +209,14 @@ export function reframed(
 		updateNavigationActivation(iframeWindow);
 		keepReframedIframeMarkerOnNavigations(iframeWindow);
 
-		initializeIFrameContext(iframe, reframedShadowRoot, wfDocumentElement, options.bound, fragmentAbortController);
+		initializeIFrameContext(
+			iframe,
+			reframedShadowRoot,
+			wfDocumentElement,
+			options.bound,
+			fragmentAbortController,
+			options.name,
+		);
 		startParsing(iframe.contentDocument!);
 		resolveIframeReady(iframe);
 	});
