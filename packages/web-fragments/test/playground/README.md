@@ -59,8 +59,8 @@ To create a new scenario, create a new directory, let's say `fragment-creation`,
 You can now open the scenario in a browser with:
 
 - `pnpm run dev`
-- open `http://localhost:5173/<scenario-name>/`
-- you can also navigate to the fragment directly (in the standalone mode) by opening `http://localhost:5173/<scenario-name>/fragment`
+- open `http://127.0.0.1:5173/<scenario-name>/`
+- you can also navigate to the fragment directly (in the standalone mode) by opening `http://127.0.0.1:5173/<scenario-name>/fragment`
 
 For convenience, please add the scenario to the top level `index.html` following the established pattern.
 

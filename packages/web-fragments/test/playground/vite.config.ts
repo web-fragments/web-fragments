@@ -42,6 +42,7 @@ export default defineConfig({
 	},
 
 	server: {
+		host: '127.0.0.1',
 		headers: {
 			'Content-Security-Policy': `
 							connect-src 'self';
@@ -52,6 +53,8 @@ export default defineConfig({
 				.replaceAll('  ', ' '),
 		},
 	},
+
+	preview: { host: '127.0.0.1' },
 
 	plugins: [
 		{
@@ -115,7 +118,7 @@ async function configurePlaygroundRedirectsMiddleware(server: ViteDevServer | Pr
 		}
 
 		// simulate a slow network for requests with a ?delay=<ms> query param
-		const delay = Number(new URL(req.url!, 'http://localhost').searchParams.get('delay'));
+		const delay = Number(new URL(req.url!, 'http://127.0.0.1').searchParams.get('delay'));
 		if (delay > 0) {
 			setTimeout(next, delay);
 			return;
@@ -127,8 +130,10 @@ async function configurePlaygroundRedirectsMiddleware(server: ViteDevServer | Pr
 let thirdPartyOrigin = '';
 
 /**
- * Serves the files in public/third-party-origin/ from a second origin, http://127.0.0.1:<free port>, for tests that need
- * a cross-origin iframe, such as nested-iframes. Pages get the origin from /third-party-origin.
+ * Serves the files in public/third-party-origin/ from a second origin, http://localhost:<free port>, for tests that need
+ * a cross-origin iframe, such as nested-iframes. Pages get the origin from /third-party-origin. It uses `localhost`,
+ * unlike our other servers, because another port of 127.0.0.1 would be the same site as the playground: the two would
+ * share cookies, and Chromium could run them in one process, unlike a real third party.
  */
 async function configureThirdPartyOrigin(server: ViteDevServer | PreviewServer) {
 	const thirdPartyDir = path.resolve(import.meta.dirname, 'public/third-party-origin');
@@ -151,14 +156,14 @@ async function configureThirdPartyOrigin(server: ViteDevServer | PreviewServer) 
 		res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
 		fs.createReadStream(filePath).pipe(res);
 	});
-	await once(thirdPartyServer.listen(0, '127.0.0.1'), 'listening');
+	await once(thirdPartyServer.listen(0, 'localhost'), 'listening');
 	server.httpServer!.once('close', () => thirdPartyServer.close());
 
 	const { port } = thirdPartyServer.address() as AddressInfo;
-	thirdPartyOrigin = `http://127.0.0.1:${port}`;
+	thirdPartyOrigin = `http://localhost:${port}`;
 	server.middlewares.use(function thirdPartyOriginMiddleware(req, res, next) {
 		if (req.url !== '/third-party-origin') return next();
-		res.writeHead(200, { 'Content-Type': 'text/plain' }).end(`http://127.0.0.1:${port}`);
+		res.writeHead(200, { 'Content-Type': 'text/plain' }).end(thirdPartyOrigin);
 	});
 }
 
@@ -176,13 +181,7 @@ async function configureGatewayMiddleware(server: ViteDevServer | PreviewServer)
 		}
 
 		const protocol = server.config.server.https ? 'https' : 'http';
-		const host =
-			addressInfo.address === '::' || addressInfo.address === '::1' || addressInfo.address === '0.0.0.0'
-				? 'localhost'
-				: addressInfo.address;
-		const port = addressInfo.port;
-
-		serverUrl = `${protocol}://${host}:${port}`;
+		serverUrl = `${protocol}://${addressInfo.address}:${addressInfo.port}`;
 	});
 
 	// This URL will be the url of the fragment endpoint, which is the same as the url of the vite server.

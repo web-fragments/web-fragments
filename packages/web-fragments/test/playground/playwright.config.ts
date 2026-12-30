@@ -87,6 +87,6 @@ export default defineConfig({
 		command: WEBSERVER_COMMAND,
 		// The server listens on port 0, so the operating system gives it a free port and any number of test runs can run
 		// at once. Playwright waits until Vite prints the URL, and stores it in PLAYGROUND_URL, where the workers read it.
-		wait: { stdout: /Local:\s+(?<PLAYGROUND_URL>http:\/\/localhost:\d+)\// },
+		wait: { stdout: /Local:\s+(?<PLAYGROUND_URL>http:\/\/127\.0\.0\.1:\d+)\// },
 	},
 });
