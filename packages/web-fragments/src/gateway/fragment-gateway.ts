@@ -213,15 +213,26 @@ export class FragmentGateway {
 			fragmentConfig.onEndpointFetchError ??= fragmentConfig.onSsrFetchError;
 		}
 
+		if (fragmentConfig.iframeHeaders) {
+			console.warn(
+				"\x1b[31m You're using the deprecated `iframeHeaders` property" +
+					` in the fragment config for fragment with id "${fragmentConfig.fragmentId}".` +
+					' Please use `fragmentRealmHeaders` instead. `iframeHeaders` will be removed in 1.0. \x1b[0m',
+			);
+		}
+
 		// TODO: defensively deep clone the config object, but preserve any functions or property getters
 
 		// default to true
 		fragmentConfig.piercing ??= true;
 
-		if (fragmentConfig.iframeHeaders) {
+		// not copied to `fragmentRealmHeaders`: an app may spread this config into another one with its own `iframeHeaders`
+		const headersOption = fragmentConfig.fragmentRealmHeaders ? 'fragmentRealmHeaders' : 'iframeHeaders';
+		const fragmentRealmHeaders = fragmentConfig[headersOption];
+		if (fragmentRealmHeaders) {
 			// normalize header name casing to HTTP-Header-Case (e.g. Content-Type, Sec-Fetch-Dest, etc.)
-			fragmentConfig.iframeHeaders = Object.fromEntries(
-				Object.entries(fragmentConfig.iframeHeaders).map(([key, value]) => [
+			fragmentConfig[headersOption] = Object.fromEntries(
+				Object.entries(fragmentRealmHeaders).map(([key, value]) => [
 					key.split('').reduce((acc, char) => {
 						if (acc === '') {
 							return char.toUpperCase();
@@ -521,9 +532,31 @@ export interface FragmentConfig {
 	exportNamedIframes?: boolean;
 
 	/**
-	 * An optional list of headers to append to the iframe response when initializing the reframed iframe.
+	 * Headers for the fragment realm, the JavaScript realm that the fragment's scripts run in. For example, a
+	 * `Content-Security-Policy` here applies to these scripts. The headers are added to the gateway's response for the
+	 * document that the realm belongs to, and replace the gateway's own headers of the same name.
+	 *
+	 * They don't apply to the fragment's own responses, or to iframes in its content. To pass headers of the fragment's
+	 * response on to the page, use `forwardFragmentHeaders`.
+	 *
+	 * That document is loaded in a hidden same-origin iframe, so an `X-Frame-Options` header here must allow it:
+	 * `SAMEORIGIN` works, and `DENY` doesn't.
+	 *
+	 * @example
+	 * ```ts
+	 * gateway.registerFragment({
+	 * 	fragmentId: 'com.example.cart',
+	 * 	// ...
+	 * 	fragmentRealmHeaders: { 'Content-Security-Policy': "script-src 'self'" }, // applies to the fragment's scripts
+	 * });
+	 * ```
 	 */
-	iframeHeaders?: Record<string, string>;
+	fragmentRealmHeaders?: Record<string, string>;
+
+	/**
+	 * @deprecated use `fragmentRealmHeaders` instead. `iframeHeaders` will be removed in 1.0.
+	 */
+	iframeHeaders?: FragmentConfig['fragmentRealmHeaders'];
 
 	/**
 	 * Handler/Fallback to apply when a request to the fragment's `endpoint` fails.

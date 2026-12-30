@@ -96,6 +96,89 @@ describe('deprecated onSsrFetchError', () => {
 	});
 });
 
+describe('deprecated iframeHeaders', () => {
+	let warn: MockInstance<typeof console.warn>;
+
+	beforeEach(() => {
+		warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+	});
+
+	afterEach(() => {
+		warn.mockRestore();
+	});
+
+	/** Registers a fragment, and requests the stub document of its reframed iframe. */
+	async function requestReframedIframe(
+		headers: Pick<FragmentConfig, 'fragmentRealmHeaders' | 'iframeHeaders'>,
+	): Promise<Response> {
+		const gateway = new FragmentGateway();
+		gateway.registerFragment({
+			fragmentId: 'test.cart',
+			routePatterns: ['/cart/:_*'],
+			endpoint: 'http://cart.test:1234',
+			...headers,
+		});
+		return getWebMiddleware(gateway)(
+			new Request('http://localhost/cart?__wf=reframed', { headers: { 'sec-fetch-dest': 'iframe' } }),
+			() => Promise.reject(new Error('unexpected app shell request')),
+		);
+	}
+
+	it('should still add the headers to the response for the reframed iframe, and log a warning', async () => {
+		const response = await requestReframedIframe({ iframeHeaders: { 'x-frame-options': 'SAMEORIGIN' } });
+
+		expect(await response.text()).toContain('Web Fragments: reframed');
+		expect(response.headers.get('x-frame-options')).toBe('SAMEORIGIN');
+		expect(warn).toHaveBeenCalledOnce();
+		expect(warn.mock.calls[0][0]).toContain(
+			"You're using the deprecated `iframeHeaders` property in the fragment config for fragment with id" +
+				' "test.cart". Please use `fragmentRealmHeaders` instead. `iframeHeaders` will be removed in 1.0.',
+		);
+	});
+
+	it('should not log a warning for fragmentRealmHeaders', async () => {
+		const response = await requestReframedIframe({ fragmentRealmHeaders: { 'x-frame-options': 'SAMEORIGIN' } });
+
+		expect(response.headers.get('x-frame-options')).toBe('SAMEORIGIN');
+		expect(warn).not.toHaveBeenCalled();
+	});
+
+	it('should use only fragmentRealmHeaders if both are set, and still log the warning', async () => {
+		const response = await requestReframedIframe({
+			iframeHeaders: { 'x-frame-options': 'DENY', 'x-old': 'old' },
+			fragmentRealmHeaders: { 'x-frame-options': 'SAMEORIGIN' },
+		});
+
+		expect(response.headers.get('x-frame-options')).toBe('SAMEORIGIN');
+		expect(response.headers.has('x-old')).toBe(false);
+		expect(warn).toHaveBeenCalledOnce();
+		expect(warn.mock.calls[0][0]).toContain('deprecated `iframeHeaders` property');
+	});
+
+	it('should use the own headers of a fragment whose config is spread from a registered one', async () => {
+		const gateway = new FragmentGateway();
+		const cart: FragmentConfig = {
+			fragmentId: 'test.cart',
+			routePatterns: ['/cart'],
+			endpoint: 'http://cart.test:1234',
+			iframeHeaders: { 'content-security-policy': "script-src 'self'" },
+		};
+		gateway.registerFragment(cart);
+		gateway.registerFragment({
+			...cart,
+			fragmentId: 'test.shop',
+			routePatterns: ['/shop'],
+			iframeHeaders: { 'content-security-policy': "script-src 'none'" },
+		});
+
+		const response = await getWebMiddleware(gateway)(
+			new Request('http://localhost/shop?__wf=reframed', { headers: { 'sec-fetch-dest': 'iframe' } }),
+			() => Promise.reject(new Error('unexpected app shell request')),
+		);
+		expect(response.headers.get('content-security-policy')).toBe("script-src 'none'");
+	});
+});
+
 describe('stubAllIframes middleware option (deprecated)', () => {
 	afterEach(() => {
 		vi.restoreAllMocks();
@@ -3299,7 +3382,7 @@ for (const environment of environments) {
 						status: 200,
 					});
 				} as typeof fetch,
-				iframeHeaders: {
+				fragmentRealmHeaders: {
 					'Content-Security-Policy': "'default-src 'self'; img-src 'self' example.com'",
 					'content-type': 'application/xhtml+xml',
 					'custom-header-1': 'value-1',
