@@ -152,7 +152,8 @@ for (const environment of environments) {
 		 */
 		let testRequest: (request: Request, hostResponse?: Response) => Promise<Response>;
 		let customFragmentBarOnEndpointFetchError:
-			((req: Request, responseOrError: Response | Error) => Promise<{ response: Response }>) | null = null;
+			| ((req: Request, responseOrError: Response | Error) => Promise<{ response: Response }>)
+			| null = null;
 		// what the fragmentConfigurableFetcher endpoint returns
 		let configurableFetcherResponse: (request: Request) => Response | Promise<Response> = () => new Response('');
 		// the endpoint of fragmentEndpointFunction, and the last error its onEndpointFetchError was called with

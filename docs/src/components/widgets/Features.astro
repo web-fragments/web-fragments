@@ -21,12 +21,7 @@ const {
 ---
 
 <WidgetWrapper id={id} isDark={isDark} containerClass={`max-w-5xl ${classes?.container ?? ''}`} bg={bg}>
-	<Headline
-		title={title}
-		subtitle={subtitle}
-		tagline={tagline}
-		classes={classes?.headline as Record<string, string>}
-	/>
+	<Headline title={title} subtitle={subtitle} tagline={tagline} classes={classes?.headline as Record<string, string>} />
 	<ItemGrid
 		items={items}
 		columns={columns}

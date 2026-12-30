@@ -147,7 +147,8 @@ async function listen(handler: Handler): Promise<string> {
 
 async function bundle(config: InlineConfig): Promise<Map<string, string>> {
 	const result = (await build({ configFile: false, logLevel: 'warn', root: packageRoot, ...config })) as
-		Rolldown.RolldownOutput | Rolldown.RolldownOutput[];
+		| Rolldown.RolldownOutput
+		| Rolldown.RolldownOutput[];
 	const { output } = Array.isArray(result) ? result[0] : result;
 	return new Map(output.flatMap((file) => (file.type === 'chunk' ? [[file.fileName, file.code]] : [])));
 }
