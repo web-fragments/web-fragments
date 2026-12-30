@@ -136,14 +136,14 @@ export class WebFragmentHost extends HTMLElement {
 		// again. Keep them inert while moving <web-fragment-host> into <web-fragment> anyway, as a second line of defense
 		// for scripts that couldn't be marked: replaceChildren() re-inserts them, and Firefox (144+) runs such scripts
 		// even when they are moved with moveBefore().
-		this.#neutralizeScriptTags();
+		const scripts = this.#neutralizeScriptTags();
 
 		// the move doesn't destroy the fragment, see disconnectedCallback()
 		if (targetShadowRoot.moveBefore) {
 			targetShadowRoot.moveBefore(this, null);
 			reattachNestedIframes(this.shadowRoot!);
 			cleanupStyleSheetsAfterPortaling();
-			this.#restoreScriptTags();
+			this.#restoreScriptTags(scripts);
 			this.removeAttribute('data-piercing');
 			return;
 		}
@@ -166,7 +166,7 @@ export class WebFragmentHost extends HTMLElement {
 		}
 
 		// Restore the initial type attributes of the script tags
-		this.#restoreScriptTags();
+		this.#restoreScriptTags(scripts);
 		this.removeAttribute('data-piercing');
 	}
 
@@ -262,17 +262,18 @@ export class WebFragmentHost extends HTMLElement {
 		};
 	}
 
-	#neutralizeScriptTags() {
-		const scripts = [...this.shadowRoot!.querySelectorAll('script')];
+	/** Keeps the scripts from running while they are moved. The ones that are inert already have yet to be run. */
+	#neutralizeScriptTags(): HTMLScriptElement[] {
+		const scripts = [...this.shadowRoot!.querySelectorAll('script')].filter((script) => script.type !== 'inert');
 		scripts.forEach((script) => {
 			const type = script.getAttribute('type');
 			if (type) script.setAttribute('data-script-type', type);
 			script.setAttribute('type', 'inert');
 		});
+		return scripts;
 	}
 
-	#restoreScriptTags() {
-		const scripts = [...this.shadowRoot!.querySelectorAll('script')];
+	#restoreScriptTags(scripts: HTMLScriptElement[]) {
 		scripts.forEach((script) => {
 			script.removeAttribute('type');
 			const originalType = script.getAttribute('data-script-type');

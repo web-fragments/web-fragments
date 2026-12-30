@@ -54,28 +54,3 @@ export function getLoadingHeldBackNestedIframes(root: ShadowRoot): HTMLIFrameEle
 export async function nestedIframesReadyToLoad() {
 	if (document.readyState === 'loading') await new Promise((resolve) => setTimeout(resolve));
 }
-
-/**
- * Loads the held back nested iframes that arrive after the fragment's scripts were looked for. Scripts that arrive that
- * late never run (https://github.com/web-fragments/web-fragments/issues/535), so there is nothing to wait for.
- */
-export function loadLateNestedIframes(root: ShadowRoot, load: (iframe: HTMLIFrameElement) => void) {
-	const loadAll = async () => {
-		await nestedIframesReadyToLoad();
-		[...root.querySelectorAll('iframe')].filter(isHeldBackNestedIframe).forEach(load);
-	};
-
-	void loadAll();
-	if (document.readyState !== 'loading') return;
-
-	const observer = new MutationObserver(() => void loadAll());
-	observer.observe(root, { childList: true, subtree: true });
-	document.addEventListener(
-		'DOMContentLoaded',
-		() => {
-			void loadAll();
-			observer.disconnect();
-		},
-		{ once: true },
-	);
-}

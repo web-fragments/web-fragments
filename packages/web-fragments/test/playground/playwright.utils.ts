@@ -77,6 +77,10 @@ export function failOnBrowserErrors({ page }: { page: Page }) {
 				if (request.headers()['x-fragment-mode'] === 'embedded') return;
 				if (/\/fragment-destruction\/(slow\?|blocking\.js$)/.test(request.url())) return;
 				break;
+			case 'WF Playground: streamed-pierced-scripts':
+				// removing a fragment aborts the request for its html
+				if (isAborted(page, request) && request.headers()['x-fragment-mode'] === 'embedded') return;
+				break;
 			case 'WF Playground: destroyed-fragment-scripts':
 				// removing or moving a fragment aborts the request for its html, and the requests of its iframe
 				if (!isAborted(page, request)) break;

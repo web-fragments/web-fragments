@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import path from 'node:path';
+import { PassThrough } from 'node:stream';
 import { FragmentGateway } from '../../src/gateway';
 import { getNodeMiddleware } from '../../src/gateway/middleware/node';
 import { throwOnWarnings } from './gateway.utils';
@@ -228,7 +229,7 @@ const SLOW_FRAGMENT_URL =
 function serveSlowFragment(req: http.IncomingMessage, res: http.ServerResponse): boolean {
 	const [, scenario, action] = SLOW_FRAGMENT_URL.exec(req.url ?? '') ?? [];
 	if (!scenario) return false;
-	const { searchParams } = new URL(req.url!, 'http://localhost');
+	const { searchParams } = new URL(req.url!, 'http://127.0.0.1');
 	const id = searchParams.get('id') ?? '';
 	// the same test runs in several browsers at the same time, with the same ids
 	const key = `${searchParams.get('run') ?? ''}/${id}`;
@@ -296,6 +297,41 @@ function getSlowFragmentHtml(scenario: string, id: string): [firstHalf: string, 
 	const rest =
 		`<img src="/favicon.ico?late=${encodeURIComponent(id)}" alt="">` + `<script>${lateScript}</script><h2>loaded</h2>`;
 	return [firstHalf, rest];
+}
+
+/** The html of the fragments of streamed-pierced-scripts, by the id of the test. */
+const streamedHtml = new Map<string, PassThrough>();
+
+/**
+ * streamed-pierced-scripts: the test sends the html of the fragment in parts, whenever it wants to.
+ *
+ * - `/streamed-pierced-scripts/…?test=<id>` is the page, and the html of the fragment in it.
+ * - `POST /streamed-pierced-scripts/send?test=<id>` adds its body to that html.
+ * - `POST /streamed-pierced-scripts/end?test=<id>` ends it.
+ */
+function serveStreamedFragment(req: http.IncomingMessage, res: http.ServerResponse): boolean {
+	const { pathname, searchParams } = new URL(req.url!, 'http://127.0.0.1');
+	const id = searchParams.get('test');
+	if (!pathname.startsWith('/streamed-pierced-scripts/') || !id) return false;
+	const html = streamedHtml.get(id) ?? new PassThrough();
+	streamedHtml.set(id, html);
+
+	if (req.method === 'POST') {
+		if (pathname.endsWith('/end')) {
+			html.end();
+			streamedHtml.delete(id);
+		} else {
+			req.pipe(html, { end: false });
+		}
+		req.resume().on('end', () => res.end());
+		return true;
+	}
+	// the page and the document of the fragment's iframe come from the gateway
+	if (req.headers['x-fragment-mode'] !== 'embedded') return false;
+	res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
+	res.flushHeaders();
+	html.pipe(res);
+	return true;
 }
 
 async function getFragmentGatewayMiddleware(getServerUrl: () => string) {
@@ -409,7 +445,7 @@ async function getFragmentGatewayMiddleware(getServerUrl: () => string) {
 			}
 		}
 
-		if (serveSlowFragment(req, res)) return;
+		if (serveSlowFragment(req, res) || serveStreamedFragment(req, res)) return;
 
 		// If the request is from the gateway middleware then bypass the gateway middleware and serve the request from Vite directly.
 		// There isn't conclusive way to identify requests from the gateway, but this combo should do for now.

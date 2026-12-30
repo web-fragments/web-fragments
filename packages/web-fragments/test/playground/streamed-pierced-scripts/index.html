@@ -1,0 +1,22 @@
+<!doctype html>
+<html>
+	<head>
+		<meta charset="UTF-8" />
+		<title>WF Playground: streamed-pierced-scripts</title>
+		<script>
+			// what the scripts of the fragment report, see spec.ts
+			window.runs = [];
+		</script>
+		<!-- async, so that Web Fragments starts while the fragment's html is still arriving -->
+		<script type="module" async>
+			import { initializeWebFragments } from 'web-fragments';
+			initializeWebFragments();
+			window.isInitialized = true;
+		</script>
+	</head>
+	<body>
+		<h1>WF Playground: streamed-pierced-scripts</h1>
+
+		<web-fragment fragment-id="streamed-pierced-scripts"></web-fragment>
+	</body>
+</html>

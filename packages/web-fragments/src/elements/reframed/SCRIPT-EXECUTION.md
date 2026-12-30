@@ -101,7 +101,7 @@ When a script gets marked depends on who adds it to the fragment's DOM:
 - **Fetched fragments, and scripts that code inserts:** the library adds them itself, so it marks each script before it gets into the fragment's DOM.
 - **Pierced fragments:** the browser parses them as part of the app shell's page, and would run their scripts before any of our code. So it takes two stages:
   1. **On the server, the gateway makes them inert.** It gives each script `type="inert"`, and keeps the original type in `data-script-type`. The browser doesn't know that type, so it treats the script as a data block, and neither downloads nor runs it.
-  2. **In the page, the library marks them as started.** It restores the original type, which doesn't make a browser run a script that is in the page already, and then marks the script as above. It does that for all scripts that have arrived before it runs the first one, so that the fragment's code doesn't see them inert.
+  2. **In the page, the library marks them as started.** It restores the original type, which doesn't make a browser run a script that is in the page already, and then marks the script as above. It does that for all scripts that have arrived before it runs the first one, so that the fragment's code doesn't see them inert. Scripts that [arrive later](#html-that-arrives-late) follow as soon as they are complete.
 
 The copy that goes into the iframe's document isn't marked, so it runs there.
 
@@ -144,11 +144,29 @@ _Why a source document, and not `setHTML()`, `streamHTML()` or a parser in the f
 
 ### Pierced fragments
 
-The gateway has put the HTML into the response of the app shell, so the browser has parsed all of it before the library starts. If a part of the HTML arrives late, then all scripts of the fragment wait for it. `executeScriptsInPiercedFragment()` in [script-execution.ts](./script-execution.ts) goes through the scripts in document order, and runs each of them as above.
+The gateway has put the HTML into the response of the app shell, so the browser parses it. `executeScriptsInPiercedFragment()` in [script-execution.ts](./script-execution.ts) goes through the scripts in document order, and runs each of them as above.
 
 Scripts can see the elements that follow them, which they couldn't on a page of their own. They can't see the _scripts_ that follow: each of those is replaced by a hidden `<wf-script>` element until it's its turn. Loaders find their own tag by looking for the last script of the document, and consent tools block scripts by watching them being inserted, so both need that.
 
 The library puts the fragment into its `<web-fragment>` as soon as the first script has to wait, and doesn't let users wait for slow scripts.
+
+#### HTML that arrives late
+
+Most app shells start the library in a module script, which runs when the whole page has arrived. But one that starts it earlier gets a fragment whose HTML is still arriving:
+
+```html
+<!-- runs as soon as it has loaded -->
+<script type="module" async src="/start-web-fragments.js"></script>
+```
+
+Then the scripts run as they arrive, and the deferred scripts, `DOMContentLoaded` and `load` wait for the end of the HTML, as on a page. The browser goes on adding the HTML to the element that it was parsing, also after the library has moved the fragment into its `<web-fragment>`. `PiercedHtml` in [pierced-html.ts](./pierced-html.ts) watches the fragment's DOM with a `MutationObserver`, whose callback runs right after the parser has added something, and answers two questions that the DOM doesn't:
+
+- **Has a script arrived completely?** The browser adds a script when it gets to the start tag. If we restored its type before the end tag is there, the browser would run it in the host realm. At the end tag, [the browser makes an inert script "force async"](https://html.spec.whatwg.org/multipage/scripting.html#prepare-the-script-element), so its `async` property turns from `false` to `true`. That doesn't show if the script has an `async` attribute, so the gateway renames that one to `data-script-async` on inline scripts. No event tells us about it: it's usually so in the next task, and otherwise we look again every 20 ms.
+- **Has the fragment arrived completely?** The gateway adds an empty `<wf-end hidden>` behind the fragment, which the library removes as soon as it sees it. Waiting for the end of the page isn't enough, because the app shell can take long to send what comes after the fragment. The end of the page is what we go by if there is no `<wf-end>`, for example because the gateway has an older version, or because the HTML of the fragment ends in the middle of a comment.
+
+Two things differ from a page. Stylesheets that the fragment's code adds while the HTML arrives hold back the scripts after them, like those in the HTML, because we can't tell them apart. And a script can see elements after it if they arrived together.
+
+The `streamed-pierced-scripts` scenario sends the HTML in parts. WebKit runs async scripts only when the page has been parsed, so an app shell there has to start the library with `import()` in a classic script to be early.
 
 #### Nested iframes
 
@@ -316,7 +334,7 @@ Each fragment uses 0.3 to 0.4 MB more memory than before, and the library is 28 
 
 [The known gaps](./SCRIPT-EXECUTION-COVERAGE.md#known-gaps) have the complete list, with the reason and what it would take. The main limits of the design:
 
-- **A pierced fragment is parsed before its scripts run.** They wait until the whole page has arrived, they see later elements, and handler attributes of images that load early run in the host realm.
+- **The browser parses a pierced fragment without waiting for its scripts.** They wait until the library starts, which is usually when the whole page has arrived, they see later elements, and handler attributes of images that load early run in the host realm.
 - **The elements belong to the main document.** Custom elements in the HTML aren't upgraded, `window.someId` doesn't find elements, and assigning `innerHTML` follows the Trusted Types policies of the app shell.
 - **The fragment's window is an iframe.** `window.top` and `window.parent` are the app shell's window.
 - **The response headers of the fragment's page don't reach its realm.** A nonce that changes with each response isn't possible.
@@ -352,6 +370,10 @@ The newest entry comes first. Add one when the design changes.
 ### 2026-12: Nested iframes of a pierced fragment wait for the scripts above them ([#543](https://github.com/web-fragments/web-fragments/pull/543))
 
 They loaded while the browser parsed the page, before any script of the fragment ran, so the scripts missed their first messages. Now the gateway holds them back, see [Nested iframes](#nested-iframes). Loading them in order, but without the `load` event waiting for them, was tried first. That broke eight web-platform-tests.
+
+### 2026-12: Scripts of a pierced fragment run as they arrive ([#535](https://github.com/web-fragments/web-fragments/issues/535))
+
+The scripts of a pierced fragment were collected once, when the fragment started. If its HTML was still arriving, the scripts that came later stayed inert for good. Now `PiercedHtml` watches the HTML until the gateway's `<wf-end>`, see [HTML that arrives late](#html-that-arrives-late).
 
 ### 2026-12: The iframe's HTML parser schedules the scripts ([#467](https://github.com/web-fragments/web-fragments/pull/467))
 

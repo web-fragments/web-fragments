@@ -54,7 +54,7 @@ export const knownGaps: KnownGap[] = [
 		id: 'whole-page',
 		title: 'The scripts of a pierced fragment start only when the whole page has arrived',
 		why: `The library is started by a module script of the app shell, and browsers run those once all of the HTML is parsed. If the server sends the start of a fragment, and needs more time for the rest, then the scripts at the start wait for the rest too.`,
-		options: `Start the library before the HTML of the fragment arrives, and run each script when the browser's parser gets to it. That needs another design for pierced fragments. Fetched fragments don't have the problem.`,
+		options: `An app shell can start the library earlier, with an \`async\` module script. Then the scripts run as they arrive, which the \`streamed-pierced-scripts\` scenario tests. The cases here have an app shell that doesn't do that. WebKit runs \`async\` scripts only once all of the HTML is parsed, so there it takes an \`import()\` in a classic script. Fetched fragments don't have the problem.`,
 		cases: {
 			'parts-inline-script': 'pierced',
 			'parts-external-script': 'pierced',
