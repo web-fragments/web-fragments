@@ -27,6 +27,22 @@ updateDate: 2026-12-09
 - Make sure the application bundles a single copy of `web-fragments`.
 - See [Elements registration](/documentation/elements) for details.
 
+### The end of a fragment is missing
+
+**Symptom**: A fragment shows up only partly, and the gateway logs that its html is cut off.
+
+**Probable cause**: The fragment's html has a tag such as `<title>` or `<style>` in a `<select>`, where browsers can read it in different ways:
+
+```html
+<select>
+	<title>Pick one</title>
+</select>
+```
+
+The gateway rewrites html while it streams, and can't tell what follows such a tag. It ends the fragment right before the tag, so that the rest of the page still works.
+
+**Solution**: Move or remove the tag that the logged error names.
+
 ### Fragment requests aren't routed correctly
 
 **Symptom**: The fragment doesn't render, or its assets (scripts, styles, images) fail to load.

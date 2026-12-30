@@ -778,6 +778,121 @@ for (const environment of environments) {
 					}
 				});
 
+				// HTMLRewriter refuses to rewrite these tags, because it can't tell how a browser reads what follows them
+				for (const [name, html, expected] of [
+					[
+						'a <title> in a <select>',
+						'<p>a</p><select><option>b<title>c</title></select><p>d</p>',
+						'<p>a</p><select><option>b',
+					],
+					[
+						'a <STYLE> with attributes in an <option>',
+						'<div title="<title>"><select><option><STYLE media="all">a{}</STYLE></select>',
+						'<div title="<title>"><select><option>',
+					],
+					[
+						'an ambiguous tag in nested templates',
+						'<template><i>a</i><template><select><title>b</title></select></template></template><p>c</p>',
+						'<template><i>a</i><template><select></template></template>',
+					],
+				] as const) {
+					it(`should end a fragment before ${name}, and send the rest of the app shell`, async () => {
+						const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+						try {
+							const bytes = new TextEncoder().encode(html);
+							const splitAt = (index: number) =>
+								new Response(
+									new ReadableStream<Uint8Array>({
+										start(controller) {
+											if (index) controller.enqueue(bytes.slice(0, index));
+											controller.enqueue(bytes.slice(index));
+											controller.close();
+										},
+									}),
+									{ headers: { 'content-type': 'text/html' } },
+								);
+							// the result doesn't depend on how the network splits the html
+							for (let index = 0; index < bytes.length; index++) {
+								mockShellAppResponse(new Response(shell, { headers: { 'content-type': 'text/html' } }));
+								mockFragmentFooResponse('/foo', splitAt(index));
+								const page = await testRequest(
+									new Request('http://localhost/foo', { headers: { 'sec-fetch-dest': 'document' } }),
+								);
+								expect(page.status).toBe(200);
+								expect(await page.text()).toBe(pierced(expected));
+							}
+							// the gateway says once per page which fragment and tag it is
+							expect(consoleError).toHaveBeenCalledTimes(bytes.length);
+							expect(consoleError.mock.lastCall![0]).toMatch(/fragment "fragmentFoo" is cut off/);
+							expect(String(consoleError.mock.lastCall![1])).toMatch(/<(title|style)>/);
+
+							mockFragmentFooResponse('/foo', splitAt(0));
+							const softNavigation = await testRequest(
+								new Request('http://localhost/foo', {
+									headers: { 'sec-fetch-dest': 'empty', 'x-fragment-mode': 'embedded' },
+								}),
+							);
+							expect(await softNavigation.text()).toBe(expected);
+						} finally {
+							consoleError.mockRestore();
+						}
+					});
+				}
+
+				it(`should end an in-app navigation's html before an ambiguous tag without changing its bytes`, async () => {
+					const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+					try {
+						// "é" in ISO-8859-1, which isn't valid UTF-8
+						const latin1 = Uint8Array.from('<p>\u00e9</p><select><title>a</title></select>', (char) =>
+							char.charCodeAt(0),
+						);
+						mockFragmentFooResponse(
+							'/foo',
+							new Response(latin1, { headers: { 'content-type': 'text/html; charset=iso-8859-1' } }),
+						);
+						const response = await testRequest(
+							new Request('http://localhost/foo', {
+								headers: { 'sec-fetch-dest': 'empty', 'x-fragment-mode': 'embedded' },
+							}),
+						);
+						expect(new TextDecoder('latin1').decode(await response.arrayBuffer())).toBe('<p>\u00e9</p><select>');
+					} finally {
+						consoleError.mockRestore();
+					}
+				});
+
+				it(`should keep everything before an ambiguous tag when a long fragment arrives in one chunk`, async () => {
+					const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+					try {
+						mockShellAppResponse(new Response(shell, { headers: { 'content-type': 'text/html' } }));
+						mockFragmentFooResponse(
+							'/foo',
+							new Response('<p>a</p><script></script>'.repeat(50) + '<select><title>b</title></select><p>c</p>', {
+								headers: { 'content-type': 'text/html' },
+							}),
+						);
+						const response = await testRequest(
+							new Request('http://localhost/foo', { headers: { 'sec-fetch-dest': 'document' } }),
+						);
+						expect(await response.text()).toBe(
+							pierced('<p>a</p><script type="inert"></script>'.repeat(50) + '<select>'),
+						);
+					} finally {
+						consoleError.mockRestore();
+					}
+				});
+
+				it(`should not cut a fragment with a <select> and text that looks like an ambiguous tag`, async () => {
+					const html =
+						'<select title="<title>"><option>a</option></select><style>a{}</style><textarea><title></textarea>1 < 2 <b>c</b><i';
+					mockShellAppResponse(new Response(shell, { headers: { 'content-type': 'text/html' } }));
+					mockFragmentFooResponse('/foo', new Response(html, { headers: { 'content-type': 'text/html' } }));
+					const response = await testRequest(
+						new Request('http://localhost/foo', { headers: { 'sec-fetch-dest': 'document' } }),
+					);
+					expect(await response.text()).toBe(pierced(html));
+				});
+
 				it(`should serve the app shell as is when it has no place for the fragment`, async () => {
 					// no <web-fragment> and no </body>
 					mockShellAppResponse(
