@@ -2,7 +2,11 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import express from 'express';
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { FragmentGateway, type FragmentMiddlewareOptions } from '../../src/gateway/fragment-gateway';
+import {
+	FragmentGateway,
+	type FragmentConfig,
+	type FragmentMiddlewareOptions,
+} from '../../src/gateway/fragment-gateway';
 import { getNodeMiddleware } from '../../src/gateway/middleware/node';
 import { getWebMiddleware } from '../../src/gateway/middleware/web';
 
@@ -35,9 +39,9 @@ afterAll(() => {
 	fragmentServer.closeAllConnections();
 });
 
-function createGateway() {
+function createGateway(onEndpointFetchError?: FragmentConfig['onEndpointFetchError']) {
 	const gateway = new FragmentGateway();
-	gateway.registerFragment({ fragmentId: 'cart', routePatterns: ['/cart'], endpoint });
+	gateway.registerFragment({ fragmentId: 'cart', routePatterns: ['/cart'], endpoint, onEndpointFetchError });
 	return gateway;
 }
 
@@ -113,6 +117,22 @@ for (const [name, requestCart] of [
 				}
 			});
 
+			it(`should log why a fragment failed ${description}`, async () => {
+				respond = respondWithError;
+				await requestCart(CART, options);
+				expect(console.error).toHaveBeenCalledExactlyOnceWith(
+					'WF Gateway: fragment "cart" answered GET /cart with HTTP 500',
+				);
+
+				vi.mocked(console.error).mockClear();
+				respond = closeConnection;
+				await requestCart(CART, options);
+				expect(console.error).toHaveBeenCalledExactlyOnceWith(
+					'WF Gateway: couldn\'t fetch fragment "cart" for GET /cart',
+					expect.any(Error),
+				);
+			});
+
 			it(`should only log an error about a duplicate fragment ${description}`, async () => {
 				respond = respondWithCart;
 
@@ -126,6 +146,9 @@ for (const [name, requestCart] of [
 			const errorResponseHtml = await requestCart(CART, { mode: 'development' });
 			expect(errorResponseHtml).toContain(endpoint);
 			expect(errorResponseHtml).toContain('secret error page');
+			expect(console.error).toHaveBeenCalledExactlyOnceWith(
+				'WF Gateway: fragment "cart" answered GET /cart with HTTP 500',
+			);
 
 			respond = closeConnection;
 			expect(await requestCart(CART, { mode: 'development' })).toContain('Internal exception');
@@ -138,3 +161,24 @@ for (const [name, requestCart] of [
 		});
 	});
 }
+
+it('should not log an error response that onEndpointFetchError handles', async () => {
+	vi.stubGlobal('fetch', fetchMock.unpatchedFetch);
+	const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+	try {
+		respond = respondWithError;
+		const gateway = createGateway(() => ({
+			response: new Response('<p>handled</p>', { headers: { 'content-type': 'text/html' } }),
+		}));
+		const response = await getWebMiddleware(gateway)(
+			new Request('http://localhost/cart', { headers: { 'sec-fetch-dest': 'document' } }),
+			async () => new Response(`<body>${CART}</body>`, { headers: { 'content-type': 'text/html' } }),
+		);
+
+		expect(await response.text()).toContain('<p>handled</p>');
+		expect(consoleError).not.toHaveBeenCalled();
+	} finally {
+		vi.unstubAllGlobals();
+		consoleError.mockRestore();
+	}
+});

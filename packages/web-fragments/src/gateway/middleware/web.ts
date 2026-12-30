@@ -543,6 +543,13 @@ export function createGatewayMiddleware(
 
 		async function defaultOnEndpointFetchError(fragmentRequest: Request, fragmentResponseOrError: Response | Error) {
 			const failedResponse = fragmentResponseOrError instanceof Response ? fragmentResponseOrError : undefined;
+			// The app didn't handle this response, and production mode doesn't show it: say in the log why the fragment failed.
+			// handleFetchErrors() has already logged an exception.
+			if (failedResponse) {
+				console.error(
+					`WF Gateway: fragment "${matchedFragment!.fragmentId}" answered ${request.method} ${pathname} with HTTP ${failedResponse.status}`,
+				);
+			}
 
 			// Keep the endpoint's headers that the app asked for, such as a Set-Cookie that ends a session on a 401, except for
 			// the ones that describe the body that the error message replaces.

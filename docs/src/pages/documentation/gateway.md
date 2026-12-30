@@ -181,7 +181,7 @@ app.use(getNodeMiddleware(gateway, { mode: process.env.NODE_ENV === 'development
 
 Development mode helps you find mistakes:
 
-- **When a fragment fails to load** and has no [`onEndpointFetchError`](#errors-of-a-fragment-endpoint), the page shows the fragment's endpoint, the request, and the body of the error response or a stack trace. In production mode it shows a generic message.
+- **When a fragment fails to load** and has no [`onEndpointFetchError`](#errors-of-a-fragment-endpoint), the page shows the fragment's endpoint, the request, and the body of the error response or a stack trace. In production mode it shows a generic message, and the server log says why the fragment failed.
 - **When the app shell has a [second bound `<web-fragment>`](/documentation/elements#showing-a-fragment-more-than-once)** for the same fragment, the page shows the error that production mode only logs on the server.
 
 Don't deploy an app in development mode, because every visitor can see these details.
