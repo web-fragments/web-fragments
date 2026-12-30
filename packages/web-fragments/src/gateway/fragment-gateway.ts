@@ -435,6 +435,25 @@ export interface FragmentConfig {
 	iframeHeaders?: Record<string, string>;
 
 	/**
+	 * An optional timeout in milliseconds for fetching the fragment from its `endpoint`.
+	 *
+	 * When the endpoint does not answer within this time, the gateway aborts the fetch and handles the timeout like
+	 * any other failed fragment fetch: `onEndpointFetchError` is called with the timeout error (an `Error` whose
+	 * `name` is `TimeoutError`), or the gateway's default error response is used when there is no handler.
+	 * The budget bounds the fetch only: an `endpoint` function that builds the request runs outside it.
+	 *
+	 * @example
+	 * ```ts
+	 * gateway.registerFragment({
+	 * 	fragmentId: 'cart',
+	 * 	// ...
+	 * 	timeoutMs: 1500,
+	 * });
+	 * ```
+	 */
+	timeoutMs?: number;
+
+	/**
 	 * Handler/Fallback to apply when a request to the fragment's `endpoint` fails.
 	 * It allows the gateway to serve the provided fallback response instead of an error response straight
 	 * from the server.

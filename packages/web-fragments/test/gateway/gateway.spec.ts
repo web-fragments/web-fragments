@@ -124,6 +124,97 @@ describe('deprecated onSsrFetchError', () => {
 	});
 });
 
+describe('timeoutMs', () => {
+	/** Requests the cart page whose fragment is pierced into an app shell. */
+	async function requestCartFragment(
+		fragment: Pick<FragmentConfig, 'endpoint'> & Pick<FragmentConfig, 'timeoutMs' | 'onEndpointFetchError'>,
+	) {
+		const gateway = new FragmentGateway();
+		gateway.registerFragment({
+			fragmentId: 'cart',
+			routePatterns: ['/cart/:_*'],
+			...fragment,
+		});
+		const response = await getWebMiddleware(gateway, { mode: 'production' })(
+			new Request('http://localhost/cart', { headers: { 'sec-fetch-dest': 'document' } }),
+			async () => new Response('<html><body>app shell</body></html>', { headers: { 'content-type': 'text/html' } }),
+		);
+		return response.text();
+	}
+
+	it('should abort a hanging fragment fetch after timeoutMs and pass a TimeoutError to onEndpointFetchError', async () => {
+		const originalFetch = globalThis.fetch;
+		let fetchSignal: AbortSignal | undefined;
+		globalThis.fetch = ((_input: RequestInfo | URL, init?: RequestInit) => {
+			fetchSignal = init?.signal ?? undefined;
+			return new Promise<Response>((_, reject) => {
+				// like a fragment origin that never answers: settle only when the gateway aborts the request
+				fetchSignal?.addEventListener('abort', () => reject(fetchSignal!.reason), { once: true });
+			});
+		}) as unknown as typeof fetch;
+		let error: Response | Error | undefined;
+		try {
+			const html = await requestCartFragment({
+				endpoint: 'http://cart.test:4321',
+				timeoutMs: 25,
+				onEndpointFetchError: (_req, responseOrError) => {
+					error = responseOrError;
+					return {
+						response: new Response('<p>cart timed out</p>', { headers: { 'content-type': 'text/html' } }),
+					};
+				},
+			});
+
+			expect(html).toContain('app shell');
+			expect(html).toContain('<p>cart timed out</p>');
+			expect(error).toBeInstanceOf(Error);
+			expect((error as Error).name).toBe('TimeoutError');
+			expect((error as Error).message).toBe('Web Fragments: the request to fragment "cart" timed out after 25 ms');
+			expect(fetchSignal?.aborted).toBe(true);
+		} finally {
+			globalThis.fetch = originalFetch;
+		}
+	});
+
+	it('should serve the default error response when a fragment times out without onEndpointFetchError', async () => {
+		const originalFetch = globalThis.fetch;
+		const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+		globalThis.fetch = ((_input: RequestInfo | URL, init?: RequestInit) => {
+			const signal = init?.signal;
+			return new Promise<Response>((_, reject) => {
+				signal?.addEventListener('abort', () => reject(signal.reason), { once: true });
+			});
+		}) as unknown as typeof fetch;
+		try {
+			const html = await requestCartFragment({ endpoint: 'http://cart.test:4321', timeoutMs: 25 });
+
+			expect(html).toContain('app shell');
+			expect(html).toContain('<p>There was a problem fulfilling your request.</p>');
+		} finally {
+			globalThis.fetch = originalFetch;
+			consoleError.mockRestore();
+		}
+	});
+
+	it('should not abort a fragment fetch that answers before timeoutMs, and keep the request signal', async () => {
+		const originalFetch = globalThis.fetch;
+		let fetchSignal: AbortSignal | undefined;
+		globalThis.fetch = (async (_input: RequestInfo | URL, init?: RequestInit) => {
+			fetchSignal = init?.signal ?? undefined;
+			return new Response('<p>cart ready</p>', { headers: { 'content-type': 'text/html' } });
+		}) as unknown as typeof fetch;
+		try {
+			const html = await requestCartFragment({ endpoint: 'http://cart.test:4321', timeoutMs: 5000 });
+
+			expect(html).toContain('<p>cart ready</p>');
+			expect(fetchSignal).toBeInstanceOf(AbortSignal);
+			expect(fetchSignal?.aborted).toBe(false);
+		} finally {
+			globalThis.fetch = originalFetch;
+		}
+	});
+});
+
 // comment out some environments if you want to focus on testing just one or a few
 const environments = [];
 environments.push('web');

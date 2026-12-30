@@ -480,10 +480,6 @@ export function getWebMiddleware(
 			fragmentReq.headers.delete('transfer-encoding');
 		}
 
-		// TODO: add timeout handling
-		//const abortController = new AbortController();
-		//const timeoutTimer = abortIfSlow && setTimeout(() => abortController.abort(), 1_500);
-
 		// forward the original protocol and host info to the fragment endpoint
 		fragmentReq.headers.set(
 			'x-forwarded-proto',
@@ -538,10 +534,41 @@ export function getWebMiddleware(
 			requestToSend.headers.set('Accept-Encoding', 'gzip, deflate, br');
 		}
 
-		const fetchedResponse =
-			requestOrResponse instanceof Request
-				? await globalThis.fetch(requestOrResponse, { redirect })
-				: requestOrResponse;
+		// An optional per-fragment timeout bounds the fetch. A timeout aborts the fetch with a TimeoutError, which
+		// then goes through the same onEndpointFetchError path as a fetch error.
+		const { timeoutMs } = fragmentConfig;
+		let timeoutTimer: ReturnType<typeof setTimeout> | undefined;
+		let timeoutController: AbortController | undefined;
+		let timeoutError: Error | undefined;
+		if (timeoutMs !== undefined) {
+			timeoutError = new Error(
+				`Web Fragments: the request to fragment "${fragmentConfig.fragmentId}" timed out after ${timeoutMs} ms`,
+			);
+			timeoutError.name = 'TimeoutError';
+			timeoutController = new AbortController();
+			const controller = timeoutController;
+			const error = timeoutError;
+			timeoutTimer = setTimeout(() => controller.abort(error), timeoutMs);
+		}
+
+		let fetchedResponse: Response;
+		try {
+			fetchedResponse =
+				requestOrResponse instanceof Request
+					? await globalThis.fetch(requestOrResponse, {
+							redirect,
+							// Only pass a signal when there is a timeout, so fetch keeps using the request's own signal otherwise.
+							...(timeoutController
+								? { signal: AbortSignal.any([requestOrResponse.signal, timeoutController.signal]) }
+								: {}),
+						})
+					: requestOrResponse;
+		} catch (error) {
+			// fetch rejects with the abort reason, but make sure a timeout always surfaces as the TimeoutError.
+			throw timeoutController?.signal.aborted && timeoutError ? timeoutError : error;
+		} finally {
+			if (timeoutTimer !== undefined) clearTimeout(timeoutTimer);
+		}
 
 		if (inServiceWorker && fetchedResponse.redirected) {
 			const sentUrl = requestToSend ? new URL(requestToSend.url) : requestUrl;
@@ -556,11 +583,6 @@ export function getWebMiddleware(
 		return requestToSend
 			? await dropStaleEncodingHeaders(fragmentResponse)
 			: await dropStaleFetcherEncodingHeaders(fragmentResponse);
-
-		// TODO: add timeout handling
-		// return fetch(fragmentReq, { signal: abortController.signal }).finally(
-		// 	() => timeoutTimer && clearTimeout(timeoutTimer),
-		// );
 	}
 
 	/**
