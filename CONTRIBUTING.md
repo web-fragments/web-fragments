@@ -77,6 +77,12 @@ You may need to follow specific instructions per package or project.
 
 You need pnpm 12 and a Node.js version that the `engines` field of the root [`package.json`](./package.json) allows, which today means a recent release of Node.js 22, 24 or 26; `pnpm install` stops with an engine error on other versions. See [AGENTS.md](./AGENTS.md#setup-and-commands) for why that range is narrower than "22 or newer", and for the setup and test commands.
 
+Commits that only change formatting are listed in [`.git-blame-ignore-revs`](./.git-blame-ignore-revs). GitHub's blame view skips them, and so does your local `git blame` once you run this in your clone:
+
+```shell
+git config blame.ignoreRevsFile .git-blame-ignore-revs
+```
+
 ### Submitting a Pull Request (PR)
 
 Before you submit your Pull Request (PR) consider the following guidelines:
