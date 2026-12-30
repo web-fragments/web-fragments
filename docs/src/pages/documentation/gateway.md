@@ -490,18 +490,39 @@ gateway.registerFragment({
 
 ### Iframes
 
-`<web-fragment>` runs the fragment's scripts in a hidden iframe (see [Reframing](/documentation/reframing/)). It loads that iframe from the fragment's url with the `__wf=reframed` query parameter added, for example `/shop/cart?__wf=reframed`. The gateway answers these requests with a tiny stub document, instead of the fragment's page, and `<web-fragment>` removes the parameter from the iframe's location before any of the fragment's scripts run, so the fragment never sees it.
+Two kinds of iframes request a fragment's urls: the reframed iframe that `<web-fragment>` creates, and the nested iframes in the fragment's own content.
 
-Any other iframe request that matches a fragment's `routePatterns` is passed on to the fragment's endpoint, like its assets, so a fragment can embed its own pages in iframes:
+#### The reframed iframe
+
+`<web-fragment>` runs the fragment's scripts in a hidden iframe, the [reframed iframe](/documentation/glossary#reframed-iframe) (see [Reframing](/documentation/reframing/)). It loads that iframe from the fragment's url with the `__wf=reframed` query parameter added, for example `/shop/cart?__wf=reframed`. The gateway answers these requests with a tiny stub document, instead of the fragment's page, and `<web-fragment>` removes the parameter from the reframed iframe's location before any of the fragment's scripts run, so the fragment never sees it.
+
+The stub document provides the [fragment realm](/documentation/glossary#fragment-realm), the JavaScript realm that the fragment's scripts run in. Set `fragmentRealmHeaders` to add headers to it. For example, a `Content-Security-Policy` there applies to these scripts:
+
+```js
+gateway.registerFragment({
+	fragmentId: 'com.example.cart',
+	routePatterns: ['/shop/cart/:_*'],
+	endpoint: 'https://mycart.example.com',
+	fragmentRealmHeaders: { 'Content-Security-Policy': "script-src 'self'" },
+});
+```
+
+Don't confuse it with `forwardFragmentHeaders`, which passes headers of the fragment's own response on to the page.
+
+#### Nested iframes
+
+A request of a [nested iframe](/documentation/glossary#nested-iframe) that matches the fragment's `routePatterns` is passed on to the fragment's endpoint, like its assets, so a fragment can embed its own pages:
 
 ```html
 <!-- in the cart fragment, served at /shop/cart -->
 <iframe src="/shop/cart/receipt-preview"></iframe>
 ```
 
-The gateway serves the iframe the fragment's `/shop/cart/receipt-preview` page as is, without the app shell or piercing.
+The gateway serves this nested iframe the fragment's `/shop/cart/receipt-preview` page as is, without the app shell or piercing.
 
-An older `<web-fragment>` doesn't add the `__wf=reframed` parameter, so it fails to load behind a newer gateway. While host pages with an older `<web-fragment>` may still be running, pass the deprecated `stubAllIframes: true` option to `getWebMiddleware` or `getNodeMiddleware`: every iframe of a fragment then gets the stub, as before. The option will be removed in 1.0.
+#### Older versions of `<web-fragment>`
+
+An older `<web-fragment>` doesn't add the `__wf=reframed` parameter, so it fails to load behind a newer gateway. While host pages with an older `<web-fragment>` may still be running, pass the deprecated `stubAllIframes: true` option to `getWebMiddleware` or `getNodeMiddleware`: every iframe of a fragment, also a nested one, then gets the stub, as before. The option will be removed in 1.0.
 
 ---
 
