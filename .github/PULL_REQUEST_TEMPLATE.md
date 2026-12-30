@@ -8,6 +8,12 @@ https://github.com/web-fragments/web-fragments/blob/main/CONTRIBUTING.md#pull-re
 
 - ...
 
+## What is the impact on existing apps?
+
+<!-- None, low, medium or high, and why: https://github.com/web-fragments/web-fragments/blob/main/CONTRIBUTING.md#impact-of-a-change -->
+
+- ...
+
 ## Does this introduce a breaking change?
 
 <!-- Mark one with an "x". -->
