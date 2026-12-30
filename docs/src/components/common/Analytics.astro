@@ -1,9 +1,9 @@
 ---
-import { ANALYTICS } from "astrowind:config";
+import { ANALYTICS } from 'astrowind:config';
 
-const id = ANALYTICS?.vendors?.googleAnalytics?.id ? String(ANALYTICS.vendors.googleAnalytics.id) : "";
+const id = ANALYTICS?.vendors?.googleAnalytics?.id ? String(ANALYTICS.vendors.googleAnalytics.id) : '';
 const partytown = !!ANALYTICS?.vendors?.googleAnalytics?.partytown;
-const scriptType = partytown ? "text/partytown" : undefined;
+const scriptType = partytown ? 'text/partytown' : undefined;
 ---
 
 {id && <script is:inline async src={`https://www.googletagmanager.com/gtag/js?id=${id}`} type={scriptType} />}

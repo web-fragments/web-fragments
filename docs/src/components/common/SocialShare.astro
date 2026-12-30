@@ -1,5 +1,5 @@
 ---
-import { Icon } from "astro-icon/components";
+import { Icon } from 'astro-icon/components';
 
 export interface Props {
 	text: string;
@@ -7,7 +7,7 @@ export interface Props {
 	class?: string;
 }
 
-const { text, url, class: className = "inline-block" } = Astro.props;
+const { text, url, class: className = 'inline-block' } = Astro.props;
 ---
 
 <div class={className}>
@@ -18,7 +18,8 @@ const { text, url, class: className = "inline-block" } = Astro.props;
 		data-aw-social-share="twitter"
 		data-aw-url={url}
 		data-aw-text={text}
-		><Icon
+	>
+		<Icon
 			name="tabler:brand-x"
 			class="w-6 h-6 text-gray-400 dark:text-slate-500 hover:text-black dark:hover:text-slate-300"
 		/>
