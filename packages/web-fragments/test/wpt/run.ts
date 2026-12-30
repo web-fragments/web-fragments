@@ -112,7 +112,7 @@ async function runPage(
 ): Promise<PageResult | undefined> {
 	const start = performance.now();
 	// The servers use a different port each time, and some tests have their url in the names of their subtests.
-	const withoutPort = (text: string) => text.replaceAll(new URL(origin).port, 'PORT');
+	const withoutPort = (text: string) => text.replaceAll(`:${new URL(origin).port}`, ':PORT');
 	const errors: string[] = [];
 	const reported = Promise.withResolvers<PageResult>();
 	const finish = (status: PageResult['status'], subtests: PageResult['subtests'] = new Map()) =>
