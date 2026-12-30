@@ -7,6 +7,7 @@
 // 	- fails: the subtests that fail, by cause (see causes.ts): their names, how many they are, or "all"
 // 	- flaky: the subtests that only fail sometimes
 // 	- timesOut: the page never finishes
+// 	- leaks: what the fragment leaves behind in the app shell, which doesn't count for the score
 //
 // Run these tests with `pnpm wpt iframes`. Generated with `--update`, which also writes this comment.
 // By hand, only change a cause, or remove a flaky subtest. How it works: packages/web-fragments/test/wpt/README.md
@@ -44,7 +45,10 @@
 			"of": 1,
 			"fails": {
 				"inline-event-handlers": "all"
-			}
+			},
+			"leaks": [
+				"inline script or event handler"
+			]
 		},
 		"/html/semantics/embedded-content/the-iframe-element/iframe-loading-lazy-in-script-disabled-iframe.html": {
 			"of": 1,
@@ -56,49 +60,73 @@
 			"of": 1,
 			"fails": {
 				"inline-event-handlers": "all"
-			}
+			},
+			"leaks": [
+				"inline script or event handler"
+			]
 		},
 		"/html/semantics/embedded-content/the-iframe-element/iframe-loading-lazy-in-scroller-nested-2.html": {
 			"of": 1,
 			"fails": {
 				"inline-event-handlers": "all"
-			}
+			},
+			"leaks": [
+				"inline script or event handler"
+			]
 		},
 		"/html/semantics/embedded-content/the-iframe-element/iframe-loading-lazy-in-scroller-nested-3.html": {
 			"of": 1,
 			"fails": {
 				"inline-event-handlers": "all"
-			}
+			},
+			"leaks": [
+				"inline script or event handler"
+			]
 		},
 		"/html/semantics/embedded-content/the-iframe-element/iframe-loading-lazy-in-scroller-nested-4.html": {
 			"of": 1,
 			"fails": {
 				"inline-event-handlers": "all"
-			}
+			},
+			"leaks": [
+				"inline script or event handler"
+			]
 		},
 		"/html/semantics/embedded-content/the-iframe-element/iframe-loading-lazy-in-scroller-nested-5.html": {
 			"of": 1,
 			"fails": {
 				"inline-event-handlers": "all"
-			}
+			},
+			"leaks": [
+				"inline script or event handler"
+			]
 		},
 		"/html/semantics/embedded-content/the-iframe-element/iframe-loading-lazy-in-scroller-nested.html": {
 			"of": 1,
 			"fails": {
 				"inline-event-handlers": "all"
-			}
+			},
+			"leaks": [
+				"inline script or event handler"
+			]
 		},
 		"/html/semantics/embedded-content/the-iframe-element/iframe-loading-lazy-in-scroller.html": {
 			"of": 1,
 			"fails": {
 				"inline-event-handlers": "all"
-			}
+			},
+			"leaks": [
+				"inline script or event handler"
+			]
 		},
 		"/html/semantics/embedded-content/the-iframe-element/iframe-loading-lazy-multiple-queued-navigations.html": {
 			"of": 1,
 			"fails": {
 				"inline-event-handlers": "all"
-			}
+			},
+			"leaks": [
+				"inline script or event handler"
+			]
 		},
 		"/html/semantics/embedded-content/the-iframe-element/iframe-loading-lazy-multiple-times.html": {
 			"of": 1,
@@ -131,21 +159,34 @@
 			"fails": {
 				"inline-event-handlers": "all"
 			},
-			"timesOut": true
+			"timesOut": true,
+			"leaks": [
+				"global: iframeLoaded",
+				"inline script or event handler"
+			]
 		},
 		"/html/semantics/embedded-content/the-iframe-element/iframe_javascript_url_not_about_blank.html": {
 			"of": 1,
 			"fails": {
 				"inline-event-handlers": "all"
 			},
-			"timesOut": true
+			"timesOut": true,
+			"leaks": [
+				"global: iframeLoaded",
+				"inline script or event handler"
+			]
 		},
 		"/html/semantics/embedded-content/the-iframe-element/iframe_javascript_url_remove_srcdoc.html": {
 			"of": 1,
 			"fails": {
 				"inline-event-handlers": "all"
 			},
-			"timesOut": true
+			"timesOut": true,
+			"leaks": [
+				"global: iframeLoaded",
+				"global: javascriptUrlRan",
+				"inline script or event handler"
+			]
 		},
 		"/html/semantics/embedded-content/the-iframe-element/iframe_sandbox_allow_script.html": {
 			"of": 1,
@@ -229,28 +270,40 @@
 			"fails": {
 				"inline-event-handlers": "all"
 			},
-			"timesOut": true
+			"timesOut": true,
+			"leaks": [
+				"inline script or event handler"
+			]
 		},
 		"/html/semantics/embedded-content/the-iframe-element/iframe_sandbox_navigate_history_go_back-3.html": {
 			"of": 1,
 			"fails": {
 				"inline-event-handlers": "all"
 			},
-			"timesOut": true
+			"timesOut": true,
+			"leaks": [
+				"inline script or event handler"
+			]
 		},
 		"/html/semantics/embedded-content/the-iframe-element/iframe_sandbox_navigate_history_go_back.html": {
 			"of": 1,
 			"fails": {
 				"inline-event-handlers": "all"
 			},
-			"timesOut": true
+			"timesOut": true,
+			"leaks": [
+				"inline script or event handler"
+			]
 		},
 		"/html/semantics/embedded-content/the-iframe-element/iframe_sandbox_navigate_history_go_forward.html": {
 			"of": 1,
 			"fails": {
 				"inline-event-handlers": "all"
 			},
-			"timesOut": true
+			"timesOut": true,
+			"leaks": [
+				"inline script or event handler"
+			]
 		},
 		"/html/semantics/embedded-content/the-iframe-element/iframe_sandbox_navigate_itself.html": {
 			"of": 1,
@@ -393,7 +446,10 @@
 			"fails": {
 				"inline-event-handlers": "all"
 			},
-			"timesOut": true
+			"timesOut": true,
+			"leaks": [
+				"inline script or event handler"
+			]
 		},
 		"/html/semantics/embedded-content/the-iframe-element/sandbox_026.htm": {
 			"of": 1,
@@ -424,7 +480,10 @@
 			"fails": {
 				"inline-event-handlers": "all"
 			},
-			"timesOut": true
+			"timesOut": true,
+			"leaks": [
+				"inline script or event handler"
+			]
 		},
 		"/html/semantics/embedded-content/the-iframe-element/sandbox_031.htm": {
 			"of": 1,

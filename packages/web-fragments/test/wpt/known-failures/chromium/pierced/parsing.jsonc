@@ -7,6 +7,7 @@
 // 	- fails: the subtests that fail, by cause (see causes.ts): their names, how many they are, or "all"
 // 	- flaky: the subtests that only fail sometimes
 // 	- timesOut: the page never finishes
+// 	- leaks: what the fragment leaves behind in the app shell, which doesn't count for the score
 //
 // Run these tests with `pnpm wpt parsing`. Generated with `--update`, which also writes this comment.
 // By hand, only change a cause, or remove a flaky subtest. How it works: packages/web-fragments/test/wpt/README.md
@@ -88,7 +89,10 @@
 				"text/xml invalid XML: created normally",
 				"text/xml valid: created normally"
 			],
-			"timesOut": true
+			"timesOut": true,
+			"leaks": [
+				"inline script or event handler"
+			]
 		},
 		"/domparsing/DOMParser-parseFromString-url-base.html": {
 			"of": 46,
@@ -144,7 +148,10 @@
 				"text/xml invalid XML: created normally",
 				"text/xml valid: created normally"
 			],
-			"timesOut": true
+			"timesOut": true,
+			"leaks": [
+				"inline script or event handler"
+			]
 		},
 		"/domparsing/DOMParser-parseFromString-url-pushstate.html": {
 			"of": 46,
@@ -189,7 +196,10 @@
 					"The page finishes without a timeout or an error"
 				]
 			},
-			"timesOut": true
+			"timesOut": true,
+			"leaks": [
+				"inline script or event handler"
+			]
 		},
 		"/domparsing/DOMParser-parseFromString-url.html": {
 			"of": 46,
@@ -234,7 +244,10 @@
 					"The page finishes without a timeout or an error"
 				]
 			},
-			"timesOut": true
+			"timesOut": true,
+			"leaks": [
+				"inline script or event handler"
+			]
 		},
 		"/domparsing/createContextualFragment.html": {
 			"of": 35,
@@ -249,6 +262,14 @@
 					"Implicit <body> creation"
 				]
 			}
+		},
+		"/domparsing/frameless-document-script-already-started.html": {
+			"of": 31,
+			"leaks": [
+				"global: __extRan",
+				"global: __ran",
+				"script: data url"
+			]
 		},
 		"/domparsing/html-insertion-methods-html-element.html": {
 			"of": 26,
@@ -312,7 +333,10 @@
 			"of": 284,
 			"fails": {
 				"content-security-policy": 219
-			}
+			},
+			"leaks": [
+				"global: did_run"
+			]
 		},
 		"/domparsing/positional-methods-with-trusted-types-no-createParserOptions.html": {
 			"of": 180,
@@ -375,7 +399,10 @@
 					"appendHTMLUnsafe on a disconnected html element throws HierarchyRequestError",
 					"prependHTMLUnsafe on a disconnected html element throws HierarchyRequestError"
 				]
-			}
+			},
+			"leaks": [
+				"global: did_run"
+			]
 		},
 		"/domparsing/positional-template-child.html": {
 			"of": 6,
@@ -390,7 +417,11 @@
 					"writing a Symbol to streamAppendHTMLUnsafe()",
 					"streamAppendHTMLUnsafe should execute scripts when connected"
 				]
-			}
+			},
+			"leaks": [
+				"global: did_eval_script",
+				"inline script or event handler"
+			]
 		},
 		"/domparsing/stream-append-html.html": {
 			"of": 17,
@@ -447,7 +478,10 @@
 					"streamAppendHTMLUnsafe with misnested formatting elements (<b><div><my-ce></my-ce></b></div>) invokes adoption agency CE reactions in order",
 					"The page finishes without a timeout or an error"
 				]
-			}
+			},
+			"leaks": [
+				"inline script or event handler"
+			]
 		},
 		"/domparsing/stream-html-element.html": {
 			"of": 28,
@@ -479,7 +513,11 @@
 					"element.streamHTMLUnsafe: a streamed <script> moved within the same document before its end tag still executes",
 					"element.streamAppendHTMLUnsafe: a streamed <script> moved within the same document before its end tag still executes"
 				]
-			}
+			},
+			"leaks": [
+				"global: did_run",
+				"inline script or event handler"
+			]
 		},
 		"/domparsing/stream-html-sanitizer.html": {
 			"of": 336,
@@ -522,7 +560,11 @@
 			"of": 9,
 			"fails": {
 				"scripts-escape-to-host": "all"
-			}
+			},
+			"leaks": [
+				"inline script or event handler",
+				"script: data url"
+			]
 		},
 		"/domparsing/stream-html-unsafe.html": {
 			"of": 18,
@@ -532,7 +574,11 @@
 					"streamHTMLUnsafe: abort() while a write that aborts the parser is in flight",
 					"streamHTMLUnsafe should execute scripts when connected"
 				]
-			}
+			},
+			"leaks": [
+				"global: did_eval_script",
+				"inline script or event handler"
+			]
 		},
 		"/domparsing/stream-html-with-trusted-types-createParserOptions-order.html": {
 			"of": 19,
@@ -615,7 +661,12 @@
 					"streamPrependHTMLUnsafe: adopting the target into another document mid-stream continues inserting nodes without running scripts",
 					"The page finishes without a timeout or an error"
 				]
-			}
+			},
+			"leaks": [
+				"global: script_after_adopt_ran",
+				"global: script_after_remove_ran",
+				"inline script or event handler"
+			]
 		},
 		"/domparsing/stream-positional-template-child.html": {
 			"of": 12,
@@ -664,7 +715,11 @@
 					"streamReplaceWithHTMLUnsafe throw if parent is a DocumentFragment",
 					"streamReplaceWithHTMLUnsafe throws HierarchyRequestError before validating the sanitizer config"
 				]
-			}
+			},
+			"leaks": [
+				"global: did_run",
+				"inline script or event handler"
+			]
 		},
 		"/domparsing/stream-sanitizer-customized-builtins.html": {
 			"of": 30,
@@ -691,7 +746,10 @@
 					"Control check for streamReplaceWithHTMLUnsafe",
 					"The page finishes without a timeout or an error"
 				]
-			}
+			},
+			"leaks": [
+				"inline script or event handler"
+			]
 		},
 		"/domparsing/unclosed-script-already-started.html": {
 			"of": 4,
@@ -699,7 +757,10 @@
 				"scripts-escape-to-host": [
 					"Control: closed <script> from setHTMLUnsafe({runScripts: true}) runs"
 				]
-			}
+			},
+			"leaks": [
+				"global: unclosed_ran"
+			]
 		},
 		"/html/syntax/parsing-html-fragments/the-input-byte-stream-001.html": {
 			"of": 1,

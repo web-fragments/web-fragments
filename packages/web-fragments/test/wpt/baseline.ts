@@ -71,6 +71,7 @@ export function openBaseline(browser: BrowserName) {
 const toResult = (names: string[]): PageResult => ({
 	status: 'ok',
 	subtests: new Map(names.map((name) => [name, { passed: true, message: '' }])),
+	leaks: [],
 	errors: [],
 	duration: 0,
 });
