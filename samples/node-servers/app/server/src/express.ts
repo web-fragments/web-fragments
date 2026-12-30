@@ -38,6 +38,13 @@ const gateway = new FragmentGateway({
     `,
 });
 
+// Logs why a fragment couldn't be loaded, and shows a message in its place
+const showNotFound = (name: string) => (request: Request, failure: Response | Error) => {
+    console.error(`Couldn't load the ${name} fragment from ${request.url}:`, failure);
+    const html = `<p>${name} fragment not found</p>`;
+    return { response: new Response(html, { headers: { 'content-type': 'text/html' } }) };
+};
+
 // Each fragment is registered twice with the same config, to compare the two ways to load it: the gateway pierces the
 // first one into the page, and the browser fetches the second one when "Toggle host" is clicked. The pierced one has to
 // be registered first: the request for a page doesn't name a fragment, so the gateway takes the first one that matches.
@@ -45,11 +52,7 @@ const reactRouter = {
     piercingClassNames: ['react-router'],
     routePatterns: ['/rr-page/:_*', '/_fragment/react-router/:_*'],
     endpoint: process.env.REACT_ROUTER_ENDPOINT!,
-    onEndpointFetchError: () => ({
-        response: new Response('<p>React Router fragment not found</p>', {
-            headers: { 'content-type': 'text/html' },
-        }),
-    }),
+    onEndpointFetchError: showNotFound('React Router'),
 };
 gateway.registerFragment({ fragmentId: 'react-router', ...reactRouter });
 gateway.registerFragment({ fragmentId: 'react-router-no-piercing', ...reactRouter, piercing: false });
@@ -59,11 +62,7 @@ const qwikV1 = {
     routePatterns: ['/qwik-v1-page/:_*', '/_fragment/qwik-v1/:_*'],
     endpoint: process.env.QWIK_V1_ENDPOINT!,
     forwardFragmentHeaders: ['x-fragment-name'],
-    onEndpointFetchError: () => ({
-        response: new Response('<p>Qwik fragment not found</p>', {
-            headers: { 'content-type': 'text/html' },
-        }),
-    }),
+    onEndpointFetchError: showNotFound('Qwik'),
 };
 gateway.registerFragment({ fragmentId: 'qwik-v1', ...qwikV1 });
 gateway.registerFragment({ fragmentId: 'qwik-v1-no-piercing', ...qwikV1, piercing: false });
