@@ -24,6 +24,7 @@ import { isBoundFragment } from '../../is-bound-fragment';
 import { fragmentIdOfDirectory, isInFragmentDirectory } from '../../fragment-directory';
 import { urlPatternLoader } from '../url-pattern';
 import { SIGNATURES, peek } from './body-encoding';
+import { spliceStream } from './splice-stream';
 
 /**
  * What the gateway needs from whoever fetches a response for it. Internal, not public API.
@@ -126,6 +127,11 @@ function createDecodingFetchRuntime(staleEncodings: string[]): GatewayRuntime {
 		},
 		receiveAppResponse: dropStaleEncodingHeaders,
 	};
+}
+
+/** Whether the gateway runs on workerd, deployed or locally. */
+function isCloudflareWorkers(): boolean {
+	return globalThis.navigator?.userAgent === 'Cloudflare-Workers';
 }
 
 /** True for the request methods that carry no body. */
@@ -915,6 +921,12 @@ export function createGatewayMiddleware(
 		)`<web-fragment-host class="${piercingClassNames.join(' ')}" fragment-id="${fragmentId}"${exportNamedIframesAttr}${nestedIframeLoadTimeoutAttr} data-piercing="true"><template shadowrootmode="open"><style>${WF_DOCUMENT_STYLES}</style><wf-document>${fragmentResponse.body ?? ''}</wf-document><wf-end hidden></wf-end></template></web-fragment-host>`;
 		let fragmentPierced = false;
 
+		// What the rewriter inserts. On Workers, it would hold the stream back until it ends, so it inserts a marker there,
+		// which the stream replaces below. Remove this once workerd is fixed.
+		// See https://github.com/web-fragments/web-fragments/issues/547
+		const marker = isCloudflareWorkers() ? `<!--wf-fragment-${crypto.randomUUID()}-->` : undefined;
+		const fragmentContent = marker ?? fragmentHost.stream;
+
 		/**
 		 * A bound fragment can be on a page only once: its response can be read only once, and it shares the page's
 		 * location. An app shell with a second bound <web-fragment> for the fragment is a mistake in the app, so say so.
@@ -973,7 +985,7 @@ export function createGatewayMiddleware(
 					if (inertTemplateDepth > 0 || !isBoundFragment(element)) return;
 					if (fragmentPierced) return reportDuplicate(element);
 					element.append('<template shadowrootmode="open">', { html: true });
-					element.append(fragmentHost.stream, { html: true });
+					element.append(fragmentContent, { html: true });
 					element.append('</template>', { html: true });
 					fragmentPierced = true;
 				},
@@ -982,7 +994,7 @@ export function createGatewayMiddleware(
 				element(element) {
 					element.onEndTag((endTag) => {
 						if (fragmentPierced) return;
-						endTag.before(fragmentHost.stream, { html: true });
+						endTag.before(fragmentContent, { html: true });
 						fragmentPierced = true;
 					});
 				},
@@ -995,7 +1007,8 @@ export function createGatewayMiddleware(
 			})
 			.transform(new Response(appShellBody, appShellResponse));
 
-		return new Response(page.body && onSettled(page.body, () => fragmentHost.discard()), page);
+		const pageBody = page.body && marker ? spliceStream(page.body, marker, fragmentHost.stream) : page.body;
+		return new Response(pageBody && onSettled(pageBody, () => fragmentHost.discard()), page);
 	}
 }
 
