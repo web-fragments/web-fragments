@@ -56,6 +56,18 @@ It is a process through which the pierced (eagerly-rendered) fragment is moved i
 
 The process through which we isolate the execution of fragment's scripts. Each fragment's code executes in its dedicated JavaScript context, whose lifecycle is attached to the lifecycle of the `<web-fragment>` element.
 
+## Fragment realm
+
+The JavaScript realm that a fragment's scripts run in: its `window`, its other globals and its built-in objects, such as `Array` and `Node.prototype`. Each fragment has its own, separate from those of the other fragments and from the host realm, the one of the page that embeds the fragments. See [Reframing](/documentation/reframing/).
+
+## Reframed iframe
+
+The hidden iframe that Web Fragments creates for each fragment to provide its [fragment realm](/documentation/glossary#fragment-realm). It never displays anything. It's an implementation detail, but you can see it in the browser's developer tools. See [Reframing](/documentation/reframing/).
+
+## Nested iframe
+
+An iframe that belongs to a fragment's own content: an `<iframe>` in the fragment's HTML, or one that its scripts insert, for example to embed a video or a payment form. See [Iframes inside a fragment](/documentation/reframing#iframes-inside-a-fragment).
+
 ## Shadow DOM
 
 A web standard that encapsulates a subtree of the DOM and its styles. Web Fragments puts each fragment's DOM in a shadow root, so the fragment's styles and the application's styles don't collide. Learn more about the [Shadow DOM](https://developer.mozilla.org/en-US/docs/Web/API/Web_components/Using_shadow_DOM) on MDN.
