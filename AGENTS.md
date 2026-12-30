@@ -64,6 +64,8 @@ The samples' tests build every sample and run each host app with the fragments: 
 
 Servers that tests or other servers depend on listen on port 0, so that several checkouts can run the tests and samples at the same time. Whatever starts such a server reads its URL from its output and passes it on in an environment variable (Playwright's `webServer.wait`, or `samples/pierced-react/fragments/start.ts`). Don't hardcode a port, or look for a free one first: another process can take it before the server does.
 
+Servers for development, samples and tests listen on `127.0.0.1`, and their URLs use it, never `localhost`: `localhost` can be `127.0.0.1` or `::1`, and each has its own ports, so a server and its client could mean different addresses. Where only `localhost` works, such as for Netlify Dev and the web-platform-tests, say why in a comment.
+
 ## What to run for a change
 
 - `src/elements/**` (including reframed): `test:unit`, the relevant playground scenarios in both piercing modes, and the areas of `pnpm wpt` that your change is about (`scripts` for script execution, for example); the full `test:playground` before opening a PR
