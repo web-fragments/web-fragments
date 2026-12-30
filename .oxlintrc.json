@@ -34,5 +34,5 @@
 		}
 	],
 	// The docs site has its own ESLint setup, which also lints Astro files.
-	"ignorePatterns": ["docs/**"]
+	"ignorePatterns": ["docs/**", "third_party/**"]
 }
