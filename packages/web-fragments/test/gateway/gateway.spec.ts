@@ -2118,7 +2118,7 @@ for (const environment of environments) {
 
 					expect(response.status).toBe(200);
 					expect(await response.text()).toBe(
-						`<html><head><style>${WF_HOST_STYLES}</style><style>.appStyle { color: red }</style></head><body>legacy host content<web-fragment-host class="foo" fragment-id="fragment-foo" data-piercing="true"><template shadowrootmode="open"><style>${WF_DOCUMENT_STYLES}</style><wf-document><p>foo fragment</p></wf-document><wf-end hidden></wf-end></template></web-fragment-host></body></html>`,
+						`<html><head><style data-wf-pierced="fragment-foo">${WF_HOST_STYLES}</style><style>.appStyle { color: red }</style></head><body>legacy host content<web-fragment-host class="foo" fragment-id="fragment-foo" data-piercing="true"><template shadowrootmode="open"><style>${WF_DOCUMENT_STYLES}</style><wf-document><p>foo fragment</p></wf-document><wf-end hidden></wf-end></template></web-fragment-host></body></html>`,
 					);
 				});
 			});

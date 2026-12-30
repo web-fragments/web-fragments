@@ -2,6 +2,7 @@ import { isBoundFragment } from '../is-bound-fragment';
 import { reframed, reattachNestedIframes } from './reframed/reframed';
 import { assert } from './reframed/utils/assert';
 import { WF_DOCUMENT_STYLES } from './default-styles';
+import { isPageArriving, waitWhile } from './pierced-page';
 
 /**
  * Key of the promise that settles once the fragment in a `<web-fragment-host>` finished loading or failed to load.
@@ -12,7 +13,8 @@ export const fragmentLoaded = Symbol('web-fragments:loaded');
 
 export class WebFragmentHost extends HTMLElement {
 	#iframe: HTMLIFrameElement | undefined;
-	#ready: Promise<void> | undefined;
+	/** Pending until the fragment is created, because `<web-fragment>` can ask for a pierced one before. */
+	#ready = Promise.withResolvers<void>();
 	#loaded = Promise.withResolvers<void>();
 	#abort: (() => void) | undefined;
 	isInitialized = false;
@@ -22,6 +24,7 @@ export class WebFragmentHost extends HTMLElement {
 		// Whoever reads [fragmentLoaded] reports the outcome; a host that is never adopted by a <web-fragment> has no one
 		// to report a failure to, so it must not surface as an unhandled rejection.
 		this.#loaded.promise.catch(() => {});
+		this.#ready.promise.catch(() => {}); // reported via #loaded
 	}
 
 	get [fragmentLoaded](): Promise<void> {
@@ -40,6 +43,15 @@ export class WebFragmentHost extends HTMLElement {
 
 			if (!fragmentId) {
 				throw new Error('The <web-fragment-host> is missing fragment-id attribute!');
+			}
+
+			// The parser connects a pierced element at its start tag, before it gets to the fragment in it. If the elements
+			// are defined by then, the fragment is still missing here.
+			const isArriving = () => this.isConnected && isPageArriving() && !this.shadowRoot?.querySelector('wf-document');
+			if (this.getAttribute('data-piercing') && isArriving()) {
+				await waitWhile(isArriving);
+				// the app shell has removed it meanwhile
+				if (!this.isConnected) return;
 			}
 
 			const pierced = this.shadowRoot !== null;
@@ -82,7 +94,7 @@ export class WebFragmentHost extends HTMLElement {
 			});
 
 			this.#iframe = iframe;
-			this.#ready = ready;
+			this.#ready.resolve(ready);
 			this.#abort = abort;
 			loaded.then(this.#loaded.resolve, this.#loaded.reject);
 		}
@@ -118,7 +130,7 @@ export class WebFragmentHost extends HTMLElement {
 	 */
 	async portalHost(targetShadowRoot: ShadowRoot) {
 		// Wait until reframed() has signaled that the new iframe context is ready.
-		await this.#ready;
+		await this.#ready.promise;
 
 		// The app shell can have removed the <web-fragment> meanwhile, or this element. A <web-fragment> that has left the
 		// document removes this element, which destroys the fragment. It does so a task after it has left, which can be

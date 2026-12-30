@@ -1,0 +1,13 @@
+<!doctype html>
+<html>
+	<head>
+		<meta charset="UTF-8" />
+		<title>early-start</title>
+	</head>
+	<body>
+		<p>fragment content</p>
+		<script>
+			(parent.runs ??= []).push(window === parent ? 'host realm' : 'fragment realm');
+		</script>
+	</body>
+</html>

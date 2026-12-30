@@ -164,6 +164,13 @@ Then the scripts run as they arrive, and the deferred scripts, `DOMContentLoaded
 - **Has a script arrived completely?** The browser adds a script when it gets to the start tag. If we restored its type before the end tag is there, the browser would run it in the host realm. At the end tag, [the browser makes an inert script "force async"](https://html.spec.whatwg.org/multipage/scripting.html#prepare-the-script-element), so its `async` property turns from `false` to `true`. That doesn't show if the script has an `async` attribute, so the gateway renames that one to `data-script-async` on inline scripts. No event tells us about it: it's usually so in the next task, and otherwise we look again every 20 ms.
 - **Has the fragment arrived completely?** The gateway adds an empty `<wf-end hidden>` behind the fragment, which the library removes as soon as it sees it. Waiting for the end of the page isn't enough, because the app shell can take long to send what comes after the fragment. The end of the page is what we go by if there is no `<wf-end>`, for example because the gateway has an older version, or because the HTML of the fragment ends in the middle of a comment.
 
+If the library starts even before the fragment, the elements must not take a fragment that is on its way for one that isn't there, or they'd request it a second time. [pierced-page.ts](../pierced-page.ts) has what they need for that:
+
+- **A pierced element that the parser has just added is still empty.** The parser connects `<web-fragment-host>` at its start tag, before it attaches the shadow root with the fragment. The gateway marks the element with `data-piercing`, so it waits for its `<wf-document>`.
+- **A `<web-fragment>` can be there long before its fragment**, which comes at the end of the body if the app shell's own HTML has no such element. The gateway adds `data-wf-pierced="<fragment-id>"` to its `<style>` at the start of the page's head, so the element waits. It gets no shadow root before, because the parser could then not attach the pierced one.
+
+Nothing tells us when the parser attaches a shadow root, so both look for it in the next task, and then every 20 ms. Once the page has arrived, an element without a pierced fragment fetches it. The price is that a slow app shell now holds back a fragment at the end of its body, which the element would have fetched and shown earlier. We prefer that to a fragment that is requested or runs twice, and an app shell with a `<web-fragment>` in its HTML doesn't have the problem.
+
 Two things differ from a page. Stylesheets that the fragment's code adds while the HTML arrives hold back the scripts after them, like those in the HTML, because we can't tell them apart. And a script can see elements after it if they arrived together.
 
 The `streamed-pierced-scripts` scenario sends the HTML in parts. WebKit runs async scripts only when the page has been parsed, so an app shell there has to start the library with `import()` in a classic script to be early.
@@ -370,6 +377,10 @@ The newest entry comes first. Add one when the design changes.
 ### 2026-12: Nested iframes of a pierced fragment wait for the scripts above them ([#543](https://github.com/web-fragments/web-fragments/pull/543))
 
 They loaded while the browser parsed the page, before any script of the fragment ran, so the scripts missed their first messages. Now the gateway holds them back, see [Nested iframes](#nested-iframes). Loading them in order, but without the `load` event waiting for them, was tried first. That broke eight web-platform-tests.
+
+### 2026-12: Elements wait for a pierced fragment that is on its way ([#548](https://github.com/web-fragments/web-fragments/issues/548))
+
+If the library started before the pierced fragment had arrived, the elements fetched the fragment again, and the pierced copy was lost or ran next to the fetched one. Now the gateway announces the fragment at the start of the page, and the elements wait for it, see [HTML that arrives late](#html-that-arrives-late).
 
 ### 2026-12: Scripts of a pierced fragment run as they arrive ([#535](https://github.com/web-fragments/web-fragments/issues/535))
 
