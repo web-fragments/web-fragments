@@ -1,9 +1,11 @@
 import writableDOM from 'writable-dom';
 import { initializeIFrameContext } from './iframe-patches';
+import { heldBackNestedIframesLoaded } from './held-back-nested-iframes';
 import { initializeMainContext, unpatchedNodeProto } from './main-patches';
 import {
 	executeDeferredScripts,
 	executeScriptsInPiercedFragment,
+	getInertElements,
 	isParserBlockingScript,
 	markParserInserted,
 	startParsing,
@@ -262,6 +264,7 @@ export function reframed(
 			// By now all styles and scripts have loaded, so images are the main kind of resources to wait for.
 			// Other kind of resources should be rare, and we can add them as we discover them causing the event to fire too early.
 			await allImagesLoaded(wfDocumentElement);
+			await heldBackNestedIframesLoaded(reframedShadowRoot);
 
 			// Wrap the event into a task so we don't execute too early in case there are no images.
 			setTimeout(() => {
@@ -400,13 +403,16 @@ async function reframeFromTarget(
 ): Promise<{ scriptsRun: Promise<void> }> {
 	const iframe = await iframeReady;
 	const root = source as ReframedShadowRoot;
+	let inertElements = getInertElements(source);
 	if (root[reframedMetadataSymbol].exportNamedIframes) {
 		// Named iframes in the pierced html need to be in the document tree before the fragment's scripts run.
 		// (When the html is streamed in, they are handled as they are inserted.)
 		await enableNestedIframes(root);
+		// this moves the named iframes out of the shadow root, so look for the held back ones first
+		inertElements = getInertElements(source);
 		root[reframedMetadataSymbol].nestedIframes!.projectExisting();
 	}
-	return { scriptsRun: executeScriptsInPiercedFragment(source, iframe) };
+	return { scriptsRun: executeScriptsInPiercedFragment(source, iframe, inertElements) };
 }
 
 /**

@@ -233,6 +233,7 @@ async function getFragmentGatewayMiddleware(getServerUrl: () => string) {
 				break;
 			case 'nested-iframes':
 			case 'nested-iframes-portaled':
+			case 'pierced-nested-iframe-order':
 				fragmentConfig.exportNamedIframes = true;
 				break;
 			case 'fragment-csp':
@@ -252,6 +253,9 @@ async function getFragmentGatewayMiddleware(getServerUrl: () => string) {
 	});
 
 	const fragmentGatewayMiddleware = getNodeMiddleware(fragmentGateway);
+
+	/** streamed-nested-iframe: functions that send the rest of a response, by the query string of its page */
+	const continueStream = new Map<string, () => void>();
 
 	/**
 	 * Middleware to handle requests for fragments in Vite.
@@ -294,6 +298,25 @@ async function getFragmentGatewayMiddleware(getServerUrl: () => string) {
 				res.end('<!doctype html><html><body><h2>No such cart</h2></body></html>');
 				return;
 			}
+			// The streamed-nested-iframe fragment streams the rest of its html only once the test requests /continue, with the
+			// same query string as the page.
+			const [streamedPath, streamId] = req.url?.split('?') ?? [];
+			if (streamedPath === '/streamed-nested-iframe/') {
+				const [start, rest] = fs
+					.readFileSync(path.resolve(import.meta.dirname, 'streamed-nested-iframe/fragment.html'), 'utf-8')
+					.split('<!-- the rest streams in later -->');
+				res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
+				res.write(start);
+				continueStream.set(streamId, () => res.end(rest));
+				return;
+			}
+			if (streamedPath === '/streamed-nested-iframe/continue') {
+				continueStream.get(streamId)?.();
+				continueStream.delete(streamId);
+				res.end();
+				return;
+			}
+
 			if (req.url === '/fragment-redirects/app/redirected') {
 				req.url = '/fragment-redirects/fragment.html';
 			}

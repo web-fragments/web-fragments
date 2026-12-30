@@ -87,8 +87,7 @@
 				"text/html valid: created normally",
 				"text/xml invalid XML: created normally",
 				"text/xml valid: created normally"
-			],
-			"timesOut": true
+			]
 		},
 		"/domparsing/DOMParser-parseFromString-url-base.html": {
 			"of": 46,
@@ -143,8 +142,7 @@
 				"text/html valid: created normally",
 				"text/xml invalid XML: created normally",
 				"text/xml valid: created normally"
-			],
-			"timesOut": true
+			]
 		},
 		"/domparsing/DOMParser-parseFromString-url-pushstate.html": {
 			"of": 46,
@@ -188,8 +186,7 @@
 					"image/svg+xml invalid XML: created using a parser from the iframe and the method from this frame",
 					"The page finishes without a timeout or an error"
 				]
-			},
-			"timesOut": true
+			}
 		},
 		"/domparsing/DOMParser-parseFromString-url.html": {
 			"of": 46,
@@ -233,8 +230,7 @@
 					"image/svg+xml invalid XML: created using a parser from the iframe and the method from this frame",
 					"The page finishes without a timeout or an error"
 				]
-			},
-			"timesOut": true
+			}
 		},
 		"/domparsing/createContextualFragment.html": {
 			"of": 35,

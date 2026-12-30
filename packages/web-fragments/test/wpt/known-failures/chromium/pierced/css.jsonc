@@ -822,13 +822,6 @@
 			},
 			"timesOut": true
 		},
-		"/intersection-observer/client-rect.html": {
-			"of": 2,
-			"fails": {
-				"scripts-run-after-parsing": "all"
-			},
-			"timesOut": true
-		},
 		"/intersection-observer/clip-path.html": {
 			"of": 1,
 			"fails": {
@@ -846,25 +839,11 @@
 				]
 			}
 		},
-		"/intersection-observer/cross-document-root.html": {
-			"of": 2,
-			"fails": {
-				"scripts-run-after-parsing": "all"
-			},
-			"timesOut": true
-		},
 		"/intersection-observer/display-none.html": {
 			"of": 1,
 			"fails": {
 				"implied-html-head-body": "all"
 			}
-		},
-		"/intersection-observer/document-scrolling-element-root.html": {
-			"of": 2,
-			"fails": {
-				"scripts-run-after-parsing": "all"
-			},
-			"timesOut": true
 		},
 		"/intersection-observer/edge-inclusive-intersection.html": {
 			"of": 5,
@@ -934,23 +913,22 @@
 		"/intersection-observer/iframe-no-root-with-wrapping-scroller.html": {
 			"of": 5,
 			"fails": {
-				"scripts-run-after-parsing": "all"
-			},
-			"timesOut": true
+				"scripts-run-after-parsing": [
+					"First rAF.",
+					"iframe.contentDocument.scrollingElement.scrollTop = 250",
+					"document.scrollingElement.scrollTop = 100"
+				]
+			}
 		},
 		"/intersection-observer/iframe-no-root.html": {
 			"of": 5,
 			"fails": {
-				"scripts-run-after-parsing": "all"
-			},
-			"timesOut": true
-		},
-		"/intersection-observer/iframe-root-with-overflow-propagation.html": {
-			"of": 3,
-			"fails": {
-				"scripts-run-after-parsing": "all"
-			},
-			"timesOut": true
+				"scripts-run-after-parsing": [
+					"First rAF.",
+					"iframe.contentDocument.scrollingElement.scrollTop = 250",
+					"document.scrollingElement.scrollTop = 100"
+				]
+			}
 		},
 		"/intersection-observer/initial-observation-with-threshold.html": {
 			"of": 3,
@@ -969,13 +947,6 @@
 					"scroller.scrollLeft = 90"
 				]
 			}
-		},
-		"/intersection-observer/intersection-ratio-with-fractional-bounds-in-iframe.html": {
-			"of": 1,
-			"fails": {
-				"nested-iframe-stub": "all"
-			},
-			"timesOut": true
 		},
 		"/intersection-observer/isIntersecting-change-events.html": {
 			"of": 5,
@@ -1172,13 +1143,6 @@
 			"fails": {
 				"named-access": "all"
 			}
-		},
-		"/intersection-observer/scroll-margin-iframe.html": {
-			"of": 2,
-			"fails": {
-				"scripts-run-after-parsing": "all"
-			},
-			"timesOut": true
 		},
 		"/intersection-observer/scroll-margin-nested-2.html": {
 			"of": 1,
@@ -1419,13 +1383,6 @@
 					"First rAF."
 				]
 			}
-		},
-		"/intersection-observer/v2/scaled-target.html": {
-			"of": 1,
-			"fails": {
-				"window-parent-top": "all"
-			},
-			"timesOut": true
 		},
 		"/intersection-observer/v2/z-index-changes.html": {
 			"of": 1,

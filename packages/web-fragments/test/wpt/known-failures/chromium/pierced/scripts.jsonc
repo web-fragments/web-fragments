@@ -920,18 +920,6 @@
 				"window-events": "all"
 			}
 		},
-		"/html/semantics/scripting-1/the-script-element/module/errorhandling.html": {
-			"of": 6,
-			"fails": {
-				"nested-iframe-stub": [
-					"IFrame test: 'iframe_parseError_Root'",
-					"IFrame test: 'iframe_parseError_Dependent'",
-					"IFrame test: 'iframe_parseError_DependentMultiple'",
-					"The page finishes without a timeout or an error"
-				]
-			},
-			"timesOut": true
-		},
 		"/html/semantics/scripting-1/the-script-element/module/evaluation-error-1.html": {
 			"of": 1,
 			"fails": {
@@ -1789,8 +1777,7 @@
 					"invalid XML: created using another iframe's parseHTMLUnsafe from that frame",
 					"The page finishes without a timeout or an error"
 				]
-			},
-			"timesOut": true
+			}
 		},
 		"/html/webappapis/dynamic-markup-insertion/html-unsafe-methods/Document-parseHTMLUnsafe-url-base.html": {
 			"of": 7,
@@ -1802,8 +1789,7 @@
 					"invalid XML: created using another iframe's parseHTMLUnsafe from that frame",
 					"The page finishes without a timeout or an error"
 				]
-			},
-			"timesOut": true
+			}
 		},
 		"/html/webappapis/dynamic-markup-insertion/html-unsafe-methods/Document-parseHTMLUnsafe-url-pushstate.html": {
 			"of": 7,
@@ -1815,8 +1801,7 @@
 					"invalid XML: created using another iframe's parseHTMLUnsafe from that frame",
 					"The page finishes without a timeout or an error"
 				]
-			},
-			"timesOut": true
+			}
 		},
 		"/html/webappapis/dynamic-markup-insertion/html-unsafe-methods/Document-parseHTMLUnsafe-url.html": {
 			"of": 7,
@@ -1828,8 +1813,7 @@
 					"invalid XML: created using another iframe's parseHTMLUnsafe from that frame",
 					"The page finishes without a timeout or an error"
 				]
-			},
-			"timesOut": true
+			}
 		},
 		"/html/webappapis/dynamic-markup-insertion/html-unsafe-methods/setHTMLUnsafe-CEReactions.html": {
 			"of": 2,
