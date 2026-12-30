@@ -17,6 +17,7 @@ Minar
 miniflare
 navigations
 nonpierced
+onnavigate
 Piotrowicz
 popstate
 portaling
@@ -44,6 +45,9 @@ frontends
 webp
 resumability
 anfibiacreativa
+nemanjamijonic
+ofri
+peretz
 Astrowind
 Contentful
 partytown
@@ -89,3 +93,9 @@ uninvestigated
 webappapis
 webidl
 currententrychange
+tsgolint
+unpierced
+charsets
+repr
+backpressure
+undecoded

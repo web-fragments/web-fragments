@@ -108,7 +108,9 @@ async function configurePlaygroundRedirectsMiddleware(server: ViteDevServer | Pr
 		res: http.ServerResponse,
 		next: () => void,
 	) {
-		if (req.url === '/baz/' || req.url === '/baz') {
+		// ignore the query, such as the marker of reframed's iframe when a bound fragment hard navigates to /baz
+		const pathname = req.url?.split('?')[0];
+		if (pathname === '/baz/' || pathname === '/baz') {
 			req.url = '/baz/index.html';
 		}
 
@@ -122,6 +124,8 @@ async function configurePlaygroundRedirectsMiddleware(server: ViteDevServer | Pr
 	});
 }
 
+let thirdPartyOrigin = '';
+
 /**
  * Serves the files in public/third-party-origin/ from a second origin, http://127.0.0.1:<free port>, for tests that need
  * a cross-origin iframe, such as nested-iframes. Pages get the origin from /third-party-origin.
@@ -130,6 +134,15 @@ async function configureThirdPartyOrigin(server: ViteDevServer | PreviewServer) 
 	const thirdPartyDir = path.resolve(import.meta.dirname, 'public/third-party-origin');
 	const thirdPartyServer = http.createServer((req, res) => {
 		const { pathname } = new URL(req.url ?? '/', 'http://127.0.0.1');
+		// like a typical file host, /download.txt allows simple CORS requests but rejects CORS preflight requests
+		if (pathname === '/download.txt') {
+			if (req.method === 'OPTIONS') {
+				res.writeHead(403).end();
+			} else {
+				res.writeHead(200, { 'Access-Control-Allow-Origin': '*', 'Content-Type': 'text/plain' }).end('file contents');
+			}
+			return;
+		}
 		const filePath = path.join(thirdPartyDir, path.normalize(pathname.replace(/^\/third-party-origin\//, '/')));
 		if (!filePath.startsWith(thirdPartyDir + path.sep) || !fs.existsSync(filePath)) {
 			res.writeHead(404).end();
@@ -142,6 +155,7 @@ async function configureThirdPartyOrigin(server: ViteDevServer | PreviewServer) 
 	server.httpServer!.once('close', () => thirdPartyServer.close());
 
 	const { port } = thirdPartyServer.address() as AddressInfo;
+	thirdPartyOrigin = `http://127.0.0.1:${port}`;
 	server.middlewares.use(function thirdPartyOriginMiddleware(req, res, next) {
 		if (req.url !== '/third-party-origin') return next();
 		res.writeHead(200, { 'Content-Type': 'text/plain' }).end(`http://127.0.0.1:${port}`);
@@ -183,7 +197,7 @@ async function configureGatewayMiddleware(server: ViteDevServer | PreviewServer)
 
 	// Construct the middleware and configure it with Vite.
 	const fragmentGatewayMiddleware = await getFragmentGatewayMiddleware(getServerUrl);
-	server.middlewares.use(fragmentGatewayMiddleware);
+	server.middlewares.use((req, res, next) => void fragmentGatewayMiddleware(req, res, next));
 }
 
 async function getFragmentGatewayMiddleware(getServerUrl: () => string) {
@@ -243,10 +257,6 @@ async function getFragmentGatewayMiddleware(getServerUrl: () => string) {
 	 * Middleware to handle requests for fragments in Vite.
 	 */
 	return function fragmentViteMiddleware(req: http.IncomingMessage, res: http.ServerResponse, next: () => void) {
-		// TODO: Disable compression for now as the web-to-node adapter seems to have an issue with it.
-		// Otherwise http request hang and no responses are ever sent in spite of the adapter flushing them to Node.
-		delete req.headers['accept-encoding'];
-
 		// fragment-load-events: a response to the fragment's own fetch that the server cuts off midway, as when the
 		// connection is lost
 		if (req.url === '/fragment-load-events/fragment?widget=cut-off' && !req.headers['x-forwarded-host']) {
@@ -288,6 +298,20 @@ async function getFragmentGatewayMiddleware(getServerUrl: () => string) {
 				// reserved for the gateway, which must drop them, see dropReservedHeaders() in web.ts
 				res.setHeader('x-web-fragment-id', 'spoofed');
 				res.setHeader('x-web-fragment-foo', 'from the fragment endpoint');
+			}
+
+			// the fragment-request-tagging fragment's download url redirects to another origin, like a file host
+			if (req.url?.startsWith('/fragment-request-tagging/download')) {
+				res.writeHead(302, { Location: `${thirdPartyOrigin}/download.txt` });
+				res.end();
+				return;
+			}
+
+			// the fragment-request-tagging fragment's api echoes the request headers that reached the fragment endpoint
+			if (req.url === '/fragment-request-tagging/echo') {
+				res.writeHead(200, { 'Content-Type': 'application/json' });
+				res.end(JSON.stringify(req.headers));
+				return;
 			}
 
 			if (req.url?.endsWith('/')) {

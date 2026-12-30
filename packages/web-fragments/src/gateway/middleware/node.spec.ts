@@ -11,7 +11,8 @@ describe('getNodeMiddleware()', () => {
 
 	test('waits for URLPattern to load before matching a request', async () => {
 		// simulate Node.js 22, where URLPattern comes from a polyfill that is loaded asynchronously
-		const { get, load } = urlPatternLoader;
+		const get = urlPatternLoader.get.bind(urlPatternLoader);
+		const load = urlPatternLoader.load.bind(urlPatternLoader);
 		let loaded = false;
 		vi.spyOn(urlPatternLoader, 'isReady').mockImplementation(() => loaded);
 		vi.spyOn(urlPatternLoader, 'load').mockImplementation(() =>
@@ -27,11 +28,12 @@ describe('getNodeMiddleware()', () => {
 		const middleware = getNodeMiddleware(gateway);
 
 		const request = { url: '/bar', headers: {}, socket: {} } as unknown as http.IncomingMessage;
-		const response = { setHeader: vi.fn() } as unknown as http.ServerResponse;
+		const setHeader = vi.fn();
+		const response = { setHeader } as unknown as http.ServerResponse;
 		const next = vi.fn();
 		await middleware(request, response, next);
 
 		expect(next).toHaveBeenCalledOnce();
-		expect(response.setHeader).toHaveBeenCalledWith('x-web-fragment-id', '<app-shell>');
+		expect(setHeader).toHaveBeenCalledWith('x-web-fragment-id', '<app-shell>');
 	});
 });

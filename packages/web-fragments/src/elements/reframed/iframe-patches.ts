@@ -1,7 +1,7 @@
 import { callHistoryFromFragment, onHostNavigation } from './host-navigation';
-import { initializeMainContextPatchesInFrame, registerFragmentRealm } from './main-patches';
+import { initializeMainContextPatchesInFrame, registerFragmentRealm, unpatchedNodeProto } from './main-patches';
 import { ReframedShadowRoot, reframedMetadataSymbol } from './reframed';
-import { execToInertScriptMap } from './script-execution';
+import { execToInertScriptMap, reframedDomInsertion } from './script-execution';
 import { assert } from './utils/assert';
 import { rewriteQuerySelector } from './utils/selector-helpers';
 
@@ -15,6 +15,7 @@ export function initializeIFrameContext(
 	wfDocumentElement: HTMLElement,
 	boundNavigation: boolean,
 	fragmentAbortController: AbortController,
+	fragmentId: string,
 ) {
 	assert(
 		iframe.contentWindow !== null && iframe.contentDocument !== null,
@@ -160,6 +161,102 @@ export function initializeIFrameContext(
 		});
 	}
 	// END> WINDOW: MISC PATCHES
+
+	/**
+	 * START> WINDOW: NETWORK REQUEST PATCHES
+	 *
+	 * Tag the fragment's own fetch() and XMLHttpRequest calls with the X-Web-Fragment-Id header, so that the gateway
+	 * knows which fragment made them, just like it does for the soft navigation requests reframed makes.
+	 *
+	 * Only same-origin requests are tagged: on a cross-origin request a custom header would trigger a CORS preflight,
+	 * which third-party APIs often don't allow. On a same-origin request, reframed replaces any X-Web-Fragment-Id value
+	 * that the fragment set itself, so the tag always names the fragment that made the request.
+	 *
+	 * The tag is a routing hint, not a security boundary: anyone can send this header, so neither the gateway nor
+	 * fragment endpoints may trust it to authenticate a request.
+	 */
+	const fragmentIdHeader = 'X-Web-Fragment-Id';
+	const isSameOrigin = (url: string | URL) => {
+		try {
+			return new URL(url, iframeWindow.location.href).origin === mainWindow.origin;
+		} catch {
+			// an invalid url: let the original API report the error
+			return false;
+		}
+	};
+
+	const originalFetch = iframeWindow.fetch;
+	iframeWindow.fetch = function reframedFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
+		let request: Request;
+		try {
+			request = new iframeWindow.Request(input, init);
+		} catch {
+			// invalid input: let the original fetch() reject with its own error
+			return originalFetch.call(iframeWindow, input, init);
+		}
+		// Firefox drops keepalive when it copies a Request, as fetch() and clone() do, so it's passed on explicitly.
+		// fetch() resets the referrer and its policy when it gets any options, so they're passed on too.
+		const { keepalive, referrer, referrerPolicy } = request;
+		const options = { keepalive, referrer, referrerPolicy };
+		if (!isSameOrigin(request.url)) {
+			return originalFetch.call(iframeWindow, request, options);
+		}
+
+		// If the server redirects a same-origin request to another origin, such as a file host, the header makes the
+		// browser send a CORS preflight request there, which many such hosts reject. The browser can't drop the header
+		// after the redirect, so a GET or HEAD request that fails is sent again once without it, as it would be sent
+		// without reframed. A retry is safe for these methods, and costs one extra request only when a request fails.
+		const untaggedRequest = request.method === 'GET' || request.method === 'HEAD' ? request.clone() : null;
+
+		// a no-cors request silently drops custom headers, which is fine
+		request.headers.set(fragmentIdHeader, fragmentId);
+		const response = originalFetch.call(iframeWindow, request, options);
+		if (!untaggedRequest) {
+			return response;
+		}
+		return response.catch((error: unknown) => {
+			// fetch() reports network and CORS errors as a TypeError, from the fragment's realm; an abort isn't retried
+			if ((error as Error)?.name !== 'TypeError' || untaggedRequest.signal.aborted) {
+				throw error;
+			}
+			return originalFetch.call(iframeWindow, untaggedRequest, options);
+		});
+	};
+
+	const xhrPrototype = iframeWindow.XMLHttpRequest.prototype;
+	const { open: originalXhrOpen, setRequestHeader: originalXhrSetRequestHeader, send: originalXhrSend } = xhrPrototype;
+	const xhrRequestsToTag = new WeakSet<XMLHttpRequest>();
+
+	xhrPrototype.open = function reframedXhrOpen(this: XMLHttpRequest, _method: string, url: string | URL) {
+		if (isSameOrigin(url)) {
+			xhrRequestsToTag.add(this);
+		} else {
+			xhrRequestsToTag.delete(this);
+		}
+		// keep the arguments as they came, since open() tells its sync and async overloads apart by their count
+		return originalXhrOpen.apply(this, arguments as unknown as Parameters<XMLHttpRequest['open']>);
+	} as XMLHttpRequest['open'];
+
+	xhrPrototype.setRequestHeader = function reframedXhrSetRequestHeader(
+		this: XMLHttpRequest,
+		name: string,
+		value: string,
+	) {
+		if (xhrRequestsToTag.has(this) && name.toLowerCase() === fragmentIdHeader.toLowerCase()) {
+			// setRequestHeader() appends to a header's value, so skip the fragment's own value and set ours in send()
+			return;
+		}
+		return originalXhrSetRequestHeader.call(this, name, value);
+	};
+
+	xhrPrototype.send = function reframedXhrSend(this: XMLHttpRequest, body?: Document | XMLHttpRequestBodyInit | null) {
+		if (xhrRequestsToTag.has(this)) {
+			xhrRequestsToTag.delete(this);
+			originalXhrSetRequestHeader.call(this, fragmentIdHeader, fragmentId);
+		}
+		return originalXhrSend.call(this, body);
+	};
+	// END> WINDOW: NETWORK REQUEST PATCHES
 
 	/**
 	 * START> WINDOW: HISTORY PATCHES
@@ -434,7 +531,7 @@ export function initializeIFrameContext(
 		},
 
 		hasChildNodes: {
-			value(id: string) {
+			value() {
 				return wfDocumentElement.hasChildNodes();
 			},
 		},
@@ -527,7 +624,6 @@ export function initializeIFrameContext(
 		| 'createExpression'
 		| 'createNSResolver'
 		| 'createProcessingInstruction'
-		| 'createRange'
 		| 'createTextNode'
 	>)[] = [
 		'createAttributeNS',
@@ -538,7 +634,6 @@ export function initializeIFrameContext(
 		'createExpression',
 		'createNSResolver',
 		'createProcessingInstruction',
-		'createRange',
 		'createTextNode',
 	];
 	for (const createProperty of domCreateProperties) {
@@ -549,6 +644,79 @@ export function initializeIFrameContext(
 			},
 		});
 	}
+
+	/**
+	 * A Range inserts nodes without going through the patched insertion methods of Node and Element, so a script that
+	 * fragment code inserts with insertNode() or surroundContents() would run in the main JS context.
+	 *
+	 * These replacements go through reframed's DOM insertion instead. `new Range()` and `selection.getRangeAt()` return
+	 * ranges of the iframe's realm, which inherit them from its Range.prototype. `document.createRange()` returns a range
+	 * of the main realm, like the nodes that the fragment creates, so such a range and its clones inherit them from a
+	 * prototype of their own, which inherits from the main realm's Range.prototype.
+	 */
+	const isWithinReframedDom = (node: Node) => unpatchedNodeProto.getRootNode.call(node) === reframedShadowRoot;
+
+	// writable, configurable and enumerable, like the native methods
+	const method = (value: Function) => ({ configurable: true, enumerable: true, writable: true, value });
+
+	// the native methods are those of the range's own realm, so that they throw that realm's exceptions
+	const createRangePatches = (native: Pick<Range, 'insertNode' | 'surroundContents'>) => {
+		// a function checks what it's called on in its own realm, so the TypeError is of the realm of these replacements
+		const assertIsRange = (range: unknown) => {
+			if (!(range instanceof iframeWindow.Range)) throw new TypeError('Illegal invocation');
+		};
+
+		function insertNode(this: Range, node: Node) {
+			assertIsRange(this);
+			reframedDomInsertion(
+				node,
+				() => native.insertNode.call(this, node),
+				isWithinReframedDom(this.startContainer) ? iframeDocument : undefined,
+				this.startContainer,
+			);
+		}
+
+		function surroundContents(this: Range, newParent: Node) {
+			assertIsRange(this);
+			const { startContainer, endContainer } = this;
+			const parentOfText = (node: Node) => (node.nodeType === Node.TEXT_NODE ? node.parentNode : node);
+
+			if (
+				!(newParent instanceof HTMLScriptElement) ||
+				!isWithinReframedDom(startContainer) ||
+				// the native method throws in this case, before it changes anything
+				parentOfText(startContainer) !== parentOfText(endContainer)
+			) {
+				return native.surroundContents.call(this, newParent);
+			}
+
+			// The steps of the native method (https://dom.spec.whatwg.org/#dom-range-surroundcontents), with the insertions
+			// going through the patched methods: the script is inserted without any content, and runs once the contents of
+			// the range are moved into it.
+			const contents = this.extractContents();
+			newParent.replaceChildren();
+			insertNode.call(this, newParent);
+			newParent.appendChild(contents);
+			this.selectNode(newParent);
+		}
+
+		return { insertNode: method(insertNode), surroundContents: method(surroundContents) };
+	};
+
+	const { insertNode, surroundContents } = iframeWindow.Range.prototype;
+	Object.defineProperties(iframeWindow.Range.prototype, createRangePatches({ insertNode, surroundContents }));
+
+	const mainRealmRangeProto: Range = Object.create(Range.prototype, {
+		...createRangePatches(Range.prototype),
+		cloneRange: method(function cloneRange(this: Range) {
+			return Object.setPrototypeOf(Range.prototype.cloneRange.call(this), mainRealmRangeProto);
+		}),
+	});
+	Object.defineProperty(iframeDocument, 'createRange', {
+		value: function createRange() {
+			return Object.setPrototypeOf(mainDocument.createRange(), mainRealmRangeProto);
+		},
+	});
 
 	/**
 	 * A TreeWalker or NodeIterator rooted at the fragment's `document` must traverse the fragment's DOM, not the hidden
@@ -676,7 +844,7 @@ export function initializeIFrameContext(
 	// Weak map that maps app provided listeners to listeners actually registered with the DOM.
 	// The main purpose of this map is to facilitate deregistration of event listeners
 	const appToReframedListenerMap = new WeakMap<
-		EventListener,
+		EventListenerOrEventListenerObject,
 		{ reframedListener: EventListener; mainProxyListener: EventListener }
 	>();
 
@@ -728,19 +896,21 @@ export function initializeIFrameContext(
 				options.passive = true;
 			}
 
-			// normalize appListener
-			const appListener =
-				typeof appListenerOrObject === 'object' ? appListenerOrObject?.handleEvent : appListenerOrObject;
-
-			if (!appListener) {
+			if (typeof appListenerOrObject === 'object' && !('handleEvent' in appListenerOrObject)) {
 				// this is some kind of unknown listener, possibly feature detection for passive event support like the one performed by react
 				// https://github.com/facebook/react/blob/4a1f29079ccc61659e026bbcf205bc8d53780927/packages/react-dom-bindings/src/events/checkPassiveEvents.js#L26-L27
 				iframeRealmAddEventListener(originalListenerTarget, ...argumentsList);
 				return;
 			}
 
-			// reuse or create if needed a wrapper around the appListener that will patch the event to make it look an event the app receives in a standalone mode.
-			let { reframedListener, mainProxyListener } = appToReframedListenerMap.get(appListener) ?? {};
+			// like the browser, call handleEvent() on the listener object, and look it up only when the event happens
+			const callAppListener = (event: Event) => {
+				if (typeof appListenerOrObject === 'function') appListenerOrObject.call(originalListenerTarget, event);
+				else appListenerOrObject.handleEvent(event);
+			};
+
+			// reuse or create if needed a wrapper around the app's listener that will patch the event to make it look an event the app receives in a standalone mode.
+			let { reframedListener, mainProxyListener } = appToReframedListenerMap.get(appListenerOrObject) ?? {};
 
 			if (!reframedListener || !mainProxyListener) {
 				// create the reframed listener
@@ -807,7 +977,7 @@ export function initializeIFrameContext(
 					Object.setPrototypeOf(event, eventPatch);
 
 					try {
-						appListener.call(originalListenerTarget, event);
+						callAppListener(event);
 					} finally {
 						// unpatch the event
 						Object.setPrototypeOf(event, originalEventPrototype);
@@ -876,14 +1046,14 @@ export function initializeIFrameContext(
 					Object.setPrototypeOf(event, eventPatch);
 
 					try {
-						appListener.call(originalListenerTarget, event);
+						callAppListener(event);
 					} finally {
 						// unpatch the event
 						Object.setPrototypeOf(event, originalEventPrototype);
 					}
 				};
 
-				appToReframedListenerMap.set(appListener, {
+				appToReframedListenerMap.set(appListenerOrObject, {
 					reframedListener,
 					mainProxyListener,
 				});
@@ -956,24 +1126,11 @@ export function initializeIFrameContext(
 				return;
 			}
 
-			const appListener =
-				typeof appListenerOrObject === 'object' ? appListenerOrObject?.handleEvent : appListenerOrObject;
-
-			if (!appListener) {
-				// this is some kind of unknown listener, possibly feature detection for passive event support like the one performed by react
-				// https://github.com/facebook/react/blob/4a1f29079ccc61659e026bbcf205bc8d53780927/packages/react-dom-bindings/src/events/checkPassiveEvents.js#L26-L27
-				iframeRealmRemoveEventListener(
-					originalListenerTarget,
-					...(argumentsList as Parameters<EventTarget['removeEventListener']>),
-				);
-				return;
-			}
-
 			const reframedListenerTarget = iframeTargetToReframedTarget(originalListenerTarget);
-			const reframedListeners = appToReframedListenerMap.get(appListener);
+			const reframedListeners = appToReframedListenerMap.get(appListenerOrObject);
 
 			if (!reframedListeners) {
-				// we never added this listener, so it likely isn't registered, pass it through just in case
+				// we never added this listener, or it's an object without handleEvent() that we passed through when it was added
 				iframeRealmRemoveEventListener(
 					originalListenerTarget,
 					...(argumentsList as Parameters<EventTarget['removeEventListener']>),

@@ -7,13 +7,13 @@ import { sendWithPipes } from './pipes.ts';
 let server: http.Server;
 let origin: string;
 before(async () => {
-	server = http.createServer((request, response) =>
-		sendWithPipes(new URL(request.url!, 'http://localhost'), response, {
+	server = http.createServer((request, response) => {
+		void sendWithPipes(new URL(request.url!, 'http://localhost'), response, {
 			status: 200,
 			headers: { 'content-type': 'text/html' },
 			body: Buffer.from('<p>{{GET[text]}}</p>'),
-		}),
-	);
+		});
+	});
 	await new Promise<void>((resolve) => server.listen(0, resolve));
 	origin = `http://localhost:${(server.address() as AddressInfo).port}`;
 });

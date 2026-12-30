@@ -25,7 +25,7 @@ describe('fragment Content Security Policy (CSP)', () => {
 
 		page.on('dialog', (dialog) => {
 			alertFired = true;
-			dialog.accept();
+			void dialog.accept();
 		});
 
 		const button = page.locator('button#host-eval-button');
@@ -40,7 +40,7 @@ describe('fragment Content Security Policy (CSP)', () => {
 
 		page.on('dialog', (dialog) => {
 			alertFired = true;
-			dialog.accept();
+			void dialog.accept();
 		});
 
 		const button = page.locator('button#fragment-eval-button');

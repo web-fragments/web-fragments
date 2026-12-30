@@ -3,6 +3,7 @@ import connect from 'connect';
 import express from 'express';
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
+import { text } from 'node:stream/consumers';
 import { FragmentGateway } from '../../src/gateway/fragment-gateway';
 import { getNodeMiddleware } from '../../src/gateway/middleware/node';
 
@@ -40,10 +41,8 @@ for (const framework of ['connect', 'express'] as const) {
 			new Promise<string>((resolve, reject) => {
 				const { port } = server.address() as AddressInfo;
 				http
-					.request({ host: '127.0.0.1', port, path, agent: false, timeout: 1000, ...options }, async (res) => {
-						let body = '';
-						for await (const chunk of res) body += chunk;
-						resolve(`${res.statusCode} ${body}`);
+					.request({ host: '127.0.0.1', port, path, agent: false, timeout: 1000, ...options }, (res) => {
+						text(res).then((body) => resolve(`${res.statusCode} ${body}`), reject);
 					})
 					.on('timeout', () => reject(new Error('no response')))
 					.on('error', reject)
