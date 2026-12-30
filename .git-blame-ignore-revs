@@ -1,0 +1,8 @@
+# Commits that `git blame` skips, because they only change formatting. GitHub uses this file automatically. To use it locally:
+#
+#   git config blame.ignoreRevsFile .git-blame-ignore-revs
+#
+# The merge queue changes the hash of a commit, so add the hash that it has on `main`, after it has merged.
+
+# style: reformat the repo with Oxfmt
+a378650820b8dd9e16d64c516d3958bd46b8ba14
