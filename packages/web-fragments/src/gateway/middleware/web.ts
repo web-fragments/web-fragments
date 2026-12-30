@@ -296,14 +296,14 @@ export function createGatewayMiddleware(
 		if (isReframedIframeRequest(requestType, search) || (stubAllIframes && requestType === 'iframe')) {
 			// The title below is used be reframed to detect gateway misconfiguration. See reframed.ts
 			return new Response('<!doctype html><title>Web Fragments: reframed</title>', {
-				// !!! Important: the header name must be Camel-Cased for overriding via the iframesHeaders to work !!!
+				// !!! Important: the header name must be Camel-Cased for overriding via fragmentRealmHeaders to work !!!
 				headers: {
 					'Content-Type': 'text/html;charset=UTF-8',
 					Vary: 'sec-fetch-dest',
 					'X-Web-Fragment-Id': matchedFragment.fragmentId,
 					// cache the response for 1 hour and then revalidate in the background just in case we need to make some changes to the served content in the future
 					'Cache-Control': 'max-age=3600, public, stale-while-revalidate=31536000',
-					...matchedFragment.iframeHeaders,
+					...(matchedFragment.fragmentRealmHeaders ?? matchedFragment.iframeHeaders),
 				},
 			});
 		}

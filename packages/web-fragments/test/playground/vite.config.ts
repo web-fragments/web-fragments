@@ -226,7 +226,7 @@ async function getFragmentGatewayMiddleware(getServerUrl: () => string) {
 		// fragment specific config
 		switch (name) {
 			case 'fragment-x-frame-options-deny':
-				fragmentConfig.iframeHeaders = { 'X-Frame-Options': 'deny' };
+				fragmentConfig.fragmentRealmHeaders = { 'X-Frame-Options': 'deny' };
 				break;
 			case 'fragment-redirects':
 				// only the fragment's "app" is a fragment route, so that /fragment-redirects/ is served by the app shell
@@ -238,7 +238,7 @@ async function getFragmentGatewayMiddleware(getServerUrl: () => string) {
 				fragmentConfig.exportNamedIframes = true;
 				break;
 			case 'fragment-csp':
-				fragmentConfig.iframeHeaders = {
+				fragmentConfig.fragmentRealmHeaders = {
 					'Content-Security-Policy': `
 							connect-src 'self';
 							object-src 'none'; 
