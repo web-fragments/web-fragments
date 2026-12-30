@@ -120,7 +120,7 @@ test('navigator.clipboard should delegate to the main context', async ({ page, b
 	await page.evaluate(`navigator.clipboard.writeText('')`);
 	expect(await page.evaluate(`navigator.clipboard.readText()`)).toBe('');
 	await page.locator('button#clipboardWriteButton').click();
-	expect(await page.evaluate(`navigator.clipboard.readText()`)).toMatch(/http:\/\/localhost:\d+\/reframing\/ @ .+/);
+	expect(await page.evaluate(`navigator.clipboard.readText()`)).toMatch(/http:\/\/127\.0\.0\.1:\d+\/reframing\/ @ .+/);
 });
 
 test('document.title should read the value from <title> element, and write to it as well', async ({ page }) => {

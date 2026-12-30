@@ -118,22 +118,22 @@ test('location.href initialization', async ({ page }) => {
 		await expect(page.locator('h1')).toHaveText('WF Playground: location-and-history');
 	});
 	await step('ensure that initial location.href of the main frame is correct', async () => {
-		expect(await main.locationHref()).toMatch(/http:\/\/localhost:\d+\/location-and-history\//);
+		expect(await main.locationHref()).toMatch(/http:\/\/127\.0\.0\.1:\d+\/location-and-history\//);
 	});
 	await step('ensure that initial location.href of the unbound fragment is its src', async () => {
-		expect(await unbound.locationHref()).toMatch(/http:\/\/localhost:\d+\/location-and-history\/unbound/);
+		expect(await unbound.locationHref()).toMatch(/http:\/\/127\.0\.0\.1:\d+\/location-and-history\/unbound/);
 	});
 	await step('ensure that initial location.href of the bound fragment is the main location.href', async () => {
-		expect(await bound.locationHref()).toMatch(/http:\/\/localhost:\d+\/location-and-history\//);
+		expect(await bound.locationHref()).toMatch(/http:\/\/127\.0\.0\.1:\d+\/location-and-history\//);
 	});
 });
 
 test('changing main location.href should only impact the main frame and bound fragment', async () => {
 	// soft nav to /foo
 	await main.softNavToFooButton.click();
-	expect(await main.locationHref()).toMatch(/http:\/\/localhost:\d+\/foo/);
-	expect(await unbound.locationHref()).toMatch(/http:\/\/localhost:\d+\/location-and-history\/unbound/);
-	expect(await bound.locationHref()).toMatch(/http:\/\/localhost:\d+\/foo/);
+	expect(await main.locationHref()).toMatch(/http:\/\/127\.0\.0\.1:\d+\/foo/);
+	expect(await unbound.locationHref()).toMatch(/http:\/\/127\.0\.0\.1:\d+\/location-and-history\/unbound/);
+	expect(await bound.locationHref()).toMatch(/http:\/\/127\.0\.0\.1:\d+\/foo/);
 	// the initiating context should not receive a popstate event, while non-initiating contexts should
 	expect(await main.popstateCount()).toBe('0');
 	expect(await bound.popstateCount()).toBe('1');
@@ -141,9 +141,9 @@ test('changing main location.href should only impact the main frame and bound fr
 
 	// soft nav to /bar
 	await main.softNavToBarButton.click();
-	expect(await main.locationHref()).toMatch(/http:\/\/localhost:\d+\/bar/);
-	expect(await unbound.locationHref()).toMatch(/http:\/\/localhost:\d+\/location-and-history\/unbound/);
-	expect(await bound.locationHref()).toMatch(/http:\/\/localhost:\d+\/bar/);
+	expect(await main.locationHref()).toMatch(/http:\/\/127\.0\.0\.1:\d+\/bar/);
+	expect(await unbound.locationHref()).toMatch(/http:\/\/127\.0\.0\.1:\d+\/location-and-history\/unbound/);
+	expect(await bound.locationHref()).toMatch(/http:\/\/127\.0\.0\.1:\d+\/bar/);
 	expect(await main.popstateCount()).toBe('0');
 	expect(await bound.popstateCount()).toBe('2');
 	expect(await unbound.popstateCount()).toBe('0');
@@ -152,9 +152,9 @@ test('changing main location.href should only impact the main frame and bound fr
 test('changing location.href from a bound fragment should only impact the main frame and bound fragment', async () => {
 	// soft nav to /foo
 	await bound.softNavToFooButton.click();
-	expect(await bound.locationHref()).toMatch(/http:\/\/localhost:\d+\/foo/);
-	expect(await unbound.locationHref()).toMatch(/http:\/\/localhost:\d+\/location-and-history\/unbound/);
-	expect(await bound.locationHref()).toMatch(/http:\/\/localhost:\d+\/foo/);
+	expect(await bound.locationHref()).toMatch(/http:\/\/127\.0\.0\.1:\d+\/foo/);
+	expect(await unbound.locationHref()).toMatch(/http:\/\/127\.0\.0\.1:\d+\/location-and-history\/unbound/);
+	expect(await bound.locationHref()).toMatch(/http:\/\/127\.0\.0\.1:\d+\/foo/);
 	// the initiating context should not receive a popstate event, while non-initiating contexts should
 	expect(await main.popstateCount()).toBe('1');
 	expect(await bound.popstateCount()).toBe('0');
@@ -162,9 +162,9 @@ test('changing location.href from a bound fragment should only impact the main f
 
 	// soft nav to /bar
 	await bound.softNavToBarButton.click();
-	expect(await bound.locationHref()).toMatch(/http:\/\/localhost:\d+\/bar/);
-	expect(await unbound.locationHref()).toMatch(/http:\/\/localhost:\d+\/location-and-history\/unbound/);
-	expect(await main.locationHref()).toMatch(/http:\/\/localhost:\d+\/bar/);
+	expect(await bound.locationHref()).toMatch(/http:\/\/127\.0\.0\.1:\d+\/bar/);
+	expect(await unbound.locationHref()).toMatch(/http:\/\/127\.0\.0\.1:\d+\/location-and-history\/unbound/);
+	expect(await main.locationHref()).toMatch(/http:\/\/127\.0\.0\.1:\d+\/bar/);
 	expect(await main.popstateCount()).toBe('2');
 	expect(await bound.popstateCount()).toBe('0');
 	expect(await unbound.popstateCount()).toBe('0');
@@ -173,15 +173,15 @@ test('changing location.href from a bound fragment should only impact the main f
 test('changing unbound location.href should only impact itself and not other fragments or main', async () => {
 	// soft nav to /foo
 	await unbound.softNavToFooButton.click();
-	expect(await unbound.locationHref()).toMatch(/http:\/\/localhost:\d+\/foo/);
-	expect(await bound.locationHref()).toMatch(/http:\/\/localhost:\d+\/location-and-history\//);
-	expect(await bound.locationHref()).toMatch(/http:\/\/localhost:\d+\/location-and-history\//);
+	expect(await unbound.locationHref()).toMatch(/http:\/\/127\.0\.0\.1:\d+\/foo/);
+	expect(await bound.locationHref()).toMatch(/http:\/\/127\.0\.0\.1:\d+\/location-and-history\//);
+	expect(await bound.locationHref()).toMatch(/http:\/\/127\.0\.0\.1:\d+\/location-and-history\//);
 
 	// soft nav to /bar
 	await unbound.softNavToBarButton.click();
-	expect(await unbound.locationHref()).toMatch(/http:\/\/localhost:\d+\/bar/);
-	expect(await bound.locationHref()).toMatch(/http:\/\/localhost:\d+\/location-and-history\//);
-	expect(await main.locationHref()).toMatch(/http:\/\/localhost:\d+\/location-and-history\//);
+	expect(await unbound.locationHref()).toMatch(/http:\/\/127\.0\.0\.1:\d+\/bar/);
+	expect(await bound.locationHref()).toMatch(/http:\/\/127\.0\.0\.1:\d+\/location-and-history\//);
+	expect(await main.locationHref()).toMatch(/http:\/\/127\.0\.0\.1:\d+\/location-and-history\//);
 });
 
 // In the main context and in bound fragments, history.back() and .forward() return before the browser has navigated. So
@@ -193,29 +193,29 @@ test('back and forward via browser buttons or history.forward()/.back() should w
 	await main.softNavToFooButton.click();
 	await main.softNavToBarButton.click();
 
-	expect(await main.locationHref()).toMatch(/http:\/\/localhost:\d+\/bar/);
-	expect(await bound.locationHref()).toMatch(/http:\/\/localhost:\d+\/bar/);
-	expect(await unbound.locationHref()).toMatch(/http:\/\/localhost:\d+\/location-and-history\/unbound/);
+	expect(await main.locationHref()).toMatch(/http:\/\/127\.0\.0\.1:\d+\/bar/);
+	expect(await bound.locationHref()).toMatch(/http:\/\/127\.0\.0\.1:\d+\/bar/);
+	expect(await unbound.locationHref()).toMatch(/http:\/\/127\.0\.0\.1:\d+\/location-and-history\/unbound/);
 
 	await main.back();
-	await expect.poll(() => main.locationHref()).toMatch(/http:\/\/localhost:\d+\/foo/);
-	expect(await bound.locationHref()).toMatch(/http:\/\/localhost:\d+\/foo/);
-	expect(await unbound.locationHref()).toMatch(/http:\/\/localhost:\d+\/location-and-history\/unbound/);
+	await expect.poll(() => main.locationHref()).toMatch(/http:\/\/127\.0\.0\.1:\d+\/foo/);
+	expect(await bound.locationHref()).toMatch(/http:\/\/127\.0\.0\.1:\d+\/foo/);
+	expect(await unbound.locationHref()).toMatch(/http:\/\/127\.0\.0\.1:\d+\/location-and-history\/unbound/);
 
 	await page.goBack();
-	await expect.poll(() => main.locationHref()).toMatch(/http:\/\/localhost:\d+\/location-and-history\//);
-	expect(await bound.locationHref()).toMatch(/http:\/\/localhost:\d+\/location-and-history\//);
-	expect(await unbound.locationHref()).toMatch(/http:\/\/localhost:\d+\/location-and-history\/unbound/);
+	await expect.poll(() => main.locationHref()).toMatch(/http:\/\/127\.0\.0\.1:\d+\/location-and-history\//);
+	expect(await bound.locationHref()).toMatch(/http:\/\/127\.0\.0\.1:\d+\/location-and-history\//);
+	expect(await unbound.locationHref()).toMatch(/http:\/\/127\.0\.0\.1:\d+\/location-and-history\/unbound/);
 
 	await main.forward();
-	await expect.poll(() => main.locationHref()).toMatch(/http:\/\/localhost:\d+\/foo/);
-	expect(await bound.locationHref()).toMatch(/http:\/\/localhost:\d+\/foo/);
-	expect(await unbound.locationHref()).toMatch(/http:\/\/localhost:\d+\/location-and-history\/unbound/);
+	await expect.poll(() => main.locationHref()).toMatch(/http:\/\/127\.0\.0\.1:\d+\/foo/);
+	expect(await bound.locationHref()).toMatch(/http:\/\/127\.0\.0\.1:\d+\/foo/);
+	expect(await unbound.locationHref()).toMatch(/http:\/\/127\.0\.0\.1:\d+\/location-and-history\/unbound/);
 
 	await page.goForward();
-	await expect.poll(() => main.locationHref()).toMatch(/http:\/\/localhost:\d+\/bar/);
-	expect(await bound.locationHref()).toMatch(/http:\/\/localhost:\d+\/bar/);
-	expect(await unbound.locationHref()).toMatch(/http:\/\/localhost:\d+\/location-and-history\/unbound/);
+	await expect.poll(() => main.locationHref()).toMatch(/http:\/\/127\.0\.0\.1:\d+\/bar/);
+	expect(await bound.locationHref()).toMatch(/http:\/\/127\.0\.0\.1:\d+\/bar/);
+	expect(await unbound.locationHref()).toMatch(/http:\/\/127\.0\.0\.1:\d+\/location-and-history\/unbound/);
 });
 
 test('back and forward via browser buttons or history.forward()/.back() should work correctly after navigation in a bound fragment', async ({
@@ -224,64 +224,64 @@ test('back and forward via browser buttons or history.forward()/.back() should w
 	await bound.softNavToFooButton.click();
 	await bound.softNavToBarButton.click();
 
-	expect(await main.locationHref()).toMatch(/http:\/\/localhost:\d+\/bar/);
-	expect(await bound.locationHref()).toMatch(/http:\/\/localhost:\d+\/bar/);
-	expect(await unbound.locationHref()).toMatch(/http:\/\/localhost:\d+\/location-and-history\/unbound/);
+	expect(await main.locationHref()).toMatch(/http:\/\/127\.0\.0\.1:\d+\/bar/);
+	expect(await bound.locationHref()).toMatch(/http:\/\/127\.0\.0\.1:\d+\/bar/);
+	expect(await unbound.locationHref()).toMatch(/http:\/\/127\.0\.0\.1:\d+\/location-and-history\/unbound/);
 
 	await main.back();
-	await expect.poll(() => main.locationHref()).toMatch(/http:\/\/localhost:\d+\/foo/);
-	expect(await bound.locationHref()).toMatch(/http:\/\/localhost:\d+\/foo/);
-	expect(await unbound.locationHref()).toMatch(/http:\/\/localhost:\d+\/location-and-history\/unbound/);
+	await expect.poll(() => main.locationHref()).toMatch(/http:\/\/127\.0\.0\.1:\d+\/foo/);
+	expect(await bound.locationHref()).toMatch(/http:\/\/127\.0\.0\.1:\d+\/foo/);
+	expect(await unbound.locationHref()).toMatch(/http:\/\/127\.0\.0\.1:\d+\/location-and-history\/unbound/);
 
 	await page.goBack();
-	await expect.poll(() => main.locationHref()).toMatch(/http:\/\/localhost:\d+\/location-and-history\//);
-	expect(await bound.locationHref()).toMatch(/http:\/\/localhost:\d+\/location-and-history\//);
-	expect(await unbound.locationHref()).toMatch(/http:\/\/localhost:\d+\/location-and-history\/unbound/);
+	await expect.poll(() => main.locationHref()).toMatch(/http:\/\/127\.0\.0\.1:\d+\/location-and-history\//);
+	expect(await bound.locationHref()).toMatch(/http:\/\/127\.0\.0\.1:\d+\/location-and-history\//);
+	expect(await unbound.locationHref()).toMatch(/http:\/\/127\.0\.0\.1:\d+\/location-and-history\/unbound/);
 
 	await main.forward();
-	await expect.poll(() => main.locationHref()).toMatch(/http:\/\/localhost:\d+\/foo/);
-	expect(await bound.locationHref()).toMatch(/http:\/\/localhost:\d+\/foo/);
-	expect(await unbound.locationHref()).toMatch(/http:\/\/localhost:\d+\/location-and-history\/unbound/);
+	await expect.poll(() => main.locationHref()).toMatch(/http:\/\/127\.0\.0\.1:\d+\/foo/);
+	expect(await bound.locationHref()).toMatch(/http:\/\/127\.0\.0\.1:\d+\/foo/);
+	expect(await unbound.locationHref()).toMatch(/http:\/\/127\.0\.0\.1:\d+\/location-and-history\/unbound/);
 
 	await page.goForward();
-	await expect.poll(() => main.locationHref()).toMatch(/http:\/\/localhost:\d+\/bar/);
-	expect(await bound.locationHref()).toMatch(/http:\/\/localhost:\d+\/bar/);
-	expect(await unbound.locationHref()).toMatch(/http:\/\/localhost:\d+\/location-and-history\/unbound/);
+	await expect.poll(() => main.locationHref()).toMatch(/http:\/\/127\.0\.0\.1:\d+\/bar/);
+	expect(await bound.locationHref()).toMatch(/http:\/\/127\.0\.0\.1:\d+\/bar/);
+	expect(await unbound.locationHref()).toMatch(/http:\/\/127\.0\.0\.1:\d+\/location-and-history\/unbound/);
 
 	await bound.back();
-	await expect.poll(() => main.locationHref()).toMatch(/http:\/\/localhost:\d+\/foo/);
-	expect(await bound.locationHref()).toMatch(/http:\/\/localhost:\d+\/foo/);
-	expect(await unbound.locationHref()).toMatch(/http:\/\/localhost:\d+\/location-and-history\/unbound/);
+	await expect.poll(() => main.locationHref()).toMatch(/http:\/\/127\.0\.0\.1:\d+\/foo/);
+	expect(await bound.locationHref()).toMatch(/http:\/\/127\.0\.0\.1:\d+\/foo/);
+	expect(await unbound.locationHref()).toMatch(/http:\/\/127\.0\.0\.1:\d+\/location-and-history\/unbound/);
 
 	await bound.forward();
-	await expect.poll(() => main.locationHref()).toMatch(/http:\/\/localhost:\d+\/bar/);
-	expect(await bound.locationHref()).toMatch(/http:\/\/localhost:\d+\/bar/);
-	expect(await unbound.locationHref()).toMatch(/http:\/\/localhost:\d+\/location-and-history\/unbound/);
+	await expect.poll(() => main.locationHref()).toMatch(/http:\/\/127\.0\.0\.1:\d+\/bar/);
+	expect(await bound.locationHref()).toMatch(/http:\/\/127\.0\.0\.1:\d+\/bar/);
+	expect(await unbound.locationHref()).toMatch(/http:\/\/127\.0\.0\.1:\d+\/location-and-history\/unbound/);
 });
 
 test('history.forward()/.back() in a unbound fragment should update location and history within the fragment only', async () => {
 	await unbound.softNavToFooButton.click();
 	await unbound.softNavToBarButton.click();
 
-	expect(await main.locationHref()).toMatch(/http:\/\/localhost:\d+\/location-and-history\//);
-	expect(await bound.locationHref()).toMatch(/http:\/\/localhost:\d+\/location-and-history\//);
-	expect(await unbound.locationHref()).toMatch(/http:\/\/localhost:\d+\/bar/);
+	expect(await main.locationHref()).toMatch(/http:\/\/127\.0\.0\.1:\d+\/location-and-history\//);
+	expect(await bound.locationHref()).toMatch(/http:\/\/127\.0\.0\.1:\d+\/location-and-history\//);
+	expect(await unbound.locationHref()).toMatch(/http:\/\/127\.0\.0\.1:\d+\/bar/);
 
 	await unbound.back();
-	expect(await main.locationHref()).toMatch(/http:\/\/localhost:\d+\/location-and-history\//);
-	expect(await bound.locationHref()).toMatch(/http:\/\/localhost:\d+\/location-and-history\//);
-	expect(await unbound.locationHref()).toMatch(/http:\/\/localhost:\d+\/foo/);
+	expect(await main.locationHref()).toMatch(/http:\/\/127\.0\.0\.1:\d+\/location-and-history\//);
+	expect(await bound.locationHref()).toMatch(/http:\/\/127\.0\.0\.1:\d+\/location-and-history\//);
+	expect(await unbound.locationHref()).toMatch(/http:\/\/127\.0\.0\.1:\d+\/foo/);
 
 	await unbound.forward();
-	expect(await main.locationHref()).toMatch(/http:\/\/localhost:\d+\/location-and-history\//);
-	expect(await bound.locationHref()).toMatch(/http:\/\/localhost:\d+\/location-and-history\//);
-	expect(await unbound.locationHref()).toMatch(/http:\/\/localhost:\d+\/bar/);
+	expect(await main.locationHref()).toMatch(/http:\/\/127\.0\.0\.1:\d+\/location-and-history\//);
+	expect(await bound.locationHref()).toMatch(/http:\/\/127\.0\.0\.1:\d+\/location-and-history\//);
+	expect(await unbound.locationHref()).toMatch(/http:\/\/127\.0\.0\.1:\d+\/bar/);
 });
 
 test('bfcache should not cause bound fragment to be mistaken for the shell app even though they share the same url', async ({
 	page,
 }) => {
-	await expect(page).toHaveURL(/http:\/\/localhost:\d+\/location-and-history\//);
+	await expect(page).toHaveURL(/http:\/\/127\.0\.0\.1:\d+\/location-and-history\//);
 	await expect(page).toHaveTitle('WF Playground: location-and-history');
 
 	expect(await main.historyLength()).toBe(2);
@@ -296,9 +296,9 @@ test('bfcache should not cause bound fragment to be mistaken for the shell app e
 	await expect(page).toHaveTitle('WF Playground: location-and-history');
 	expect(await page.evaluate(() => document.title)).toBe('WF Playground: location-and-history');
 
-	expect(await main.locationHref()).toMatch(/http:\/\/localhost:\d+\/location-and-history\//);
-	expect(await bound.locationHref()).toMatch(/http:\/\/localhost:\d+\/location-and-history\//);
-	expect(await unbound.locationHref()).toMatch(/http:\/\/localhost:\d+\/location-and-history\/unbound/);
+	expect(await main.locationHref()).toMatch(/http:\/\/127\.0\.0\.1:\d+\/location-and-history\//);
+	expect(await bound.locationHref()).toMatch(/http:\/\/127\.0\.0\.1:\d+\/location-and-history\//);
+	expect(await unbound.locationHref()).toMatch(/http:\/\/127\.0\.0\.1:\d+\/location-and-history\/unbound/);
 });
 
 test('unbound fragment should not participate in history management', async () => {
@@ -313,32 +313,32 @@ test('unbound fragment should not participate in history management', async () =
 		expect(await main.historyLength()).toBe(2);
 		expect(await bound.historyLength()).toBe(2);
 		expect(await unbound.historyLength()).toBe(2);
-		expect(await main.locationHref()).toMatch(/http:\/\/localhost:\d+\/location-and-history\//);
-		expect(await bound.locationHref()).toMatch(/http:\/\/localhost:\d+\/location-and-history\//);
-		expect(await unbound.locationHref()).toMatch(/http:\/\/localhost:\d+\/foo/);
+		expect(await main.locationHref()).toMatch(/http:\/\/127\.0\.0\.1:\d+\/location-and-history\//);
+		expect(await bound.locationHref()).toMatch(/http:\/\/127\.0\.0\.1:\d+\/location-and-history\//);
+		expect(await unbound.locationHref()).toMatch(/http:\/\/127\.0\.0\.1:\d+\/foo/);
 
 		await unbound.softNavToBarButton.click();
 		expect(await main.historyLength()).toBe(2);
 		expect(await unbound.historyLength()).toBe(3);
-		expect(await main.locationHref()).toMatch(/http:\/\/localhost:\d+\/location-and-history\//);
-		expect(await bound.locationHref()).toMatch(/http:\/\/localhost:\d+\/location-and-history\//);
-		expect(await unbound.locationHref()).toMatch(/http:\/\/localhost:\d+\/bar/);
+		expect(await main.locationHref()).toMatch(/http:\/\/127\.0\.0\.1:\d+\/location-and-history\//);
+		expect(await bound.locationHref()).toMatch(/http:\/\/127\.0\.0\.1:\d+\/location-and-history\//);
+		expect(await unbound.locationHref()).toMatch(/http:\/\/127\.0\.0\.1:\d+\/bar/);
 
 		await unbound.back();
 		await unbound.back();
 		expect(await main.historyLength()).toBe(2);
 		expect(await unbound.historyLength()).toBe(3);
-		expect(await main.locationHref()).toMatch(/http:\/\/localhost:\d+\/location-and-history\//);
-		expect(await bound.locationHref()).toMatch(/http:\/\/localhost:\d+\/location-and-history\//);
-		expect(await unbound.locationHref()).toMatch(/http:\/\/localhost:\d+\/location-and-history\/unbound/);
+		expect(await main.locationHref()).toMatch(/http:\/\/127\.0\.0\.1:\d+\/location-and-history\//);
+		expect(await bound.locationHref()).toMatch(/http:\/\/127\.0\.0\.1:\d+\/location-and-history\//);
+		expect(await unbound.locationHref()).toMatch(/http:\/\/127\.0\.0\.1:\d+\/location-and-history\/unbound/);
 
 		await unbound.softNavToBarButton.click();
 		expect(await main.historyLength()).toBe(2);
 		// we dropped one history record because the history has been forked and rewritten by the last navigation to /bar
 		expect(await unbound.historyLength()).toBe(2);
-		expect(await main.locationHref()).toMatch(/http:\/\/localhost:\d+\/location-and-history\//);
-		expect(await bound.locationHref()).toMatch(/http:\/\/localhost:\d+\/location-and-history\//);
-		expect(await unbound.locationHref()).toMatch(/http:\/\/localhost:\d+\/bar/);
+		expect(await main.locationHref()).toMatch(/http:\/\/127\.0\.0\.1:\d+\/location-and-history\//);
+		expect(await bound.locationHref()).toMatch(/http:\/\/127\.0\.0\.1:\d+\/location-and-history\//);
+		expect(await unbound.locationHref()).toMatch(/http:\/\/127\.0\.0\.1:\d+\/bar/);
 	});
 
 	await step('browser back and forward buttons should not affect unbound fragments', async () => {
@@ -346,9 +346,9 @@ test('unbound fragment should not participate in history management', async () =
 		expect(await main.historyLength()).toBe(3);
 		expect(await bound.historyLength()).toBe(3);
 		expect(await unbound.historyLength()).toBe(2);
-		expect(await main.locationHref()).toMatch(/http:\/\/localhost:\d+\/foo/);
-		expect(await bound.locationHref()).toMatch(/http:\/\/localhost:\d+\/foo/);
-		expect(await unbound.locationHref()).toMatch(/http:\/\/localhost:\d+\/bar/);
+		expect(await main.locationHref()).toMatch(/http:\/\/127\.0\.0\.1:\d+\/foo/);
+		expect(await bound.locationHref()).toMatch(/http:\/\/127\.0\.0\.1:\d+\/foo/);
+		expect(await unbound.locationHref()).toMatch(/http:\/\/127\.0\.0\.1:\d+\/bar/);
 		await unbound.softNavToBarButton.click();
 		expect(await main.historyLength()).toBe(3);
 		expect(await bound.historyLength()).toBe(3);
@@ -356,12 +356,12 @@ test('unbound fragment should not participate in history management', async () =
 
 		// history.forward() and history.back() in a unbound fragment should not affect main navigation
 		await bound.back();
-		await expect.poll(() => main.locationHref()).toMatch(/http:\/\/localhost:\d+\/location-and-history\//);
+		await expect.poll(() => main.locationHref()).toMatch(/http:\/\/127\.0\.0\.1:\d+\/location-and-history\//);
 		expect(await main.historyLength()).toBe(3);
 		expect(await bound.historyLength()).toBe(3);
 		expect(await unbound.historyLength()).toBe(3);
-		expect(await bound.locationHref()).toMatch(/http:\/\/localhost:\d+\/location-and-history\//);
-		expect(await unbound.locationHref()).toMatch(/http:\/\/localhost:\d+\/bar/);
+		expect(await bound.locationHref()).toMatch(/http:\/\/127\.0\.0\.1:\d+\/location-and-history\//);
+		expect(await unbound.locationHref()).toMatch(/http:\/\/127\.0\.0\.1:\d+\/bar/);
 	});
 });
 
@@ -654,14 +654,14 @@ test('host app can wrap history methods after a bound fragment initializes', asy
 
 	await step('navigations in the host app run the wrapper and still reach the bound fragment', async () => {
 		await main.softNavToFooButton.click();
-		expect(await main.locationHref()).toMatch(/http:\/\/localhost:\d+\/foo/);
-		expect(await bound.locationHref()).toMatch(/http:\/\/localhost:\d+\/foo/);
+		expect(await main.locationHref()).toMatch(/http:\/\/127\.0\.0\.1:\d+\/foo/);
+		expect(await bound.locationHref()).toMatch(/http:\/\/127\.0\.0\.1:\d+\/foo/);
 		expect(await bound.popstateCount()).toBe('1');
 		expect(await unbound.popstateCount()).toBe('0');
 
 		await page.evaluate(() => history.replaceState({}, '', '/bar'));
-		expect(await main.locationHref()).toMatch(/http:\/\/localhost:\d+\/bar/);
-		expect(await bound.locationHref()).toMatch(/http:\/\/localhost:\d+\/bar/);
+		expect(await main.locationHref()).toMatch(/http:\/\/127\.0\.0\.1:\d+\/bar/);
+		expect(await bound.locationHref()).toMatch(/http:\/\/127\.0\.0\.1:\d+\/bar/);
 		expect(await bound.popstateCount()).toBe('2');
 
 		expect(await page.evaluate(() => (window as typeof window & { wrappedCalls: string[] }).wrappedCalls)).toEqual([
