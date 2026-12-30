@@ -530,6 +530,10 @@ async function getFragmentGatewayMiddleware(getServerUrl: () => string) {
 			) {
 				req.url = '/nested-iframes/fragment.html';
 			}
+			// both app shells of early-start show the same fragment
+			if (req.url === '/early-start/end-of-body.html') {
+				req.url = '/early-start/fragment.html';
+			}
 			// zone-js-host-injected-client reuses the fragment of zone-js-host
 			if (req.url === '/zone-js-host-injected-client/fragment.html') {
 				req.url = '/zone-js-host/fragment.html';

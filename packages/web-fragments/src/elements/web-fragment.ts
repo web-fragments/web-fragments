@@ -1,6 +1,7 @@
 import { assert } from './reframed/utils/assert';
 import { fragmentLoaded, type WebFragmentHost } from './web-fragment-host';
 import { isBoundFragment } from '../is-bound-fragment';
+import { isPageArriving, isPiercedIntoPage, waitWhile } from './pierced-page';
 
 /** The element's own styles. One sheet for all elements, created when the first one loads its fragment. */
 let hostStyleSheet: CSSStyleSheet | undefined;
@@ -52,11 +53,16 @@ export class WebFragment extends HTMLElement {
 	 */
 	static #waiting = new WeakMap<WebFragmentHost, WebFragment>();
 
+	/** The fragments whose pierced html an element got. It's used once, so later elements don't wait for it. */
+	static #arrived = new Set<string>();
+
 	/**
 	 * The fragment that this element shows, or the pierced one that it waits for. It keeps it while it's moved, lets go
 	 * of it once it has left the document, see #unload(), and gets a new one when it's inserted again.
 	 */
 	#fragmentHost: WebFragmentHost | undefined;
+	/** Whether this element waits for a pierced fragment that hasn't reached the browser yet, see #awaitPiercedFragment(). */
+	#isAwaitingFragment = false;
 	/** How often this element got a fragment, see #dispatchLoadEvents(). */
 	#loads = 0;
 	/** The document in which this element got a fragment, known once it has left that document, see adoptedCallback(). */
@@ -211,7 +217,12 @@ export class WebFragment extends HTMLElement {
 
 	#load(fragmentId: string) {
 		// a moved element keeps its fragment, or goes on waiting for it
-		if (this.#fragmentHost) return;
+		if (this.#fragmentHost || this.#isAwaitingFragment) return;
+
+		if (this.#isPiercedLater(fragmentId)) {
+			void this.#awaitPiercedFragment(fragmentId);
+			return;
+		}
 
 		const fragmentSrc = this.getAttribute('src');
 		let settledFragmentHost = null;
@@ -245,6 +256,7 @@ export class WebFragment extends HTMLElement {
 		if (settledFragmentHost) {
 			// the gateway pierced the fragment straight into this element
 			this.#fragmentHost = settledFragmentHost as WebFragmentHost;
+			WebFragment.#arrived.add(fragmentId);
 			void this.#dispatchLoadEvents(this.#fragmentHost, Promise.resolve());
 			return;
 		}
@@ -254,6 +266,7 @@ export class WebFragment extends HTMLElement {
 		) as WebFragmentHost;
 		if (piercedWebFragmentHost) {
 			this.#fragmentHost = piercedWebFragmentHost;
+			WebFragment.#arrived.add(fragmentId);
 			WebFragment.#waiting.set(piercedWebFragmentHost, this);
 			const portaled = piercedWebFragmentHost.portalHost(this.shadowRoot!);
 			void this.#dispatchLoadEvents(piercedWebFragmentHost, portaled);
@@ -269,6 +282,36 @@ export class WebFragment extends HTMLElement {
 			this.shadowRoot?.appendChild(fragmentHost);
 			void this.#dispatchLoadEvents(fragmentHost, Promise.resolve());
 		}
+	}
+
+	/**
+	 * Whether the gateway pierces the fragment into this page, and it hasn't reached the browser yet.
+	 *
+	 * It can come in this element, if the parser is still in it, or at the end of the body.
+	 */
+	#isPiercedLater(fragmentId: string): boolean {
+		return (
+			isPageArriving() &&
+			!WebFragment.#arrived.has(fragmentId) &&
+			isBoundFragment(this) &&
+			isPiercedIntoPage(fragmentId) &&
+			!this.shadowRoot?.firstElementChild &&
+			!document.querySelector(`web-fragment-host[fragment-id="${fragmentId}"]`)
+		);
+	}
+
+	/**
+	 * Waits for the pierced fragment instead of requesting it a second time. If it doesn't come, for example because the
+	 * app shell has no `</body>` tag, this element fetches the fragment once the page has arrived.
+	 *
+	 * This element must not get a shadow root before, or the parser can't attach the one with the fragment.
+	 */
+	async #awaitPiercedFragment(fragmentId: string) {
+		this.#isAwaitingFragment = true;
+		await waitWhile(() => this.isConnected && this.#isPiercedLater(fragmentId));
+		this.#isAwaitingFragment = false;
+		// An element that has left the document, or that isn't the one that shows the fragment anymore, gets none.
+		if (this.isConnected && this.#activeAs === fragmentId && !this.#isInAnotherDocument) this.#load(fragmentId);
 	}
 
 	/**

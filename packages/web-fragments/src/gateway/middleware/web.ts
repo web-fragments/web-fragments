@@ -941,8 +941,9 @@ export function createGatewayMiddleware(
 					element.prepend(
 						// Inject WF stylesheet
 						// Since fragments will most likely contain other block elements, WF related elements should be blocks themselves by default
+						// The attribute tells the elements to wait for the fragment, if they start before it has arrived.
 						// prettier-ignore
-						`<style>${WF_HOST_STYLES}</style>`,
+						`<style data-wf-pierced="${escapeHtml(fragmentId)}">${WF_HOST_STYLES}</style>`,
 						{ html: true },
 					);
 					element.append(gateway.piercingStyles ?? '', { html: true });
