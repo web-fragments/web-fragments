@@ -9,6 +9,7 @@ import {
 	startParsing,
 } from './script-execution';
 import {
+	createNavigationStateSaver,
 	createUnboundHistory,
 	recordNavigation,
 	type UnboundNavigation,
@@ -161,7 +162,8 @@ export function reframed(
 			// the gateway serves the stub for every marked url that belongs to a fragment
 			error = createNotServedError(url, options.name);
 		} else {
-			recordNavigation(unboundHistory, url, unboundNavigationType);
+			const { navigation } = iframe.contentWindow as Window & Partial<typeof globalThis>;
+			recordNavigation(unboundHistory, url, unboundNavigationType, navigation?.currentEntry?.getState());
 			navigateUnbound(url);
 			return;
 		}
@@ -246,7 +248,14 @@ export function reframed(
 			removeReframedIframeMarker(iframeWindow.location.href),
 		);
 		updateNavigationActivation(iframeWindow);
+		const saveNavigationState = createNavigationStateSaver(iframeWindow, unboundHistory);
+		if (!options.bound) {
+			const { navigation } = iframeWindow as Window & Partial<typeof globalThis>;
+			const { navigationState } = unboundHistory.entries[unboundHistory.cursor];
+			if (navigationState !== undefined) navigation?.updateCurrentEntry({ state: navigationState });
+		}
 		keepReframedIframeMarkerOnNavigations(iframeWindow, options.bound, (type) => {
+			if (!options.bound) saveNavigationState();
 			unboundNavigationType = type;
 		});
 
@@ -261,6 +270,7 @@ export function reframed(
 				? undefined
 				: {
 						history: unboundHistory,
+						saveNavigationState,
 						loadCurrentEntry: () => navigateUnbound(unboundHistory.entries[unboundHistory.cursor].url),
 					},
 		);

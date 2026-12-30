@@ -18,7 +18,7 @@ export function initializeIFrameContext(
 	fragmentAbortController: AbortController,
 	fragmentId: string,
 	/** The history of an unbound fragment, and how to load its current entry if that belongs to another document. */
-	unbound?: { history: UnboundHistory; loadCurrentEntry: () => void },
+	unbound?: { history: UnboundHistory; saveNavigationState: () => void; loadCurrentEntry: () => void },
 ) {
 	assert(
 		iframe.contentWindow !== null && iframe.contentDocument !== null,
@@ -341,13 +341,15 @@ export function initializeIFrameContext(
 			},
 		});
 	} else {
-		const { history: unboundHistory, loadCurrentEntry } = unbound!;
+		const { history: unboundHistory, saveNavigationState, loadCurrentEntry } = unbound!;
 		const { entries } = unboundHistory;
 		const nativeReplaceState = iframeWindow.history.replaceState.bind(iframeWindow.history);
 		const ownDocument = entries[unboundHistory.cursor].document;
 
 		const createEntry = (state: unknown) => ({
 			state: structuredClone(state),
+			// pushState() and replaceState() clear it
+			navigationState: undefined,
 			url: iframeWindow.location.href,
 			document: ownDocument,
 		});
@@ -356,6 +358,7 @@ export function initializeIFrameContext(
 		const traverse = (delta: number) => {
 			const cursor = unboundHistory.cursor + delta;
 			if (!entries[cursor]) return;
+			saveNavigationState();
 			unboundHistory.cursor = cursor;
 
 			if (entries[cursor].document === ownDocument) {
@@ -376,6 +379,7 @@ export function initializeIFrameContext(
 		Object.defineProperties(iframeWindow.history, {
 			pushState: {
 				value: function reframedStandalonePushState(state: any, title: string, url?: string | null) {
+					saveNavigationState();
 					nativeReplaceState(state, title, url);
 					entries.splice(++unboundHistory.cursor, Infinity, createEntry(state));
 				},

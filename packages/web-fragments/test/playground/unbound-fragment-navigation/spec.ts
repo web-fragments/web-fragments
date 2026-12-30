@@ -6,6 +6,8 @@ import { failOnBrowserErrors } from '../playwright.utils';
 declare global {
 	interface Window {
 		fragmentEvents: string[];
+		initialNavigationState: unknown;
+		entryChanges: number;
 	}
 }
 
@@ -172,6 +174,52 @@ test('an unbound fragment can be removed while it loads a new page', async ({ pa
 	await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 300)));
 	expect(fragmentContexts(page)).toHaveLength(1);
 	await expect(copy.getByRole('paragraph')).toHaveText(CART);
+});
+
+test("the Navigation API state of an unbound fragment's entries is the same as on a plain page", async ({ page }) => {
+	test.skip(!(await page.evaluate(() => 'navigation' in window)), 'no Navigation API');
+
+	/** Runs code that loads a new document in the widget, and returns the state that the page's first script sees. */
+	const stateAfter = async (code: () => void) => {
+		await page.evaluate(() => (window.fragmentEvents = []));
+		await run(page, code);
+		await expect.poll(() => fragmentEvents(page)).toEqual(['Widget: load']);
+		const context = await getWidgetContext(page);
+		expect(await context.evaluate(() => window.entryChanges)).toBe(0);
+		return context.evaluate(() => window.initialNavigationState);
+	};
+
+	await step('reloading keeps the state, and ignores a new one', async () => {
+		const update = await getWidgetContext(page);
+		await update.evaluate(() => navigation.updateCurrentEntry({ state: { items: 2 } }));
+		expect(await stateAfter(() => location.reload())).toEqual({ items: 2 });
+		expect(await stateAfter(() => void navigation.reload({ state: { items: 3 } }))).toEqual({ items: 2 });
+	});
+
+	await step('navigate() passes its state on if the browser does that', async () => {
+		// only Firefox does
+		const plainPage = await page.context().newPage();
+		await plainPage.goto('/');
+		await plainPage.evaluate(`setTimeout(() => navigation.navigate('/?next', { state: { step: 1 } }))`);
+		await plainPage.waitForURL('/?next');
+		const expected = await plainPage.evaluate(() => navigation.currentEntry!.getState());
+		await plainPage.close();
+
+		const state = await stateAfter(
+			() => void navigation.navigate('/unbound-fragment-navigation/payment', { state: { step: 1 } }),
+		);
+		expect(state).toEqual(expected);
+	});
+
+	await step('going back to a page restores its state', async () => {
+		expect(await stateAfter(() => history.back())).toEqual({ items: 2 });
+	});
+
+	await step('pushState() clears it', async () => {
+		const context = await getWidgetContext(page);
+		await context.evaluate(() => history.pushState(null, '', '?pushed'));
+		expect(await stateAfter(() => location.reload())).toBeUndefined();
+	});
 });
 
 for (const [name, url, message] of [

@@ -9,6 +9,9 @@
 		<p></p>
 		<script>
 			console.log('script runs: cart');
+			window.initialNavigationState = window.navigation?.currentEntry.getState();
+			window.entryChanges = 0;
+			window.navigation?.addEventListener('currententrychange', () => window.entryChanges++);
 			document.querySelector('p').textContent = location.pathname + location.search + location.hash;
 		</script>
 	</body>

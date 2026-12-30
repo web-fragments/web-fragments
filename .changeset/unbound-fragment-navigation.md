@@ -17,7 +17,7 @@ location.href = '/payment/success';
 // Now: the fragment shows /payment/success. The page that contains it doesn't navigate.
 ```
 
-- `location.reload()` loads the fragment's current URL again, not its original `src`, and keeps `history.state`.
+- `location.reload()` loads the fragment's current URL again, not its original `src`, and keeps `history.state` and the state of the Navigation API.
 - `history.back()` and `history.forward()` in the fragment also work between its pages.
 - `<web-fragment>` fires `load` for every page, so a `load` listener can now run more than once. Add it with `{ once: true }` if it should run only for the first page.
 - If the fragment navigates to a page that it doesn't serve, or to another origin, it shows an error, and `<web-fragment>` fires `error`.
