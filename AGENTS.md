@@ -4,7 +4,7 @@ This file gives AI coding agents (Claude Code, Codex, Copilot, Cursor and others
 
 ## What this project is
 
-Web Fragments is a framework-agnostic micro-frontend framework. A **gateway** (server middleware) routes requests to independently deployed **fragments** and can **pierce** a fragment's server-rendered HTML into the app shell response. In the browser, the `<web-fragment>` custom element hosts the fragment's DOM in a shadow root, while **reframed** runs the fragment's JavaScript in a hidden same-origin iframe, patched so the fragment's `document`, `window`, `location` and `history` behave as if the fragment owned the page.
+Web Fragments is a framework-agnostic micro-frontend framework. A **gateway** (server middleware) routes requests to independently deployed **fragments** and can **pierce** a fragment's server-rendered HTML into the app shell response. In the browser, the `<web-fragment>` custom element hosts the fragment's DOM in a shadow root, while **reframed** runs the fragment's JavaScript in a hidden same-origin iframe (the _reframed iframe_), patched so the fragment's `document`, `window`, `location` and `history` behave as if the fragment owned the page.
 
 Docs: https://web-fragments.dev. The single published package is [`web-fragments`](https://www.npmjs.com/package/web-fragments) (beta, 0.x).
 
@@ -69,7 +69,7 @@ Servers for development, samples and tests listen on `127.0.0.1`, and their URLs
 ## What to run for a change
 
 - `src/elements/**` (including reframed): `test:unit`, the relevant playground scenarios in both piercing modes, and the areas of `pnpm wpt` that your change is about (`scripts` for script execution, for example); the full `test:playground` before opening a PR
-- `src/gateway/**`: `test:unit` and `test:gateway`; playground too if piercing or the iframe stub changes
+- `src/gateway/**`: `test:unit` and `test:gateway`; playground too if piercing or the stub document of the reframed iframe changes
 - `samples/**`: `pnpm -C samples/tests test`
 - `docs/**`: `pnpm -C docs build`, `pnpm -C docs check:eslint` and `pnpm -C docs check:astro`; the PR gets a docs preview link (see `docs/README.md`)
 - Always: `pnpm lint`, `pnpm types:check`, `pnpm format:check`, `pnpm cspell:check`
@@ -84,6 +84,7 @@ CI: `pull-request.yml` runs build, Oxfmt, lint, types, cspell, and the docs' ESL
 - Every feature or bug fix needs a test: a unit spec, a gateway test, or a playground scenario.
 - Public API changes need docs (TSDoc in source, and the docs site where relevant). Introduce a new feature or option with a short, concrete code example of it in use.
 - Follow the precedent of native web and DOM APIs when designing public API. `<web-fragment>` should behave like the closest built-in element, usually `<iframe>`: reuse native names and semantics (for example `load` and `error` events that don't bubble, like on `<iframe>` and `<img>`), and only invent new names or behavior where the platform has no equivalent. A developer who knows the platform should be able to guess how Web Fragments behaves.
+- Always say which iframe you mean: the **reframed iframe**, the hidden one that we create to run a fragment's scripts, or a **nested iframe**, which belongs to the fragment's own content, such as a payment form. Just "iframe" is fine only where the text around it leaves no doubt. For users, the reframed iframe is an implementation detail, so names that they see, such as the gateway option `fragmentRealmHeaders`, say **fragment realm**, the JavaScript realm that a fragment's scripts run in. Internally, such as in code comments and commit messages, "reframed iframe" is fine when you want to be specific.
 - reframed patches browser globals; check a change in Chromium, Firefox and WebKit, and with piercing on and off.
 - Fail or stay silent, don't warn: nobody reads warnings in CI. A lint rule, test or other check is either an error or off, for example `'playwright/no-focused-test': 'error'`, never `'warn'`, and linters run with `--max-warnings 0` or their equivalent.
 - At runtime, throw an error for a mistake, so that it surfaces early. Warnings are for developers who use Web Fragments, mainly to announce a deprecation:

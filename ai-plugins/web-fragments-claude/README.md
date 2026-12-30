@@ -26,9 +26,9 @@ Claude picks these up on its own when they fit your request, or you can run them
 | ------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
 | `/web-fragments:init-fragment`        | Scaffolds gateway registration, app shell placeholder, and fragment HTML for a new fragment                     |
 | `/web-fragments:gateway-config`       | Reviews or generates your `FragmentGateway` configuration and flags deprecated fields or missing error handlers |
-| `/web-fragments:debug-fragment`       | Diagnoses invisible fragments, broken piercing, FOUC, JS isolation failures, and CSP/iframe blocks              |
+| `/web-fragments:debug-fragment`       | Diagnoses invisible fragments, broken piercing, FOUC, JS isolation failures, and CSP and framing blocks         |
 | `/web-fragments:migrate-to-fragments` | Analyzes an existing app and produces a phased extraction plan                                                  |
-| `/web-fragments:fragment-csp`         | Generates and audits Content Security Policy headers for the iframe-based isolation model                       |
+| `/web-fragments:fragment-csp`         | Generates and audits Content Security Policy headers for the reframed iframe that isolates a fragment's scripts |
 | `/web-fragments:fragment-perf`        | Audits your setup for piercing, streaming, caching, and route pattern issues                                    |
 
 ## Contributing

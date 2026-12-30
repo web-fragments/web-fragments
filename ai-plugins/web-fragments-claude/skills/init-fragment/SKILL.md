@@ -116,7 +116,7 @@ initializeWebFragments();
 
 5. Remind the user of key caveats:
    - The gateway middleware must be placed **before** static file serving in the middleware chain.
-   - The host app's origin must not send `X-Frame-Options: DENY` or `frame-ancestors 'none'` for the fragment's routes — reframed loads a same-origin hidden iframe there as the fragment's isolated JS execution context.
+   - The host app's origin must not send `X-Frame-Options: DENY` or `frame-ancestors 'none'` for the fragment's routes — `<web-fragment>` loads the reframed iframe from there, the hidden same-origin iframe that runs the fragment's JavaScript.
    - The gateway routes everything under `/__wf/<fragmentId>/` to the fragment without a route pattern, with the path unchanged. Serve the fragment's scripts, styles and APIs there.
    - Route patterns use the URL Pattern syntax (`URLPattern`), matched case-insensitively and with an optional trailing slash. Use `/:_*` to match all sub-paths.
    - `endpoint` can also be a function that gets the `Request` and returns an origin string (the gateway adds the path and query), a `Request` to send (for example with another path), or a `Response`. If the origin depends on the request, pick it from a known list.
