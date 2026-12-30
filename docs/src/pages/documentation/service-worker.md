@@ -131,7 +131,7 @@ Ship the `controllerchange` listener with your first Service Worker gateway: the
 
 ## Navigation preload
 
-The gateway answers every navigation itself, including the hidden iframes of fragments, and never reads `event.preloadResponse`. If [navigation preload](https://developer.mozilla.org/en-US/docs/Web/API/NavigationPreloadManager) is on, every navigation also goes to your host, and the response is thrown away. The setting is stored with the registration and survives updates, so an earlier Service Worker on the same scope may have turned it on. The example above turns it off when the Service Worker activates.
+The gateway answers every navigation itself, including those of the [reframed iframes](/documentation/glossary#reframed-iframe) of fragments, and never reads `event.preloadResponse`. If [navigation preload](https://developer.mozilla.org/en-US/docs/Web/API/NavigationPreloadManager) is on, every navigation also goes to your host, and the response is thrown away. The setting is stored with the registration and survives updates, so an earlier Service Worker on the same scope may have turned it on. The example above turns it off when the Service Worker activates.
 
 If you combine the gateway with a Service Worker that uses navigation preload, keep it on, and use `event.preloadResponse` in the `next` function that you pass to the gateway.
 
@@ -180,7 +180,7 @@ You can also put the gateway in front and pass your existing handling as `next`,
 Keep in mind:
 
 - **Respond from one `fetch` listener.** Only one listener can call `event.respondWith()` for a request; a second call throws. If your Service Worker already responds to every request, call the gateway from that listener, as above, instead of adding a listener for it.
-- **Don't let a cache mix up responses for the same URL.** The gateway answers one URL differently depending on who asks: a page gets the app shell with the fragment pierced into it, reframed's hidden iframe gets a stub, and `<web-fragment>` gets the fragment's own html. Its responses vary on the `Sec-Fetch-Dest` request header, but a Service Worker sees requests before the browser adds that header, so the [Cache API](https://developer.mozilla.org/en-US/docs/Web/API/Cache), which matches by URL and the request headers named in `Vary`, can return one for another. Keep them in separate caches, for example by the request's `destination`, and fragment html, which `<web-fragment>` requests with an `X-Fragment-Mode` header, apart from both:
+- **Don't let a cache mix up responses for the same URL.** The gateway answers one URL differently depending on who asks: a page gets the app shell with the fragment pierced into it, the reframed iframe gets a stub, and `<web-fragment>` gets the fragment's own html. Its responses vary on the `Sec-Fetch-Dest` request header, but a Service Worker sees requests before the browser adds that header, so the [Cache API](https://developer.mozilla.org/en-US/docs/Web/API/Cache), which matches by URL and the request headers named in `Vary`, can return one for another. Keep them in separate caches, for example by the request's `destination`, and fragment html, which `<web-fragment>` requests with an `X-Fragment-Mode` header, apart from both:
 
   ```javascript
   function cacheNameFor(request) {

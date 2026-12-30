@@ -132,7 +132,7 @@ Generated code needs the same trust as the rest of your app: see [what is and is
 1. **The gateway** is a thin middleware in front of your app. It sends each request to your app or to a fragment's endpoint, so everything lives on one origin.
 2. **Piercing** puts the fragment's server-rendered HTML into the first response of your app, so users see the fragment before your app's JavaScript has loaded.
 3. **`<web-fragment>`** marks where the fragment belongs in the page. It adopts the pierced fragment, or fetches it from the gateway, and keeps its DOM in a shadow root.
-4. **Reframing** runs the fragment's JavaScript in its own context, backed by a hidden iframe. Its `document`, `location` and `history` are patched to work on the page, so the fragment's code usually doesn't need to know that it runs in a fragment. Removing the element frees the context and everything in it.
+4. **Reframing** runs the fragment's JavaScript in its own context, backed by a hidden iframe (the reframed iframe). Its `document`, `location` and `history` are patched to work on the page, so the fragment's code usually doesn't need to know that it runs in a fragment. Removing the element frees the context and everything in it.
 
 Read more about the [gateway](https://web-fragments.dev/documentation/gateway/), the [elements](https://web-fragments.dev/documentation/elements/) and [reframing](https://web-fragments.dev/documentation/reframing/).
 

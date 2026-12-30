@@ -15,15 +15,15 @@ Reframing is a differentiating and crucial feature of Web Fragments, and is enab
 
 ## How it works
 
-Reframing utilizes a hidden iframe to create a clean JavaScript context that is used to load and evaluate all of scripts of the application running as a fragment.
+Reframing utilizes a hidden iframe, the [reframed iframe](/documentation/glossary#reframed-iframe), to create a clean JavaScript context that is used to load and evaluate all of scripts of the application running as a fragment.
 
-The iframe is not a typical iframe though.
+The reframed iframe is not a typical iframe though.
 It is a same-origin iframe, that has its `window.location` synchronized with the host application's `window.location`.
-It is also monkey-patched with very lightweight patches of DOM and JavaScript APIs to create an illusion that the iframe is the top level context and top level DOM document.
+It is also monkey-patched with very lightweight patches of DOM and JavaScript APIs to create an illusion that the reframed iframe is the top level context and top level DOM document.
 
-The goal of the monkey-patches is to preserve all of DOM and JavaScript APIs as they exist in the browser, but augment their implementation to perform the desired operation in the main DOM document, but scope it to the shadow DOM of the Web Fragment associated with the iframe.
+The goal of the monkey-patches is to preserve all of DOM and JavaScript APIs as they exist in the browser, but augment their implementation to perform the desired operation in the main DOM document, but scope it to the shadow DOM of the Web Fragment associated with the reframed iframe.
 
-In this way, all the iframe's DOM operations are "reframed" and safely executed in the main DOM document without causing collisions.
+In this way, all the reframed iframe's DOM operations are "reframed" and safely executed in the main DOM document without causing collisions.
 This is why the internal library as well as the technique are called "reframed" and "reframing" respectively.
 
 The scripts in a fragment's HTML run in the same order as in a regular document, whether or not the fragment is pierced.
@@ -38,7 +38,7 @@ For example, an inline script can use a library that a `<script src>` above it l
 
 ## Iframes inside a fragment
 
-A fragment can insert iframes into its DOM, for example to embed a video or a payment form.
+A fragment can insert iframes into its DOM, for example to embed a video or a payment form. These are [nested iframes](/documentation/glossary#nested-iframe), as opposed to the reframed iframe that runs the fragment's scripts. In this section, "iframe" always means a nested iframe.
 
 Every iframe that a fragment inserts ends up in a shadow root. Chromium and WebKit leave such iframes out of the page's `window.frames`, so code running in one can't find itself in `window.parent.frames`. Firefox lists them there, but in every browser they are missing from the fragment's own `window.frames`, so a script in the fragment can't look up the iframes it inserted by name.
 Some third-party scripts rely on that check. For example, each iframe that Stripe.js inserts to render a payment form checks that `window.parent.frames[window.name] === window.self`, and refuses to render if it isn't: the form stays empty and the console shows `IntegrationError: ... Element didn't mount normally.` Stripe.js also messages its iframes by name, so in Firefox the form stays empty too.

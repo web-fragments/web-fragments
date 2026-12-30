@@ -4,7 +4,7 @@
 
 feat(gateway): add the `exportNamedIframes` fragment option, which makes scripts such as Stripe.js work inside a fragment
 
-Browsers leave iframes in a shadow root out of `window.frames`, so an iframe that a fragment inserted couldn't find itself in `window.parent.frames`. Stripe.js checks exactly that in each of its iframes (`window.parent.frames[window.name] === window.self`), so a Stripe payment form inside a fragment never rendered (`IntegrationError: ... Element didn't mount normally.`).
+Browsers leave iframes in a shadow root out of `window.frames`, so a nested iframe (one that a fragment inserted) couldn't find itself in `window.parent.frames`. Stripe.js checks exactly that in each of its iframes (`window.parent.frames[window.name] === window.self`), so a Stripe payment form inside a fragment never rendered (`IntegrationError: ... Element didn't mount normally.`).
 
 A fragment opts in with its gateway config:
 
@@ -16,7 +16,7 @@ gateway.registerFragment({
 });
 ```
 
-The named iframes (iframes with a `name` attribute) of such a fragment then live in the light DOM of `<web-fragment>`, and a `<slot>` renders each one where the fragment inserted it, so they are frames of the page. The fragment can still look them up by name, and messages it sends that way come from the iframe's parent:
+The named nested iframes (those with a `name` attribute) of such a fragment then live in the light DOM of `<web-fragment>`, and a `<slot>` renders each one where the fragment inserted it, so they are frames of the page. The fragment can still look them up by name, and messages it sends that way come from the iframe's parent:
 
 ```js
 // in the fragment

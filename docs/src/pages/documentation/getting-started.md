@@ -180,7 +180,7 @@ You can verify that the web fragment's DOM is part of the main document of your 
 
 You can also observe that a new JavaScript context called `wf:dev.web-fragments.demos.fragments.party-button` has been automatically created for the fragment.
 
-This context is backed by a hidden `iframe` added to the main document, where all the scripts are loaded and execute.
+This context is backed by the [reframed iframe](/documentation/glossary#reframed-iframe), a hidden iframe added to the main document, where all the scripts are loaded and execute.
 Notice that if you delete the `<web-fragment fragment-id="dev.web-fragments.demos.fragments.party-button">` element from the document, the `wf:dev.web-fragments.demos.fragments.party-button` context will be removed as well, and with it, all the memory, JavaScript handlers, and scheduled tasks will be released! 🚀
 
 ---
