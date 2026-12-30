@@ -581,18 +581,13 @@
 			}
 		},
 		"/uievents/textInput/api.html": {
-			"of": 10,
+			"of": 9,
 			"fails": {
 				"host-realm-objects": [
 					"document.CreateEvent('TextEvent') prototype chain",
-					"initTextEvent() no arguments",
-					"execCommand('insertText', false, 'a'), <input>",
-					"execCommand('insertText', false, 'a'), <textarea>",
-					"execCommand('insertText', false, 'a'), <div contenteditable=\"\">",
-					"The page finishes without a timeout or an error"
+					"initTextEvent() no arguments"
 				]
-			},
-			"timesOut": true
+			}
 		}
 	}
 }
