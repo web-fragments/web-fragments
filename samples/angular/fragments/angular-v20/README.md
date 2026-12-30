@@ -22,6 +22,6 @@ Both use a free port and print the fragment's URL. To use the fragment in the ho
 ## Notes for fragments
 
 - `deployUrl` in [`angular.json`](./angular.json) puts the fragment's scripts under
-  `/__wf/dev.web-fragments.samples.angular-v20/`, a path that the gateway routes to this fragment.
+  `/__wf/dev.web-fragments.samples.angular-v20/`, the directory that the gateway routes to the fragment with this id.
 - [`server.mjs`](./server.mjs) serves those files, and `index.html` for every other path, so that each of the fragment's
   routes boots the app.

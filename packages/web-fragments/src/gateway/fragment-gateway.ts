@@ -1,4 +1,10 @@
 import {
+	fragmentIdOfDirectory,
+	isInFragmentDirectory,
+	RESERVED_WF_DIRECTORY,
+	WF_DIRECTORY,
+} from '../fragment-directory';
+import {
 	assertSafePattern,
 	getLiteralPrefix,
 	ROUTE_PATTERN_DOCS,
@@ -77,6 +83,55 @@ export function redactCredentials(endpoint: string): string {
 	return endpoint.replace(/^([a-z][a-z\d+.-]*:\/\/)?.*@/is, '$1***@');
 }
 
+const FRAGMENT_ID_LABEL = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?$/;
+
+/**
+ * Checks the syntax of a fragment's id, which is also the name of the fragment's directory under `/__wf/`.
+ *
+ * @throws if the id doesn't start with a letter or digit, because directories such as `/__wf/_/` are reserved
+ */
+function checkFragmentId(fragmentId: string) {
+	if (!/^[a-z0-9]/i.test(fragmentId)) {
+		throw new Error(
+			`Web Fragments gateway: the fragment id ${quote(fragmentId)} must start with a letter or digit.` +
+				' Other names under "/__wf/" are reserved for Web Fragments.',
+		);
+	}
+
+	const labels = fragmentId.split('.');
+	const isValid =
+		fragmentId.length <= 253 && labels.every((label) => label.length <= 63 && FRAGMENT_ID_LABEL.test(label));
+	if (!isValid) {
+		console.warn(
+			`\x1b[33m Web Fragments gateway warning: the fragment id ${quote(fragmentId)} is not valid. Use lowercase` +
+				' letters, digits, "-" and ".", like in a domain name: each part between dots starts and ends with a letter or' +
+				' digit and has at most 63 characters, and the whole id has at most 253. This will be an error in 1.0. \x1b[0m',
+		);
+	}
+}
+
+/** Warns about a route pattern under `/__wf/`, unless it's in the fragment's own directory. */
+function warnAboutPatternInWfDirectory(fragmentId: string, routePattern: string, pathnamePattern: string) {
+	if (!pathnamePattern.startsWith(WF_DIRECTORY)) return;
+
+	let problem: string;
+	if (!isInFragmentDirectory(pathnamePattern) || pathnamePattern.startsWith(RESERVED_WF_DIRECTORY)) {
+		problem =
+			'is for urls that are reserved for Web Fragments: files directly in "/__wf/", and everything under "/__wf/_/".' +
+			` Use the fragment's own directory instead, "/__wf/${fragmentId}/", which needs no pattern.`;
+	} else if (fragmentIdOfDirectory(pathnamePattern) !== fragmentId) {
+		problem =
+			'has no effect. Requests under "/__wf/<fragmentId>/" go to the fragment with that id, so use the directory\'s' +
+			' name as the `fragmentId`, or remove the pattern if another fragment has that id.';
+	} else {
+		return;
+	}
+	console.warn(
+		`\x1b[33m Web Fragments gateway warning: the route pattern ${quote(routePattern)} of fragment` +
+			` ${quote(fragmentId)} ${problem} This will be an error in 1.0. \x1b[0m`,
+	);
+}
+
 export class FragmentGateway {
 	private fragmentConfigs: Map<string, FragmentConfig> = new Map();
 	private routeMap: Map<(url: RequestUrl) => boolean, FragmentConfig> = new Map();
@@ -109,6 +164,8 @@ export class FragmentGateway {
 	 * @param fragmentConfig Configuration object for the fragment.
 	 */
 	registerFragment(fragmentConfig: FragmentConfig) {
+		checkFragmentId(fragmentConfig.fragmentId);
+
 		if (this.fragmentConfigs.has(fragmentConfig.fragmentId)) {
 			console.warn(
 				"\x1b[31m Warning: you're trying to register a fragment with id" +
@@ -180,6 +237,8 @@ export class FragmentGateway {
 		fragmentConfig.routePatterns.forEach((routePattern) => {
 			const [pathnamePattern, searchPattern] = routePattern.split('?');
 
+			warnAboutPatternInWfDirectory(fragmentConfig.fragmentId, routePattern, pathnamePattern);
+
 			const source = { fragmentId: fragmentConfig.fragmentId, routePattern };
 
 			const pathMatcher = compilePattern(pathnamePattern, source);
@@ -210,11 +269,20 @@ export class FragmentGateway {
 	}
 
 	/**
+	 * Returns the fragment registered with this id, whatever its route patterns.
+	 *
+	 * @internal
+	 */
+	getFragment(fragmentId: string): FragmentConfig | undefined {
+		return this.fragmentConfigs.get(fragmentId);
+	}
+
+	/**
 	 * Finds the fragment that should serve a request.
 	 *
-	 * The fragment is matched by the request's path and search params. When several fragments match, the one named by
-	 * the request's `X-Web-Fragment-Id` header wins, otherwise the one registered first. If the header names none of
-	 * them, a warning is logged once.
+	 * Under `/__wf/<fragmentId>/`, that's the fragment with this id. Any other request is matched by its path and search
+	 * params. When several fragments match, the one named by the request's `X-Web-Fragment-Id` header wins, otherwise the
+	 * one registered first. If the header names none of them, a warning is logged once.
 	 *
 	 * @param urlPath the request's pathname and search, for example `/foo?bar=baz`
 	 * @param requestFragmentId the value of the request's `X-Web-Fragment-Id` header, if any
@@ -235,6 +303,9 @@ export class FragmentGateway {
 		//   e.g. given route patterns `['/:accountId', '/:accountId/workers']` and a request path of `/abc123/workers/foo`,
 		//   the matched pattern should be `/:accountId/workers` since it is the more specific pattern.
 		const [pathname, search = ''] = urlPath.split('?');
+		// No route pattern applies in a fragment's directory, so that no fragment can serve the files of another one
+		if (isInFragmentDirectory(pathname)) return this.getFragment(fragmentIdOfDirectory(pathname) ?? '') ?? null;
+
 		const url = { pathname, comparablePathname: toComparablePathname(pathname), search };
 		const matches = [...this.routeMap.keys()].filter((matcher) => matcher(url));
 		const matchedFragments = [...new Set(matches.map((matcher) => this.routeMap.get(matcher)!))];
@@ -289,7 +360,13 @@ export class FragmentGateway {
  */
 export interface FragmentConfig {
 	/**
-	 * Unique Id for the fragment.
+	 * Unique Id for the fragment. Requests under `/__wf/<fragmentId>/` go to this fragment.
+	 *
+	 * It has lowercase letters, digits, `-` and `.`, like a domain name: each part between dots starts and ends with a
+	 * letter or digit and has at most 63 characters, and the whole id has at most 253. To keep it unique, start it with a
+	 * domain that you control, in reverse order.
+	 *
+	 * @example 'com.example.cart'
 	 */
 	fragmentId: string;
 
@@ -317,7 +394,8 @@ export interface FragmentConfig {
 	prePiercingClassNames?: string[];
 
 	/**
-	 * An array of route patterns this fragment should handle serving, for example `/products/:_*`.
+	 * An array of route patterns this fragment should handle serving, for example `/products/:_*`. Requests under
+	 * `/__wf/<fragmentId>/` need no pattern, and patterns don't apply to the directories of other ids.
 	 *
 	 * A pattern uses the [URL Pattern syntax](https://developer.mozilla.org/en-US/docs/Web/API/URL_Pattern_API#pattern_syntax)
 	 * for the path, optionally followed by `?` and search params whose values are patterns too, for example

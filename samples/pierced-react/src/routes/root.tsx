@@ -40,7 +40,10 @@ function Root() {
 							</div>
 						</div>
 						<p className="runtime-note">This host runs in runtimes that support the Web Fetch API natively.</p>
-						<web-fragment fragment-id="party-button" src="/__wf/dev.web-fragments.demos.fragments.party-button/" />
+						<web-fragment
+							fragment-id="dev.web-fragments.demos.fragments.party-button"
+							src="/__wf/dev.web-fragments.demos.fragments.party-button/"
+						/>
 					</section>
 				</main>
 				<footer className="app-footer">

@@ -2,6 +2,8 @@
  * The kinds of requests the fragment gateway tells apart.
  *
  * - `navigation`: a hard navigation or reload of the page (`Sec-Fetch-Dest: document`)
+ * - `fragment-page`: a page or file in a fragment's directory that's opened by itself, such as a link to a pdf. It has
+ *   the same `Sec-Fetch-Dest` as a navigation, but no app shell to pierce into, so the gateway sets this type itself
  * - `iframe`: a request made by an `<iframe>` (`Sec-Fetch-Dest: iframe`), such as reframed's own iframe or an iframe
  *   of a fragment (see {@link isReframedIframeRequest} to tell them apart)
  * - `soft-navigation`: reframed fetching a fragment's html for a client-side navigation
@@ -9,7 +11,7 @@
  * - `data`: any other `fetch()` or `XMLHttpRequest` call (`Sec-Fetch-Dest: empty`)
  * - `asset`: everything else, such as scripts, styles, images and fonts, and requests that don't say what they are
  */
-export type FragmentRequestType = 'navigation' | 'iframe' | 'soft-navigation' | 'data' | 'asset';
+export type FragmentRequestType = 'navigation' | 'fragment-page' | 'iframe' | 'soft-navigation' | 'data' | 'asset';
 
 /**
  * Identifies the type of a request that reached the gateway.

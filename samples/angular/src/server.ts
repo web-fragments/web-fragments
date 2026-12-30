@@ -25,23 +25,24 @@ const showUnavailable = (name: string) => (request: Request, failure: Response |
 // Each fragment is registered twice with the same config, to compare the two ways to load it: the gateway pierces the
 // first one into the page, and the browser fetches the second one when "Toggle host" is clicked. The pierced one has to
 // be registered first: the request for a page doesn't name a fragment, so the gateway takes the first one that matches.
+// Its id is the name of the directory with the scripts and styles, /__wf/<fragmentId>/, which both of them load.
 
 // Angular 21 with Zone.js: rendered on the server, hydrated in the browser
 const angularV21 = {
-	routePatterns: ['/angular-v21-page/:_*', '/__wf/dev.web-fragments.samples.angular-v21/:_*'],
+	routePatterns: ['/angular-v21-page/:_*'],
 	endpoint: process.env['ANGULAR_V21_ENDPOINT']!,
 	onEndpointFetchError: showUnavailable('Angular 21'),
 };
-gateway.registerFragment({ fragmentId: 'angular-v21', ...angularV21 });
+gateway.registerFragment({ fragmentId: 'dev.web-fragments.samples.angular-v21', ...angularV21 });
 gateway.registerFragment({ fragmentId: 'angular-v21-no-piercing', ...angularV21, piercing: false });
 
 // Angular 20: Zone.js, rendered in the browser
 const angularV20 = {
-	routePatterns: ['/angular-v20-page/:_*', '/__wf/dev.web-fragments.samples.angular-v20/:_*'],
+	routePatterns: ['/angular-v20-page/:_*'],
 	endpoint: process.env['ANGULAR_V20_ENDPOINT']!,
 	onEndpointFetchError: showUnavailable('Angular 20'),
 };
-gateway.registerFragment({ fragmentId: 'angular-v20', ...angularV20 });
+gateway.registerFragment({ fragmentId: 'dev.web-fragments.samples.angular-v20', ...angularV20 });
 gateway.registerFragment({ fragmentId: 'angular-v20-no-piercing', ...angularV20, piercing: false });
 
 const app = express();

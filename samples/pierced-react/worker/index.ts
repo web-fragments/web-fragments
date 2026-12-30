@@ -58,8 +58,9 @@ gateway.registerFragment({ fragmentId: 'qwik-v2-no-piercing', ...qwikV2, piercin
 // A tiny fragment deployed on its own origin, embedded on the home page via <web-fragment src>.
 // PARTY_BUTTON_ENDPOINT can point it to another server, as the samples' tests do.
 gateway.registerFragment({
-	fragmentId: 'party-button',
-	routePatterns: ['/__wf/dev.web-fragments.demos.fragments.party-button/:_*'],
+	// the gateway sends everything under /__wf/<fragmentId>/ to the fragment, so it needs no route patterns
+	fragmentId: 'dev.web-fragments.demos.fragments.party-button',
+	routePatterns: [],
 	endpoint: env.PARTY_BUTTON_ENDPOINT,
 });
 
