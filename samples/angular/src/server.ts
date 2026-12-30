@@ -62,11 +62,11 @@ app.use((req, res, next) => {
 });
 
 if (isMainModule(import.meta.url)) {
-	const server = app.listen(process.env['PORT'] ?? 4000, (error) => {
+	const server = app.listen(Number(process.env['PORT'] ?? 4000), '127.0.0.1', (error) => {
 		if (error) {
 			throw error;
 		}
-		console.log(`Angular host running at http://localhost:${(server.address() as AddressInfo).port}`);
+		console.log(`Angular host running at http://127.0.0.1:${(server.address() as AddressInfo).port}`);
 	});
 }
 

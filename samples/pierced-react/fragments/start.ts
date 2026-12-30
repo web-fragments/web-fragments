@@ -30,7 +30,7 @@ export function startFragment(name: keyof typeof endpointVariables) {
 			process.stdout.write(chunk);
 			output += stripVTControlCharacters(chunk.toString());
 			// Vite prints "Local: <url>", and wrangler "Ready on <url>"
-			const ready = output.match(/(?:Local:|Ready on)\s+(http:\/\/localhost:\d+)\s*[/\n]/);
+			const ready = output.match(/(?:Local:|Ready on)\s+(http:\/\/127\.0\.0\.1:\d+)\s*[/\n]/);
 			if (ready) resolve(ready[1]);
 		});
 		child.on('error', reject);

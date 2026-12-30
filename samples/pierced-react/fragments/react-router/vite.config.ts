@@ -3,6 +3,8 @@ import { cloudflare } from '@cloudflare/vite-plugin';
 import { defineConfig } from 'vite';
 
 export default defineConfig({
+	server: { host: '127.0.0.1' },
+	preview: { host: '127.0.0.1' },
 	build: {
 		minify: false,
 		// the gateway routes /_fragment/react-router/* to this fragment, so its assets must live there

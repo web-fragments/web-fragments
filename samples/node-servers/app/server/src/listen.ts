@@ -8,13 +8,13 @@ export function listen(app: RequestListener, defaultPort: number) {
 	const server = http.createServer(app);
 
 	server.on('listening', () => {
-		console.log(`Server running at http://localhost:${(server.address() as AddressInfo).port}`);
+		console.log(`Server running at http://127.0.0.1:${(server.address() as AddressInfo).port}`);
 	});
 	server.on('error', (error: NodeJS.ErrnoException) => {
 		if (error.code !== 'EADDRINUSE' || process.env.PORT) throw error;
 		console.log(`Port ${defaultPort} is taken, using a free one`);
-		server.listen(0);
+		server.listen(0, '127.0.0.1');
 	});
 
-	server.listen(Number(process.env.PORT ?? defaultPort));
+	server.listen(Number(process.env.PORT ?? defaultPort), '127.0.0.1');
 }

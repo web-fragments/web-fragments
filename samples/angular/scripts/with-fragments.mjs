@@ -50,7 +50,7 @@ function startFragment({ filter, endpointVariable }) {
 		child.stdout.on('data', (chunk) => {
 			process.stdout.write(chunk);
 			output += stripVTControlCharacters(chunk.toString());
-			const ready = output.match(/running at (http:\/\/localhost:\d+)\n/);
+			const ready = output.match(/running at (http:\/\/127\.0\.0\.1:\d+)\n/);
 			if (ready) resolve([endpointVariable, ready[1]]);
 		});
 	});

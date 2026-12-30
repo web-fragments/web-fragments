@@ -42,7 +42,7 @@ const script = `document.addEventListener('DOMContentLoaded', () => {
 `;
 
 const server = createServer((request, response) => {
-	const { pathname } = new URL(request.url, 'http://localhost');
+	const { pathname } = new URL(request.url, 'http://127.0.0.1');
 	if (pathname === base || pathname === '/') {
 		response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
 		response.end(html);
@@ -57,6 +57,6 @@ const server = createServer((request, response) => {
 	}
 });
 
-server.listen(0, 'localhost', () => {
-	console.log(`Party button fragment running at http://localhost:${server.address().port}/`);
+server.listen(0, '127.0.0.1', () => {
+	console.log(`Party button fragment running at http://127.0.0.1:${server.address().port}/`);
 });
