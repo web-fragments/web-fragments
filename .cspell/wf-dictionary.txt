@@ -91,3 +91,4 @@ webappapis
 webidl
 currententrychange
 tsgolint
+pointermove
