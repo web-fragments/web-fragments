@@ -66,7 +66,7 @@ export const qwikV2: Fragment = {
 };
 
 export const angularV21: Fragment = {
-	id: 'angular-v21',
+	id: 'dev.web-fragments.samples.angular-v21',
 	fetchedId: 'angular-v21-no-piercing',
 	path: '/angular-v21-page',
 	detailsPath: '/angular-v21-page/details',
@@ -80,7 +80,7 @@ export const angularV21: Fragment = {
 
 export const angularV20: Fragment = {
 	...angularV21,
-	id: 'angular-v20',
+	id: 'dev.web-fragments.samples.angular-v20',
 	fetchedId: 'angular-v20-no-piercing',
 	path: '/angular-v20-page',
 	detailsPath: '/angular-v20-page/details',
@@ -159,7 +159,7 @@ export function failOnPageErrors() {
  * The tests serve a local stand-in for the fragment (party-button/server.mjs), so they don't depend on its deployment.
  */
 export async function expectPartyButton(page: Page) {
-	const partyButton = fragmentLocator(page, 'party-button');
+	const partyButton = fragmentLocator(page, 'dev.web-fragments.demos.fragments.party-button');
 	const button = partyButton.getByRole('button', { name: /Let's party/ });
 	await expect(button).toBeVisible();
 	// The host embeds the local stand-in, not the deployed fragment
@@ -168,7 +168,9 @@ export async function expectPartyButton(page: Page) {
 	await expect
 		.poll(() =>
 			page.evaluate(
-				() => document.querySelector<HTMLIFrameElement>('iframe[name="wf:party-button"]')?.contentDocument?.readyState,
+				() =>
+					document.querySelector<HTMLIFrameElement>('iframe[name="wf:dev.web-fragments.demos.fragments.party-button"]')
+						?.contentDocument?.readyState,
 			),
 		)
 		.toBe('complete');

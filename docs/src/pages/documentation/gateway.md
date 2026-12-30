@@ -191,7 +191,34 @@ Don't deploy an app in development mode, because every visitor can see these det
 A typical fragment has two kinds of url patterns which you need to configure in `routePatterns` of a web fragment configuration:
 
 - The routable url pattern — navigating to a url matching this pattern with the browser should invoke a fragment
-- The asset url pattern — a pattern which uniquely identifies static assets of a fragment belonging to a particular fragment. We recommend using `/_fragment/<fragment-id>/` prefix to ensure uniqueness.
+- The asset url pattern — a pattern which uniquely identifies static assets of a fragment belonging to a particular fragment, such as `/_fragment/<fragment-id>/:_*`. You don't need one for assets in the fragment's own directory.
+
+### A fragment's own directory
+
+Everything under `/__wf/<fragmentId>/` belongs to the fragment with that id: assets, `fetch()` and `XMLHttpRequest` calls, and on Cloudflare Workers also WebSockets. The gateway routes it there without a route pattern:
+
+```js
+gateway.registerFragment({
+	fragmentId: 'com.example.cart',
+	routePatterns: ['/shop/:_*'], // /__wf/com.example.cart/ is included
+	endpoint: 'https://mycart.example.com',
+});
+```
+
+- The fragment's server gets the path unchanged, so it has to serve its files under `/__wf/com.example.cart/` too.
+- A page or file that's opened by itself, for example with a link to `/__wf/com.example.cart/invoice.pdf`, comes from the fragment unchanged. It isn't pierced into the app shell.
+- The id has to match the directory exactly, including upper and lower case. If the gateway doesn't know the id, it answers with a `404`.
+- Route patterns don't apply there. `registerFragment()` warns about a pattern that names the directory of another id.
+- Files directly in `/__wf/`, and everything under `/__wf/_/`, are reserved for Web Fragments. `registerFragment()` warns about patterns for them too.
+- If you run several gateways one after the other, for example a Service Worker in front of a server, the first one has to know every fragment, because it doesn't pass on requests for unknown ids.
+
+A fragment id follows the rules of domain names:
+
+- It has only lowercase letters, digits, `-` and `.`.
+- Each part between dots starts and ends with a letter or digit, and has at most 63 characters. The whole id has at most 253.
+- To keep it unique, start it with a domain that you control, in reverse order, such as `com.example.cart`.
+
+`registerFragment()` throws an error for an id that doesn't start with a letter or digit. It warns about ids that break the other rules for characters and length, which will be an error in 1.0.
 
 ### Route patterns
 
@@ -236,7 +263,7 @@ If you write such a regular expression yourself, it also has to exclude the text
 
 ### How requests are matched to fragments
 
-The gateway serves a request from the first registered fragment whose `routePatterns` match the request's path and search params. A request that matches no fragment is served by the app shell.
+A request under `/__wf/<fragmentId>/` goes to [the fragment with that id](#a-fragments-own-directory). The gateway serves any other request from the first registered fragment whose `routePatterns` match the request's path and search params. A request that matches no fragment is served by the app shell.
 
 When the patterns of several fragments match, a request can pick one of them by naming it in the `X-Web-Fragment-Id` header. `<web-fragment>` sends its `fragment-id` in this header with the soft navigation requests it makes, and with the fragment's own same-origin `fetch()` and `XMLHttpRequest` calls. If the header names none of the matching fragments, the gateway serves the request from the first one registered and logs a warning, since the request may be served by the wrong fragment. To fix it, make the route patterns of these fragments not overlap.
 
@@ -317,7 +344,7 @@ If apps need fragment forms that work without JavaScript, the gateway could supp
 
 ### Requests that a fragment makes with `fetch()`
 
-Requests that a fragment's JavaScript makes with `fetch()`, `XMLHttpRequest` or `EventSource` are data requests. The gateway sends them to the fragment endpoint whose `routePatterns` match, and passes the response body back unchanged, whatever its `Content-Type`: JSON, a stream of Server-Sent Events, or html. Their headers are handled like those of the fragment's assets.
+Requests that a fragment's JavaScript makes with `fetch()`, `XMLHttpRequest` or `EventSource` are data requests. The gateway sends them to the fragment whose [directory](#a-fragments-own-directory) they're in, or whose `routePatterns` match, and passes the response body back unchanged, whatever its `Content-Type`: JSON, a stream of Server-Sent Events, or html. Their headers are handled like those of the fragment's assets.
 
 ```js
 // in the fragment, with '/_fragment/products/:_*' in the fragment's routePatterns

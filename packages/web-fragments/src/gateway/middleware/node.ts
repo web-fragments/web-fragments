@@ -3,6 +3,7 @@ import http from 'node:http';
 import { FragmentGateway, FragmentMiddlewareOptions } from 'web-fragments/gateway';
 import { createGatewayMiddleware, type GatewayRuntime } from './web';
 import { removeReframedIframeMarker } from '../request-type';
+import { isInFragmentDirectory } from '../../fragment-directory';
 import { urlPatternLoader } from '../url-pattern';
 import { webToNodeMiddleware, nodeRequestToUrl } from './web-to-node-adapter';
 import { narrowAcceptEncoding, receiveResponse } from './node-encoding';
@@ -98,5 +99,7 @@ function matchNodeRequestToFragment(gateway: FragmentGateway, nodeRequest: http.
 	const fragmentIdHeader = nodeRequest.headers['x-web-fragment-id'];
 	const requestFragmentId = Array.isArray(fragmentIdHeader) ? fragmentIdHeader[0] : fragmentIdHeader;
 
+	// the web middleware answers requests for unknown ids with a 404
+	if (isInFragmentDirectory(pathname)) return true;
 	return gateway.matchRequestToFragment(`${pathname}${removeReframedIframeMarker(search)}`, requestFragmentId);
 }

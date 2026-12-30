@@ -21,6 +21,7 @@ import {
 	removeReframedIframeMarker,
 } from '../request-type';
 import { isBoundFragment } from '../../is-bound-fragment';
+import { fragmentIdOfDirectory, isInFragmentDirectory } from '../../fragment-directory';
 import { urlPatternLoader } from '../url-pattern';
 import { SIGNATURES, peek } from './body-encoding';
 
@@ -160,6 +161,15 @@ export const requestsInUse = new WeakMap<Request, unknown[]>();
 
 const MAX_DUPLICATE_ERRORS = 100;
 
+/** The answer to a request in the directory of a fragment that the gateway doesn't know. */
+function unknownFragmentResponse(fragmentId: string | null): Response {
+	const message = fragmentId ? `No fragment is registered with the id ${quote(fragmentId)}` : 'Unknown fragment';
+	return new Response(message, {
+		status: 404,
+		headers: { 'content-type': 'text/plain;charset=UTF-8', 'x-web-fragment-id': '<none>' },
+	});
+}
+
 /**
  * Creates middleware for handling web-based fragment rendering, for runtimes with the fetch API: Cloudflare Workers,
  * Netlify Edge Functions and Service Workers.
@@ -246,6 +256,10 @@ export function createGatewayMiddleware(
 			`${pathname}${removeReframedIframeMarker(search)}`,
 			requestFragmentId,
 		);
+		// the app shell often answers every request with its html, which would hide the mistake
+		if (!matchedFragment && isInFragmentDirectory(pathname)) {
+			return unknownFragmentResponse(fragmentIdOfDirectory(pathname));
+		}
 
 		/**
 		 * Handle app shell (legacy app) requests
@@ -262,7 +276,10 @@ export function createGatewayMiddleware(
 			return appShellResponse;
 		}
 
-		const requestType = identifyRequestType(request);
+		let requestType = identifyRequestType(request);
+		// Only the fragment knows what's in its directory, and it isn't always html. So don't pierce it into the app shell,
+		// which has no page for this url either.
+		if (requestType === 'navigation' && isInFragmentDirectory(pathname)) requestType = 'fragment-page';
 
 		/**
 		 * Handle IFrame request from reframed
@@ -456,7 +473,7 @@ export function createGatewayMiddleware(
 		}
 
 		/**
-		 * Handle Asset or Data request, or an iframe of the fragment
+		 * Handle Asset or Data request, or a page of the fragment in an iframe or opened by itself
 		 * ----------------------------
 		 *
 		 * Simply pass through the fragment response. The body of a data request's response, such as JSON, a
@@ -471,8 +488,8 @@ export function createGatewayMiddleware(
 			fragmentAssetResponse.headers.append('vary', 'sec-fetch-dest');
 			fragmentAssetResponse.headers.append('vary', 'x-fragment-mode');
 			fragmentAssetResponse.headers.append('vary', 'x-web-fragment-id');
-		} else if (requestType === 'iframe') {
-			// a hard navigation to the same url gets the app shell instead, so caches must tell them apart
+		} else if (requestType === 'iframe' || requestType === 'fragment-page') {
+			// a hard navigation or a soft navigation to the same url gets other html, so caches must tell them apart
 			fragmentAssetResponse.headers.append('vary', 'sec-fetch-dest');
 		}
 

@@ -43,8 +43,9 @@ The gateway routes each fragment's pages and its scripts and styles to the fragm
 
 ```ts
 gateway.registerFragment({
-	fragmentId: 'angular-v21',
-	routePatterns: ['/angular-v21-page/:_*', '/__wf/dev.web-fragments.samples.angular-v21/:_*'],
+	// also routes /__wf/dev.web-fragments.samples.angular-v21/, where the scripts and styles are
+	fragmentId: 'dev.web-fragments.samples.angular-v21',
+	routePatterns: ['/angular-v21-page/:_*'],
 	endpoint: process.env['ANGULAR_V21_ENDPOINT']!,
 });
 ```
@@ -63,8 +64,7 @@ component ([`src/app/pages/fragment-page.ts`](./src/app/pages/fragment-page.ts))
 - **Serve each fragment's assets under its own path.** Angular apps load their scripts relative to `<base href="/">`,
   which can't work for a fragment that shares the host's origin (see
   [#241](https://github.com/web-fragments/web-fragments/issues/241)). Set `deployUrl` in the fragment's `angular.json`
-  to a path that the gateway routes to the fragment, such as `/__wf/dev.web-fragments.samples.angular-v21/`, and serve the
-  build output at that path.
+  to `/__wf/<fragmentId>/`, which the gateway routes to the fragment with that id, and serve the build output at that path.
 - **Allow the gateway's host name in the fragment's server.** Angular's server-side rendering accepts only the host names
   in `security.allowedHosts` of `angular.json`, and otherwise falls back to rendering in the browser. The fragments here
   allow `127.0.0.1`, the host name of their endpoints in the gateway.

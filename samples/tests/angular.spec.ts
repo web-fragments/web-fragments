@@ -1,4 +1,4 @@
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page, type Request } from '@playwright/test';
 import {
 	angularV20,
 	angularV21,
@@ -89,7 +89,7 @@ for (const fragment of fragments) {
 				// hold back the fragment's scripts until the test has marked the server-rendered DOM
 				let releaseScripts!: () => void;
 				const scriptsReleased = new Promise<void>((resolve) => (releaseScripts = resolve));
-				await page.route(`**/__wf/dev.web-fragments.samples.${fragment.id}/*.js`, async (route) => {
+				await page.route(`**/__wf/${fragment.id}/*.js`, async (route) => {
 					await scriptsReleased;
 					await route.continue();
 				});
@@ -160,7 +160,7 @@ for (const fragment of fragments) {
 				const counter = heading.locator('xpath=following-sibling::div[1]');
 				await expect(counter.locator('span')).toHaveText('0');
 
-				const chunk = page.waitForRequest(new RegExp(`/__wf/dev\\.web-fragments\\.samples\\.${fragment.id}/.+\\.js`));
+				const chunk = page.waitForRequest(isScriptOf(fragment));
 				await counter.getByRole('button', { name: '+', exact: true }).click();
 				await chunk;
 				// Angular replayed the click on the hydrated block, which kept its server-rendered DOM
@@ -175,7 +175,7 @@ for (const fragment of fragments) {
 				// wait for the other @defer block, so that the next chunk the fragment loads is this block's
 				await expect(pierced.getByRole('heading', { name: 'Deferred counter (on viewport)' })).toBeVisible();
 
-				const chunk = page.waitForRequest(new RegExp(`/__wf/dev\\.web-fragments\\.samples\\.${fragment.id}/.+\\.js`));
+				const chunk = page.waitForRequest(isScriptOf(fragment));
 				await pierced.getByRole('button', { name: 'Load the deferred counter' }).click();
 				await chunk;
 				await expect(pierced.getByRole('heading', { name: 'Deferred counter (on interaction)' })).toBeVisible();
@@ -277,4 +277,12 @@ for (const fragment of fragments) {
 			await expectSameDocument(page);
 		});
 	});
+}
+
+/** Matches the requests for the scripts in the fragment's directory. */
+function isScriptOf({ id }: Fragment): (request: Request) => boolean {
+	return (request) => {
+		const { pathname } = new URL(request.url());
+		return pathname.startsWith(`/__wf/${id}/`) && pathname.endsWith('.js');
+	};
 }

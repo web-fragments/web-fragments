@@ -52,7 +52,7 @@ It will initialize the library and register `<web-fragment>` [custom element](ht
 Identify a place in your existing application's HTML or templates where you'd like to embed a web fragment, and place `<web-fragment>` element there.
 
 ```html
-<web-fragment fragment-id="party-button"></web-fragment>
+<web-fragment fragment-id="dev.web-fragments.demos.fragments.party-button"></web-fragment>
 ```
 
 The `fragment-id` attribute uniquely identifies the instance of the fragment in your application.
@@ -76,13 +76,12 @@ const myGateway = new FragmentGateway();
 
 // register our fragment
 myGateway.registerFragment({
-	// a unique ID of the fragment
-	fragmentId: 'party-button',
+	// a unique ID of the fragment. The gateway routes everything under /__wf/<fragmentId>/ to the fragment, and this
+	// fragment serves its assets there, so the ID has to be the name of that directory:
+	fragmentId: 'dev.web-fragments.demos.fragments.party-button',
 	piercingClassNames: [],
 	endpoint: 'https://party-button.fragments.demos.web-fragments.dev',
 	routePatterns: [
-		// url pattern for fetching all assets of this fragment, this pattern is determined by the fragment and should be unique:
-		'/__wf/dev.web-fragments.demos.fragments.party-button/:_*',
 		// routable url in the final application where this fragment will be initialized (adjust as needed per step 2c):
 		'/',
 	],
@@ -178,10 +177,10 @@ This library, as well as the party-button application that uses it, run in a "vi
 
 You can verify that the web fragment's DOM is part of the main document of your existing application, yet it is encapsulated within a [shadow root](https://developer.mozilla.org/en-US/docs/Web/API/ShadowRoot), preventing styles collisions between your application's own and the fragment's styles.
 
-You can also observe that a new JavaScript context called `wf:party-button` has been automatically created for the fragment.
+You can also observe that a new JavaScript context called `wf:dev.web-fragments.demos.fragments.party-button` has been automatically created for the fragment.
 
 This context is backed by a hidden `iframe` added to the main document, where all the scripts are loaded and execute.
-Notice that if you delete the `<web-fragment fragment-id="party-button">` element from the document, the `wf:party-button` context will be removed as well, and with it, all the memory, JavaScript handlers, and scheduled tasks will be released! 🚀
+Notice that if you delete the `<web-fragment fragment-id="dev.web-fragments.demos.fragments.party-button">` element from the document, the `wf:dev.web-fragments.demos.fragments.party-button` context will be removed as well, and with it, all the memory, JavaScript handlers, and scheduled tasks will be released! 🚀
 
 ---
 

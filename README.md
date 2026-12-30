@@ -50,7 +50,7 @@ initializeWebFragments();
 **3. Place the fragment** in your app's HTML or templates:
 
 ```html
-<web-fragment fragment-id="party-button"></web-fragment>
+<web-fragment fragment-id="dev.web-fragments.demos.fragments.party-button"></web-fragment>
 ```
 
 **4. Register the fragment** with the gateway, which runs on your server:
@@ -62,15 +62,12 @@ import { FragmentGateway } from 'web-fragments/gateway';
 export const gateway = new FragmentGateway();
 
 gateway.registerFragment({
-	fragmentId: 'party-button',
+	// also names the directory of the fragment's own assets, /__wf/<fragmentId>/
+	fragmentId: 'dev.web-fragments.demos.fragments.party-button',
 	// where the fragment is deployed
 	endpoint: 'https://party-button.fragments.demos.web-fragments.dev',
-	routePatterns: [
-		// the page of your app that shows the fragment
-		'/',
-		// the fragment's own assets
-		'/__wf/dev.web-fragments.demos.fragments.party-button/:_*',
-	],
+	// the page of your app that shows the fragment
+	routePatterns: ['/'],
 });
 ```
 

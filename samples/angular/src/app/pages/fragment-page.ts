@@ -23,10 +23,10 @@ import { Component, CUSTOM_ELEMENTS_SCHEMA, input, signal } from '@angular/core'
 				<h2>Pierced fragment</h2>
 				@switch (fragmentId()) {
 					@case ('angular-v21') {
-						<web-fragment fragment-id="angular-v21" />
+						<web-fragment fragment-id="dev.web-fragments.samples.angular-v21" />
 					}
 					@case ('angular-v20') {
-						<web-fragment fragment-id="angular-v20" />
+						<web-fragment fragment-id="dev.web-fragments.samples.angular-v20" />
 					}
 				}
 			</div>
