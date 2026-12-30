@@ -761,6 +761,10 @@ function updateNavigationActivation(iframeWindow: Window) {
  * Navigations that the fragment handles or cancels in its own `navigate` listeners, as a client-side router does, are
  * left alone, and those listeners never see the marker.
  *
+ * Marking a navigation means cancelling it and starting it again with the marker in its url. The browser rejects the
+ * promises of a cancelled `navigation.navigate()` or `navigation.reload()`, so the fragment gets the promises of the
+ * restarted navigation instead: like on any page, they stay pending while the browser leaves the document.
+ *
  * This needs the Navigation API. In browsers without it, such a navigation loads the fragment's page into the hidden
  * iframe before reframed handles it.
  */
@@ -777,7 +781,14 @@ function keepReframedIframeMarkerOnNavigations(iframeWindow: Window) {
 		interceptedEvents.add(this);
 	};
 
+	const navigationProto = Object.getPrototypeOf(navigation) as Navigation;
+	const { navigate: nativeNavigate, reload: nativeReload } = navigationProto;
+
 	let lastCancelledEvent: NavigateEvent | undefined;
+
+	// The call of navigate() or reload() that is running, with its event and the result of the restarted navigation.
+	type NavigationCall = { event?: NavigateEvent; restarted?: NavigationResult };
+	let currentCall: NavigationCall | undefined;
 
 	const markNavigation = (event: NavigateEvent) => {
 		if (
@@ -802,11 +813,15 @@ function keepReframedIframeMarkerOnNavigations(iframeWindow: Window) {
 		// The fragment didn't cancel this navigation, so its event must not look cancelled to the fragment.
 		Object.defineProperty(event, 'defaultPrevented', { get: () => false, configurable: true });
 		lastCancelledEvent = event;
-		const markedDestination = addReframedIframeMarker(destination);
-		if (event.navigationType === 'push') {
-			iframeWindow.location.assign(markedDestination);
+		const restarted = nativeNavigate.call(navigation, addReframedIframeMarker(destination), {
+			history: event.navigationType === 'push' ? 'push' : 'replace',
+			state: event.destination.getState(),
+		});
+		if (currentCall?.event === event) {
+			currentCall.restarted = restarted;
 		} else {
-			iframeWindow.location.replace(markedDestination);
+			// started without the Navigation API, for example with `location.href = '/other'`, so nobody gets the promises
+			ignoreRejections(restarted);
 		}
 	};
 
@@ -839,6 +854,8 @@ function keepReframedIframeMarkerOnNavigations(iframeWindow: Window) {
 				event.stopImmediatePropagation();
 				return;
 			}
+			// The first event during a call of navigate() or reload() is its own. Listeners can start more navigations.
+			if (currentCall) currentCall.event ??= event;
 			lastListeners.set(event, lastListener!);
 			staleListeners.forEach((listener) => removeListener('navigate', listener));
 			staleListeners.clear();
@@ -856,7 +873,29 @@ function keepReframedIframeMarkerOnNavigations(iframeWindow: Window) {
 		{ capture: true },
 	);
 
-	const navigationProto = Object.getPrototypeOf(navigation) as Navigation;
+	const returnRestarted = (callNative: () => NavigationResult): NavigationResult => {
+		const call: NavigationCall = {};
+		const outerCall = currentCall;
+		currentCall = call;
+		try {
+			const result = callNative();
+			if (!call.restarted) return result;
+			// the fragment never gets the promises of the cancelled navigation, so it can't handle their rejection
+			ignoreRejections(result);
+			return call.restarted;
+		} finally {
+			currentCall = outerCall;
+		}
+	};
+
+	// Patch the prototype, where the browser defines these methods, so that the fragment can patch them there too.
+	navigationProto.navigate = function navigate(...args) {
+		return returnRestarted(() => nativeNavigate.apply(this, args));
+	};
+	navigationProto.reload = function reload(...args) {
+		return returnRestarted(() => nativeReload.apply(this, args));
+	};
+
 	const onnavigate = Object.getOwnPropertyDescriptor(navigationProto, 'onnavigate')!;
 	Object.defineProperties(navigation, {
 		addEventListener: {
@@ -878,6 +917,11 @@ function keepReframedIframeMarkerOnNavigations(iframeWindow: Window) {
 			configurable: true,
 		},
 	});
+}
+
+function ignoreRejections({ committed, finished }: NavigationResult) {
+	committed?.catch(() => {});
+	finished?.catch(() => {});
 }
 
 /**
