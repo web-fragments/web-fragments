@@ -447,6 +447,21 @@ for (const environment of environments) {
 				expect(response.headers.get('vary')).toBe('sec-fetch-dest');
 			});
 
+			it(`should add the <html>, <head>, and <body> tags that the fragment's html leaves out`, async () => {
+				mockShellAppResponse(
+					new Response('<html><body>app shell</body></html>', { headers: { 'content-type': 'text/html' } }),
+				);
+				mockFragmentFooResponse('/foo', new Response('<!doctype html><title>foo</title><p>foo fragment</p>'));
+
+				const response = await testRequest(
+					new Request('http://localhost/foo', { headers: { 'sec-fetch-dest': 'document' } }),
+				);
+
+				expect(await response.text()).toContain(
+					'<wf-document><wf-html><wf-head><title>foo</title></wf-head><wf-body><p>foo fragment</p></wf-document>',
+				);
+			});
+
 			it(`should rewrite <html>, <head>, and <body> tags in fragment's html`, async () => {
 				// we want to rewrite the <html>, <head>, and <body> tags in the fragment's html because browser will otherwise strip them out
 
@@ -1595,7 +1610,9 @@ for (const environment of environments) {
 						);
 
 						expect(response.status).toBe(200);
-						expect(await response.text()).toBe(`<wf-html><wf-body>embedded ${status} bar failed</wf-body></wf-html>`);
+						expect(await response.text()).toBe(
+							`<wf-html><wf-head></wf-head><wf-body>embedded ${status} bar failed</wf-body></wf-html>`,
+						);
 						expect(response.headers.get('x-web-fragment-id')).toBe('fragmentBar');
 					});
 				}
@@ -2062,6 +2079,23 @@ for (const environment of environments) {
 
 				expect(await softNavResponseA.text()).toBe(`<p>Dupe A!</p>`);
 				expect(softNavResponseA.headers.get('x-web-fragment-id')).toBe('dupeFragmentA');
+			});
+
+			it(`should add the <html>, <head>, and <body> tags that a soft navigation response leaves out`, async () => {
+				mockFragmentFooResponse(
+					'/foo/some/path',
+					new Response('<html><head><title>foo</title><body><p>foo</p></body></html>', {
+						headers: { 'content-type': 'text/html' },
+					}),
+				);
+
+				const softNavResponse = await testRequest(
+					new Request('http://localhost/foo/some/path', { headers: SOFT_NAV_HEADERS }),
+				);
+
+				expect(await softNavResponse.text()).toBe(
+					'<wf-html><wf-head><title>foo</title></wf-head><wf-body><p>foo</p></wf-body></wf-html>',
+				);
 			});
 
 			it(`should rewrite any <html>, <head>, or <body> tags in the served a fragment soft navigation response`, async () => {
@@ -3066,7 +3100,9 @@ for (const environment of environments) {
 
 						const response = await requestFragment({ headers: { 'sec-fetch-dest': 'document' } });
 
-						expect(await response.text()).toContain('<wf-document><wf-body>pierced</wf-body></wf-document>');
+						expect(await response.text()).toContain(
+							'<wf-document><wf-html><wf-head></wf-head><wf-body>pierced</wf-body></wf-document>',
+						);
 						expect(requests[0].url).toBe(URL_IN_APP);
 					});
 
@@ -3075,7 +3111,7 @@ for (const environment of environments) {
 
 						const response = await requestFragment({ headers: SOFT_NAV_HEADERS });
 
-						expect(await response.text()).toBe('<wf-body>soft</wf-body>');
+						expect(await response.text()).toBe('<wf-html><wf-head></wf-head><wf-body>soft</wf-body>');
 					});
 
 					it(`should serve an asset`, async () => {

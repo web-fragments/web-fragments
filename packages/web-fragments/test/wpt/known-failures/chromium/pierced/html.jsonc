@@ -187,10 +187,8 @@
 		"/html/dom/documents/dom-tree-accessors/document.title-01.html": {
 			"of": 4,
 			"fails": {
-				"implied-html-head-body": [
-					"document.title with head blown away 1",
-					"document 2",
-					"PASS 3"
+				"document-properties": [
+					"document.title with head blown away 1"
 				]
 			}
 		},
@@ -469,12 +467,6 @@
 				"named-access": "all"
 			}
 		},
-		"/html/dom/elements/global-attributes/dir-slots-directionality.html": {
-			"of": 17,
-			"fails": {
-				"implied-html-head-body": "all"
-			}
-		},
 		"/html/dom/elements/global-attributes/document-dir.html": {
 			"of": 3,
 			"fails": {
@@ -556,7 +548,7 @@
 		"/html/dom/reflection-sections.html": {
 			"of": 6189,
 			"fails": {
-				"implied-html-head-body": 258
+				"document-properties": 207
 			}
 		},
 		"/html/dom/render-blocking/element-render-blocking-top-of-document.html?top": {

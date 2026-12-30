@@ -12,6 +12,7 @@ import {
 	redactCredentials,
 } from '../fragment-gateway';
 import { HTMLRewriter } from '@web-fragments/html-rewriter';
+import { addImpliedTags } from './implied-tags';
 import { WF_DOCUMENT_STYLES, WF_HOST_STYLES } from '../default-styles';
 import { FragmentRequestType, identifyRequestType, isServiceWorker } from '../request-type';
 import { isBoundFragment } from '../../is-bound-fragment';
@@ -230,7 +231,7 @@ export function getWebMiddleware(
 					piercedFragmentHeaders = piercedResponse.headers;
 					return piercedResponse;
 				})
-				.then(stripDoctype)
+				.then((response) => addImpliedTags(response, { removeDoctype: true }))
 				.then(prefixHtmlHeadBody)
 				.then(neutralizeScriptAndLinkTags)
 				.then((fragmentResponse) =>
@@ -277,8 +278,8 @@ export function getWebMiddleware(
 		 * Handle SSR request from a soft navigation
 		 * ----------------------------
 		 *
-		 * Pass through the fragment response with its <html>, <head> and <body> tags prefixed, and append the vary
-		 * header to prevent BFCache issues.
+		 * Pass through the fragment response with its <html>, <head> and <body> tags added if they're missing, and prefixed,
+		 * and append the vary header to prevent BFCache issues.
 		 */
 		if (requestType === 'soft-navigation') {
 			let softNavResponse = fragmentResponse;
@@ -314,7 +315,7 @@ export function getWebMiddleware(
 				);
 			}
 
-			return rewriteHtml ? prefixHtmlHeadBody(fragmentSoftNavResponse) : fragmentSoftNavResponse;
+			return rewriteHtml ? prefixHtmlHeadBody(addImpliedTags(fragmentSoftNavResponse)) : fragmentSoftNavResponse;
 		}
 
 		/**
@@ -1027,41 +1028,6 @@ async function decodeFragmentBody(response: Response): Promise<DecodeResult> {
 			undecoded: new Response(untouchedBody, response),
 		};
 	}
-}
-
-/**
- * Strips <!doctype> from the response body.
- *
- * Nested doctype tags might cause some browsers to complain or choke (e.g. Firefox in some cases).
- *
- * Browsers don't materialize this tag in the DOM anyway so it should be ok to strip them (if it's nested within other elements).
- *
- * HTMLRewriter doesn't support modifying the doctype tag, so we strip it manually here.
- *
- * @param fragmentResponse
- * @returns
- */
-export function stripDoctype(fragmentResponse: Response): Response {
-	let firstChunk = true;
-
-	const rewrittenBody = fragmentResponse.body
-		?.pipeThrough(new TextDecoderStream())
-		.pipeThrough(
-			new TransformStream({
-				transform(chunk, controller) {
-					// it's highly unlikely that the first chunk won't contain the full doctype
-					// so we don't need to bother buffering the chunks and instead can just check the first one
-					if (firstChunk) {
-						firstChunk = false;
-						chunk = chunk.replace(/<!doctype[^>]*>/i, '');
-					}
-
-					controller.enqueue(chunk);
-				},
-			}),
-		)
-		.pipeThrough(new TextEncoderStream());
-	return new Response(rewrittenBody, fragmentResponse);
 }
 
 /**

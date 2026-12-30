@@ -2027,14 +2027,6 @@
 				]
 			}
 		},
-		"/html/webappapis/dynamic-markup-insertion/opening-the-input-stream/quirks.window.html": {
-			"of": 4,
-			"fails": {
-				"implied-html-head-body": [
-					"document.open() sets document to no-quirks mode, not limited-quirks mode"
-				]
-			}
-		},
 		"/html/webappapis/dynamic-markup-insertion/opening-the-input-stream/type-argument-plaintext.window.html": {
 			"of": 8,
 			"fails": {
