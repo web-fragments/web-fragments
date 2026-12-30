@@ -1,5 +1,6 @@
 import type { FragmentDocument } from './fragment-document';
 import { getLoadingHeldBackNestedIframes } from './held-back-nested-iframes';
+import { reframedMetadataSymbol, type ReframedShadowRoot } from './reframed';
 import { onSettled } from './resource-events';
 import { isHtmlElement, isScript, nativeAppendChild } from './scripts';
 import { isStylesheetLoading, loadsStylesheet, stylesheetSettled } from './stylesheets';
@@ -44,6 +45,8 @@ export function delayLoadEvent(
 		// WebKit doesn't wait for what the last image's own load handler loads.
 		return isWebKit ? elements.filter((element) => !images.has(element)) : elements;
 	};
+	const metadata = (root as Partial<ReframedShadowRoot>)[reframedMetadataSymbol];
+	const frameTimeout = metadata?.nestedIframeLoadTimeout ?? DEFAULT_FRAME_TIMEOUT;
 	let isWaiting = false;
 	const waitForElements = async () => {
 		if (isWaiting) return;
@@ -52,7 +55,7 @@ export function delayLoadEvent(
 		for (let elements = getElements(); elements.length && !signal.aborted; elements = getElements()) {
 			removeBlocker ??= createBlocker();
 			for (const element of elements) if (isHtmlElement(element, 'img')) images.add(element);
-			await Promise.all(elements.map(elementSettled));
+			await Promise.all(elements.map((element) => elementSettled(element, frameTimeout)));
 		}
 		removeBlocker?.();
 		removeBlocker = undefined;
@@ -145,16 +148,20 @@ function getContentDocument(frame: HTMLIFrameElement): Document | undefined {
 }
 
 /**
- * How long to wait for an iframe, in milliseconds. Nothing tells us that it won't load, for example because its response
- * is a download or has no content, and the load event of the host page waits for the one of the fragment.
+ * How long to wait for an iframe by default, in milliseconds. Nothing tells us that it won't load, for example because
+ * its response is a download or has no content, and app shells wait for the load event of the fragment, for example to
+ * hide a spinner.
  */
-const FRAME_TIMEOUT = 10_000;
+const DEFAULT_FRAME_TIMEOUT = 10_000;
+
+/** The longest delay that setTimeout() supports, almost 25 days. It fires right away for longer ones. */
+const MAX_TIMEOUT = 2 ** 31 - 1;
 
 /** How long to wait for the event of an image that has loaded already, in milliseconds. */
 const EVENT_TIMEOUT = 10;
 
 /** Resolves once an element loaded, failed to load, or was removed. */
-function elementSettled(element: Element): Promise<void> {
+function elementSettled(element: Element, frameTimeout: number): Promise<void> {
 	if (isStylesheet(element)) return stylesheetSettled(element, { isRelevant: loadsStylesheet });
 	return new Promise((resolve) => {
 		const controller = new AbortController();
@@ -166,7 +173,9 @@ function elementSettled(element: Element): Promise<void> {
 		};
 		onSettled(element, done, controller);
 		const startTimer = () => {
-			if (element.localName === 'iframe') return setTimeout(done, FRAME_TIMEOUT);
+			if (element.localName === 'iframe') {
+				return frameTimeout > MAX_TIMEOUT ? undefined : setTimeout(done, frameTimeout);
+			}
 			const image = element as HTMLImageElement;
 			// `complete` is also true without these attributes, while the image of a `<source>` loads.
 			if (image.complete && (image.hasAttribute('src') || image.hasAttribute('srcset'))) {

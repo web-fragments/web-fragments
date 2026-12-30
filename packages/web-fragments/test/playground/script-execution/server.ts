@@ -39,13 +39,14 @@ export async function startScriptExecutionServers(groups: CaseGroup[]): Promise<
 
 	const startHost = async (piercing: boolean) => {
 		const gateway = new FragmentGateway();
-		for (const { id, iframeHeaders } of cases.values()) {
+		for (const { id, iframeHeaders, nestedIframeLoadTimeout } of cases.values()) {
 			gateway.registerFragment({
 				fragmentId: id,
 				piercing,
 				routePatterns: [`${BASE_PATH}${id}/:_*`],
 				endpoint: standalone.origin,
 				iframeHeaders,
+				nestedIframeLoadTimeout,
 			});
 		}
 		const gatewayMiddleware = getNodeMiddleware(gateway);

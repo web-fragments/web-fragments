@@ -1684,7 +1684,7 @@ const nestedDocuments: ScriptCase[] = [
 </html>`,
 		files: { 'no-content.html': { body: '', status: 204 } },
 		// in a fragment, it's only possible to wait for a while
-		settle: 9000,
+		nestedIframeLoadTimeout: 1000,
 		expected: ['window'],
 	},
 	{

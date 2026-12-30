@@ -329,6 +329,18 @@ export class FragmentGateway {
 			);
 		}
 
+		const { nestedIframeLoadTimeout } = fragmentConfig;
+		if (
+			nestedIframeLoadTimeout !== undefined &&
+			!(typeof nestedIframeLoadTimeout === 'number' && nestedIframeLoadTimeout > 0)
+		) {
+			throw new Error(
+				`Web Fragments: the nestedIframeLoadTimeout of fragment "${fragmentConfig.fragmentId}" must be a positive ` +
+					`number of milliseconds, or Infinity to always wait for its nested iframes, but it's ` +
+					`${String(nestedIframeLoadTimeout)}.`,
+			);
+		}
+
 		if (fragmentConfig.onSsrFetchError) {
 			console.warn(
 				"\x1b[31m You're using the deprecated `onSsrFetchError` property" +
@@ -788,24 +800,31 @@ export interface FragmentConfig {
 	exportNamedIframes?: boolean;
 
 	/**
-	 * Headers for the fragment realm, the JavaScript realm that the fragment's scripts run in. For example, a
-	 * `Content-Security-Policy` here applies to these scripts. The headers are added to the gateway's response for the
-	 * document that the realm belongs to, and replace the gateway's own headers of the same name.
+	 * How long the `load` event of a fragment waits for each of its nested iframes, in milliseconds.
 	 *
-	 * They don't apply to the fragment's own responses, or to iframes in its content. To pass headers of the fragment's
-	 * response on to the page, use `forwardFragmentHeaders`.
+	 * Like in a document, a fragment's `load` event fires once the iframes in its html have loaded. But a page can't tell
+	 * an iframe that is slow from one that never loads, for example because its server refuses the connection. So the
+	 * fragment stops waiting for a nested iframe after this time, while the iframe continues to load.
 	 *
-	 * That document is loaded in a hidden same-origin iframe, so an `X-Frame-Options` header here must allow it:
-	 * `SAMEORIGIN` works, and `DENY` doesn't.
+	 * See https://web-fragments.dev/documentation/reframing#nested-iframes-and-the-load-event
+	 *
+	 * Must be a positive number, or `Infinity` to wait without a limit.
+	 *
+	 * @default 10_000
 	 *
 	 * @example
 	 * ```ts
 	 * gateway.registerFragment({
-	 * 	fragmentId: 'com.example.cart',
+	 * 	fragmentId: 'reports',
 	 * 	// ...
-	 * 	fragmentRealmHeaders: { 'Content-Security-Policy': "script-src 'self'" }, // applies to the fragment's scripts
+	 * 	nestedIframeLoadTimeout: 30_000, // the embedded reports are slow to load
 	 * });
 	 * ```
+	 */
+	nestedIframeLoadTimeout?: number;
+
+	/**
+	 * An optional list of headers to append to the iframe response when initializing the reframed iframe.
 	 */
 	fragmentRealmHeaders?: Record<string, string>;
 
