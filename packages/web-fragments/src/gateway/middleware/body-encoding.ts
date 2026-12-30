@@ -11,19 +11,32 @@ export const SIGNATURES: Record<string, (head: Uint8Array) => boolean> = {
 		((first & 0xf0) === 0x50 && second === 0x2a && third === 0x4d && fourth === 0x18),
 };
 
-/** Reads at least `length` bytes of a stream, and returns them together with a stream of all of its bytes. */
-export async function peek(body: ReadableStream<Uint8Array>, length: number) {
+/**
+ * Reads at least `length` bytes of a stream, and returns them together with a stream of all of its bytes.
+ *
+ * @param clientSignal aborted once the client leaves. That cancels the stream, which may never get to its first bytes,
+ * and ends the wait for them, as if the stream had ended.
+ */
+export async function peek(body: ReadableStream<Uint8Array>, length: number, clientSignal?: AbortSignal) {
 	const reader = body.getReader();
+	const cancel = () => void reader.cancel(clientSignal?.reason).catch(() => {});
+	if (clientSignal?.aborted) cancel();
+	clientSignal?.addEventListener('abort', cancel);
 	const chunks: Uint8Array[] = [];
 	let size = 0;
 	let done = false;
-	while (size < length && !done) {
-		const result = await reader.read();
-		done = result.done;
-		if (result.value) {
-			chunks.push(result.value);
-			size += result.value.length;
+	try {
+		while (size < length && !done) {
+			const result = await reader.read();
+			done = result.done;
+			if (result.value) {
+				chunks.push(result.value);
+				size += result.value.length;
+			}
 		}
+	} finally {
+		// from here on, whoever reads the returned stream cancels it
+		clientSignal?.removeEventListener('abort', cancel);
 	}
 	return {
 		head: new Uint8Array(await new Blob(chunks as BlobPart[]).arrayBuffer()),

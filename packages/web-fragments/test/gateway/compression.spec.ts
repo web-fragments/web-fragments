@@ -1211,6 +1211,42 @@ for (const environment of ['connect', 'express'] as const) {
 							await vi.waitFor(() => expect(stopped).toBe(true), { timeout: 2000 });
 						});
 
+						for (const encoding of [null, 'gzip', 'br']) {
+							for (const quietAfter of ['its headers', 'its first byte', 'its first bytes']) {
+								it(`should cancel a function's response that goes quiet after ${quietAfter} when the client leaves: ${requestType}, ${encoding}`, async () => {
+									let cancelled = false;
+									let functionReturned!: () => void;
+									const functionReturning = new Promise<void>((resolve) => (functionReturned = resolve));
+									customEndpoint = () => {
+										functionReturned();
+										const body = new ReadableStream({
+											start(controller) {
+												if (quietAfter === 'its headers') return;
+												const bytes = Buffer.from('<html><body><p>first');
+												const sent = new Uint8Array(encoding ? encoders[encoding](bytes) : bytes);
+												controller.enqueue(quietAfter === 'its first byte' ? sent.slice(0, 1) : sent);
+											},
+											cancel: () => void (cancelled = true),
+										});
+										const headers: Record<string, string> = { 'content-type': 'text/html' };
+										if (encoding) headers['content-encoding'] = encoding;
+										return new Response(body, { headers });
+									};
+
+									const request = http.get(`${gatewayUrl}/custom/${path}`, { headers, agent: false });
+									request.on('error', () => {});
+									await functionReturning;
+									// long enough for the gateway to be waiting for more of the body
+									await new Promise((resolve) => setTimeout(resolve, 50));
+									expect(cancelled).toBe(false);
+									request.destroy();
+
+									await vi.waitFor(() => expect(cancelled).toBe(true), { timeout: 2000 });
+									expect(consoleError).not.toHaveBeenCalled();
+								});
+							}
+						}
+
 						it(`should release the requests that it made from the client's request once the response is sent: ${requestType}`, async () => {
 							const requests: WeakRef<Request>[] = [];
 							customEndpoint = (request) => {
@@ -1231,6 +1267,30 @@ for (const environment of ['connect', 'express'] as const) {
 							);
 						});
 					}
+
+					it(`should cancel an onEndpointFetchError response that goes quiet after its headers when the client leaves`, async () => {
+						let cancelled = false;
+						let handlerReturned!: () => void;
+						const handlerReturning = new Promise<void>((resolve) => (handlerReturned = resolve));
+						fallbackResponse = () => {
+							handlerReturned();
+							return new Response(new ReadableStream({ cancel: () => void (cancelled = true) }), {
+								headers: { 'content-type': 'text/html', 'content-encoding': 'gzip' },
+							});
+						};
+
+						const request = http.get(`${gatewayUrl}/fallback/page`, {
+							headers: REQUEST_TYPES['soft navigation'].headers,
+							agent: false,
+						});
+						request.on('error', () => {});
+						await handlerReturning;
+						await new Promise((resolve) => setTimeout(resolve, 50));
+						expect(cancelled).toBe(false);
+						request.destroy();
+
+						await vi.waitFor(() => expect(cancelled).toBe(true), { timeout: 2000 });
+					});
 
 					it(`should release the requests of a client that left before the endpoint function returned`, async () => {
 						const requests: WeakRef<Request>[] = [];
@@ -1524,6 +1584,33 @@ describe('web middleware: content encoding', () => {
 				expect((isEncoded ? zlib.gunzipSync(body) : body).toString()).toBe(SCRIPT);
 			});
 		}
+
+		it("should cancel a function's response that goes quiet after its headers when the client leaves", async () => {
+			vi.stubGlobal('Deno', {});
+			let cancelled = false;
+			const gateway = new FragmentGateway();
+			gateway.registerFragment({
+				fragmentId: 'function',
+				routePatterns: ['/function/:_*'],
+				endpoint: async () =>
+					new Response(new ReadableStream({ cancel: () => void (cancelled = true) }), {
+						headers: { 'content-type': 'text/javascript', 'content-encoding': 'gzip' },
+					}),
+			});
+			const client = new AbortController();
+			getWebMiddleware(gateway)(
+				new Request('http://localhost/function/app.js', {
+					headers: { 'sec-fetch-dest': 'script' },
+					signal: client.signal,
+				}),
+				async () => new Response(null, { status: 404 }),
+			).catch(() => {});
+			await new Promise((resolve) => setTimeout(resolve, 50));
+			expect(cancelled).toBe(false);
+			client.abort();
+
+			await vi.waitFor(() => expect(cancelled).toBe(true), { timeout: 2000 });
+		});
 
 		it('should pass an asset through in an encoding that Deno leaves alone', async () => {
 			const { middleware } = stubDeno('deflate', SCRIPT, 'text/javascript');

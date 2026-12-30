@@ -134,11 +134,13 @@ export type BodyState =
  * @param bodyState what is known about the body. A response built in this process says nothing reliable about
  *   itself: an app with compression middleware returns an encoded body with truthful headers, and a function that
  *   wraps `fetch()` returns a decoded one with stale headers.
+ * @param clientSignal aborted once the client leaves, for a body that nothing else cancels by then
  */
 export async function receiveResponse(
 	response: Response,
 	wfDecompress: boolean | undefined,
 	bodyState: BodyState,
+	clientSignal?: AbortSignal,
 ): Promise<Response> {
 	const fetchedFrom = response.url;
 	// an upstream doesn't get to set the internal header, and the headers have to be mutable
@@ -168,7 +170,7 @@ export async function receiveResponse(
 			bodyState = 'decoded';
 		} else if (outermost in SIGNATURES) {
 			// Text never starts with these bytes. This also settles zstd, which fetch() decodes from Node.js 24 on.
-			const peeked = await peek(body, 4);
+			const peeked = await peek(body, 4, clientSignal);
 			body = peeked.body;
 			bodyState = SIGNATURES[outermost](peeked.head) ? 'encoded' : 'decoded';
 		} else {
@@ -191,7 +193,7 @@ export async function receiveResponse(
 
 	let decodedBody: ReadableStream<Uint8Array>;
 	try {
-		decodedBody = await decodeBody(body, encodings);
+		decodedBody = await decodeBody(body, encodings, clientSignal);
 	} catch (error) {
 		throw new Error(`couldn't decode content-encoding "${encodings.join(', ')}": ${describeError(error)}`, {
 			cause: error,
@@ -236,10 +238,14 @@ function describeError(error: unknown): string {
  * Decodes a body as a stream. Resolves once the first decoded chunk is there, and rejects if the body can't be
  * decoded up to that point.
  */
-async function decodeBody(body: ReadableStream<Uint8Array>, encodings: string[]): Promise<ReadableStream<Uint8Array>> {
+async function decodeBody(
+	body: ReadableStream<Uint8Array>,
+	encodings: string[],
+	clientSignal?: AbortSignal,
+): Promise<ReadableStream<Uint8Array>> {
 	// stacked encodings are undone in reverse order
 	for (const encoding of encodings.toReversed()) {
-		const peeked = await peek(body, 1);
+		const peeked = await peek(body, 1, clientSignal);
 		// a body without a single byte is empty in any encoding, though not every decoder accepts it
 		if (!peeked.head.length) return peeked.body;
 
@@ -251,7 +257,7 @@ async function decodeBody(body: ReadableStream<Uint8Array>, encodings: string[])
 		stream.pipeline(source, decoder, () => {});
 		body = stream.Readable.toWeb(decoder) as ReadableStream<Uint8Array>;
 	}
-	return (await peek(body, 1)).body;
+	return (await peek(body, 1, clientSignal)).body;
 }
 
 /**
