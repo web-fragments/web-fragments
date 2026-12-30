@@ -280,7 +280,8 @@ for (const environment of ['connect', 'express'] as const) {
 
 			const app = environment === 'connect' ? connect() : express();
 			if (front) app.use(front);
-			app.use(getNodeMiddleware(gateway, options));
+			// some tests check the details of an error, which only development mode shows
+			app.use(getNodeMiddleware(gateway, { mode: 'development', ...options }));
 			// the app shell
 			app.use(async (req: http.IncomingMessage, res: http.ServerResponse) => {
 				if (appShellOverride?.(req, res)) return;

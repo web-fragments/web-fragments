@@ -76,8 +76,8 @@ gateway.registerFragment({
 	}),
 });
 
-// use mode: 'production' when deployed
-app.use(getNodeMiddleware(gateway, { mode: 'development' }));
+// development mode shows the details of fragment errors on the page, so never deploy with it
+app.use(getNodeMiddleware(gateway, { mode: process.env.NODE_ENV === 'development' ? 'development' : 'production' }));
 ```
 
 3. Generate the **app shell HTML** placeholder — the `<web-fragment>` element the host app must include on the routes where this fragment appears:

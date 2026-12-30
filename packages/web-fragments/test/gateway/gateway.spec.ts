@@ -3263,6 +3263,7 @@ for (const environment of environments) {
 			switch (environment) {
 				case 'web': {
 					const webMiddleware = getWebMiddleware(fragmentGateway, {
+						mode: 'development',
 						additionalHeaders: {
 							'accept-language': 'sk-SK',
 							'x-color-mode': 'dark',
@@ -3289,6 +3290,7 @@ for (const environment of environments) {
 				}
 				case 'service-worker': {
 					const serviceWorkerMiddleware = getWebMiddleware(fragmentGateway, {
+						mode: 'development',
 						additionalHeaders: {
 							'accept-language': 'sk-SK',
 							'x-color-mode': 'dark',
@@ -3322,6 +3324,7 @@ for (const environment of environments) {
 					// fragment gateway middleware
 					app.use(
 						getNodeMiddleware(fragmentGateway, {
+							mode: 'development',
 							additionalHeaders: {
 								'accept-language': 'sk-SK',
 								'x-color-mode': 'dark',

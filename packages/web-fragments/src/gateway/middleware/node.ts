@@ -53,7 +53,8 @@ const nodeRuntime: GatewayRuntime = {
 /**
  * Creates middleware for handling fragment-based server-side rendering.
  * @param {FragmentGateway} gateway - The fragment gateway instance.
- * @param {NodeMiddlewareOptions} [options={}] - Optional middleware settings.
+ * @param {NodeMiddlewareOptions} [options={}] - Optional middleware settings. Without a `mode`, the middleware runs in
+ * production mode.
  * @returns {Function} - Connect/Express-style middleware function.
  */
 export function getNodeMiddleware(gateway: FragmentGateway, options: NodeMiddlewareOptions = {}) {

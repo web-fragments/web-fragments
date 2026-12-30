@@ -35,7 +35,7 @@ Piercing embeds fragment HTML into the app shell response server-side, eliminati
 
 ## 5. Production mode
 
-- [ ] Is `mode` set to `'production'` in deployed environments? Development mode disables compression passthrough for Miniflare compatibility (cloudflare/workers-sdk#6577) and emits verbose error responses — both are wrong for production.
+- [ ] Do deployed environments run in production mode? It's the default, but up to `web-fragments` 0.8 the default was `'development'`, so there `mode: 'production'` must be passed. Development mode shows visitors the details of fragment errors, and up to 0.8 it also disables compression passthrough for Miniflare compatibility (cloudflare/workers-sdk#6577).
 
 ## Output
 

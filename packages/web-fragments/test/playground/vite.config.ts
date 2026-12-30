@@ -251,7 +251,7 @@ async function getFragmentGatewayMiddleware(getServerUrl: () => string) {
 		fragmentGateway.registerFragment(fragmentConfig);
 	});
 
-	const fragmentGatewayMiddleware = getNodeMiddleware(fragmentGateway);
+	const fragmentGatewayMiddleware = getNodeMiddleware(fragmentGateway, { mode: 'development' });
 
 	/**
 	 * Middleware to handle requests for fragments in Vite.
