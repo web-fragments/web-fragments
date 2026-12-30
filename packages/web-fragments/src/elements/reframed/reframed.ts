@@ -23,6 +23,11 @@ type ReframedOptions = {
 	 * fragment config). For a fetched fragment, the gateway's response header decides instead.
 	 */
 	exportNamedIframes?: boolean;
+	/**
+	 * How long the fragment's load event waits for a nested iframe, in milliseconds (`nestedIframeLoadTimeout` in the
+	 * gateway's fragment config). For a fetched fragment, the gateway's response header decides instead.
+	 */
+	nestedIframeLoadTimeout?: number;
 };
 
 /**
@@ -31,8 +36,12 @@ type ReframedOptions = {
 export const EXPORT_NAMED_IFRAMES_HEADER = 'x-web-fragment-export-named-iframes';
 
 /**
- * Creates a new reframed context for a fragment that virtualizes the DOM and browser APIs using a monkey-patched
- * hidden iframe, the reframed iframe.
+ * The same for the fragment's `nestedIframeLoadTimeout` config.
+ */
+const NESTED_IFRAME_LOAD_TIMEOUT_HEADER = 'x-web-fragment-nested-iframe-load-timeout';
+
+/**
+ * Creates a new reframed context for a fragment that virtualizes the DOM and browser APIs using a monkey-patched hidden iframe.
  *
  * The fragment will be initialized by fetching the initial html from `reframedSrc` unless `options.pierced` is set to true in which case `option.shadowRoot` will be used to initialize the fragment.
  *
@@ -94,6 +103,7 @@ export function reframed(
 	});
 
 	reframeMetadata.exportNamedIframes = options.exportNamedIframes;
+	reframeMetadata.nestedIframeLoadTimeout = options.nestedIframeLoadTimeout;
 
 	// When the fragment is destroyed, remove the iframes it inserted into the light DOM of its host (see nested-iframes.ts)
 	fragmentAbortController.signal.addEventListener('abort', () => reframeMetadata.nestedIframes?.destroy(), {
@@ -365,6 +375,8 @@ async function reframeWithFetch(
 	if (exportNamedIframes !== null) {
 		root[reframedMetadataSymbol].exportNamedIframes = exportNamedIframes === 'true';
 	}
+	root[reframedMetadataSymbol].nestedIframeLoadTimeout =
+		Number(reframedHtmlResponse.headers.get(NESTED_IFRAME_LOAD_TIMEOUT_HEADER)) || undefined;
 	const nestedIframesReady = root[reframedMetadataSymbol].exportNamedIframes ? enableNestedIframes(root) : undefined;
 
 	// Wait for both at once, so that a failure to load the code is handled even if the iframe isn't ready yet.
@@ -454,6 +466,10 @@ type ReframedMetadata = {
 	 * The fragment's `exportNamedIframes` config, or undefined if it isn't set.
 	 */
 	exportNamedIframes?: boolean;
+	/**
+	 * The fragment's `nestedIframeLoadTimeout` config, or undefined if it isn't set.
+	 */
+	nestedIframeLoadTimeout?: number;
 	/**
 	 * The named-iframe handling of a fragment that opted in with `exportNamedIframes`, once it's loaded.
 	 */

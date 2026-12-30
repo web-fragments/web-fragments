@@ -463,7 +463,7 @@ for (const environment of environments) {
 
 				expect(response2.status).toBe(200);
 				expect(await response2.text()).toBe(
-					`<html><body>legacy host content<web-fragment-host class="bar" fragment-id="fragment-bar" export-named-iframes="true" data-piercing="true"><template shadowrootmode="open"><style>${WF_DOCUMENT_STYLES}</style><wf-document><p>bar fragment</p></wf-document><wf-end hidden></wf-end></template></web-fragment-host></body></html>`,
+					`<html><body>legacy host content<web-fragment-host class="bar" fragment-id="fragment-bar" export-named-iframes="true" nested-iframe-load-timeout="30000" data-piercing="true"><template shadowrootmode="open"><style>${WF_DOCUMENT_STYLES}</style><wf-document><p>bar fragment</p></wf-document><wf-end hidden></wf-end></template></web-fragment-host></body></html>`,
 				);
 				expect(response2.headers.get('x-web-fragment-id')).toBe('test.fragment-bar');
 
@@ -1780,7 +1780,7 @@ for (const environment of environments) {
 					// but the response should contain a custom error message from the fragment gateway
 					expect(stripMultipleSpaces(await response.text())).toBe(
 						stripMultipleSpaces(
-							`<html><body>app shell 🙂<web-fragment-host class="bar" fragment-id="fragment-bar" export-named-iframes="true" data-piercing="true"><template shadowrootmode="open"><style>${WF_DOCUMENT_STYLES}</style><wf-document><p>custom error: Fetching Bar fragment failed!<br>url: http://${testHost()}/bar<br>error: fragment failed to render 🙈</p></wf-document><wf-end hidden></wf-end></template></web-fragment-host></body></html>`,
+							`<html><body>app shell 🙂<web-fragment-host class="bar" fragment-id="fragment-bar" export-named-iframes="true" nested-iframe-load-timeout="30000" data-piercing="true"><template shadowrootmode="open"><style>${WF_DOCUMENT_STYLES}</style><wf-document><p>custom error: Fetching Bar fragment failed!<br>url: http://${testHost()}/bar<br>error: fragment failed to render 🙈</p></wf-document><wf-end hidden></wf-end></template></web-fragment-host></body></html>`,
 						),
 					);
 				});
@@ -2229,7 +2229,7 @@ for (const environment of environments) {
 		});
 
 		describe(`fragment soft navigation html requests`, () => {
-			it(`should tell the browser the fragment's exportNamedIframes config in a soft navigation response`, async () => {
+			it(`should tell the browser the fragment's config for nested iframes in a soft navigation response`, async () => {
 				mockFragmentBarResponse(
 					'/bar/some/path',
 					new Response('<p>bar</p>', { headers: { 'content-type': 'text/html' } }),
@@ -2241,6 +2241,7 @@ for (const environment of environments) {
 
 				expect(softNavResponse.status).toBe(200);
 				expect(softNavResponse.headers.get('x-web-fragment-export-named-iframes')).toBe('true');
+				expect(softNavResponse.headers.get('x-web-fragment-nested-iframe-load-timeout')).toBe('30000');
 			});
 
 			it(`should drop the reserved x-web-fragment headers of a fragment's soft navigation response`, async () => {
@@ -2256,6 +2257,7 @@ for (const environment of environments) {
 							'x-web-fragment-foo': 'bar',
 							// fragment-foo doesn't set exportNamedIframes, and can't opt in with its own header
 							'x-web-fragment-export-named-iframes': 'true',
+							'x-web-fragment-nested-iframe-load-timeout': '1',
 						},
 					}),
 				);
@@ -2272,6 +2274,7 @@ for (const environment of environments) {
 				expect(softNavResponse.headers.has('x-web-fragment')).toBe(false);
 				expect(softNavResponse.headers.has('x-web-fragment-foo')).toBe(false);
 				expect(softNavResponse.headers.has('x-web-fragment-export-named-iframes')).toBe(false);
+				expect(softNavResponse.headers.has('x-web-fragment-nested-iframe-load-timeout')).toBe(false);
 			});
 
 			it(`should serve a fragment soft navigation request`, async () => {
@@ -3348,6 +3351,7 @@ for (const environment of environments) {
 				// the x-web-fragment headers are reserved, so they aren't forwarded
 				forwardFragmentHeaders: ['x-fragment-version', 'x-web-fragment', 'x-web-fragment-id', 'x-web-fragment-foo'],
 				exportNamedIframes: true,
+				nestedIframeLoadTimeout: 30_000,
 				onEndpointFetchError: async (...args) => {
 					if (!customFragmentBarOnEndpointFetchError) {
 						return {

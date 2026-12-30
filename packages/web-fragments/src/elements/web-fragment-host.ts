@@ -91,6 +91,8 @@ export class WebFragmentHost extends HTMLElement {
 				name: fragmentId,
 				// set by the gateway in a pierced fragment, see exportNamedIframes in the fragment's config
 				exportNamedIframes: parseBooleanAttribute(this.getAttribute('export-named-iframes')),
+				// set by the gateway in a pierced fragment, see nestedIframeLoadTimeout in the fragment's config
+				nestedIframeLoadTimeout: Number(this.getAttribute('nested-iframe-load-timeout')) || undefined,
 			});
 
 			this.#iframe = iframe;

@@ -56,6 +56,8 @@ export type ScriptCase = {
 	headers?: Record<string, string>;
 	/** headers of the fragment realm's document (`iframeHeaders` in the gateway's fragment config) */
 	iframeHeaders?: Record<string, string>;
+	/** `nestedIframeLoadTimeout` in the gateway's fragment config, in ms */
+	nestedIframeLoadTimeout?: number;
 	expected: ExpectedLog;
 	/** browsers that behave differently from `expected` on their own, or don't support the feature ('unsupported') */
 	native?: Partial<Record<Platform, ExpectedLog | 'unsupported'>>;

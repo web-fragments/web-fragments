@@ -34,7 +34,6 @@ for (const { group, cases } of groups) {
 				test.fail(!!gap && runKnownGaps, `known gap: ${gap?.id}`);
 				test.skip(!!gap && !runKnownGaps, `known gap: ${gap?.id}`);
 
-				if (testCase.settle) test.setTimeout(10_000 + 3 * testCase.settle);
 				const log = flatten(expected!);
 				expect(await runInFragment(context, testCase, mode, origins, expected!)).toEqual({
 					fragment: log,
