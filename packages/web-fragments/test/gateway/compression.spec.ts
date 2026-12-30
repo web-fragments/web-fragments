@@ -241,7 +241,7 @@ for (const environment of ['connect', 'express'] as const) {
 			const gateway = new FragmentGateway();
 			for (const endpointKind of ENDPOINT_KINDS) {
 				gateway.registerFragment({
-					fragmentId: endpointKind,
+					fragmentId: prefixOf(endpointKind).slice(1),
 					routePatterns: [`${prefixOf(endpointKind)}/:_*`],
 					endpoint: ENDPOINTS[endpointKind](),
 				});
@@ -1009,7 +1009,7 @@ for (const environment of ['connect', 'express'] as const) {
 
 					expect(consoleError).toHaveBeenCalledOnce();
 					const [message, error] = consoleError.mock.calls[0];
-					expect(message).toContain(`couldn't fetch fragment "URL endpoint" for GET ${prefixOf('URL endpoint')}/page`);
+					expect(message).toContain(`couldn't fetch fragment "endpoint-0" for GET ${prefixOf('URL endpoint')}/page`);
 					expect(String(error)).toContain(`the gateway can't decode content-encoding "${UNKNOWN}"`);
 				});
 
