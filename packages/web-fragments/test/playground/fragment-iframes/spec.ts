@@ -235,14 +235,15 @@ test('navigation.activation.entry of a fragment is the current history entry', a
 	expect(url).toBe(page.url());
 });
 
-for (const [name, navigate, destination] of [
-	['navigate()', () => navigation.navigate('/fragment-iframes/?next'), '/fragment-iframes/?next'],
+for (const [name, navigate, destination, embeddedPages] of [
+	['navigate()', () => navigation.navigate('/fragment-iframes/?next'), '/fragment-iframes/?next', []],
 	[
 		"navigate() with history: 'replace'",
 		() => navigation.navigate('/fragment-iframes/?next', { history: 'replace' }),
 		'/fragment-iframes/?next',
+		[],
 	],
-	['reload()', () => navigation.reload(), '/fragment-iframes/'],
+	['reload()', () => navigation.reload(), '/fragment-iframes/', ['embedded page']],
 ] as const) {
 	test(`the promises of navigation.${name} stay pending while a fragment leaves its document`, async ({ page }) => {
 		const settled: string[] = [];
@@ -302,6 +303,10 @@ for (const [name, navigate, destination] of [
 		await expect(page).toHaveURL(destination);
 		expect(await page.evaluate(() => 'isFirstPage' in window)).toBe(false);
 		expect(settled).toEqual([]);
+
+		// Let the new page's fragment finish loading too, because the end of the test would abort its request. The server
+		// of the playground doesn't return the fragment's page, which has the iframe, for a url with a query.
+		await expect(fragment.locator('iframe#staticIframe').contentFrame().getByRole('heading')).toHaveText(embeddedPages);
 	});
 }
 
