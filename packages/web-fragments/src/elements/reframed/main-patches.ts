@@ -76,7 +76,7 @@ const unpatchedElementProto = {
 };
 
 /**
- * Returns the iframe document associated with a fragment if the `node` passed is part of the fragment.
+ * Returns the document of the reframed iframe associated with a fragment if the `node` passed is part of the fragment.
  *
  * The `includeShadowRoot` flag is useful because when `node` is the fragment's shadowroot, there are times when we want to consider it to be part of the fragment and other times when when we want it to be considered outside of the fragment's dom.
  *

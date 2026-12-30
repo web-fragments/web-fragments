@@ -43,7 +43,7 @@ updateDate: 2026-12-09
 
 ### A fragment shows up without the application around it
 
-**Symptom**: Opening a URL of a fragment shows only the fragment, without the app shell. When a fragment loads during a navigation within the application, it fails with `Reframed IFrame init error!`.
+**Symptom**: Opening a URL of a fragment shows only the fragment, without the app shell. When a fragment loads during a navigation within the application, it fails with `Fragment realm init error!`.
 
 **Probable cause**: The application is open at a plain `http:` address other than `localhost`, such as `http://192.168.1.20:3000`. Browsers don't send the `Sec-Fetch-Dest` header there, which the gateway needs.
 

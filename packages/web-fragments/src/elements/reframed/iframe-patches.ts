@@ -6,7 +6,7 @@ import { assert } from './utils/assert';
 import { rewriteQuerySelector } from './utils/selector-helpers';
 
 /**
- * Apply monkey-patches to the source iframe so that we trick code running in it to behave as if it
+ * Apply monkey-patches to the reframed iframe so that we trick code running in it to behave as if it
  * was running in the main frame.
  */
 export function initializeIFrameContext(
