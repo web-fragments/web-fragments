@@ -27,7 +27,7 @@ gateway.registerFragment({
 	fragmentId: 'remix',
 	piercingClassNames: ['remix'],
 	routePatterns: ['/remix-page/:_*', '/_fragment/remix/:_*'],
-	endpoint: 'http://localhost:3000',
+	endpoint: 'http://127.0.0.1:3000',
 	onEndpointFetchError: () => ({
 		response: new Response('<p>Remix fragment not found</p>', {
 			headers: { 'content-type': 'text/html' },
@@ -89,7 +89,7 @@ gateway.registerFragment({
 	fragmentId: 'example-fragment',
 	piercingClassNames: ['example-class'],
 	routePatterns: ['/example-path', '/_fragment/example-path'],
-	endpoint: 'http://localhost:3001',
+	endpoint: 'http://127.0.0.1:3001',
 	onEndpointFetchError: () => ({
 		response: new Response('<p>Fragment not found</p>', {
 			headers: { 'content-type': 'text/html' },
@@ -107,6 +107,6 @@ const middleware = getNodeMiddleware(gateway, {
 app.use((req, res, next) => middleware(req, res, next));
 
 app.listen(port, () => {
-	console.log(`Server running at http://localhost:${port}`);
+	console.log(`Server running at http://127.0.0.1:${port}`);
 });
 ```

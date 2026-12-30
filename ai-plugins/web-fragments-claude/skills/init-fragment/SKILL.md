@@ -12,7 +12,7 @@ Scaffold a new web-fragment end-to-end. Work through the following steps:
    - `routePatterns` — one or more URL Pattern route patterns, e.g. `/profile/:userId`, `/profile/:_*`
    - Deployment target: `cloudflare` (Cloudflare Workers / Pages) or `node` (Express / Connect)
    - Whether SSR piercing should be enabled (default: yes)
-   - `endpoint` — the fragment's origin URL, e.g. `http://localhost:3001`
+   - `endpoint` — the fragment's origin URL, e.g. `http://127.0.0.1:3001`
    - `piercingClassNames` — optional CSS class names for pre-piercing styling
 
 2. Generate the **gateway registration** block to add to the user's gateway setup file:

@@ -25,6 +25,8 @@ const whenExternalScripts = (items: (() => AstroIntegration) | (() => AstroInteg
 
 export default defineConfig({
 	output: 'static',
+	// for `astro dev` and `astro preview`
+	server: { host: '127.0.0.1' },
 	// Astro 7 defaults to JSX whitespace rules ('jsx'), which drop the spaces between
 	// elements on separate source lines (e.g. "developed by<a>"). Keep the lossless
 	// pre-v7 behavior.
