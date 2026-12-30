@@ -98,6 +98,47 @@ test.describe('pierced', () => {
 		await loaded;
 	});
 
+	/** Loads the page as if the fragment's config had set nestedIframeLoadTimeout. */
+	async function gotoWithLoadTimeout(page: Page, timeout: number) {
+		await page.route('**/pierced-nested-iframe-order/', async (route) => {
+			if (route.request().frame() !== page.mainFrame()) return route.fallback();
+			// fetch() doesn't send this header, which tells the gateway that this is the page
+			const headers = { ...route.request().headers(), 'sec-fetch-dest': 'document' };
+			const response = await route.fetch({ headers });
+			const body = (await response.text()).replace(' data-piercing=', ` nested-iframe-load-timeout="${timeout}"$&`);
+			await route.fulfill({ response, body });
+		});
+		await page.goto('/pierced-nested-iframe-order/', { waitUntil: 'commit' });
+	}
+
+	test('nestedIframeLoadTimeout changes how long the load event waits', async ({ page }) => {
+		await page.clock.install();
+		const slow = await holdRequests(page, '**/slow.html');
+		await gotoWithLoadTimeout(page, 60_000);
+		await expect.poll(() => getEvents(page)).toContain('embed-dark message');
+		await page.clock.runFor(50_000);
+		expect(await getEvents(page)).not.toContain('window load');
+
+		await page.clock.runFor(11_000);
+		await expect.poll(() => getEvents(page)).toContain('window load');
+
+		const loaded = page.waitForEvent('requestfinished', (request) => request.url().endsWith('/slow.html'));
+		slow.release();
+		await loaded;
+	});
+
+	test('with nestedIframeLoadTimeout: Infinity, the load event always waits', async ({ page }) => {
+		await page.clock.install();
+		const slow = await holdRequests(page, '**/slow.html');
+		await gotoWithLoadTimeout(page, Infinity);
+		await expect.poll(() => getEvents(page)).toContain('embed-dark message');
+		await page.clock.fastForward('01:00:00');
+		expect(await getEvents(page)).not.toContain('window load');
+
+		slow.release();
+		await expect.poll(() => getEvents(page)).toContain('window load');
+	});
+
 	test('a script can give an iframe another url before it loads', async ({ page }) => {
 		const listener = await holdRequests(page, '**/listener.js');
 		await page.goto('/pierced-nested-iframe-order/', { waitUntil: 'commit' });

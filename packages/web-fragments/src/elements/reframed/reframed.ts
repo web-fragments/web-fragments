@@ -30,6 +30,11 @@ type ReframedOptions = {
 	 * fragment config). For a fetched fragment, the gateway's response header decides instead.
 	 */
 	exportNamedIframes?: boolean;
+	/**
+	 * How long the load event of a pierced fragment waits for a nested iframe, in milliseconds (`nestedIframeLoadTimeout`
+	 * in the gateway's fragment config). Undefined if it isn't set.
+	 */
+	nestedIframeLoadTimeout?: number;
 };
 
 /**
@@ -101,6 +106,7 @@ export function reframed(
 	});
 
 	reframeMetadata.exportNamedIframes = options.exportNamedIframes;
+	reframeMetadata.nestedIframeLoadTimeout = options.nestedIframeLoadTimeout;
 
 	// When the fragment is destroyed, remove the iframes it inserted into the light DOM of its host (see nested-iframes.ts)
 	fragmentAbortController.signal.addEventListener('abort', () => reframeMetadata.nestedIframes?.destroy(), {
@@ -660,6 +666,10 @@ type ReframedMetadata = {
 	 * The fragment's `exportNamedIframes` config, or undefined if it isn't set.
 	 */
 	exportNamedIframes?: boolean;
+	/**
+	 * The fragment's `nestedIframeLoadTimeout` config, or undefined if it isn't set.
+	 */
+	nestedIframeLoadTimeout?: number;
 	/**
 	 * The named-iframe handling of a fragment that opted in with `exportNamedIframes`, once it's loaded.
 	 */

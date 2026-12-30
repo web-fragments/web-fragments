@@ -141,6 +141,18 @@ export class FragmentGateway {
 			);
 		}
 
+		const { nestedIframeLoadTimeout } = fragmentConfig;
+		if (
+			nestedIframeLoadTimeout !== undefined &&
+			!(typeof nestedIframeLoadTimeout === 'number' && nestedIframeLoadTimeout > 0)
+		) {
+			throw new Error(
+				`Web Fragments: the nestedIframeLoadTimeout of fragment "${fragmentConfig.fragmentId}" must be a positive ` +
+					`number of milliseconds, or Infinity to always wait for its nested iframes, but it's ` +
+					`${String(nestedIframeLoadTimeout)}.`,
+			);
+		}
+
 		if (fragmentConfig.onSsrFetchError) {
 			console.warn(
 				"\x1b[31m You're using the deprecated `onSsrFetchError` property" +
@@ -434,6 +446,31 @@ export interface FragmentConfig {
 	 * ```
 	 */
 	exportNamedIframes?: boolean;
+
+	/**
+	 * How long the `load` event of a pierced fragment waits for each of its nested iframes, in milliseconds.
+	 *
+	 * Like in a document, a fragment's `load` event fires once the iframes in its html have loaded. But a page can't tell
+	 * an iframe that is slow from one that never loads, for example because its server refuses the connection. So the
+	 * fragment stops waiting for a nested iframe after this time, while the iframe continues to load.
+	 *
+	 * This applies to the nested iframes that the gateway holds back until the scripts above them have run.
+	 * See https://web-fragments.dev/documentation/reframing#nested-iframes-and-the-load-event
+	 *
+	 * Must be a positive number, or `Infinity` to wait without a limit.
+	 *
+	 * @default 10_000
+	 *
+	 * @example
+	 * ```ts
+	 * gateway.registerFragment({
+	 * 	fragmentId: 'reports',
+	 * 	// ...
+	 * 	nestedIframeLoadTimeout: 30_000, // the embedded reports are slow to load
+	 * });
+	 * ```
+	 */
+	nestedIframeLoadTimeout?: number;
 
 	/**
 	 * An optional list of headers to append to the iframe response when initializing the reframed iframe.

@@ -412,3 +412,23 @@ describe('registerFragment() with an endpoint that is not an origin', () => {
 		expect(warn.mock.calls[0][0]).not.toMatch(/user|sec|ret/);
 	});
 });
+
+describe('nestedIframeLoadTimeout', () => {
+	const register = (nestedIframeLoadTimeout: unknown) =>
+		new FragmentGateway().registerFragment({
+			fragmentId: 'reports',
+			routePatterns: ['/reports/:_*'],
+			endpoint: 'https://reports.example.com',
+			nestedIframeLoadTimeout: nestedIframeLoadTimeout as number,
+		});
+
+	test.each([undefined, 1, 30_000, Infinity])('can be %s', (value) => {
+		expect(() => register(value)).not.toThrow();
+	});
+
+	test.each([0, -1, NaN, '10', null])("can't be %s", (value) => {
+		expect(() => register(value)).toThrow(
+			`Web Fragments: the nestedIframeLoadTimeout of fragment "reports" must be a positive number of milliseconds, or Infinity to always wait for its nested iframes, but it's ${value}.`,
+		);
+	});
+});

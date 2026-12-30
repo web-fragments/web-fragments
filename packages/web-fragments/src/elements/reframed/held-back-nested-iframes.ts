@@ -1,3 +1,5 @@
+import { reframedMetadataSymbol, type ReframedShadowRoot } from './reframed';
+
 /**
  * The browser loads an iframe only once the parser-blocking scripts above it have run, so these can listen for the
  * iframe's first message. In a pierced fragment those scripts run late, after its html is parsed. The gateway therefore
@@ -12,11 +14,14 @@ const heldBackAttributes = [
 export const heldBackNestedIframeSelector = 'iframe[data-inert-srcdoc],iframe[data-inert-src]';
 
 /**
- * How long the fragment's load event waits for a nested iframe, in milliseconds. In a document, a download, a 204
- * response or a refused connection don't hold up the load event. A page can't tell these apart from an iframe that is
+ * How long the fragment's load event waits for a nested iframe by default, in milliseconds. In a document, a download, a
+ * 204 response or a refused connection don't hold up the load event. A page can't tell these apart from an iframe that is
  * still loading, because browsers don't fire an event for all of them.
  */
-const maxLoadDelay = 10_000;
+const defaultLoadTimeout = 10_000;
+
+/** The longest delay that setTimeout() supports, almost 25 days. It fires right away for longer ones. */
+const maxTimeoutDelay = 2 ** 31 - 1;
 
 const loadingNestedIframes = new WeakMap<ShadowRoot, Promise<void>[]>();
 
@@ -59,7 +64,10 @@ function loadedOrRemoved(iframe: HTMLIFrameElement, root: ShadowRoot): Promise<v
 			iframe.removeEventListener('load', done);
 			resolve();
 		};
-		const timeout = setTimeout(done, maxLoadDelay);
+		const loadTimeout =
+			(root as ReframedShadowRoot)[reframedMetadataSymbol].nestedIframeLoadTimeout ?? defaultLoadTimeout;
+		// clearTimeout() ignores undefined
+		const timeout = loadTimeout > maxTimeoutDelay ? undefined : setTimeout(done, loadTimeout);
 		// a fragment that is moved with replaceChildren() disconnects the iframe only for a moment
 		const observer = new MutationObserver(() => {
 			if (!iframe.isConnected) done();

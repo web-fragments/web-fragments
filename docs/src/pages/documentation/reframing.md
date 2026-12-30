@@ -43,6 +43,32 @@ A fragment can insert iframes into its DOM, for example to embed a video or a pa
 Every iframe that a fragment inserts ends up in a shadow root. Chromium and WebKit leave such iframes out of the page's `window.frames`, so code running in one can't find itself in `window.parent.frames`. Firefox lists them there, but in every browser they are missing from the fragment's own `window.frames`, so a script in the fragment can't look up the iframes it inserted by name.
 Some third-party scripts rely on that check. For example, each iframe that Stripe.js inserts to render a payment form checks that `window.parent.frames[window.name] === window.self`, and refuses to render if it isn't: the form stays empty and the console shows `IntegrationError: ... Element didn't mount normally.` Stripe.js also messages its iframes by name, so in Firefox the form stays empty too.
 
+### Nested iframes and the load event
+
+A script often listens for messages from an iframe below it:
+
+```html
+<script>
+	window.addEventListener('message', (event) => {
+		if (event.data === 'ready') showPaymentForm();
+	});
+</script>
+<iframe src="https://payments.example.com/form"></iframe>
+```
+
+In a document, the iframe loads only after the script has run, so the script gets the message. In a [pierced](/documentation/glossary#piercing-eager-rendering) fragment, the scripts run after the fragment's HTML is parsed. The gateway therefore holds back every nested iframe below such a script: it sends the iframe's `src` and `srcdoc` attributes as `data-inert-src` and `data-inert-srcdoc`, and Web Fragments restores them once the scripts above the iframe have run. Like in a document, scripts with `async`, `defer` or `type="module"` don't hold iframes back. If Web Fragments can't start in the page, for example because its JavaScript is blocked, these iframes stay empty.
+
+The fragment's `load` event waits for these iframes, except for those with `loading="lazy"`. Browsers don't tell a page that an iframe will never load, for example because its server refuses the connection, so the fragment waits at most 10 seconds for each one. Set `nestedIframeLoadTimeout`, in milliseconds, to wait shorter or longer, or to `Infinity` to wait without a limit:
+
+```ts
+gateway.registerFragment({
+	fragmentId: 'reports',
+	routePatterns: ['/reports/:_*'],
+	endpoint: 'https://reports.example.com',
+	nestedIframeLoadTimeout: 30_000, // the embedded reports are slow to load
+});
+```
+
 ### Exporting named iframes
 
 A fragment that uses such a script opts in with `exportNamedIframes` in its gateway config:
@@ -69,7 +95,7 @@ The fragment can notice a few side effects for its named iframes, which is why t
 - The fragment's stylesheets don't match the iframe, not even with `::slotted()`, while the host page's stylesheets do. Style the iframe with inline styles, like Stripe.js does.
 - The iframe's `parentNode` is the `<web-fragment>` element, and `querySelector()` on the iframe's container doesn't find it. The fragment's own reference to the iframe keeps working: it can pass the iframe to `insertBefore()`, `removeChild()` and `replaceChild()` of its container, and removing the container (or the iframe) removes the iframe.
 - Messages that the fragment sends with `iframe.contentWindow.postMessage()` arrive with `event.source` set to the fragment's own window, not to the iframe's `window.parent`. Send them through `window.frames[name]` instead.
-- A named iframe in the server-rendered html of a pierced fragment loads twice: once when the html is parsed, and again when it's moved out of the shadow root. A framework that hydrates that html finds a `<slot>` in the iframe's place, so render such iframes on the client only.
+- A named iframe in the server-rendered html of a pierced fragment loads twice, unless it's below a script: once when the html is parsed, and again when it's moved out of the shadow root. A framework that hydrates that html finds a `<slot>` in the iframe's place, so render such iframes on the client only.
 - A framework that renders the host page and hydrates or re-renders the children of `<web-fragment>` finds the fragment's iframes there. Don't let the host's framework manage the children of `<web-fragment>`.
 
 Unnamed iframes stay in the fragment's shadow root.

@@ -831,10 +831,13 @@ export function createGatewayMiddleware(
 		/** aborted once the client leaves */
 		clientSignal: AbortSignal;
 	}) {
-		const { fragmentId, piercingClassNames = [], exportNamedIframes } = fragmentConfig;
+		const { fragmentId, piercingClassNames = [], exportNamedIframes, nestedIframeLoadTimeout } = fragmentConfig;
 		// tells <web-fragment-host> the fragment's exportNamedIframes config, see FragmentConfig
 		const exportNamedIframesAttr =
 			exportNamedIframes === undefined ? '' : ` export-named-iframes="${exportNamedIframes}"`;
+		// The same for nestedIframeLoadTimeout. Only pierced fragments need it, so there is no response header for it.
+		const nestedIframeLoadTimeoutAttr =
+			nestedIframeLoadTimeout === undefined ? '' : ` nested-iframe-load-timeout="${nestedIframeLoadTimeout}"`;
 
 		// HTMLRewriter takes the fragment's body as a stream, and writes it into the app shell as it arrives. The page
 		// starts with the app shell's first bytes, and the gateway never holds a whole response in memory.
@@ -849,7 +852,7 @@ export function createGatewayMiddleware(
 		const fragmentHost = streamOf.bind(
 			null,
 			logFragmentError,
-		)`<web-fragment-host class="${piercingClassNames.join(' ')}" fragment-id="${fragmentId}"${exportNamedIframesAttr} data-piercing="true"><template shadowrootmode="open"><style>${WF_DOCUMENT_STYLES}</style><wf-document>${fragmentResponse.body ?? ''}</wf-document></template></web-fragment-host>`;
+		)`<web-fragment-host class="${piercingClassNames.join(' ')}" fragment-id="${fragmentId}"${exportNamedIframesAttr}${nestedIframeLoadTimeoutAttr} data-piercing="true"><template shadowrootmode="open"><style>${WF_DOCUMENT_STYLES}</style><wf-document>${fragmentResponse.body ?? ''}</wf-document></template></web-fragment-host>`;
 		let fragmentPierced = false;
 
 		/**
