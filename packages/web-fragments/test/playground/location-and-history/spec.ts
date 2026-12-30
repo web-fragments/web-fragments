@@ -1,4 +1,4 @@
-import { test as base, expect, Locator, Frame } from '@playwright/test';
+import { test as base, expect, Locator, Frame, Page } from '@playwright/test';
 import { failOnBrowserErrors, getFragmentContext } from '../playwright.utils';
 
 /** `navigationApi: false` loads the page without window.navigation, like a browser that doesn't have it. */
@@ -47,6 +47,13 @@ let unbound: {
 	reloadButton: Locator;
 };
 
+/**
+ * Waits until both fragments have loaded, which can be after the page's load event. Before that, a fragment has no
+ * listeners yet, so it misses navigations of the host app. And if the page navigates away while a fragment is loading,
+ * the browser cancels the fragment's requests, which fails the test.
+ */
+const fragmentsLoaded = (page: Page) => expect(page.locator('web-fragment[data-loaded]')).toHaveCount(2);
+
 beforeEach(async ({ page, browserName, navigationApi }) => {
 	if (!navigationApi) await page.addInitScript(() => delete (window as Partial<typeof window>).navigation);
 
@@ -59,6 +66,7 @@ beforeEach(async ({ page, browserName, navigationApi }) => {
 
 	await expect(page).toHaveURL('about:blank');
 	await page.goto('/location-and-history/');
+	await fragmentsLoaded(page);
 
 	mainSection = page.locator('body > section');
 	main = {
@@ -677,6 +685,8 @@ test('hard nav and reload behavior in a bound fragment', async ({ page }) => {
 	});
 	await bound.reloadButton.click();
 	await loaded;
+
+	await fragmentsLoaded(page);
 
 	// popstateCount is now 0 because we reloaded
 	expect(await main.popstateCount()).toBe('0');
