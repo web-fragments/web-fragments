@@ -1,6 +1,9 @@
-import { test, expect, Locator, Frame } from '@playwright/test';
-const { beforeEach, step } = test;
+import { test as base, expect, Locator, Frame } from '@playwright/test';
 import { failOnBrowserErrors, getFragmentContext } from '../playwright.utils';
+
+/** `navigationApi: false` loads the page without window.navigation, like a browser that doesn't have it. */
+const test = base.extend<{ navigationApi: boolean }>({ navigationApi: [true, { option: true }] });
+const { beforeEach, step } = test;
 
 beforeEach(failOnBrowserErrors);
 
@@ -44,7 +47,9 @@ let unbound: {
 	reloadButton: Locator;
 };
 
-beforeEach(async ({ page, browserName }) => {
+beforeEach(async ({ page, browserName, navigationApi }) => {
+	if (!navigationApi) await page.addInitScript(() => delete (window as Partial<typeof window>).navigation);
+
 	// Even though Firefox starts at about:blank, this initial navigation isn't recorded as a normal window.history record.
 	// For this reason, we explicitly navigate to about:blank, which enable history.length and history.back() to work correctly.
 	// Only Firefox behaves like this, chrome and webkit create a normal history record for the initial about:blank navigation.
@@ -560,12 +565,10 @@ test("a bound fragment gets a popstate event when the app shell redirects during
 });
 
 test.describe('in browsers without the Navigation API', () => {
-	// The outer beforeEach already loaded the page, so load it again without window.navigation.
+	test.use({ navigationApi: false });
+
 	beforeEach(async ({ page }) => {
-		await page.addInitScript(() => delete (window as Partial<typeof window>).navigation);
-		await page.goto('/location-and-history/');
 		expect(await page.evaluate(() => 'navigation' in window)).toBe(false);
-		boundContext = await getFragmentContext(boundFragment);
 	});
 
 	test('a bound fragment gets one popstate event for each navigation in the host app', async ({ page }) => {
