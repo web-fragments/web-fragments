@@ -222,7 +222,7 @@ export function createGatewayMiddleware(
 		console.warn(
 			'\x1b[33m Web Fragments gateway warning: the `stubAllIframes` middleware option is deprecated and will be removed' +
 				' in 1.0. It serves the reframed stub to every iframe of a fragment, so a fragment can not embed its own' +
-				' pages in iframes. Turn it off once every host page runs a `<web-fragment>` that marks its iframe request with `?__wf=reframed`. \x1b[0m',
+				' pages in iframes. Turn it off once every host page runs a `<web-fragment>` that marks the request of its reframed iframe with `?__wf=reframed`. \x1b[0m',
 		);
 	}
 
@@ -282,11 +282,11 @@ export function createGatewayMiddleware(
 		if (requestType === 'navigation' && isInFragmentDirectory(pathname)) requestType = 'fragment-page';
 
 		/**
-		 * Handle IFrame request from reframed
+		 * Handle requests of the reframed iframe
 		 * ----------------------------
 		 *
-		 * If this request was initiated by reframed's own iframe, return a stub document.
-		 * reframed marks the url of its iframe, since an iframe can't send custom headers. Any other iframe, such as one that
+		 * If this request was initiated by the reframed iframe, return a stub document.
+		 * reframed marks the url of its iframe, since an iframe can't send custom headers. A nested iframe, one that
 		 * the fragment embeds in its own page, gets the fragment's page, like any other asset of the fragment.
 		 *
 		 * Reframed has to set the iframe's `src` to the fragment URL to have its `document.location` reflect the correct value (and also avoid same-origin policy restrictions).

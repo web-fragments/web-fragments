@@ -38,7 +38,8 @@ type ReframedOptions = {
 export const EXPORT_NAMED_IFRAMES_HEADER = 'x-web-fragment-export-named-iframes';
 
 /**
- * Creates a new reframed context for a fragment that virtualizes the DOM and browser APIs using a monkey-patched hidden iframe.
+ * Creates a new reframed context for a fragment that virtualizes the DOM and browser APIs using a monkey-patched
+ * hidden iframe, the reframed iframe.
  *
  * The fragment will be initialized by fetching the initial html from `reframedSrc` unless `options.pierced` is set to true in which case `option.shadowRoot` will be used to initialize the fragment.
  *
@@ -46,7 +47,7 @@ export const EXPORT_NAMED_IFRAMES_HEADER = 'x-web-fragment-export-named-iframes'
  *
  * @param reframedSrc source url of the reframed context
  * @param options options to configure the reframed context
- * @returns the iframe, a promise that resolves when the fragment is ready (a pierced fragment can be portaled from then
+ * @returns the reframed iframe, a promise that resolves when the fragment is ready (a pierced fragment can be portaled from then
  * on, even if some of its scripts still wait for a parser-blocking script to load), a promise that settles once the
  * fragment finished loading or failed to load, and a function that removes all listeners the fragment registered on the
  * host window and document
@@ -74,7 +75,7 @@ export function reframed(
 	const fragmentAbortController = new AbortController();
 
 	/**
-	 * Create the iframe that we'll use to load scripts into, but hide it from the viewport.
+	 * Create the reframed iframe, which we'll use to load scripts into, but hide it from the viewport.
 	 * It's important that we set the src of the iframe before we insert the element into the body
 	 * in order to prevent loading the iframe twice when the src is changed later on.
 	 *
@@ -184,17 +185,17 @@ export function reframed(
 		}
 		alreadyLoaded = true;
 
-		// see web.ts, section "Handle IFrame request from reframed" for more details
+		// see web.ts, section "Handle requests of the reframed iframe" for more details
 
 		if (!loadedStub) {
 			// TODO: make this a warning and only later an error
 			const initError = new WebFragmentError(
-				`Reframed IFrame init error!\n` +
-					`IFrame loaded unexpected content for ${new URL(reframedSrc, location.href).href}!\n` +
+				`Fragment realm init error!\n` +
+					`Loading fragment "${options.name}" failed. The reframed iframe loaded unexpected content for ${new URL(reframedSrc, location.href).href}!\n` +
 					`Expected document title to be "Web Fragments: reframed" but was "${iframe.contentDocument?.title}"\n` +
 					`Ensure that the Web Fragment gateway contains a fragment registration with "routePatterns" matching path: ${new URL(reframedSrc, location.href).pathname}` +
 					(!iframe.contentDocument
-						? '\nAdditionally, ensure that the iframe response is not delivered with the "X-Frame-Options" response header set to "deny".'
+						? '\nAdditionally, ensure that the response for the reframed iframe is not delivered with the "X-Frame-Options" response header set to "deny".'
 						: ''),
 			);
 			rejectLoaded(initError);
