@@ -10,7 +10,7 @@ const assetsPrefix = '/__wf/dev.web-fragments.samples.angular-v20/';
 const types = { '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html', '.ico': 'image/x-icon' };
 
 const server = createServer(async (req, res) => {
-	const { pathname } = new URL(req.url, 'http://localhost');
+	const { pathname } = new URL(req.url, 'http://127.0.0.1');
 	let file = join(root, 'index.html');
 	if (pathname.startsWith(assetsPrefix)) {
 		let assetPath;
@@ -32,6 +32,6 @@ const server = createServer(async (req, res) => {
 });
 
 // Without PORT, the operating system picks a free port
-server.listen(process.env.PORT ?? 0, () =>
-	console.log(`Angular 20 fragment running at http://localhost:${server.address().port}`),
+server.listen(process.env.PORT ?? 0, '127.0.0.1', () =>
+	console.log(`Angular 20 fragment running at http://127.0.0.1:${server.address().port}`),
 );

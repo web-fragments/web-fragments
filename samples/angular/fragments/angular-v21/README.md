@@ -24,5 +24,5 @@ Both use a free port and print the fragment's URL. To use the fragment in the ho
 - `deployUrl` in [`angular.json`](./angular.json) puts the fragment's scripts and styles under
   `/__wf/dev.web-fragments.samples.angular-v21/`, a path that the gateway routes to this fragment, and
   [`src/server.ts`](./src/server.ts) serves the build output there.
-- `security.allowedHosts` in `angular.json` allows `localhost`, the host name of the fragment's endpoint in the gateway.
+- `security.allowedHosts` in `angular.json` allows `127.0.0.1`, the host name of the fragment's endpoint in the gateway.
   Without it, Angular renders the fragment in the browser only.

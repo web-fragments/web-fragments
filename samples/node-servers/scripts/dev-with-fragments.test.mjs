@@ -31,7 +31,7 @@ test(
 				'if [ "$1" = "exec" ]; then sleep 1; exit 0; fi',
 				'trap "" INT',
 				`echo $$ > "${dir}/fragment-$$.pid"`,
-				'echo "Local: http://localhost:1/"',
+				'echo "Local: http://127.0.0.1:1/"',
 				'while true; do sleep 1; done',
 				'',
 			].join('\n'),

@@ -13,6 +13,8 @@ export default defineConfig(async ({ command }) => {
 	}
 
 	return {
+		server: { host: '127.0.0.1' },
+		preview: { host: '127.0.0.1' },
 		build: {
 			minify: false,
 		},

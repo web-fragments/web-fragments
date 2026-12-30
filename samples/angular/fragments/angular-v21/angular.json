@@ -21,7 +21,7 @@
 						"server": "src/main.server.ts",
 						"outputMode": "server",
 						"security": {
-							"allowedHosts": ["localhost"]
+							"allowedHosts": ["127.0.0.1"]
 						},
 						"ssr": {
 							"entry": "src/server.ts"
@@ -55,6 +55,9 @@
 				},
 				"serve": {
 					"builder": "@angular/build:dev-server",
+					"options": {
+						"host": "127.0.0.1"
+					},
 					"configurations": {
 						"production": {
 							"buildTarget": "angular-v21:build:production"

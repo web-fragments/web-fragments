@@ -13,4 +13,8 @@
 		"directory": "dist",
 		"binding": "ASSETS",
 	},
+	"dev": {
+		// `localhost` can be 127.0.0.1 or ::1, and each has its own ports
+		"ip": "127.0.0.1",
+	},
 }
