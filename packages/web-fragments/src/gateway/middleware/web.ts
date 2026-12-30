@@ -57,8 +57,14 @@ export interface GatewayRuntime {
 	/**
 	 * Receives a response that the app built, in an endpoint function or in a fragment's `onEndpointFetchError`. It can be
 	 * encoded too, or come from `fetch()` and still have the headers of the encoded payload.
+	 *
+	 * @param init.clientSignal aborted once the client leaves. A runtime that waits for the body to start has to stop then,
+	 *   and cancel the body: the gateway can't, until it has the response.
 	 */
-	receiveAppResponse(response: Response, intent: DecompressIntent): Response | Promise<Response>;
+	receiveAppResponse(
+		response: Response,
+		init: DecompressIntent & { clientSignal: AbortSignal },
+	): Response | Promise<Response>;
 }
 
 /** The middleware that `createGatewayMiddleware()` returns: its `next()` takes the gateway's intent as well. */
@@ -92,7 +98,10 @@ function getStaleEncodings(): string[] {
 
 /** The runtime of the web middleware where `fetch()` decodes a body but keeps the headers of the encoded payload. */
 function createDecodingFetchRuntime(staleEncodings: string[]): GatewayRuntime {
-	const dropStaleEncodingHeaders = async (response: Response): Promise<Response> => {
+	const dropStaleEncodingHeaders = async (
+		response: Response,
+		{ clientSignal }: { clientSignal: AbortSignal },
+	): Promise<Response> => {
 		const encoding = response.headers.get('content-encoding')?.toLowerCase();
 		if (!response.body || !encoding || !staleEncodings.includes(encoding)) return response;
 
@@ -102,7 +111,7 @@ function createDecodingFetchRuntime(staleEncodings: string[]): GatewayRuntime {
 		if (!response.url) {
 			const isEncoded = SIGNATURES[encoding];
 			if (!isEncoded || response.status === 206) return response;
-			const peeked = await peek(body, 4);
+			const peeked = await peek(body, 4, clientSignal);
 			if (isEncoded(peeked.head)) return new Response(peeked.body, response);
 			body = peeked.body;
 		}
@@ -121,7 +130,7 @@ function createDecodingFetchRuntime(staleEncodings: string[]): GatewayRuntime {
 		async sendRequest(request, init) {
 			// fetch() decodes these, whatever the client accepts
 			if (init.wfDecompress) request.headers.set('accept-encoding', 'gzip, br');
-			return dropStaleEncodingHeaders(await webRuntime.sendRequest(request, init));
+			return dropStaleEncodingHeaders(await webRuntime.sendRequest(request, init), init);
 		},
 		receiveAppResponse: dropStaleEncodingHeaders,
 	};
@@ -515,7 +524,7 @@ export function createGatewayMiddleware(
 						: await runtime.receiveAppResponse(
 								// the app may have built this response from a fragment endpoint's response
 								dropReservedHeaders(onEndpointFetchErrorResponse.response),
-								overrideResponse ? {} : fragmentIntent,
+								{ ...(overrideResponse ? {} : fragmentIntent), clientSignal: request.signal },
 							);
 			} catch (error) {
 				console.error(
@@ -692,7 +701,7 @@ export function createGatewayMiddleware(
 		const fetchedResponse =
 			requestOrResponse instanceof Request
 				? await runtime.sendRequest(requestOrResponse, { ...intent, redirect, clientSignal: originalRequest.signal })
-				: await runtime.receiveAppResponse(requestOrResponse, intent);
+				: await runtime.receiveAppResponse(requestOrResponse, { ...intent, clientSignal: originalRequest.signal });
 
 		if (inServiceWorker && fetchedResponse.redirected) {
 			const sentUrl = requestToSend ? new URL(requestToSend.url) : requestUrl;

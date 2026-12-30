@@ -47,7 +47,8 @@ const nodeRuntime: GatewayRuntime = {
 		receiveResponse(await fetchUndecoded(request, { signal: clientSignal }), wfDecompress, 'encoded'),
 	// The app may return a body that is still encoded (an app in this process with compression middleware), or one that
 	// fetch() already decoded and that still has the headers of the encoded payload.
-	receiveAppResponse: async (response, { wfDecompress }) => receiveResponse(response, wfDecompress, 'unknown'),
+	receiveAppResponse: async (response, { wfDecompress, clientSignal }) =>
+		receiveResponse(response, wfDecompress, 'unknown', clientSignal),
 };
 
 /**

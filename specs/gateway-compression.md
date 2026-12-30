@@ -153,7 +153,7 @@ For html that it rewrites, it asks for `gzip, br` when it sends the request itse
 
 - **A fragment** that can't be fetched or decoded goes to `onEndpointFetchError`, and is logged with its id.
 - **An app shell** that answers in an encoding it wasn't asked for, and that can't be decoded, gets a `502` and a logged error. **Why not pass the page on without its fragment?** Nobody would notice that the fragment is missing.
-- **A client that leaves** is normal, so nothing is logged. The request to the fragment is aborted, also while the gateway waits for the app shell, or for a fragment that has gone quiet.
+- **A client that leaves** is normal, so nothing is logged. The request to the fragment is aborted, also while the gateway waits for the app shell, or for a fragment that has gone quiet. A response that an app built has no request to abort, so its body is cancelled. That includes the time in which the gateway waits for its first bytes to tell if it's encoded: `peek()` gets the `clientSignal` for that.
 
 ### Abort signals and memory on Node.js
 
