@@ -1,6 +1,6 @@
 ---
 name: debug-fragment
-description: 'Diagnose a web-fragments problem: fragment not showing, broken piercing, FOUC, JS isolation (reframed) failures, or CSP/iframe blocks. Use when a fragment misbehaves in an app built with web-fragments.'
+description: 'Diagnose a web-fragments problem: fragment not showing, broken piercing, FOUC, JS isolation (reframed) failures, or CSP and framing blocks. Use when a fragment misbehaves in an app built with web-fragments.'
 argument-hint: '[symptom]'
 ---
 
@@ -22,7 +22,7 @@ Work through each category below. For each check, inspect actual project files â
 
 - Is the `endpoint` URL accessible from the gateway? In local dev, check the port is running.
 - Does the fragment endpoint return a 200 for the route? A 404 or 500 triggers `onEndpointFetchError` (or a default error response if that handler is missing).
-- Does the browser console show `Reframed IFrame init error!`? The hidden iframe that runs the fragment's JS loaded something other than the gateway's stub document. Usually the route isn't covered by `routePatterns`, or the host origin sends `X-Frame-Options: DENY` for it (see section 5).
+- Does the browser console show `Fragment realm init error!`? The reframed iframe (the hidden iframe that runs the fragment's JS) loaded something other than the gateway's stub document. Usually the route isn't covered by `routePatterns`, or the host origin sends `X-Frame-Options: DENY` for it (see section 5).
 
 **Client-side initialization:**
 
@@ -54,9 +54,9 @@ Work through each category below. For each check, inspect actual project files â
 
 **Reframed context issues:**
 
-- Is the fragment's entry script a `<script type="module">`? Module scripts are correctly deferred and execute in the reframed iframe context.
+- Is the fragment's entry script a `<script type="module">`? Module scripts are correctly deferred and execute in the reframed iframe.
 - Is the fragment reading `window.location` and getting the wrong origin? In the reframed context, `window.location` reflects the fragment URL, which is correct. If the fragment is comparing against `window.parent`, that is unexpected â€” fragments should be self-contained.
-- Is the fragment using `document.querySelector` and finding nothing? Within the reframed iframe context, `document` refers to the iframe document. DOM elements are actually in the main frame's shadow root. Use `window.document` consistently rather than global `document` â€” the reframed context patches them to be equivalent, but third-party libraries may cache a direct reference.
+- Is the fragment using `document.querySelector` and finding nothing? Within the reframed iframe, `document` refers to that iframe's document. DOM elements are actually in the main frame's shadow root. Use `window.document` consistently rather than global `document` â€” the reframed context patches them to be equivalent, but third-party libraries may cache a direct reference.
 - Is a third-party script failing with a `crossOrigin` or `instanceof` error? The reframed context patches global constructors, but some libraries perform identity checks that bypass the patch. This is a known limitation â€” report it at https://github.com/web-fragments/web-fragments/issues.
 
 **History / navigation:**
@@ -66,12 +66,12 @@ Work through each category below. For each check, inspect actual project files â
 
 ---
 
-## 5. CSP / X-Frame-Options blocking the iframe
+## 5. CSP / X-Frame-Options blocking the reframed iframe
 
-- The hidden iframe's `src` is the fragment's URL on the **host app's origin**, and the gateway answers it (`Sec-Fetch-Dest: iframe`) with a stub document. The fragment endpoint's headers don't apply to it.
-- Check what the host origin sends for that request: app-wide `X-Frame-Options: DENY` or `frame-ancestors 'none'` (from middleware, a proxy, or a `_headers` file) blocks it. Allow `SAMEORIGIN` / `'self'` for fragment routes, for example via `iframeHeaders` in `registerFragment()`.
+- The reframed iframe's `src` is the fragment's URL on the **host app's origin**, and the gateway answers it with a stub document. It recognizes the request by the `?__wf=reframed` that `<web-fragment>` adds to the URL; an iframe request without it comes from a nested iframe of the fragment's own content, and goes to the fragment endpoint. The fragment endpoint's headers don't apply to the stub.
+- Check what the host origin sends for that request: app-wide `X-Frame-Options: DENY` or `frame-ancestors 'none'` (from middleware, a proxy, or a `_headers` file) blocks it. Allow `SAMEORIGIN` / `'self'` for fragment routes, for example via `fragmentRealmHeaders` in `registerFragment()`.
 - Check the host page's CSP: `frame-src` (or `child-src` / `default-src`) must allow `'self'`.
-- Reframed reports a blocked or wrong iframe document as `Reframed IFrame init error!` in the browser console.
+- Reframed reports a blocked or wrong document in the reframed iframe as `Fragment realm init error!` in the browser console.
 - For a full audit, run `/web-fragments:fragment-csp`.
 
 ## Output

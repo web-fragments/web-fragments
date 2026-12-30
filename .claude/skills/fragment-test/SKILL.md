@@ -40,7 +40,7 @@ If the scenario name or what to test is missing, ask. Before writing, look at on
 </html>
 ```
 
-**fragment.html** (fragment content; its scripts run inside reframed's reframed iframe):
+**fragment.html** (fragment content; its scripts run in the fragment realm):
 
 ```html
 <!doctype html>

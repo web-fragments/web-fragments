@@ -37,7 +37,8 @@ For each registered fragment, check and flag:
 **Header forwarding:**
 
 - [ ] If the fragment sets response headers that the host app needs (e.g. `Cache-Control`, custom fragment headers, `Set-Cookie`), they must be listed in `forwardFragmentHeaders`
-- [ ] `iframeHeaders` is only needed for custom auth or tracing headers on the iframe stub request
+- [ ] `fragmentRealmHeaders` is only needed for custom headers, such as a CSP, for the fragment realm, where the fragment's scripts run. Headers of the fragment's own response belong in `forwardFragmentHeaders`
+- [ ] The deprecated `iframeHeaders` isn't used: rename it to `fragmentRealmHeaders`
 
 **Endpoint error handling:**
 

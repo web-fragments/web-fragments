@@ -26,7 +26,7 @@ Piercing embeds fragment HTML into the app shell response server-side, eliminati
 - [ ] Does the fragment endpoint set `Cache-Control` headers? Without caching, every hard navigation fetches the fragment fresh.
 - [ ] Are fragment cache headers forwarded to the combined response via `forwardFragmentHeaders: ['cache-control']`? Without this, the host's cache headers are used instead.
 - [ ] The gateway sets `Vary: sec-fetch-dest` on all responses to prevent BFCache issues — verify no proxy is stripping this header.
-- [ ] The iframe stub is cached for 1 hour by default (`max-age=3600, stale-while-revalidate=31536000`). Only flag if `iframeHeaders` is overriding it with a shorter TTL.
+- [ ] The stub document of the reframed iframe is cached for 1 hour by default (`max-age=3600, stale-while-revalidate=31536000`). Only flag if `fragmentRealmHeaders` is overriding it with a shorter TTL.
 
 ## 4. Route pattern specificity
 
