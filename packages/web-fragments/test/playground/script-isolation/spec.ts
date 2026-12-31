@@ -33,7 +33,7 @@ test('script isolation of fragments', async ({ page }) => {
 	const contextA2 = await getFragmentContext(fragmentA2);
 
 	await step('ensure that the second fragment A has its own dedicated JS context', async () => {
-		await expect(fragmentA1.locator('p')).toHaveText('Document Title: script-isolation fragment A');
+		await expect(fragmentA2.locator('p')).toHaveText('Document Title: script-isolation fragment A');
 		expect(await contextA2.evaluate(() => window.SCRIPT_ISOLATION_MARKER)).toMatch(/🅰 0.\d+/);
 
 		const markerA1 = await contextA1.evaluate(() => window.SCRIPT_ISOLATION_MARKER);
