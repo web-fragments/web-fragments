@@ -10,7 +10,7 @@ test('reframed: scripts do not wait for a legacy <script for event>, which never
 	const fragmentContext = await getFragmentContext(fragment);
 
 	await expect
-		.poll(() => fragmentContext.evaluate('executionOrder'))
+		.poll(() => fragmentContext.evaluate(() => window.executionOrder))
 		.toEqual([
 			'window onload',
 			'window onload variant',
