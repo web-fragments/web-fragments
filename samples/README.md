@@ -37,10 +37,10 @@ serve it from elsewhere: the tests point it to a local stand-in.
 From the repository root, after `pnpm install`:
 
 ```sh
-pnpm --filter pierced-react dev         # http://localhost:5173
-pnpm --filter node-servers dev          # Express on http://localhost:3005
-pnpm --filter node-servers dev:connect  # Connect on http://localhost:3006
-pnpm --filter angular dev               # http://localhost:4200
+pnpm --filter pierced-react dev         # http://127.0.0.1:5173
+pnpm --filter node-servers dev          # Express on http://127.0.0.1:3005
+pnpm --filter node-servers dev:connect  # Connect on http://127.0.0.1:3006
+pnpm --filter angular dev               # http://127.0.0.1:4200
 ```
 
 Each command also builds and starts the fragments that the host embeds, on free ports. The Netlify host needs its fragment

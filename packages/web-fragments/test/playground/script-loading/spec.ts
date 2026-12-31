@@ -88,7 +88,8 @@ describe('script loading in fragments', () => {
 		const frame = page.frame({ name: 'wf:script-loading' });
 		expect(frame).not.toBe(null);
 		expect(await frame?.evaluate(() => window.name)).toBe('wf:script-loading');
-		expect(await frame?.evaluate(() => window.SCRIPT_COUNTER)).toBe(9); // 3 inline, 4 external, 2 child scripts
+		// 3 inline, 4 external, 2 child scripts
+		await expect.poll(() => frame?.evaluate(() => window.SCRIPT_COUNTER)).toBe(9);
 		expect(await page?.evaluate(() => window.SCRIPT_COUNTER)).toBe(undefined);
 	});
 

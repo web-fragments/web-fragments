@@ -27,7 +27,7 @@ gateway.registerFragment({
 	fragmentId: 'remix',
 	piercingClassNames: ['remix'],
 	routePatterns: ['/remix-page/:_*', '/_fragment/remix/:_*'],
-	endpoint: 'http://localhost:3000',
+	endpoint: 'http://127.0.0.1:3000',
 	onEndpointFetchError: () => ({
 		response: new Response('<p>Remix fragment not found</p>', {
 			headers: { 'content-type': 'text/html' },
@@ -39,7 +39,7 @@ gateway.registerFragment({
 Implement the corresponding handlers, for example for Cloudflare Pages
 
 ```javascript
-const middleware = getWebMiddleware(gateway, { mode: 'production' });
+const middleware = getWebMiddleware(gateway);
 
 // CF Pages specific handler
 export const onRequest: PagesFunction = async (context) => {
@@ -89,7 +89,7 @@ gateway.registerFragment({
 	fragmentId: 'example-fragment',
 	piercingClassNames: ['example-class'],
 	routePatterns: ['/example-path', '/_fragment/example-path'],
-	endpoint: 'http://localhost:3001',
+	endpoint: 'http://127.0.0.1:3001',
 	onEndpointFetchError: () => ({
 		response: new Response('<p>Fragment not found</p>', {
 			headers: { 'content-type': 'text/html' },
@@ -99,13 +99,14 @@ gateway.registerFragment({
 
 // Create the middleware
 const middleware = getNodeMiddleware(gateway, {
-	mode: 'production', // Use 'development' for dev mode
+	// the default is 'production'; development mode shows the details of fragment errors on the page
+	mode: process.env.NODE_ENV === 'development' ? 'development' : 'production',
 });
 
 // Use the middleware in Express
 app.use((req, res, next) => middleware(req, res, next));
 
 app.listen(port, () => {
-	console.log(`Server running at http://localhost:${port}`);
+	console.log(`Server running at http://127.0.0.1:${port}`);
 });
 ```

@@ -1,6 +1,6 @@
-import { test, expect, Page } from '@playwright/test';
+import { test, expect } from '@playwright/test';
 const { beforeEach, step } = test;
-import { failOnBrowserErrors, getFragmentContext } from '../playwright.utils';
+import { addStreamedFragment, failOnBrowserErrors, getFragmentContext, holdRequests } from '../playwright.utils';
 
 beforeEach(failOnBrowserErrors);
 
@@ -35,7 +35,7 @@ test('reframed: a fragment keeps loading after scripts that remove themselves', 
 test('streaming: an inline script at the end of a chunk runs after a script that removes itself, without waiting for the next chunk', async ({
 	page,
 }) => {
-	const { fragment, response } = await addStreamedFragment(page);
+	const { fragment, response } = await addStreamedFragment(page, '/reframed-self-removing-scripts/');
 
 	await response.write(`
 		<script>window.executionOrder = [];</script>
@@ -57,7 +57,7 @@ test('streaming: an async script that removes itself does not delay the scripts 
 		contentType: 'text/javascript',
 		body: `executionOrder.push('blocking script');`,
 	});
-	const { fragment, response } = await addStreamedFragment(page);
+	const { fragment, response } = await addStreamedFragment(page, '/reframed-self-removing-scripts/');
 
 	await response.write(`
 		<script>window.executionOrder = [];</script>
@@ -85,7 +85,7 @@ test('streaming: a fragment whose response fails does not continue after the scr
 	page,
 }) => {
 	const script = await holdRequests(page, '**/reframed-self-removing-scripts/first.js');
-	const { fragment, response } = await addStreamedFragment(page);
+	const { fragment, response } = await addStreamedFragment(page, '/reframed-self-removing-scripts/');
 
 	await response.write(`
 		<script>window.executionOrder = [];</script>
@@ -116,54 +116,8 @@ test('streaming: a fragment whose response fails does not continue after the scr
 	});
 });
 
-/**
- * Adds a fragment to the page whose response is written by the test, so that the test decides where its chunks end and
- * when they arrive. The fragment is unbound, so it's never pierced.
- */
-async function addStreamedFragment(page: Page) {
-	await page.goto('/reframed-self-removing-scripts/');
-	await page.evaluate(() => {
-		const src = '/reframed-self-removing-scripts/streamed';
-		const body = new ReadableStream<Uint8Array>({
-			start(controller) {
-				window.streamedResponse = controller;
-			},
-		});
-		const originalFetch = window.fetch;
-		window.fetch = async (input, init) => (input === src ? new Response(body) : originalFetch(input, init));
-
-		const fragment = document.createElement('web-fragment');
-		fragment.setAttribute('fragment-id', 'streamed');
-		fragment.setAttribute('src', src);
-		document.body.append(fragment);
-	});
-
-	return {
-		fragment: page.locator('web-fragment[fragment-id="streamed"]'),
-		response: {
-			write: (html: string) =>
-				page.evaluate((html) => window.streamedResponse.enqueue(new TextEncoder().encode(html)), html),
-			close: () => page.evaluate(() => window.streamedResponse.close()),
-			fail: () => page.evaluate(() => window.streamedResponse.error(new Error('connection lost'))),
-		},
-	};
-}
-
-/**
- * Makes requests for the url wait until they are released.
- */
-async function holdRequests(page: Page, url: string, response?: { contentType: string; body: string }) {
-	const { promise, resolve } = Promise.withResolvers<void>();
-	await page.route(url, async (route) => {
-		await promise;
-		await (response ? route.fulfill(response) : route.continue());
-	});
-	return { release: resolve };
-}
-
 declare global {
 	interface Window {
 		executionOrder: string[];
-		streamedResponse: ReadableStreamDefaultController<Uint8Array>;
 	}
 }

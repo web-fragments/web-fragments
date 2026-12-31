@@ -135,12 +135,6 @@
 			},
 			"timesOut": true
 		},
-		"/html/browsers/browsing-the-web/history-traversal/persisted-user-state-restoration/scroll-restoration-navigation-cross-origin.html": {
-			"of": 1,
-			"fails": {
-				"nested-iframe-stub": "all"
-			}
-		},
 		"/html/browsers/browsing-the-web/history-traversal/persisted-user-state-restoration/scroll-restoration-navigation-samedoc-display-swap.html": {
 			"of": 1,
 			"fails": {
@@ -266,13 +260,6 @@
 				"inline-event-handlers": "all"
 			}
 		},
-		"/html/browsers/browsing-the-web/navigating-across-documents/child-navigates-parent-same-origin.window.html": {
-			"of": 2,
-			"fails": {
-				"window-parent-top": "all"
-			},
-			"timesOut": true
-		},
 		"/html/browsers/browsing-the-web/navigating-across-documents/empty_fragment.html": {
 			"of": 1,
 			"fails": {
@@ -298,12 +285,6 @@
 				"window-events": "all"
 			},
 			"timesOut": true
-		},
-		"/html/browsers/browsing-the-web/navigating-across-documents/initial-empty-document/iframe-src-204-fragment.html": {
-			"of": 5,
-			"fails": {
-				"nested-iframe-stub": "all"
-			}
 		},
 		"/html/browsers/browsing-the-web/navigating-across-documents/initial-empty-document/window-open-204.html": {
 			"of": 2,
@@ -414,7 +395,8 @@
 			"of": 1,
 			"fails": {
 				"nested-iframe-stub": "all"
-			}
+			},
+			"timesOut": true
 		},
 		"/html/browsers/browsing-the-web/navigating-across-documents/navigation-unload-same-origin-fragment.html": {
 			"of": 1,
@@ -423,91 +405,10 @@
 			},
 			"timesOut": true
 		},
-		"/html/browsers/browsing-the-web/navigating-across-documents/replace-before-load/a-click-during-load.html": {
-			"of": 1,
-			"fails": {
-				"nested-iframe-stub": "all"
-			},
-			"timesOut": true
-		},
-		"/html/browsers/browsing-the-web/navigating-across-documents/replace-before-load/a-click-during-pageshow.html": {
-			"of": 1,
-			"fails": {
-				"nested-iframe-stub": "all"
-			},
-			"timesOut": true
-		},
-		"/html/browsers/browsing-the-web/navigating-across-documents/replace-before-load/a-click.html": {
-			"of": 1,
-			"fails": {
-				"nested-iframe-stub": "all"
-			}
-		},
-		"/html/browsers/browsing-the-web/navigating-across-documents/replace-before-load/a-fragment-click-during-load.html": {
-			"of": 1,
-			"fails": {
-				"window-parent-top": "all"
-			},
-			"timesOut": true
-		},
-		"/html/browsers/browsing-the-web/navigating-across-documents/replace-before-load/form-requestsubmit-during-load.html": {
-			"of": 1,
-			"fails": {
-				"nested-iframe-stub": "all"
-			},
-			"timesOut": true
-		},
-		"/html/browsers/browsing-the-web/navigating-across-documents/replace-before-load/form-requestsubmit-during-pageshow.html": {
-			"of": 1,
-			"fails": {
-				"nested-iframe-stub": "all"
-			},
-			"timesOut": true
-		},
-		"/html/browsers/browsing-the-web/navigating-across-documents/replace-before-load/form-requestsubmit.html": {
-			"of": 1,
-			"fails": {
-				"nested-iframe-stub": "all"
-			}
-		},
-		"/html/browsers/browsing-the-web/navigating-across-documents/replace-before-load/form-submit-button-click-during-load.html": {
-			"of": 1,
-			"fails": {
-				"nested-iframe-stub": "all"
-			},
-			"timesOut": true
-		},
-		"/html/browsers/browsing-the-web/navigating-across-documents/replace-before-load/form-submit-button-click-during-pageshow.html": {
-			"of": 1,
-			"fails": {
-				"nested-iframe-stub": "all"
-			},
-			"timesOut": true
-		},
-		"/html/browsers/browsing-the-web/navigating-across-documents/replace-before-load/form-submit-button-click.html": {
-			"of": 1,
-			"fails": {
-				"nested-iframe-stub": "all"
-			}
-		},
 		"/html/browsers/browsing-the-web/navigating-across-documents/replace-before-load/form-submit-cross-frame.html": {
 			"of": 1,
 			"fails": {
 				"nested-iframe-parent": "all"
-			},
-			"timesOut": true
-		},
-		"/html/browsers/browsing-the-web/navigating-across-documents/replace-before-load/form-submit-during-load.html": {
-			"of": 1,
-			"fails": {
-				"nested-iframe-stub": "all"
-			},
-			"timesOut": true
-		},
-		"/html/browsers/browsing-the-web/navigating-across-documents/replace-before-load/form-submit-during-pageshow.html": {
-			"of": 1,
-			"fails": {
-				"nested-iframe-stub": "all"
 			},
 			"timesOut": true
 		},
@@ -517,32 +418,6 @@
 				"window-open": "all"
 			},
 			"timesOut": true
-		},
-		"/html/browsers/browsing-the-web/navigating-across-documents/replace-before-load/form-submit.html": {
-			"of": 1,
-			"fails": {
-				"nested-iframe-stub": "all"
-			}
-		},
-		"/html/browsers/browsing-the-web/navigating-across-documents/replace-before-load/history-pushstate-during-load.html": {
-			"of": 1,
-			"fails": {
-				"nested-iframe-stub": "all"
-			},
-			"timesOut": true
-		},
-		"/html/browsers/browsing-the-web/navigating-across-documents/replace-before-load/history-pushstate-during-pageshow.html": {
-			"of": 1,
-			"fails": {
-				"nested-iframe-stub": "all"
-			},
-			"timesOut": true
-		},
-		"/html/browsers/browsing-the-web/navigating-across-documents/replace-before-load/history-pushstate.html": {
-			"of": 1,
-			"fails": {
-				"nested-iframe-stub": "all"
-			}
 		},
 		"/html/browsers/browsing-the-web/navigating-across-documents/replace-before-load/iframe-src-during-load.html": {
 			"of": 1,
@@ -557,46 +432,6 @@
 				"nested-iframe-parent": "all"
 			},
 			"timesOut": true
-		},
-		"/html/browsers/browsing-the-web/navigating-across-documents/replace-before-load/location-assign-during-load.html": {
-			"of": 1,
-			"fails": {
-				"nested-iframe-stub": "all"
-			},
-			"timesOut": true
-		},
-		"/html/browsers/browsing-the-web/navigating-across-documents/replace-before-load/location-assign-during-pageshow.html": {
-			"of": 1,
-			"fails": {
-				"nested-iframe-stub": "all"
-			},
-			"timesOut": true
-		},
-		"/html/browsers/browsing-the-web/navigating-across-documents/replace-before-load/location-assign.html": {
-			"of": 1,
-			"fails": {
-				"nested-iframe-stub": "all"
-			}
-		},
-		"/html/browsers/browsing-the-web/navigating-across-documents/replace-before-load/location-setter-during-load.html": {
-			"of": 3,
-			"fails": {
-				"nested-iframe-stub": "all"
-			},
-			"timesOut": true
-		},
-		"/html/browsers/browsing-the-web/navigating-across-documents/replace-before-load/location-setter-during-pageshow.html": {
-			"of": 3,
-			"fails": {
-				"nested-iframe-stub": "all"
-			},
-			"timesOut": true
-		},
-		"/html/browsers/browsing-the-web/navigating-across-documents/replace-before-load/location-setter.html": {
-			"of": 3,
-			"fails": {
-				"nested-iframe-stub": "all"
-			}
 		},
 		"/html/browsers/browsing-the-web/navigating-across-documents/replace-before-load/window-open-popup-during-load.html": {
 			"of": 1,
@@ -619,45 +454,6 @@
 			},
 			"timesOut": true
 		},
-		"/html/browsers/browsing-the-web/navigating-across-documents/replace-before-load/window-open-self-during-load.html": {
-			"of": 1,
-			"fails": {
-				"nested-iframe-stub": "all"
-			},
-			"timesOut": true
-		},
-		"/html/browsers/browsing-the-web/navigating-across-documents/replace-before-load/window-open-self-during-pageshow.html": {
-			"of": 1,
-			"fails": {
-				"nested-iframe-stub": "all"
-			},
-			"timesOut": true
-		},
-		"/html/browsers/browsing-the-web/navigating-across-documents/replace-before-load/window-open-self.html": {
-			"of": 1,
-			"fails": {
-				"nested-iframe-stub": "all"
-			}
-		},
-		"/html/browsers/browsing-the-web/navigating-across-documents/source/navigate-child-function-src.html": {
-			"of": 1,
-			"fails": {
-				"nested-iframe-stub": "all"
-			}
-		},
-		"/html/browsers/browsing-the-web/navigating-across-documents/source/navigate-child-function.html": {
-			"of": 1,
-			"fails": {
-				"nested-iframe-stub": "all"
-			}
-		},
-		"/html/browsers/browsing-the-web/navigating-across-documents/window-stop-in-image-load-handler.html": {
-			"of": 1,
-			"fails": {
-				"nested-iframe-stub": "all"
-			},
-			"timesOut": true
-		},
 		"/html/browsers/browsing-the-web/read-media/pageload-image-in-popup.html": {
 			"of": 1,
 			"fails": {
@@ -670,12 +466,6 @@
 				"inline-event-handlers": "all"
 			},
 			"timesOut": true
-		},
-		"/html/browsers/browsing-the-web/read-text/load-text-plain.html": {
-			"of": 3,
-			"fails": {
-				"nested-iframe-stub": "all"
-			}
 		},
 		"/html/browsers/browsing-the-web/scroll-to-fragid/003.html": {
 			"of": 1,
@@ -869,16 +659,6 @@
 			},
 			"timesOut": true
 		},
-		"/html/browsers/browsing-the-web/unloading-documents/navigation-during-beforeunload.html": {
-			"of": 4,
-			"fails": {
-				"nested-iframe-stub": [
-					"Navigating the parent frame during a child's beforeunload should not be blocked",
-					"The page finishes without a timeout or an error"
-				]
-			},
-			"timesOut": true
-		},
 		"/html/browsers/browsing-the-web/unloading-documents/navigation-within-beforeunload.html": {
 			"of": 1,
 			"fails": {
@@ -906,13 +686,6 @@
 			"timesOut": true
 		},
 		"/html/browsers/browsing-the-web/unloading-documents/unload/008.html": {
-			"of": 1,
-			"fails": {
-				"nested-iframe-stub": "all"
-			},
-			"timesOut": true
-		},
-		"/html/browsers/history/joint-session-history/joint-session-history-only-fully-active.html": {
 			"of": 1,
 			"fails": {
 				"nested-iframe-stub": "all"
@@ -1042,33 +815,10 @@
 			},
 			"timesOut": true
 		},
-		"/html/browsers/history/the-history-interface/history_pushstate_url_rewriting.html": {
-			"of": 35,
-			"fails": {
-				"nested-iframe-stub": [
-					"sandboxed http://localhost:PORT/html/browsers/history/the-history-interface/resources/url-rewriting-helper.html to http://localhost:PORT/html/browsers/history/the-history-interface/resources/url-rewriting-helper.html should  work",
-					"sandboxed http://localhost:PORT/html/browsers/history/the-history-interface/resources/url-rewriting-helper.html to http://localhost:PORT/html/browsers/history/the-history-interface/resources/url-rewriting-helper.html#newhash should  work",
-					"sandboxed http://localhost:PORT/html/browsers/history/the-history-interface/resources/url-rewriting-helper.html to http://localhost:PORT/html/browsers/history/the-history-interface/resources/url-rewriting-helper.html?newsearch should  work",
-					"sandboxed http://localhost:PORT/html/browsers/history/the-history-interface/resources/url-rewriting-helper.html to http://localhost:PORT/newpath should  work",
-					"sandboxed http://localhost:PORT/html/browsers/history/the-history-interface/resources/url-rewriting-helper.html to http://username:password@localhost:PORT/html/browsers/history/the-history-interface/resources/url-rewriting-helper.html should not work",
-					"data:(script to run this test) to data:(script to run this test) should  work",
-					"data:(script to run this test) to data:(script to run this test)#newhash should  work",
-					"data:(script to run this test) to data:newpath should not work",
-					"The page finishes without a timeout or an error"
-				]
-			},
-			"timesOut": true
-		},
 		"/html/browsers/history/the-history-interface/history_replacestate_err.html": {
 			"of": 1,
 			"fails": {
 				"host-realm-objects": "all"
-			}
-		},
-		"/html/browsers/history/the-history-interface/iframe_history_go_0.html": {
-			"of": 1,
-			"fails": {
-				"nested-iframe-stub": "all"
 			}
 		},
 		"/html/browsers/history/the-history-interface/joint_session_history/001.html": {
@@ -1326,13 +1076,6 @@
 			},
 			"timesOut": true
 		},
-		"/html/browsers/sandboxing/sandbox-document-open.html": {
-			"of": 2,
-			"fails": {
-				"window-parent-top": "all"
-			},
-			"timesOut": true
-		},
 		"/html/browsers/sandboxing/sandbox-inherited-from-initiator-frame.html": {
 			"of": 1,
 			"fails": {
@@ -1341,13 +1084,6 @@
 			"timesOut": true
 		},
 		"/html/browsers/sandboxing/sandbox-inherited-from-initiator-response.html": {
-			"of": 1,
-			"fails": {
-				"window-parent-top": "all"
-			},
-			"timesOut": true
-		},
-		"/html/browsers/sandboxing/sandbox-javascript-window-open.html": {
 			"of": 1,
 			"fails": {
 				"window-parent-top": "all"
@@ -1413,12 +1149,6 @@
 			"of": 5,
 			"fails": {
 				"named-access": "all"
-			}
-		},
-		"/html/browsers/the-window-object/named-access-on-the-window-object/cross-global-npo.html": {
-			"of": 1,
-			"fails": {
-				"nested-iframe-stub": "all"
 			}
 		},
 		"/html/browsers/the-window-object/named-access-on-the-window-object/id-non-html-elements.html": {
@@ -1804,7 +1534,7 @@
 			"timesOut": true
 		},
 		"/html/browsers/windows/auxiliary-browsing-contexts/opener-setter.html": {
-			"of": 1,
+			"of": 2,
 			"fails": {
 				"window-event-handler-properties": "all"
 			},
@@ -1814,13 +1544,6 @@
 			"of": 2,
 			"fails": {
 				"window-open": "all"
-			},
-			"timesOut": true
-		},
-		"/html/browsers/windows/browsing-context-names/choose-_parent-001.html": {
-			"of": 1,
-			"fails": {
-				"window-parent-top": "all"
 			},
 			"timesOut": true
 		},
@@ -1838,24 +1561,10 @@
 			},
 			"timesOut": true
 		},
-		"/html/browsers/windows/browsing-context-names/choose-_parent-004.html": {
-			"of": 1,
-			"fails": {
-				"nested-iframe-stub": "all"
-			},
-			"timesOut": true
-		},
 		"/html/browsers/windows/browsing-context-names/choose-_self-001.html": {
 			"of": 1,
 			"fails": {
 				"window-parent-top": "all"
-			},
-			"timesOut": true
-		},
-		"/html/browsers/windows/browsing-context-names/choose-_self-002.html": {
-			"of": 1,
-			"fails": {
-				"nested-iframe-stub": "all"
 			},
 			"timesOut": true
 		},
@@ -1869,15 +1578,13 @@
 			"of": 1,
 			"fails": {
 				"nested-iframe-stub": "all"
-			},
-			"timesOut": true
+			}
 		},
 		"/html/browsers/windows/browsing-context-names/choose-_top-003.html": {
 			"of": 1,
 			"fails": {
 				"nested-iframe-stub": "all"
-			},
-			"timesOut": true
+			}
 		},
 		"/html/browsers/windows/browsing-context-names/choose-default-001.html": {
 			"of": 2,
@@ -2840,12 +2547,6 @@
 			"of": 1,
 			"fails": {
 				"named-access": "all"
-			}
-		},
-		"/navigation-api/navigation-methods/return-value/navigate-204-205-download.html": {
-			"of": 3,
-			"fails": {
-				"nested-iframe-stub": "all"
 			}
 		},
 		"/navigation-api/navigation-methods/return-value/navigate-already-detached.html": {

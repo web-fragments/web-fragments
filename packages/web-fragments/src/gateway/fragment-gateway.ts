@@ -392,6 +392,12 @@ export interface FragmentConfig {
 	 *
 	 * The headers are copied from the fragment response that is pierced, or from the `onEndpointFetchError` response when that is pierced instead.
 	 * A listed header that this response doesn't have isn't added.
+	 *
+	 * When a fragment endpoint fails and there is no `onEndpointFetchError`, the gateway's default error message keeps the
+	 * listed headers of the endpoint's response, on a pierced page and on a soft navigation. For example, list `set-cookie`
+	 * if the endpoint ends a session with it when it answers with a 401. Headers that describe the body that the message
+	 * replaces, such as `content-type` and `etag`, aren't kept.
+	 *
 	 * The `x-web-fragment` and `x-web-fragment-*` headers are reserved for the gateway, so they are never forwarded.
 	 *
 	 * @example
@@ -463,8 +469,11 @@ export interface FragmentConfig {
 	 * document requests from others. There is no app shell to embed the response into for other requests, so there the
 	 * response is served as is, whatever `overrideResponse` says.
 	 *
-	 * Asset and data requests always get the endpoint's own 4xx or 5xx response. Without an `onEndpointFetchError`, soft
-	 * navigations do too.
+	 * Asset and data requests always get the endpoint's own 4xx or 5xx response.
+	 *
+	 * Without an `onEndpointFetchError`, the gateway serves a default error message, the same one on a pierced page and
+	 * on a soft navigation. In `development` mode it has the details of the failure, in `production` mode it's generic.
+	 * It keeps only the headers of the endpoint's response that are listed in `forwardFragmentHeaders`.
 	 *
 	 * @param req the request sent to the fragment
 	 * @param failedRes the failed response (with a 4xx or 5xx status) or the thrown error
@@ -507,5 +516,29 @@ export interface FragmentGatewayConfig {
 
 export interface FragmentMiddlewareOptions {
 	additionalHeaders?: HeadersInit;
+	/**
+	 * Pass `'development'` while you develop your app, to see on the page why a fragment failed to load, and which
+	 * `<web-fragment>` elements the gateway can't pierce.
+	 *
+	 * Don't use it in production: the details include the fragment's endpoint, the body of its error response and stack
+	 * traces, and every visitor can see them. In production mode visitors see a generic message instead.
+	 *
+	 * @example
+	 * getWebMiddleware(gateway, { mode: import.meta.env.DEV ? 'development' : 'production' });
+	 *
+	 * @default 'production'
+	 */
 	mode?: 'production' | 'development';
+	/**
+	 * Serve the reframed stub document to every iframe request that matches a fragment, as older gateways did,
+	 * instead of only to the hidden iframe of `<web-fragment>`, which marks its request with `?__wf=reframed`.
+	 *
+	 * An older `<web-fragment>` doesn't mark its iframe request, so it fails to load behind a newer gateway. Turn this
+	 * on while host pages with an older `<web-fragment>` may still be running, for example while a deployment rolls out
+	 * or while old pages stay cached. While it's on, an iframe that a fragment embeds to show one of its own pages stays
+	 * blank, as it did before.
+	 *
+	 * @deprecated A temporary compatibility option for version skew, which will be removed in 1.0.
+	 */
+	stubAllIframes?: boolean;
 }

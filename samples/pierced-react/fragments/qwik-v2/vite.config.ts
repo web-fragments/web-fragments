@@ -59,12 +59,14 @@ export default defineConfig((): UserConfig => {
 		//     : undefined,
 
 		server: {
+			host: '127.0.0.1',
 			headers: {
 				// Don't cache the server response in dev mode
 				'Cache-Control': 'public, max-age=0',
 			},
 		},
 		preview: {
+			host: '127.0.0.1',
 			headers: {
 				// Do cache the server response in preview (non-adapter production build)
 				'Cache-Control': 'public, max-age=600',

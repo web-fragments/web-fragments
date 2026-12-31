@@ -47,10 +47,14 @@
 		</script>
 
 		<!-- bound fragment -->
-		<web-fragment fragment-id="location-and-history"></web-fragment>
+		<web-fragment fragment-id="location-and-history" onload="this.dataset.loaded = true"></web-fragment>
 
 		<!-- unbound fragment -->
-		<web-fragment fragment-id="unbound" src="/location-and-history/unbound"></web-fragment>
+		<web-fragment
+			fragment-id="unbound"
+			src="/location-and-history/unbound"
+			onload="this.dataset.loaded = true"
+		></web-fragment>
 
 		<script type="module">
 			import { initializeWebFragments } from 'web-fragments';

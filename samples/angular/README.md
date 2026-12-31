@@ -23,10 +23,10 @@ rendered; on a navigation inside the host app, the `<web-fragment>` element fetc
 From the repository root, after `pnpm install`:
 
 ```sh
-pnpm --filter angular dev   # the host with `ng serve` on http://localhost:4200
+pnpm --filter angular dev   # the host with `ng serve` on http://127.0.0.1:4200
 ```
 
-Or build and serve the host's production build on http://localhost:4000:
+Or build and serve the host's production build on http://127.0.0.1:4000:
 
 ```sh
 pnpm --filter angular build
@@ -67,7 +67,7 @@ component ([`src/app/pages/fragment-page.ts`](./src/app/pages/fragment-page.ts))
   build output at that path.
 - **Allow the gateway's host name in the fragment's server.** Angular's server-side rendering accepts only the host names
   in `security.allowedHosts` of `angular.json`, and otherwise falls back to rendering in the browser. The fragments here
-  allow `localhost`, the host name of their endpoints in the gateway.
+  allow `127.0.0.1`, the host name of their endpoints in the gateway.
 - **Keep the `fragment-id` attribute static.** `<web-fragment>` reads `fragment-id` when it's inserted into the document,
   but Angular sets bound attributes such as `[attr.fragment-id]` after it inserts the element, so `<web-fragment>` throws
   "missing fragment-id attribute". Write `fragment-id="…"` in the template instead.

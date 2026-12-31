@@ -67,7 +67,8 @@ test('a bound fragment that is redirected outside of the fragment navigates the 
 test('a redirect outside of a bound fragment does not wait for the iframe of the fragment', async ({ page }) => {
 	// never respond to the iframe's request, so that it's still loading when the host navigates away
 	let iframeRequested = false;
-	await page.route('**/fragment-redirects/app/redirect-out', async (route) => {
+	// (the * matches the marker in the url of that request)
+	await page.route('**/fragment-redirects/app/redirect-out*', async (route) => {
 		if (!route.request().isNavigationRequest()) return route.continue();
 		iframeRequested = true;
 	});

@@ -50,7 +50,7 @@ import { getNodeMiddleware } from 'web-fragments/gateway/node';
 const gateway = new FragmentGateway({ piercingStyles: '' });
 // gateway.registerFragment(...) calls go here
 
-app.use(getNodeMiddleware(gateway, { mode: 'development' }));
+app.use(getNodeMiddleware(gateway, { mode: process.env.NODE_ENV === 'development' ? 'development' : 'production' }));
 // static file serving must come AFTER this middleware
 ```
 

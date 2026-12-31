@@ -41,7 +41,7 @@ For each registered fragment, check and flag:
 
 **Endpoint error handling:**
 
-- [ ] `onEndpointFetchError` is present — without it, a failed fragment fetch is replaced by a generic "There was a problem fulfilling your request." message (fetch details in `development` mode)
+- [ ] `onEndpointFetchError` is present — without it, a failed fragment is replaced by a generic error message (fetch details in `development` mode)
 - [ ] The returned `response` has `content-type: text/html`
 - [ ] If `overrideResponse: true` is used, the error response replaces the entire page (useful for auth redirects)
 
@@ -49,7 +49,7 @@ For each registered fragment, check and flag:
 
 - [ ] For Express/Connect: `app.use(getNodeMiddleware(...))` must come BEFORE static file middleware and route handlers
 - [ ] For Cloudflare Workers: `getWebMiddleware` wraps the `ASSETS.fetch` call, and `next()` fetches the request it is given: `middleware(request, (shellRequest = request) => env.ASSETS.fetch(shellRequest))`
-- [ ] `mode` is set to `'production'` for deployed environments (disables miniflare workarounds and verbose error responses)
+- [ ] `mode` isn't `'development'` in deployed environments: it shows visitors the details of fragment errors. The default is `'production'`, but up to `web-fragments` 0.8 it was `'development'`, so pass `mode: 'production'` there
 - [ ] On Node.js 22, `urlpattern-polyfill` is installed: the gateway loads it to match route patterns, since Node.js 22 has no built-in `URLPattern` (Node.js 24+, Cloudflare Workers, Deno and Bun don't need it). Without it, requests fail with an error that says to install it
 
 **Piercing styles:**

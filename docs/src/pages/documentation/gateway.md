@@ -125,7 +125,7 @@ gateway.registerFragment({
 });
 ```
 
-- **The gateway's own headers are sent with both:** `X-Forwarded-Host`, `X-Forwarded-Proto`, `X-Fragment-Mode`, `Sec-Fetch-Dest` and the `additionalHeaders` of the middleware. This means that `additionalHeaders` go to every server that the function picks. If a `Request` already has one of these headers, its value is kept. If one is missing, the gateway copies it from the request that the function received, so delete it there to hold it back. Outside of Cloudflare Workers, the gateway also sets `Accept-Encoding`, because it decodes the response.
+- **The gateway's own headers are sent with both:** `X-Forwarded-Host`, `X-Forwarded-Proto`, `X-Fragment-Mode`, `Sec-Fetch-Dest` and the `additionalHeaders` of the middleware. This means that `additionalHeaders` go to every server that the function picks. If a `Request` already has one of these headers, its value is kept. If one is missing, the gateway copies it from the request that the function received, so delete it there to hold it back. The gateway always sets `Accept-Encoding` itself, to what the client accepts, because [it doesn't change the encoding of the response](#compression) that the client gets.
 - **Clone the request before you read its body.** A body can be read only once, and the gateway still has to send it:
 
 ```js
@@ -164,6 +164,27 @@ app.use(getNodeMiddleware(gateway));
 ```
 
 When you can't run middleware, `getWebMiddleware()` can also run in the browser, in a [Service Worker](/documentation/service-worker).
+
+### Development mode
+
+Both functions create a middleware that runs in production mode, unless you opt in to development mode:
+
+```javascript
+// Vite, also with the Cloudflare plugin
+const middleware = getWebMiddleware(gateway, { mode: import.meta.env.DEV ? 'development' : 'production' });
+```
+
+```javascript
+// Node.js, with NODE_ENV=development set on your machine
+app.use(getNodeMiddleware(gateway, { mode: process.env.NODE_ENV === 'development' ? 'development' : 'production' }));
+```
+
+Development mode helps you find mistakes:
+
+- **When a fragment fails to load** and has no [`onEndpointFetchError`](#errors-of-a-fragment-endpoint), the page shows the fragment's endpoint, the request, and the body of the error response or a stack trace. In production mode it shows a generic message, and the server log says why the fragment failed.
+- **When the app shell has a [second bound `<web-fragment>`](/documentation/elements#showing-a-fragment-more-than-once)** for the same fragment, the page shows the error that production mode only logs on the server.
+
+Don't deploy an app in development mode, because every visitor can see these details.
 
 ## Requirements and conventions
 
@@ -217,7 +238,9 @@ If you write such a regular expression yourself, it also has to exclude the text
 
 The gateway serves a request from the first registered fragment whose `routePatterns` match the request's path and search params. A request that matches no fragment is served by the app shell.
 
-When the patterns of several fragments match, a request can pick one of them by naming it in the `X-Web-Fragment-Id` header. `<web-fragment>` sends its `fragment-id` in this header with the soft navigation requests it makes. If the header names none of the matching fragments, the gateway serves the request from the first one registered and logs a warning, since the request may be served by the wrong fragment. To fix it, make the route patterns of these fragments not overlap.
+When the patterns of several fragments match, a request can pick one of them by naming it in the `X-Web-Fragment-Id` header. `<web-fragment>` sends its `fragment-id` in this header with the soft navigation requests it makes, and with the fragment's own same-origin `fetch()` and `XMLHttpRequest` calls. If the header names none of the matching fragments, the gateway serves the request from the first one registered and logs a warning, since the request may be served by the wrong fragment. To fix it, make the route patterns of these fragments not overlap.
+
+The header only chooses among the fragments whose patterns match: it never routes a request to a fragment on its own. It is a routing hint, not authentication. Any client can send it, so fragment endpoints must authenticate and authorize requests themselves, as for any other request. Fragment endpoints receive the header, so an endpoint on another origin that browsers fetch directly must allow `X-Web-Fragment-Id` in its CORS configuration (`Access-Control-Allow-Headers`).
 
 ### Reserved response headers
 
@@ -252,17 +275,36 @@ gateway.registerFragment({
 });
 ```
 
-Answer with a `200` status, as above, to show only your html after a soft navigation. For any other status, `<web-fragment>` dispatches an `error` event and shows the status in front of the html.
+The fragment shows the html of `onEndpointFetchError` as is, whether it's pierced or fetched by `<web-fragment>`. After a soft navigation, `<web-fragment>` also dispatches an [`error` event](/documentation/elements#load-and-error-events) if the status isn't `200`, so answer with a `200` status, as above, if the app doesn't need to know about the failure.
 
 The deprecated `onSsrFetchError` is an alias of `onEndpointFetchError`, kept until 1.0 for existing apps.
 
 `<web-fragment>` makes soft navigations with `fetch()`, so [CORS](https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/CORS) usually blocks a redirect to a login page on another origin, and the fragment stays empty. If your `onEndpointFetchError` redirects a `401`, check for the `X-Fragment-Mode: embedded` request header, which only soft navigations send to it, and answer with html instead, for example a link to the login page.
 
-| Request                                         | 4xx or 5xx response                                                                                   | The endpoint can't be reached                        |
-| ----------------------------------------------- | ----------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
-| Pierced page                                    | `onEndpointFetchError`, or the gateway's default error message                                        | `onEndpointFetchError`, or the default error message |
-| Soft navigation                                 | `onEndpointFetchError`, or the response of the endpoint if the fragment has no `onEndpointFetchError` | `onEndpointFetchError`, or the default error message |
-| Assets, and a fragment's own `fetch()` requests | the response of the endpoint                                                                          | `onEndpointFetchError`, or the default error message |
+Without an `onEndpointFetchError`, the gateway shows a default error message in place of the fragment, also the same in both cases. It depends on the `mode` of the middleware:
+
+- `development`: the fragment's id and endpoint, the request, and the status of the endpoint's response with its headers and body in collapsed code blocks (without the values of cookies), or the error with its stack trace.
+- `production`: a generic message for end users, without any of these details.
+
+`production` is the default. To see the details while you develop your application, turn on [development mode](#development-mode).
+
+The default error message replaces the endpoint's response, so it doesn't have that response's headers. If the browser needs some of them, list them in `forwardFragmentHeaders`. For example, an endpoint may end a session with a `Set-Cookie` header when it answers with a `401`:
+
+```js
+gateway.registerFragment({
+	fragmentId: 'cart',
+	// ...
+	forwardFragmentHeaders: ['set-cookie'],
+});
+```
+
+This also adds the listed headers of successful responses to the pages that the fragment is pierced into. Headers that describe the replaced body, such as `Content-Type` and `ETag`, are never kept. The response of your own `onEndpointFetchError` has only the headers that you give it.
+
+| Request                                         | 4xx or 5xx response                                  | The endpoint can't be reached                        |
+| ----------------------------------------------- | ---------------------------------------------------- | ---------------------------------------------------- |
+| Pierced page                                    | `onEndpointFetchError`, or the default error message | `onEndpointFetchError`, or the default error message |
+| Soft navigation                                 | `onEndpointFetchError`, or the default error message | `onEndpointFetchError`, or the default error message |
+| Assets, and a fragment's own `fetch()` requests | the response of the endpoint                         | `onEndpointFetchError`, or the default error message |
 
 ### Form submissions and other navigations with a request body
 
@@ -313,32 +355,121 @@ export default {
 };
 ```
 
-### Compressed responses from an `endpoint` function
+### Compression
 
-If an [endpoint function](#endpoint-functions) only decides where a request goes, return a string or a `Request` instead of calling `fetch()`. The gateway then sends the request itself, and takes care of compressed responses:
+The gateway stays out of the way of compression. It passes the client's `Accept-Encoding` on to fragment endpoints and to the app shell, and every response that it doesn't change (assets, responses to a fragment's `fetch()` requests, pages without a pierced fragment) reaches the client byte for byte, in whatever encoding it was sent in.
+
+The gateway changes two kinds of responses: the app shell's html when it pierces a fragment into it, and a fragment's html for the soft navigations of `<web-fragment>`. To rewrite html it has to be decoded, and how that happens depends on the runtime.
+
+#### Cloudflare Workers
+
+Nothing to do. The runtime decodes compressed html when the gateway rewrites it. The rewritten html leaves your Worker uncompressed, so that it streams, and Cloudflare compresses it on its way to the client. Cloudflare doesn't do that for a response with `Cache-Control: no-transform`.
+
+In local development, use wrangler 4.176.2 or later, or `@cloudflare/vite-plugin` 2.2.2 or later. Older versions hold compressed responses back until they end.
+
+#### Netlify Edge Functions
+
+Nothing to do. Netlify runs edge functions on Deno, whose `fetch()` decodes `gzip` and `br` responses. The gateway drops the headers that still describe the compressed payload, so responses leave the gateway uncompressed. It asks the app shell and `endpoint` functions for uncompressed html where it's going to rewrite it.
+
+#### Service Workers
+
+Nothing to do. The browser decodes what the gateway fetches, and nothing is compressed between a Service Worker and its page.
+
+#### Node.js
+
+On a Node.js server, use `getNodeMiddleware()` from `web-fragments/gateway/node`. `getWebMiddleware()` works on Node.js too, for platforms that need a function with the signature of the fetch API, such as Vercel Routing Middleware. But `fetch()` on Node.js decodes every compressed response, so everything leaves `getWebMiddleware()` uncompressed, as on Netlify Edge Functions. Bun isn't supported.
+
+`getNodeMiddleware()` doesn't use `fetch()`. It decodes only the html that it rewrites:
+
+- It asks the app shell and the fragment endpoint only for encodings it can decode: `gzip`, `deflate`, `br`, and `zstd` on Node.js 22.15 and later. The client's preferences are kept, minus the encodings the gateway can't decode. For example, a client's `br, dcb;q=0.9, gzip;q=0.5` becomes `br, gzip;q=0.5`.
+- A client that sends no `Accept-Encoding` gets uncompressed html, so the gateway sends the app shell and the fragment endpoint no `Accept-Encoding` either.
+- It decodes the html, rewrites it, and sends it in the encoding it arrived in, streaming all the way. Html that arrives uncompressed leaves uncompressed. Because the gateway compresses as the html streams, and `br` at a low, fast quality, rewritten html can come out somewhat bigger than the app's own compression made it.
+- It adds `Vary: Accept-Encoding` to the response.
+
+If the app shell answers a page that the gateway pierces in an encoding it wasn't asked for and the gateway can't decode, the gateway logs an error and responds with `502 Bad Gateway`. A fragment endpoint that does so is treated as an endpoint that failed, see `onEndpointFetchError`.
+
+The gateway never compresses a response that arrived uncompressed. To compress those, mount compression middleware in front of the gateway, or leave it to a reverse proxy or CDN. Such a layer doesn't compress a response that has a `Content-Encoding` already, so it works side by side with the gateway. Make sure it streams the response instead of buffering it, or pierced pages lose their streaming.
 
 ```js
-endpoint: () => 'https://mycart.example.com';
+import compression from 'compression';
+
+app.use(compression());
+app.use(getNodeMiddleware(gateway));
 ```
 
-A function that changes the response has to call `fetch()` and return a `Response`. `fetch()` decodes a compressed response, but keeps its `Content-Encoding` and `Content-Length` headers. Outside of Cloudflare Workers, the gateway drops those headers from a `gzip` or `deflate` response when the body is already decoded.
+If that layer does a better job than the gateway, for example with a higher compression level, stop the gateway from compressing rewritten html again with `recompressHtml: false`. Rewritten html then leaves the gateway uncompressed, for the layer in front to compress:
 
-The gateway can't tell yet whether a `br` body is still encoded. If your function calls `fetch()` and the fragment's server answers with `br`, drop the headers yourself:
+```js
+app.use(compression());
+app.use(getNodeMiddleware(gateway, { recompressHtml: false }));
+```
+
+#### Endpoint functions on Node.js
+
+A function that returns a string or a `Request` is all you need in most cases. The gateway sends the request itself, so everything above applies as it does for a string `endpoint`: assets and data pass through byte for byte, and rewritten html stays compressed.
+
+```js
+endpoint: (request) => lookUpAppOrigin(request),
+```
+
+A function that calls `fetch()` and returns its `Response` is less efficient. `fetch()` on Node.js decodes every compressed response, so assets and data reach the client uncompressed, unless something in front of the gateway compresses them again. The html that the gateway rewrites is still compressed. Call `fetch()` only if the function has to change the response, or if you need [a setting of `fetch()`](#proxies-certificates-and-timeouts-on-nodejs).
+
+`fetch()` also keeps the `Content-Encoding` and `Content-Length` headers of the compressed payload on the response it decoded. The gateway drops them when the function returns the response of `fetch()` itself, and when the body doesn't start with the signature of its `gzip`, `deflate` or `zstd` encoding. One case is left: a function that builds a new response from a `br` response, since nothing tells whether a `br` body is still encoded. Drop the headers yourself there:
 
 ```js
 async function cartEndpoint(request, init) {
 	const { pathname, search } = new URL(request.url);
-	const response = await fetch(new URL(pathname + search, 'https://mycart.example.com'), {
-		...init,
-		headers: request.headers,
-	});
-	const decoded = new Response(response.body, response);
-	decoded.headers.delete('content-encoding');
-	decoded.headers.delete('content-length');
-	decoded.headers.set('cache-control', 'no-store'); // your change to the response
-	return decoded;
+	const response = await fetch(new Request(new URL(pathname + search, 'https://mycart.example.com'), request), init);
+	// a response rebuilt from the one fetch() decoded: say that its body isn't encoded anymore
+	const html = (await response.text()).replaceAll('http://localhost', 'https://example.com');
+	const headers = new Headers(response.headers);
+	headers.delete('content-encoding');
+	headers.delete('content-length');
+	return new Response(html, { status: response.status, headers });
 }
 ```
+
+#### Proxies, certificates and timeouts on Node.js
+
+The gateway sends the requests to fragments with `node:http` and `node:https`, unless an `endpoint` function answers them itself. They honor the `HTTP_PROXY`, `HTTPS_PROXY` and `NO_PROXY` environment variables when Node.js is started with `NODE_USE_ENV_PROXY=1`, as `fetch()` does. They time out after 10 seconds without a connection, or 5 minutes without data, as `fetch()` does.
+
+Settings that apply to `fetch()` only, such as undici's `setGlobalDispatcher()`, don't apply to them. If your fragments use a private certificate authority, start Node.js with `NODE_EXTRA_CA_CERTS=/path/to/ca.pem`, or set it in code:
+
+```js
+import https from 'node:https';
+import tls from 'node:tls';
+
+https.globalAgent.options.ca = [...tls.rootCertificates, myCompanyCa];
+```
+
+For anything else, such as other timeouts or a mocked `fetch()` in tests, use an [`endpoint` function](#endpoint-functions) that calls `fetch()`:
+
+```js
+gateway.registerFragment({
+	fragmentId: 'cart',
+	routePatterns: ['/cart/:_*'],
+	endpoint: (request, init) => {
+		const { pathname, search } = new URL(request.url);
+		// init tells fetch() not to follow redirects, so that they reach the browser
+		return fetch(new Request(new URL(pathname + search, 'https://mycart.example.com'), request), init);
+	},
+});
+```
+
+### Iframes
+
+`<web-fragment>` runs the fragment's scripts in a hidden iframe (see [Reframing](/documentation/reframing/)). It loads that iframe from the fragment's url with the `__wf=reframed` query parameter added, for example `/shop/cart?__wf=reframed`. The gateway answers these requests with a tiny stub document, instead of the fragment's page, and `<web-fragment>` removes the parameter from the iframe's location before any of the fragment's scripts run, so the fragment never sees it.
+
+Any other iframe request that matches a fragment's `routePatterns` is passed on to the fragment's endpoint, like its assets, so a fragment can embed its own pages in iframes:
+
+```html
+<!-- in the cart fragment, served at /shop/cart -->
+<iframe src="/shop/cart/receipt-preview"></iframe>
+```
+
+The gateway serves the iframe the fragment's `/shop/cart/receipt-preview` page as is, without the app shell or piercing.
+
+An older `<web-fragment>` doesn't add the `__wf=reframed` parameter, so it fails to load behind a newer gateway. While host pages with an older `<web-fragment>` may still be running, pass the deprecated `stubAllIframes: true` option to `getWebMiddleware` or `getNodeMiddleware`: every iframe of a fragment then gets the stub, as before. The option will be removed in 1.0.
 
 ---
 

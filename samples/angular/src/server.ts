@@ -15,6 +15,13 @@ const browserDistFolder = join(import.meta.dirname, '../browser');
 // scripts/with-fragments.mjs starts the fragments and sets the endpoint variables to their URLs
 const gateway = new FragmentGateway();
 
+// Logs why a fragment couldn't be loaded, and shows a message in its place
+const showUnavailable = (name: string) => (request: Request, failure: Response | Error) => {
+	console.error(`Couldn't load the ${name} fragment from ${request.url}:`, failure);
+	const html = `<p>The ${name} fragment is unavailable.</p>`;
+	return { response: new Response(html, { headers: { 'content-type': 'text/html' } }) };
+};
+
 // Each fragment is registered twice with the same config, to compare the two ways to load it: the gateway pierces the
 // first one into the page, and the browser fetches the second one when "Toggle host" is clicked. The pierced one has to
 // be registered first: the request for a page doesn't name a fragment, so the gateway takes the first one that matches.
@@ -23,11 +30,7 @@ const gateway = new FragmentGateway();
 const angularV21 = {
 	routePatterns: ['/angular-v21-page/:_*', '/__wf/dev.web-fragments.samples.angular-v21/:_*'],
 	endpoint: process.env['ANGULAR_V21_ENDPOINT']!,
-	onEndpointFetchError: () => ({
-		response: new Response('<p>The Angular 21 fragment is unavailable.</p>', {
-			headers: { 'content-type': 'text/html' },
-		}),
-	}),
+	onEndpointFetchError: showUnavailable('Angular 21'),
 };
 gateway.registerFragment({ fragmentId: 'angular-v21', ...angularV21 });
 gateway.registerFragment({ fragmentId: 'angular-v21-no-piercing', ...angularV21, piercing: false });
@@ -36,11 +39,7 @@ gateway.registerFragment({ fragmentId: 'angular-v21-no-piercing', ...angularV21,
 const angularV20 = {
 	routePatterns: ['/angular-v20-page/:_*', '/__wf/dev.web-fragments.samples.angular-v20/:_*'],
 	endpoint: process.env['ANGULAR_V20_ENDPOINT']!,
-	onEndpointFetchError: () => ({
-		response: new Response('<p>The Angular 20 fragment is unavailable.</p>', {
-			headers: { 'content-type': 'text/html' },
-		}),
-	}),
+	onEndpointFetchError: showUnavailable('Angular 20'),
 };
 gateway.registerFragment({ fragmentId: 'angular-v20', ...angularV20 });
 gateway.registerFragment({ fragmentId: 'angular-v20-no-piercing', ...angularV20, piercing: false });
@@ -62,11 +61,11 @@ app.use((req, res, next) => {
 });
 
 if (isMainModule(import.meta.url)) {
-	const server = app.listen(process.env['PORT'] ?? 4000, (error) => {
+	const server = app.listen(Number(process.env['PORT'] ?? 4000), '127.0.0.1', (error) => {
 		if (error) {
 			throw error;
 		}
-		console.log(`Angular host running at http://localhost:${(server.address() as AddressInfo).port}`);
+		console.log(`Angular host running at http://127.0.0.1:${(server.address() as AddressInfo).port}`);
 	});
 }
 

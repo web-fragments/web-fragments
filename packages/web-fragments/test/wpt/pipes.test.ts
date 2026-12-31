@@ -8,14 +8,14 @@ let server: http.Server;
 let origin: string;
 before(async () => {
 	server = http.createServer((request, response) => {
-		void sendWithPipes(new URL(request.url!, 'http://localhost'), response, {
+		void sendWithPipes(new URL(request.url!, 'http://127.0.0.1'), response, {
 			status: 200,
 			headers: { 'content-type': 'text/html' },
 			body: Buffer.from('<p>{{GET[text]}}</p>'),
 		});
 	});
-	await new Promise<void>((resolve) => server.listen(0, resolve));
-	origin = `http://localhost:${(server.address() as AddressInfo).port}`;
+	await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+	origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 });
 after(() => server.close());
 

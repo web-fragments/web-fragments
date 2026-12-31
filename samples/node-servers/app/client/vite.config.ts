@@ -3,6 +3,8 @@ import path from 'path';
 
 export default defineConfig({
 	root: './src',
+	server: { host: '127.0.0.1' },
+	preview: { host: '127.0.0.1' },
 	publicDir: path.resolve(__dirname, 'public'),
 	build: {
 		outDir: '../../../dist',

@@ -1,3 +1,4 @@
+// cspell:ignore nodename wfhtml wfhead wfbody
 import { test, expect } from '@playwright/test';
 const { beforeEach, step } = test;
 import { failOnBrowserErrors, getFragmentContext } from '../playwright.utils';

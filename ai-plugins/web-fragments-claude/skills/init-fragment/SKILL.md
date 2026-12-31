@@ -12,7 +12,7 @@ Scaffold a new web-fragment end-to-end. Work through the following steps:
    - `routePatterns` — one or more URL Pattern route patterns, e.g. `/profile/:userId`, `/profile/:_*`
    - Deployment target: `cloudflare` (Cloudflare Workers / Pages) or `node` (Express / Connect)
    - Whether SSR piercing should be enabled (default: yes)
-   - `endpoint` — the fragment's origin URL, e.g. `http://localhost:3001`
+   - `endpoint` — the fragment's origin URL, e.g. `http://127.0.0.1:3001`
    - `piercingClassNames` — optional CSS class names for pre-piercing styling
 
 2. Generate the **gateway registration** block to add to the user's gateway setup file:
@@ -76,8 +76,8 @@ gateway.registerFragment({
 	}),
 });
 
-// use mode: 'production' when deployed
-app.use(getNodeMiddleware(gateway, { mode: 'development' }));
+// development mode shows the details of fragment errors on the page, so never deploy with it
+app.use(getNodeMiddleware(gateway, { mode: process.env.NODE_ENV === 'development' ? 'development' : 'production' }));
 ```
 
 3. Generate the **app shell HTML** placeholder — the `<web-fragment>` element the host app must include on the routes where this fragment appears:

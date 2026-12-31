@@ -16,7 +16,7 @@ pnpm --filter pierced-react___react-router-fragment buildAndServe
 In a second terminal, pass the URL printed by the fragment to the gateway build. For example:
 
 ```sh
-REACT_ROUTER_ENDPOINT=http://localhost:53114 pnpm --filter netlify-host build
+REACT_ROUTER_ENDPOINT=http://127.0.0.1:53114 pnpm --filter netlify-host build
 pnpm --filter netlify-host dev
 ```
 

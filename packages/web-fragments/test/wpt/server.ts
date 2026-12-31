@@ -141,13 +141,16 @@ async function listen(handler: Handler): Promise<string> {
 	};
 	const server = http.createServer((request, response) => void respond(request, response));
 	server.unref();
+	// Our other servers use 127.0.0.1, but some tests put `www.` or `www1.` before the host of the page, to get another
+	// origin. That works with www.localhost, but www.127.0.0.1 isn't a valid host.
 	await new Promise<void>((resolve) => server.listen(0, 'localhost', resolve));
 	return `http://localhost:${(server.address() as AddressInfo).port}`;
 }
 
 async function bundle(config: InlineConfig): Promise<Map<string, string>> {
 	const result = (await build({ configFile: false, logLevel: 'warn', root: packageRoot, ...config })) as
-		Rolldown.RolldownOutput | Rolldown.RolldownOutput[];
+		| Rolldown.RolldownOutput
+		| Rolldown.RolldownOutput[];
 	const { output } = Array.isArray(result) ? result[0] : result;
 	return new Map(output.flatMap((file) => (file.type === 'chunk' ? [[file.fileName, file.code]] : [])));
 }

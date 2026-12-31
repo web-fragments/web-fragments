@@ -156,9 +156,12 @@ process.env.PIERCING !== 'false' &&
 	});
 
 /**
- * Whether a Service Worker controls the page. The page reloads once its Service Worker is ready, which can destroy
- * the page's context while this runs, so that counts as not yet.
+ * Whether a Service Worker controls the page, and the page's html is parsed. A Service Worker controls a page from the
+ * start, before the page has a body. The page reloads once its Service Worker is ready, which can destroy the page's
+ * context while this runs, so that counts as not yet.
  */
 function isControlledByServiceWorker(page: Page): Promise<boolean> {
-	return page.evaluate(() => !!navigator.serviceWorker.controller).catch(() => false);
+	return page
+		.evaluate(() => !!navigator.serviceWorker.controller && document.readyState !== 'loading')
+		.catch(() => false);
 }

@@ -1,3 +1,4 @@
+// cspell:ignore Fhash Ffoo Fbar
 import { type FragmentConfig, FragmentGateway } from './fragment-gateway';
 import { urlPatternLoader } from './url-pattern';
 import { describe, test, expect, beforeAll, beforeEach, afterEach, vi, type MockInstance } from 'vitest';

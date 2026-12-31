@@ -22,7 +22,7 @@ pnpm --filter pierced-react dev
 ```
 
 This starts the host with Vite and the [Cloudflare Vite plugin](https://developers.cloudflare.com/workers/vite-plugin/),
-so the Worker and its gateway run in the Workers runtime, on http://localhost:5173. It also builds and serves the
+so the Worker and its gateway run in the Workers runtime, on http://127.0.0.1:5173. It also builds and serves the
 fragments, and starts the host once they run. The first start takes a minute while the fragments build.
 
 Nothing depends on a fixed port, so you can run the samples from several checkouts at once:
@@ -37,8 +37,8 @@ If port 5173 is taken, Vite uses the next free one for the host.
 The host only starts the fragments whose variable isn't set. To run one yourself, pass its URL:
 
 ```sh
-pnpm --filter pierced-react___qwik-v1-fragment buildAndServe  # prints its URL, such as http://localhost:53114
-QWIK_V1_ENDPOINT=http://localhost:53114 pnpm --filter pierced-react dev
+pnpm --filter pierced-react___qwik-v1-fragment buildAndServe  # prints its URL, such as http://127.0.0.1:53114
+QWIK_V1_ENDPOINT=http://127.0.0.1:53114 pnpm --filter pierced-react dev
 ```
 
 ## Build and deploy

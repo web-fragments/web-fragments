@@ -29,11 +29,11 @@ app.use((req, res, next) => {
 
 if (isMainModule(import.meta.url)) {
 	// Without PORT, the operating system picks a free port
-	const server = app.listen(process.env['PORT'] ?? 0, (error) => {
+	const server = app.listen(Number(process.env['PORT'] ?? 0), '127.0.0.1', (error) => {
 		if (error) {
 			throw error;
 		}
-		console.log(`Angular 21 fragment running at http://localhost:${(server.address() as AddressInfo).port}`);
+		console.log(`Angular 21 fragment running at http://127.0.0.1:${(server.address() as AddressInfo).port}`);
 	});
 }
 

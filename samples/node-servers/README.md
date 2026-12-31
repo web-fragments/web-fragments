@@ -18,8 +18,8 @@ From the repository root, after `pnpm install`:
 
 ```sh
 pnpm --filter node-servers build        # builds the client pages into dist/
-pnpm --filter node-servers dev          # Express on http://localhost:3005
-pnpm --filter node-servers dev:connect  # Connect on http://localhost:3006
+pnpm --filter node-servers dev          # Express on http://127.0.0.1:3005
+pnpm --filter node-servers dev:connect  # Connect on http://127.0.0.1:3006
 ```
 
 `dev` and `dev:connect` run [`scripts/dev-with-fragments.mjs`](./scripts/dev-with-fragments.mjs), which builds and

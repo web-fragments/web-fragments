@@ -77,6 +77,12 @@ You may need to follow specific instructions per package or project.
 
 You need pnpm 12 and a Node.js version that the `engines` field of the root [`package.json`](./package.json) allows, which today means a recent release of Node.js 22, 24 or 26; `pnpm install` stops with an engine error on other versions. See [AGENTS.md](./AGENTS.md#setup-and-commands) for why that range is narrower than "22 or newer", and for the setup and test commands.
 
+Commits that only change formatting are listed in [`.git-blame-ignore-revs`](./.git-blame-ignore-revs). GitHub's blame view skips them, and so does your local `git blame` once you run this in your clone:
+
+```shell
+git config blame.ignoreRevsFile .git-blame-ignore-revs
+```
+
 ### Submitting a Pull Request (PR)
 
 Before you submit your Pull Request (PR) consider the following guidelines:
@@ -240,6 +246,7 @@ To ensure consistency throughout the source code, keep these rules in mind as yo
 - All features or bug fixes **must be tested** by one or more specs (unit-tests).
 - All public API methods **must be documented**.
 - Checks **fail or stay silent**: a lint rule, test or other CI check is either an error or off, never a warning, because nobody reads warnings in CI. At runtime, throw an error for a mistake, and use warnings mainly for deprecations.
+- Servers for development, samples and tests **listen on `127.0.0.1`**, and URLs use it, never `localhost`: `localhost` can be `127.0.0.1` or `::1`, and each has its own ports, so a server and its client could mean different addresses.
 - New public API, changes to existing public API, and new or changed terms in the [glossary](https://web-fragments.dev/documentation/glossary) **must be signed off** by both Igor Minar (@IgorMinar) and Natalia Venditto (@anfibiacreativa). Public API is any observable behavior that users, apps, libraries and tools might reasonably depend on, not only exported functions and types. We keep the API surface as small and self-consistent as possible, and follow the design of native web APIs.
 
 ## Commit Message Guidelines

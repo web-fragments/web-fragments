@@ -1,0 +1,56 @@
+name: Install Playwright browsers
+description: Installs Playwright's browsers on a GitHub-hosted Ubuntu runner, with the system packages they need from a cache
+
+inputs:
+  directory:
+    description: A directory with @playwright/test installed
+    required: true
+  arguments:
+    description: Arguments for `playwright install`, such as the browsers. Installs all browsers by default.
+    default: ''
+
+runs:
+  using: composite
+  steps:
+    # The packages that are missing depend on what the runner image has, and on what Playwright's browsers need
+    - name: Identify the system packages
+      id: packages
+      shell: bash
+      working-directory: ${{ inputs.directory }}
+      env:
+        ARGUMENTS: ${{ inputs.arguments }}
+      run: |
+        playwright=$(node_modules/.bin/playwright --version)
+        browsers=${ARGUMENTS:-all}
+        echo "key=playwright-system-packages-$ImageOS-$ImageVersion-${playwright##* }-${browsers// /}" >> "$GITHUB_OUTPUT"
+
+    - name: Restore the system packages
+      id: cache
+      uses: actions/cache/restore@v6
+      with:
+        path: ~/playwright-system-packages
+        key: ${{ steps.packages.outputs.key }}
+
+    - name: Install the browsers
+      shell: bash
+      working-directory: ${{ inputs.directory }}
+      env:
+        ARGUMENTS: ${{ inputs.arguments }}
+      # Not quoted, so that the shell splits the arguments
+      run: '"$GITHUB_ACTION_PATH/install.sh" $ARGUMENTS'
+
+    # Every pull request can read the caches of main, also one from a fork. A pull request's own cache is only for
+    # itself, so saving there too would fill up the repository's cache storage with copies.
+    - name: Collect the system packages
+      if: github.ref == 'refs/heads/main' && steps.cache.outputs.cache-hit != 'true'
+      shell: bash
+      run: |
+        mkdir -p ~/playwright-system-packages
+        cp /var/cache/apt/archives/*.deb ~/playwright-system-packages/
+
+    - name: Save the system packages
+      if: github.ref == 'refs/heads/main' && steps.cache.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v6
+      with:
+        path: ~/playwright-system-packages
+        key: ${{ steps.packages.outputs.key }}
