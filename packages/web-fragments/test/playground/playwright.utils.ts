@@ -133,9 +133,10 @@ export function failOnBrowserErrors({ page }: { page: Page }) {
 export async function getFragmentContext(fragment: Locator): Promise<Frame> {
 	const fragmentId = await fragment.evaluate((element) => element.getAttribute('fragment-id'));
 	await expect(fragment.page().locator(`iframe[name="wf:${fragmentId}"]`)).toBeAttached();
-	const context = fragment.page().frame({ name: `wf:${fragmentId}` })!;
-	expect(context).toBeDefined();
-	return context;
+	// Playwright knows the frame's name only once its document has arrived, which can be after the iframe is attached
+	const context = () => fragment.page().frame({ name: `wf:${fragmentId}` });
+	await expect.poll(() => context() !== null).toBe(true);
+	return context()!;
 }
 
 /**
