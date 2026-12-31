@@ -1,4 +1,8 @@
 import { randomBytes } from 'node:crypto';
+import http from 'node:http';
+import type { AddressInfo } from 'node:net';
+import v8 from 'node:v8';
+import vm from 'node:vm';
 import zlib from 'node:zlib';
 import { describe, expect, test, vi } from 'vitest';
 import {
@@ -320,5 +324,27 @@ describe('createEncoder()', () => {
 	test(`returns nothing for an encoding it can't produce`, () => {
 		expect(createEncoder('compress')).toBeUndefined();
 		expect(createEncoder('gzip, br')).toBeUndefined();
+	});
+});
+
+describe('receiveResponse() on a response that an app rebuilt from one of fetch()', () => {
+	test('should keep the body readable once the response of fetch() is garbage collected', async () => {
+		v8.setFlagsFromString('--expose-gc');
+		const server = http.createServer((_req, res) => {
+			res.end('<p>fragment</p>');
+		});
+		await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+		const { port } = server.address() as AddressInfo;
+		const rebuild = async () => new Response((await fetch(`http://127.0.0.1:${port}`)).body);
+
+		const response = await receiveResponse(await rebuild(), undefined, 'unknown');
+		for (let i = 0; i < 2; i++) {
+			vm.runInNewContext('gc')();
+			await new Promise((resolve) => setTimeout(resolve, 5));
+		}
+
+		expect(await response.text()).toBe('<p>fragment</p>');
+		server.close();
+		server.closeAllConnections();
 	});
 });

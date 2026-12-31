@@ -1779,6 +1779,54 @@ describe('web middleware: content encoding', () => {
 				expect(page).toContain('fragment content');
 			});
 		}
+
+		// fetch() on Node.js cancels the body of a response that is garbage collected before somebody reads it
+		for (const [endpointKind, createEndpoint] of Object.entries<(origin: string) => FragmentConfig['endpoint']>({
+			'string endpoint': (origin) => origin,
+			'function that calls fetch()': (origin) => (request) =>
+				fetch(new Request(origin + new URL(request.url).pathname, request)),
+			'function that rebuilds a response of fetch()': (origin) => async (request) => {
+				const { body, headers } = await fetch(new Request(origin + new URL(request.url).pathname, request));
+				return new Response(body, { headers: { 'content-type': headers.get('content-type')! } });
+			},
+		})) {
+			for (const slowPart of ['app shell', 'fragment']) {
+				it(`should pierce all of a fragment with a ${endpointKind} when the ${slowPart} is slow`, async () => {
+					const server = http.createServer((req, res) => {
+						const part = req.url === '/shell' ? 'app shell' : 'fragment';
+						const respond = () => {
+							const encode = req.headers['accept-encoding']?.includes('gzip');
+							const html = Buffer.from(part === 'fragment' ? FRAGMENT_HTML : SHELL_HTML);
+							res.writeHead(200, { 'content-type': 'text/html', ...(encode && { 'content-encoding': 'gzip' }) });
+							res.end(encode ? zlib.gzipSync(html) : html);
+						};
+						if (part !== slowPart) return respond();
+						// the other part has arrived by then, and waits for this one
+						setTimeout(() => void collectGarbage().then(respond), 100);
+					});
+					servers.push(server);
+					const origin = await listen(server);
+					const gateway = new FragmentGateway();
+					gateway.registerFragment({
+						fragmentId: 'fragment',
+						routePatterns: ['/fragment/:_*'],
+						endpoint: createEndpoint(origin),
+					});
+
+					const response = await getWebMiddleware(gateway)(
+						new Request('http://localhost/fragment/page', {
+							headers: { 'sec-fetch-dest': 'document', 'accept-encoding': ACCEPT_ALL },
+						}),
+						async () => fetch(`${origin}/shell`, { headers: { 'accept-encoding': 'identity' } }),
+					);
+
+					const page = await response.text();
+					expect(page).toContain('app shell');
+					expect(page).toContain('fragment content');
+					expect(page).toContain('</body></html>');
+				});
+			}
+		}
 	});
 
 	it(`should not pass the gateway's intent on to the user's next() or to a function endpoint`, async () => {

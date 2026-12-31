@@ -53,6 +53,31 @@ function fail(reason: unknown) {
 	return new ReadableStream<Uint8Array>({ pull: (controller) => controller.error(reason) }, { highWaterMark: 0 });
 }
 
+/** The responses of `fetch()` whose bodies are still in use, by body. See `keepBodyReadable()`. */
+const responsesOfBodies = new WeakMap<ReadableStream, Response>();
+
+/**
+ * Makes sure that the body of a response can still be read later.
+ *
+ * On Node.js, `fetch()` cancels the body of its response as soon as the response is garbage collected, unless somebody
+ * reads the body by then. The gateway makes new responses from a body, which doesn't keep the original one in memory, and
+ * reads the body only once both the app shell and the fragment have arrived. The part of the page that came first would
+ * sometimes be empty, without an error.
+ *
+ * @returns the same response, or a copy if an app built it
+ */
+export function keepBodyReadable(response: Response): Response {
+	const { body } = response;
+	if (!body || body.locked) return response;
+	if (response.url) {
+		responsesOfBodies.set(body, response);
+		return response;
+	}
+	// The app may have made this one from a response of fetch() that the gateway never sees. A body with a reader isn't
+	// cancelled.
+	return new Response(prepend([], body.getReader()), response);
+}
+
 /** A stream of the chunks, followed by what is left to read. */
 function prepend(chunks: Uint8Array[], reader?: ReadableStreamDefaultReader<Uint8Array>) {
 	return new ReadableStream<Uint8Array>({

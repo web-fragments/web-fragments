@@ -23,7 +23,7 @@ import {
 import { isBoundFragment } from '../../is-bound-fragment';
 import { fragmentIdOfDirectory, isInFragmentDirectory } from '../../fragment-directory';
 import { urlPatternLoader } from '../url-pattern';
-import { SIGNATURES, peek } from './body-encoding';
+import { SIGNATURES, keepBodyReadable, peek } from './body-encoding';
 
 /**
  * What the gateway needs from whoever fetches a response for it. Internal, not public API.
@@ -103,6 +103,7 @@ function createDecodingFetchRuntime(staleEncodings: string[]): GatewayRuntime {
 		response: Response,
 		{ clientSignal }: { clientSignal: AbortSignal },
 	): Promise<Response> => {
+		response = keepBodyReadable(response);
 		const encoding = response.headers.get('content-encoding')?.toLowerCase();
 		if (!response.body || !encoding || !staleEncodings.includes(encoding)) return response;
 
@@ -224,14 +225,16 @@ export function getWebMiddleware(
 	const middleware = createGatewayMiddleware(gateway, options, runtime);
 
 	return (request, next) =>
-		middleware(request, (shellRequest, intent = {}) => {
+		middleware(request, async (shellRequest, intent = {}) => {
 			// A request with a body can't be copied, because its body can be read only once.
 			if (intent.wfDecompress && runtime !== webRuntime && isBodilessMethod(request.method)) {
 				shellRequest = new Request(shellRequest ?? request);
 				runtime.prepareRequest(shellRequest, intent);
 			}
 			// next() is the user's function, so it never gets the gateway's intent
-			return shellRequest ? next(shellRequest) : next();
+			const response = await (shellRequest ? next(shellRequest) : next());
+			// what isn't rewritten is passed on as it is
+			return intent.wfDecompress && runtime !== webRuntime ? keepBodyReadable(response) : response;
 		});
 }
 
