@@ -6,18 +6,18 @@ We update in small steps, so that a failure is easy to trace to its cause. Secur
 
 ## What we update, and how often
 
-| What                                                                                                                                            | Where the version is                                       | How often                                               |
-| ----------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- | ------------------------------------------------------- |
-| Playwright, and with it the Chromium, Firefox and WebKit we test in                                                                             | `@playwright/test` in the catalog of `pnpm-workspace.yaml` | Every minor release, about once a month                 |
-| [web-platform-tests](https://github.com/web-platform-tests/wpt), once [#466](https://github.com/web-fragments/web-fragments/pull/466) adds them | the pinned commit in `packages/web-fragments/test/wpt`     | Every two weeks                                         |
-| Dependencies of the published package (`@web-fragments/html-rewriter`, `writable-dom`)                                                          | `packages/web-fragments/package.json`                      | Monthly, or sooner for a fix we need                    |
-| Build and test tools (Vite, Vitest, TypeScript, wrangler and others)                                                                            | the catalog, and each `package.json`                       | Monthly                                                 |
-| Dependencies of the docs and samples                                                                                                            | the catalog, and each `package.json`                       | Monthly                                                 |
-| pnpm                                                                                                                                            | `packageManager` in the root `package.json`                | Monthly                                                 |
-| GitHub Actions                                                                                                                                  | `.github/workflows/`, pinned to major versions             | Monthly check for new majors                            |
-| Cloudflare Workers compatibility dates                                                                                                          | `wrangler.jsonc` files                                     | Every six months                                        |
-| Node.js versions                                                                                                                                | see [Node.js](#nodejs)                                     | When a major version is released or reaches end of life |
-| Minimum browser versions                                                                                                                        | see [Browsers](#browsers)                                  | When our code needs a newer API                         |
+| What                                                                                          | Where the version is                                       | How often                                               |
+| --------------------------------------------------------------------------------------------- | ---------------------------------------------------------- | ------------------------------------------------------- |
+| Playwright, and with it the Chromium, Firefox and WebKit we test in                           | `@playwright/test` in the catalog of `pnpm-workspace.yaml` | Every minor release, about once a month                 |
+| [web-platform-tests](./packages/web-fragments/test/wpt/README.md#updating-web-platform-tests) | the `third_party/wpt` submodule                            | Every two weeks                                         |
+| Dependencies of the published package (`@web-fragments/html-rewriter`, `writable-dom`)        | `packages/web-fragments/package.json`                      | Monthly, or sooner for a fix we need                    |
+| Build and test tools (Vite, Vitest, TypeScript, wrangler and others)                          | the catalog, and each `package.json`                       | Monthly                                                 |
+| Dependencies of the docs and samples                                                          | the catalog, and each `package.json`                       | Monthly                                                 |
+| pnpm                                                                                          | `packageManager` in the root `package.json`                | Monthly                                                 |
+| GitHub Actions                                                                                | `.github/workflows/`, pinned to major versions             | Monthly check for new majors                            |
+| Cloudflare Workers compatibility dates                                                        | `wrangler.jsonc` files                                     | Every six months                                        |
+| Node.js versions                                                                              | see [Node.js](#nodejs)                                     | When a major version is released or reaches end of life |
+| Minimum browser versions                                                                      | see [Browsers](#browsers)                                  | When our code needs a newer API                         |
 
 `pnpm outdated -r` lists the outdated npm packages.
 
