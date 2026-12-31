@@ -1,10 +1,11 @@
 import { test, expect } from '@playwright/test';
 const { beforeEach, step } = test;
-import { failOnBrowserErrors } from '../playwright.utils';
+import { failOnBrowserErrors, holdRequests } from '../playwright.utils';
 
 beforeEach(failOnBrowserErrors);
 
 test('reframed: module and defer scripts run in order before DOMContentLoaded', async ({ page }) => {
+	const dynamicModule = await holdRequests(page, '**/reframed-deferred-scripts/dynamic-module.js*');
 	await page.goto('/reframed-deferred-scripts/');
 
 	const fragment = page.locator('web-fragment[fragment-id="reframed-deferred-scripts"]');
@@ -31,6 +32,7 @@ test('reframed: module and defer scripts run in order before DOMContentLoaded', 
 	);
 
 	await step('a module script inserted by the fragment while it loads does not delay DOMContentLoaded', async () => {
+		dynamicModule.release();
 		await expect(executionOrder).toContainText('dynamic module');
 		const order = (await executionOrder.textContent())!.split(', ');
 		expect(order.indexOf('dynamic module')).toBeGreaterThan(order.indexOf('DOMContentLoaded'));
