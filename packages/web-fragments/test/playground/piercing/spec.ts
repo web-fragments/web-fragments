@@ -84,6 +84,10 @@ process.env.PIERCING !== 'false' &&
 				expect(await getLiBeforeContent(11)).toBe('⏳');
 			});
 
+			// WebKit loads an external stylesheet again when its <link> moves, and the button's listener needs the sheet
+			await expect
+				.poll(() => fragmentContext.evaluate(() => !!document.querySelector<HTMLLinkElement>('#external-style')!.sheet))
+				.toBe(true);
 			await fragmentHost.locator('button#update-styles').click();
 
 			await step('should support updating styles after portaling', async () => {
