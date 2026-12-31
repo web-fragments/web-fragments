@@ -127,3 +127,4 @@ charsets
 repr
 backpressure
 undecoded
+vercel

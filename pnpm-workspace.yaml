@@ -16,6 +16,8 @@ catalog:
   cf: 1.0.0
   '@netlify/edge-functions': 5.0.0
   netlify-cli: 27.29.0
+  # for test deploys to Vercel: no sample or test uses it yet
+  vercel: 69.11.1
   '@playwright/test': 1.65.2
   '@cloudflare/workers-types': 4.20250224.0
   react: ^19.3.1

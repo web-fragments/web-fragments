@@ -11,6 +11,7 @@
 	"devDependencies": {
 		"@playwright/test": "catalog:",
 		"@types/node": "^22.20.7",
-		"typescript": "catalog:"
+		"typescript": "catalog:",
+		"vercel": "catalog:"
 	}
 }
