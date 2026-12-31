@@ -281,7 +281,10 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Install Chromium
-        run: pnpm exec playwright install --with-deps chromium
+        uses: ./.github/actions/install-playwright-browsers
+        with:
+          directory: packages/web-fragments/test/playground
+          arguments: chromium
 
       - name: Compare executions
         run: pnpm compare-executions
