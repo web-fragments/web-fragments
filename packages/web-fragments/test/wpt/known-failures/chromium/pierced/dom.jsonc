@@ -426,13 +426,6 @@
 				]
 			}
 		},
-		"/dom/nodes/Element-getElementsByTagName-change-document-HTMLNess.html": {
-			"of": 1,
-			"fails": {
-				"window-frames": "all"
-			},
-			"timesOut": true
-		},
 		"/dom/nodes/Element-getElementsByTagName.html": {
 			"of": 19,
 			"fails": {
@@ -459,13 +452,6 @@
 					"Adding more than one child to document should cause a HierarchyRequestError exception"
 				]
 			}
-		},
-		"/dom/nodes/MutationObserver-cross-realm-callback-report-exception.html": {
-			"of": 1,
-			"fails": {
-				"window-frames": "all"
-			},
-			"timesOut": true
 		},
 		"/dom/nodes/MutationObserver-document.html": {
 			"of": 4,
@@ -641,13 +627,10 @@
 					"Calling removeChild on a comment from the main document with no children should throw NOT_FOUND_ERR.",
 					"Passing a detached element from a frame document to removeChild should not affect it.",
 					"Passing a non-detached element from a frame document to removeChild should not affect it.",
-					"Calling removeChild on a element from a frame document with no children should throw NOT_FOUND_ERR.",
 					"Passing a detached text from a frame document to removeChild should not affect it.",
 					"Passing a non-detached text from a frame document to removeChild should not affect it.",
-					"Calling removeChild on a text from a frame document with no children should throw NOT_FOUND_ERR.",
 					"Passing a detached comment from a frame document to removeChild should not affect it.",
 					"Passing a non-detached comment from a frame document to removeChild should not affect it.",
-					"Calling removeChild on a comment from a frame document with no children should throw NOT_FOUND_ERR.",
 					"Passing a detached element from a synthetic document to removeChild should not affect it.",
 					"Passing a non-detached element from a synthetic document to removeChild should not affect it.",
 					"Passing a detached text from a synthetic document to removeChild should not affect it.",
@@ -1291,12 +1274,6 @@
 				]
 			}
 		},
-		"/dom/traversal/TreeWalker-acceptNode-filter-cross-realm.html": {
-			"of": 5,
-			"fails": {
-				"named-access": "all"
-			}
-		},
 		"/dom/traversal/TreeWalker-basic.html": {
 			"of": 6,
 			"fails": {
@@ -1416,12 +1393,6 @@
 				]
 			}
 		},
-		"/webidl/current-realm.html": {
-			"of": 33,
-			"fails": {
-				"window-frames": "all"
-			}
-		},
 		"/webidl/ecmascript-binding/es-exceptions/exceptions.html": {
 			"of": 12,
 			"fails": {
@@ -1442,7 +1413,6 @@
 			"of": 3,
 			"fails": {
 				"window-frames": [
-					"instanceof must return false across different globals, for platform objects",
 					"platform objects do not have Symbol.hasInstance installed"
 				]
 			}

@@ -641,13 +641,6 @@
 				"scripts-run-after-parsing": "all"
 			}
 		},
-		"/html/webappapis/animation-frames/callback-cross-realm-report-exception.html": {
-			"of": 1,
-			"fails": {
-				"window-frames": "all"
-			},
-			"timesOut": true
-		},
 		"/html/webappapis/animation-frames/callback-exception.html": {
 			"of": 1,
 			"fails": {
@@ -688,19 +681,6 @@
 				"window-frames": "all"
 			},
 			"timesOut": true
-		},
-		"/html/webappapis/timers/settimeout-cross-realm-callback-report-exception.html": {
-			"of": 1,
-			"fails": {
-				"window-frames": "all"
-			},
-			"timesOut": true
-		},
-		"/webstorage/document-domain.html": {
-			"of": 1,
-			"fails": {
-				"window-frames": "all"
-			}
 		},
 		"/webstorage/event_basic.html": {
 			"of": 2,

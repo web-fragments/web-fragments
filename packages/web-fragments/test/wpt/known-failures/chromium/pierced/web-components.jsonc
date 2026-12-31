@@ -137,13 +137,6 @@
 				"custom-element-registry": "all"
 			}
 		},
-		"/custom-elements/cross-realm-callback-report-exception.html": {
-			"of": 4,
-			"fails": {
-				"window-frames": "all"
-			},
-			"timesOut": true
-		},
 		"/custom-elements/customized-built-in-constructor-exceptions.html": {
 			"of": 5,
 			"fails": {
@@ -1253,12 +1246,6 @@
 					"document.embeds should not contain shadow nodes",
 					"document.plugins should not contain shadow nodes"
 				]
-			}
-		},
-		"/shadow-dom/leaktests/window-frames.html": {
-			"of": 1,
-			"fails": {
-				"window-frames": "all"
 			}
 		},
 		"/shadow-dom/offsetTop-offsetLeft-across-shadow-boundaries.html": {

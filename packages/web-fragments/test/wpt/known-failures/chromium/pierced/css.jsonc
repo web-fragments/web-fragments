@@ -675,13 +675,6 @@
 				]
 			}
 		},
-		"/intersection-observer/callback-cross-realm-report-exception.html": {
-			"of": 1,
-			"fails": {
-				"window-frames": "all"
-			},
-			"timesOut": true
-		},
 		"/intersection-observer/client-rect.html": {
 			"of": 2,
 			"fails": {
@@ -1180,13 +1173,6 @@
 					"Validate intersection rect"
 				]
 			}
-		},
-		"/resize-observer/callback-cross-realm-report-exception.html": {
-			"of": 1,
-			"fails": {
-				"window-frames": "all"
-			},
-			"timesOut": true
 		},
 		"/resize-observer/change-layout-in-error.html": {
 			"of": 1,

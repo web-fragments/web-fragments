@@ -193,10 +193,13 @@ describe('named iframes in a fragment that did not set exportNamedIframes', () =
 		await expect(page).toHaveTitle('WF Playground: nested-iframes-not-exported');
 		const fragment = page.locator('web-fragment');
 
-		// without the opt-in, Stripe's stand-in fails like on main: Firefox lists shadow-tree iframes in the parent's
-		// window.frames, so there the iframe's own check passes, but the fragment can't look the iframe up by name
+		// Without the opt-in, Stripe's stand-in fails. Firefox lists shadow-tree iframes in the parent's window.frames, so
+		// there the iframe's own check passes, and the fragment finds the iframe by name. But the message that it sends comes
+		// from the fragment's window, which isn't the parent of the iframe.
 		await expect(fragment.locator('#frame-error')).toHaveText(
-			browserName === 'firefox' ? 'Frame lookup by name failed.' : "Element didn't mount normally.",
+			browserName === 'firefox'
+				? 'ignored a message that did not come from window.parent'
+				: "Element didn't mount normally.",
 		);
 		await expect(fragment.locator(frameSelector)).toHaveCount(1);
 		expect(await page.evaluate(() => document.querySelectorAll('iframe[name="__privateStripeFrame1234"]').length)).toBe(

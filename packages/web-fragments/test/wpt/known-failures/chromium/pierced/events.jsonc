@@ -173,12 +173,6 @@
 			},
 			"timesOut": true
 		},
-		"/dom/events/EventListener-handleEvent-cross-realm.html": {
-			"of": 2,
-			"fails": {
-				"named-access": "all"
-			}
-		},
 		"/dom/events/EventListener-handleEvent.html": {
 			"of": 4,
 			"fails": {

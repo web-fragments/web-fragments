@@ -149,12 +149,6 @@
 				"navigation-api": "all"
 			}
 		},
-		"/html/browsers/browsing-the-web/history-traversal/same-url.html": {
-			"of": 1,
-			"fails": {
-				"window-frames": "all"
-			}
-		},
 		"/html/browsers/browsing-the-web/history-traversal/scroll-restoration-order.html": {
 			"of": 1,
 			"fails": {
@@ -329,12 +323,6 @@
 				"window-events": "all"
 			},
 			"timesOut": true
-		},
-		"/html/browsers/browsing-the-web/navigating-across-documents/javascript-url-return-value-handling.html": {
-			"of": 1,
-			"fails": {
-				"window-frames": "all"
-			}
 		},
 		"/html/browsers/browsing-the-web/navigating-across-documents/javascript-url-side-effects.html": {
 			"of": 4,
@@ -901,43 +889,15 @@
 			},
 			"timesOut": true
 		},
-		"/html/browsers/history/the-location-interface/location-getters-about-blank.html": {
-			"of": 1,
-			"fails": {
-				"window-frames": "all"
-			}
-		},
-		"/html/browsers/history/the-location-interface/location-hash-about-blank.html": {
-			"of": 1,
-			"fails": {
-				"window-frames": "all"
-			}
-		},
-		"/html/browsers/history/the-location-interface/location-pathname-setter-question-mark.html": {
-			"of": 1,
-			"fails": {
-				"window-frames": "all"
-			}
-		},
-		"/html/browsers/history/the-location-interface/location-protocol-setter-non-broken-weird.html": {
-			"of": 5,
-			"fails": {
-				"window-frames": "all"
-			}
-		},
-		"/html/browsers/history/the-location-interface/location-protocol-setter-sameish.html": {
-			"of": 1,
-			"fails": {
-				"window-frames": "all"
-			}
-		},
 		"/html/browsers/history/the-location-interface/location-protocol-setter.html": {
-			"of": 48,
+			"of": 49,
 			"fails": {
-				"window-frames": [
-					"Equivalent tests for data URL and srcdoc <iframe>s"
+				"window-parent-top": [
+					"Equivalent tests for data URL and srcdoc <iframe>s",
+					"The page finishes without a timeout or an error"
 				]
-			}
+			},
+			"timesOut": true
 		},
 		"/html/browsers/history/the-location-interface/location_reload.html": {
 			"of": 1,
@@ -980,36 +940,6 @@
 				"window-event-handler-properties": "all"
 			},
 			"timesOut": true
-		},
-		"/html/browsers/origin/origin-keyed-agent-clusters/getter-special-cases/data-to-javascript-no.https.html": {
-			"of": 1,
-			"fails": {
-				"window-frames": "all"
-			}
-		},
-		"/html/browsers/origin/origin-keyed-agent-clusters/getter-special-cases/data-to-javascript-yes.https.html": {
-			"of": 1,
-			"fails": {
-				"window-frames": "all"
-			}
-		},
-		"/html/browsers/origin/origin-keyed-agent-clusters/getter-special-cases/data-url-no.https.html": {
-			"of": 1,
-			"fails": {
-				"window-frames": "all"
-			}
-		},
-		"/html/browsers/origin/origin-keyed-agent-clusters/getter-special-cases/data-url-yes.https.html": {
-			"of": 1,
-			"fails": {
-				"window-frames": "all"
-			}
-		},
-		"/html/browsers/origin/origin-keyed-agent-clusters/getter-special-cases/javascript-url-yes.https.html": {
-			"of": 1,
-			"fails": {
-				"window-frames": "all"
-			}
 		},
 		"/html/browsers/origin/origin-keyed-agent-clusters/getter-special-cases/two-sandboxed-iframes.https.html": {
 			"of": 1,
@@ -1083,9 +1013,13 @@
 			"timesOut": true
 		},
 		"/html/browsers/the-window-object/accessing-other-browsing-contexts/indexed-browsing-contexts-01.html": {
-			"of": 3,
+			"of": 4,
 			"fails": {
-				"inline-event-handlers": "all"
+				"inline-event-handlers": [
+					"The window's length must return the number of child browsing contexts(in iframe)",
+					"The window's length must return zero if it has no child browsing context",
+					"The page finishes without a timeout or an error"
+				]
 			},
 			"timesOut": true
 		},
@@ -1095,15 +1029,6 @@
 				"window-event-handler-properties": "all"
 			},
 			"timesOut": true
-		},
-		"/html/browsers/the-window-object/accessing-other-browsing-contexts/window_length.html": {
-			"of": 7,
-			"fails": {
-				"window-frames": [
-					"One iframe inserted into the document",
-					"Child browsing context has a child browsing context"
-				]
-			}
 		},
 		"/html/browsers/the-window-object/focus.window.html": {
 			"of": 1,
@@ -1191,9 +1116,6 @@
 				"named-access": [
 					"Check if window['a'] contains all embed, form, img, and object elements, and their order",
 					"Check if window['b'] returns the elements with the id='b'"
-				],
-				"window-frames": [
-					"Check if the first nested browsing context is returned by window['c']"
 				]
 			},
 			"timesOut": true
@@ -1232,11 +1154,11 @@
 			"of": 7,
 			"fails": {
 				"named-access": [
-					"Static name",
 					"Static name on the prototype",
 					"Dynamic name"
 				],
 				"window-frames": [
+					"Ghost name",
 					"duplicate property names"
 				]
 			}
@@ -1399,20 +1321,6 @@
 				"window-open": "all"
 			}
 		},
-		"/html/browsers/the-window-object/window-indexed-access-vs-named-access.html": {
-			"of": 10,
-			"fails": {
-				"window-frames": [
-					"WindowProxy: document-tree child navigable with index 0 (indexed access)",
-					"WindowProxy: document-tree child navigable with index 1 (indexed access)",
-					"WindowProxy: document-tree child navigable with index 2 (indexed access)",
-					"WindowProxy: document-tree child navigable with target name 3 (named access)",
-					"Window prototype: document-tree child navigable with target name 1 (named access)",
-					"Window prototype: document-tree child navigable with target name 2 (named access)",
-					"Window prototype: document-tree child navigable with target name 3 (named access)"
-				]
-			}
-		},
 		"/html/browsers/the-window-object/window-indexed-properties-delete-no-cache.html": {
 			"of": 2,
 			"fails": {
@@ -1423,7 +1331,8 @@
 			"of": 5,
 			"fails": {
 				"window-frames": [
-					"Indexed properties of the window object (strict mode) 1"
+					"Indexed properties of the window object (strict mode) 1",
+					"Indexed properties of the window object (strict mode) 3"
 				]
 			}
 		},
@@ -1432,14 +1341,9 @@
 			"fails": {
 				"window-frames": [
 					"Ensure indexed properties have the correct configuration",
-					"Indexed properties of the window object (non-strict mode) 1"
+					"Indexed properties of the window object (non-strict mode) 1",
+					"Indexed properties of the window object (non-strict mode) 3"
 				]
-			}
-		},
-		"/html/browsers/the-window-object/window-open-defaults.window.html": {
-			"of": 1,
-			"fails": {
-				"window-frames": "all"
 			}
 		},
 		"/html/browsers/the-window-object/window-open-noopener.html?_parent": {
@@ -1582,14 +1486,6 @@
 				"nested-iframe-stub": "all"
 			}
 		},
-		"/html/browsers/windows/browsing-context-names/choose-default-001.html": {
-			"of": 2,
-			"fails": {
-				"window-frames": [
-					"A embedded browsing context has empty-string default name"
-				]
-			}
-		},
 		"/html/browsers/windows/browsing-context-names/choose-default-002.html": {
 			"of": 1,
 			"fails": {
@@ -1610,18 +1506,6 @@
 				"nested-iframe-parent": [
 					"Check the document properties corresponding to the creator browsing context"
 				]
-			}
-		},
-		"/html/browsers/windows/document-domain-nested-set.window.html": {
-			"of": 1,
-			"fails": {
-				"window-frames": "all"
-			}
-		},
-		"/html/browsers/windows/document-domain-nested.window.html": {
-			"of": 1,
-			"fails": {
-				"window-frames": "all"
 			}
 		},
 		"/html/browsers/windows/nested-browsing-contexts/window-parent-null.html": {

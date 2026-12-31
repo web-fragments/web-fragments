@@ -118,3 +118,90 @@ test('names of elements that are gone are forgotten', async () => {
 test('the elements are not global variables of the app shell', async ({ page }) => {
 	expect(await page.evaluate(() => [typeof window.checkout, typeof window.later])).toEqual(['undefined', 'undefined']);
 });
+
+test.describe('iframes', () => {
+	test('are in window.frames, by index and by name', async () => {
+		const result = await fragmentContext.evaluate(async () => {
+			const frames = window.frames as unknown as Record<string | number, unknown>;
+			const before = [window.length, frames[0]];
+
+			const insert = (name?: string) => {
+				const iframe = document.createElement('iframe');
+				if (name) iframe.name = name;
+				document.body.prepend(iframe);
+				return iframe;
+			};
+			// the indexes are available right away, in the order in which the iframes were inserted
+			const map = insert('map');
+			const first = [frames[0] === map.contentWindow, window.length];
+			const unnamed = insert();
+			const second = [window[1] === unnamed.contentWindow, frames[0] === map.contentWindow, window.length];
+			await Promise.resolve();
+			const named = [frames.map === map.contentWindow, window.map === map.contentWindow];
+
+			map.name = 'renamed';
+			await Promise.resolve();
+			const renamed = [frames.map, frames.renamed === map.contentWindow, frames[0] === map.contentWindow];
+
+			map.remove();
+			const removed = [window.length, frames[0] === unnamed.contentWindow, frames[1], frames.renamed];
+			document.body.append(map);
+			const again = [window.length, frames[1] === map.contentWindow];
+			return { before, first, second, named, renamed, removed, again };
+		});
+		expect(result).toEqual({
+			before: [0, undefined],
+			first: [true, 1],
+			second: [true, true, 2],
+			named: [true, true],
+			renamed: [undefined, true, true],
+			removed: [1, true, undefined, undefined],
+			again: [2, true],
+		});
+	});
+
+	test('from another origin are in window.frames too', async () => {
+		const result = await fragmentContext.evaluate(async () => {
+			const iframe = document.createElement('iframe');
+			iframe.name = 'other';
+			// a sandboxed document has an origin of its own
+			iframe.sandbox.add('allow-scripts');
+			iframe.srcdoc = '<p>another origin</p>';
+			const loaded = new Promise((resolve) => (iframe.onload = resolve));
+			document.body.append(iframe);
+			await loaded;
+			return [window[0] === iframe.contentWindow, window.other === iframe.contentWindow];
+		});
+		expect(result).toEqual([true, true]);
+	});
+
+	test("in a shadow root of the fragment aren't in window.frames", async () => {
+		const length = await fragmentContext.evaluate(() => {
+			const host = document.createElement('div');
+			document.body.append(host);
+			host.attachShadow({ mode: 'open' }).append(document.createElement('iframe'));
+			return window.length;
+		});
+		expect(length).toBe(0);
+	});
+
+	test('win over elements with the same name, and variables win over them', async () => {
+		const result = await fragmentContext.evaluate(async () => {
+			const iframe = document.createElement('iframe');
+			iframe.name = 'checkout';
+			const element = document.createElement('p');
+			element.id = '0';
+			document.body.append(iframe, element);
+			await Promise.resolve();
+			const wins = [window.checkout === iframe.contentWindow, window[0] === iframe.contentWindow];
+			iframe.remove();
+			const gone = [window.checkout === document.querySelector('form'), window[0] === element];
+			// a global variable replaces `length`, like in browsers
+			const script = document.createElement('script');
+			script.textContent = 'var length = 42;';
+			document.body.append(script);
+			return { wins, gone, length: window.length };
+		});
+		expect(result).toEqual({ wins: [true, true], gone: [true, true], length: 42 });
+	});
+});

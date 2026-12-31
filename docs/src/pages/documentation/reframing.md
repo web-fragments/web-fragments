@@ -52,9 +52,25 @@ For several elements with the same `id`, you get a `NodeList` that doesn't chang
 ## Iframes inside a fragment
 
 A fragment can insert iframes into its DOM, for example to embed a video or a payment form.
+Its scripts find them in `window.frames`, by index or by name, as in a regular document:
 
-Every iframe that a fragment inserts ends up in a shadow root. Chromium and WebKit leave such iframes out of the page's `window.frames`, so code running in one can't find itself in `window.parent.frames`. Firefox lists them there, but in every browser they are missing from the fragment's own `window.frames`, so a script in the fragment can't look up the iframes it inserted by name.
-Some third-party scripts rely on that check. For example, each iframe that Stripe.js inserts to render a payment form checks that `window.parent.frames[window.name] === window.self`, and refuses to render if it isn't: the form stays empty and the console shows `IntegrationError: ... Element didn't mount normally.` Stripe.js also messages its iframes by name, so in Firefox the form stays empty too.
+```html
+<iframe name="map" src="https://maps.example.com"></iframe>
+<script>
+	window.length; // 1
+	frames[0].postMessage('zoom in', 'https://maps.example.com');
+	frames.map === frames[0]; // true
+</script>
+```
+
+An iframe that a script adds is available by its name a moment later, like the elements above, but by its index immediately.
+
+### What an iframe sees
+
+Code _in_ an iframe has a different view: its `window.parent` is the page, not the fragment.
+
+Every iframe that a fragment inserts ends up in a shadow root. Chromium and WebKit leave such iframes out of the page's `window.frames`, so code running in one can't find itself in `window.parent.frames`. Firefox lists them there.
+Some third-party scripts rely on that check. For example, each iframe that Stripe.js inserts to render a payment form checks that `window.parent.frames[window.name] === window.self`, and refuses to render if it isn't: the form stays empty and the console shows `IntegrationError: ... Element didn't mount normally.` Stripe.js also messages its iframes, which only accept messages from their parent, so in Firefox the form stays empty too.
 
 ### Exporting named iframes
 
@@ -85,7 +101,7 @@ The fragment can notice a few side effects for its named iframes, which is why t
 - A named iframe in the server-rendered html of a pierced fragment loads twice: once when the html is parsed, and again when it's moved out of the shadow root. A framework that hydrates that html finds a `<slot>` in the iframe's place, so render such iframes on the client only.
 - A framework that renders the host page and hydrates or re-renders the children of `<web-fragment>` finds the fragment's iframes there. Don't let the host's framework manage the children of `<web-fragment>`.
 
-Unnamed iframes stay in the fragment's shadow root.
+Unnamed iframes stay in the fragment's shadow root. Only those are in `window.length` and `window.frames[0]` of the fragment, because the named ones aren't in its DOM anymore.
 
 ### The named iframes warning
 
