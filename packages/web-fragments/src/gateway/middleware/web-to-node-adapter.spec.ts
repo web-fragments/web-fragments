@@ -95,6 +95,41 @@ describe('webToNodeMiddleware()', () => {
 		expect(signals[0].aborted).toBe(false);
 	});
 
+	test('serves through a platform whose writeHead() calls flushHeaders(), like a Vercel Function', async () => {
+		const middleware = webToNodeMiddleware((request, next) =>
+			request.url.endsWith('/shell')
+				? next()
+				: Promise.resolve(new Response('asset', { headers: { 'x-from': 'web' } })),
+		);
+		const failures: unknown[] = [];
+		const server = http.createServer((req, res) => {
+			// oxlint-disable-next-line typescript/unbound-method -- called with the response as its `this`, like the platform does
+			const { writeHead } = res;
+			res.writeHead = function (this: http.ServerResponse, ...args: any[]) {
+				(writeHead as Function).apply(this, args);
+				this.flushHeaders();
+				return this;
+			} as typeof res.writeHead;
+			middleware(req, res, () => res.setHeader('x-from', 'origin').end('shell')).catch((error) => {
+				failures.push(error);
+				res.destroy();
+			});
+		});
+		servers.push(server);
+		await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+		const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+
+		for (const [path, from, body] of [
+			['/asset', 'web', 'asset'],
+			['/shell', 'origin', 'shell'],
+		]) {
+			const response = await fetch(base + path).catch(() => undefined);
+			expect(failures).toEqual([]);
+			expect(response!.headers.get('x-from')).toBe(from);
+			expect(await response!.text()).toBe(body);
+		}
+	});
+
 	test('gives a request a body only if it has one', async () => {
 		const bodies: (string | null)[] = [];
 		const base = await listen(

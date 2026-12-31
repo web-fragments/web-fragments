@@ -478,11 +478,26 @@ function interceptNodeResponse(
 	// have a reference to this new response object.
 	const restoredResponse = Object.create(response);
 
-	restoredResponse.flushHeaders = orig.flushHeaders;
-	restoredResponse.writeHead = orig.writeHead;
-	restoredResponse.write = orig.write;
-	restoredResponse.end = orig.end;
-	restoredResponse.destroy = orig.destroy;
+	// The platform, or middleware in front of the gateway, may have patched these methods so that one calls another. On
+	// Vercel, writeHead() calls flushHeaders() on the response. Such a call comes from the outbound response, not from the
+	// origin, so it has to reach the original method and not the interceptor.
+	let outboundIsWriting = false;
+	for (const method of ['flushHeaders', 'writeHead', 'write', 'end', 'destroy'] as const) {
+		const original = orig[method] as Function;
+		const intercepting = response[method] as Function;
+		response[method] = function interceptOriginOnly(this: http.ServerResponse) {
+			return outboundIsWriting ? original.apply(this, arguments) : intercepting.apply(this, arguments);
+		};
+		restoredResponse[method] = function writeOutbound(this: http.ServerResponse) {
+			const wasWriting = outboundIsWriting;
+			outboundIsWriting = true;
+			try {
+				return original.apply(this, arguments);
+			} finally {
+				outboundIsWriting = wasWriting;
+			}
+		};
+	}
 	// The listeners of the outbound response belong on the response itself. That also keeps them away from compression
 	// middleware that follows the gateway, which patches on() to move the listeners of what it takes for the app's
 	// response over to its own stream.
