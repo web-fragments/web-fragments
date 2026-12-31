@@ -41,4 +41,4 @@ pnpm compare-executions web-components --update
 
 Every difference has a cause from [`causes.ts`](./causes.ts), with the issue that tracks it. `--update` gives a new difference the cause `uninvestigated`. Change it by hand when you know better, and later updates keep it. Fix new differences if you can: a maintainer has to agree before they become known.
 
-The scenarios in `known-differences/skipped.jsonc` can't be compared.
+The scenarios in `known-differences/skipped.jsonc` can't be compared. Add a new scenario there if its fragment has no scripts.

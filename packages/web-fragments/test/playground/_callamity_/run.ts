@@ -140,7 +140,7 @@ async function startServer(viteMode: 'native' | 'minimal-shell', mode: Mode): Pr
 		let output = '';
 		server.stdout.on('data', (data) => {
 			output += data;
-			const url = /Local:\s+(http:\/\/localhost:\d+)\//.exec(output)?.[1];
+			const url = /Local:\s+(http:\/\/127\.0\.0\.1:\d+)\//.exec(output)?.[1];
 			if (url) resolve(url);
 		});
 		server.on('error', reject);
@@ -255,6 +255,8 @@ function summarize(results: Result[]): string {
 			"**New differences:** a fragment does something else than the same page without Web Fragments. Fix that in your change. If it can't be fixed, a maintainer has to agree before you add it to the known differences.",
 		fixed.length > 0 &&
 			'**Fixed:** a known difference is gone. Nice! It has to leave the known differences: run the command below with `--update`, and commit the changes.',
+		errors.some(({ error }) => error?.startsWith("can't be compared")) &&
+			"**Can't be compared:** if the fragment has no scripts, add the scenario to `_callamity_/known-differences/skipped.jsonc` with that reason.",
 		`To compare again, run this in \`packages/web-fragments/test/playground\`:\n\n\`\`\`sh\n${commands.join('\n')}\n\`\`\``,
 		(added.length > 0 || errors.length > 0) &&
 			`Each comparison has three reports. The \`.html\` file steps through both executions around the place where they start to diverge. The \`.md\` file is a bug report with the source code and the call stack, and the \`.json\` file has all details for tools and agents. ${reports}`,

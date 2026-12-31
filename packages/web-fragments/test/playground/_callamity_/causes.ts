@@ -9,7 +9,6 @@ type Cause = Pick<WptCause, 'title' | 'issue' | 'reason'> & { status: WptCause['
 export const causes = {
 	// the same causes as in web-platform-tests
 	'custom-element-registry': wptCauses['custom-element-registry'],
-	'script-copies': wptCauses['script-copies'],
 	uninvestigated: wptCauses.uninvestigated,
 
 	'window-event-methods': {

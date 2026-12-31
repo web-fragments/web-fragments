@@ -25,6 +25,8 @@
 		// written by `pnpm wpt --update`
 		"packages/web-fragments/test/wpt/known-failures",
 		// written by `pnpm generate:coverage`
-		"packages/web-fragments/src/elements/reframed/SCRIPT-EXECUTION-COVERAGE.md"
+		"packages/web-fragments/src/elements/reframed/SCRIPT-EXECUTION-COVERAGE.md",
+		// written by `pnpm compare-executions --update`
+		"packages/web-fragments/test/playground/_callamity_/known-differences"
 	]
 }

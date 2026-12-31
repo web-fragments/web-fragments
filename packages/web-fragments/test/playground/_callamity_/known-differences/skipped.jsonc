@@ -4,9 +4,11 @@
 {
 	"dom-isolation": "It has no scripts.",
 	"duplicate-fragment-ids": "It has no scripts.",
+	"fragment-request-tagging": "It has no scripts.",
 	"fragment-x-frame-options-deny": "The fragment can't load on purpose.",
 	"layered-styles": "It has no scripts.",
 	"reframed-deferred-scripts-errors": "Its scripts have syntax errors on purpose, so they can't be recorded.",
+	"reframed-removed-stylesheets": "It has no scripts.",
 	"service-worker-composition": "It runs the gateway in a Service Worker.",
 	"service-worker-gateway": "It runs the gateway in a Service Worker."
 }

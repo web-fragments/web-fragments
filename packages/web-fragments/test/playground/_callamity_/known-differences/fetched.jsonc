@@ -32,11 +32,6 @@
 			"extra (top level)"
 		]
 	},
-	"script-run-once": {
-		"script-copies": [
-			"missing (top level)"
-		]
-	},
 	"web-components": {
 		"custom-element-registry": [
 			"missing (anonymous class)#connectedCallback"
