@@ -74,7 +74,7 @@ jobs:
 
           matches() { grep -Eq "$1" changed-files.txt && echo true || echo false; }
 
-          shared='^(\.github/workflows/ci\.yml|\.github/scripts/install-playwright-browsers\.sh|pnpm-lock\.yaml|pnpm-workspace\.yaml|package\.json)$'
+          shared='^(\.github/workflows/ci\.yml|\.github/actions/install-playwright-browsers/.*|pnpm-lock\.yaml|pnpm-workspace\.yaml|package\.json)$'
           unit=$(matches "^packages/|$shared")
           gateway=$(matches "^packages/web-fragments/(src|test)/gateway/|$shared")
           playground=$(matches "^packages/web-fragments/|$shared")
@@ -228,8 +228,9 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Install Playwright Browsers
-        working-directory: 'packages/web-fragments/test/playground'
-        run: '"$GITHUB_WORKSPACE/.github/scripts/install-playwright-browsers.sh"'
+        uses: ./.github/actions/install-playwright-browsers
+        with:
+          directory: packages/web-fragments/test/playground
 
       - name: Run Playwright tests
         run: pnpm -C test/playground test
@@ -274,7 +275,9 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Install Playwright Browsers
-        run: '"$GITHUB_WORKSPACE/.github/scripts/install-playwright-browsers.sh"'
+        uses: ./.github/actions/install-playwright-browsers
+        with:
+          directory: samples/tests
 
       - name: Build and test the samples
         run: pnpm test
@@ -323,7 +326,10 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Install Chromium
-        run: '"$GITHUB_WORKSPACE/.github/scripts/install-playwright-browsers.sh" --only-shell chromium'
+        uses: ./.github/actions/install-playwright-browsers
+        with:
+          directory: packages/web-fragments/test/wpt
+          arguments: --only-shell chromium
 
       - name: Check out web-platform-tests
         run: pnpm wpt setup
