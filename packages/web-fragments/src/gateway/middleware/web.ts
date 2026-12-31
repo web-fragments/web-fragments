@@ -105,14 +105,14 @@ function createDecodingFetchRuntime(staleEncodings: string[]): GatewayRuntime {
 	): Promise<Response> => {
 		response = keepBodyReadable(response);
 		const encoding = response.headers.get('content-encoding')?.toLowerCase();
-		if (!response.body || !encoding || !staleEncodings.includes(encoding)) return response;
+		if (!encoding || !staleEncodings.includes(encoding)) return response;
 
-		let body: ReadableStream = response.body;
+		let body: ReadableStream | null = response.body;
 		// Only a response that comes from fetch() has a url. One that an app built can be encoded, or be rebuilt from a
 		// decoded one: its first bytes tell, except for br.
 		if (!response.url) {
 			const isEncoded = SIGNATURES[encoding];
-			if (!isEncoded || response.status === 206) return response;
+			if (!body || !isEncoded || response.status === 206) return response;
 			const peeked = await peek(body, 4, clientSignal);
 			if (isEncoded(peeked.head)) return new Response(peeked.body, response);
 			body = peeked.body;
@@ -127,7 +127,9 @@ function createDecodingFetchRuntime(staleEncodings: string[]): GatewayRuntime {
 		prepareRequest(request, { wfDecompress }) {
 			// The app may answer this request itself, and then nothing decodes html that it compressed. So ask it for
 			// uncompressed html.
-			if (wfDecompress) request.headers.set('accept-encoding', 'identity');
+			// A range of a compressed body can't be decoded by itself, but fetch() tries to: Deno fails, and Node.js returns an
+			// empty body.
+			if (wfDecompress || request.headers.has('range')) request.headers.set('accept-encoding', 'identity');
 		},
 		async sendRequest(request, init) {
 			// fetch() decodes these, whatever the client accepts

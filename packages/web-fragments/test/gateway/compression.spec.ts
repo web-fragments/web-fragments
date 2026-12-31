@@ -1827,6 +1827,62 @@ describe('web middleware: content encoding', () => {
 				});
 			}
 		}
+
+		it('should give a HEAD request the headers of a GET', async () => {
+			const server = http.createServer((req, res) => {
+				const bytes = zlib.gzipSync(SCRIPT);
+				res.writeHead(200, {
+					'content-type': 'text/javascript',
+					'content-encoding': 'gzip',
+					'content-length': bytes.length,
+					etag: '"v1"',
+				});
+				res.end(bytes);
+			});
+			servers.push(server);
+			const gateway = new FragmentGateway();
+			const endpoint = await listen(server);
+			gateway.registerFragment({ fragmentId: 'fragment', routePatterns: ['/fragment/:_*'], endpoint });
+
+			for (const method of ['GET', 'HEAD']) {
+				const { headers } = await getWebMiddleware(gateway)(
+					new Request('http://localhost/fragment/app.js', { method, headers: { 'sec-fetch-dest': 'script' } }),
+					appShell,
+				);
+
+				expect(headers.get('content-encoding'), method).toBeNull();
+				expect(headers.get('content-length'), method).toBeNull();
+				expect(headers.get('etag'), method).toBe('W/"v1"');
+			}
+		});
+
+		it('should pass on a range of an asset uncompressed, because fetch() decodes what it gets', async () => {
+			const server = http.createServer((req, res) => {
+				const encode = req.headers['accept-encoding']?.includes('gzip');
+				const bytes = encode ? zlib.gzipSync(SCRIPT) : Buffer.from(SCRIPT);
+				res.writeHead(206, {
+					'content-type': 'text/javascript',
+					'content-range': `bytes 5-14/${bytes.length}`,
+					...(encode && { 'content-encoding': 'gzip' }),
+				});
+				res.end(bytes.subarray(5, 15));
+			});
+			servers.push(server);
+			const gateway = new FragmentGateway();
+			const endpoint = await listen(server);
+			gateway.registerFragment({ fragmentId: 'fragment', routePatterns: ['/fragment/:_*'], endpoint });
+
+			const response = await getWebMiddleware(gateway)(
+				new Request('http://localhost/fragment/app.js', {
+					headers: { 'sec-fetch-dest': 'script', 'accept-encoding': ACCEPT_ALL, range: 'bytes=5-14' },
+				}),
+				appShell,
+			);
+
+			expect(response.status).toBe(206);
+			expect(response.headers.get('content-range')).toBe(`bytes 5-14/${SCRIPT.length}`);
+			expect(await response.text()).toBe(SCRIPT.slice(5, 15));
+		});
 	});
 
 	it(`should not pass the gateway's intent on to the user's next() or to a function endpoint`, async () => {
