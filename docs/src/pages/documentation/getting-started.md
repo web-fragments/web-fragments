@@ -114,7 +114,7 @@ const middleware = getWebMiddleware(myGateway);
 // Now follow a platform / router specific guide:
 //
 // - Cloudflare Pages: https://developers.cloudflare.com/pages/functions/middleware/
-// - Vercel: https://vercel.com/docs/edge-middleware
+// - Netlify and Vercel: see below
 // - Hono: https://hono.dev/docs/guides/middleware
 ```
 
@@ -134,6 +134,40 @@ export const config = { path: '/*' };
 ```
 
 The [Netlify sample](https://github.com/web-fragments/web-fragments/tree/main/samples/netlify) shows how to bundle the gateway with Vite to include the HTML rewriter's WebAssembly and pierce a React Router fragment into a static page.
+
+#### Vercel
+
+In [Routing Middleware](https://vercel.com/docs/routing-middleware), `next()` tells Vercel to go on, but it doesn't return the page.
+To pierce a fragment into a page, the gateway needs the page's html, so fetch it from your own deployment.
+Mark that request with a header, so that your middleware lets it through:
+
+```js
+// middleware.js
+import { next } from '@vercel/functions';
+
+// myGateway and middleware from above
+
+export default function (request) {
+	// the gateway's own request for the app shell
+	if (request.headers.has('x-app-shell')) return next();
+
+	return middleware(request, (shellRequest) => (shellRequest ? fetchAppShell(shellRequest) : next()));
+}
+
+function fetchAppShell(request) {
+	const headers = new Headers(request.headers);
+	headers.set('x-app-shell', '1');
+	return fetch(new Request(request, { headers }), { redirect: 'manual' });
+}
+
+// leave out the assets of your app shell, which don't need the gateway
+export const config = { matcher: '/((?!assets/).*)' };
+```
+
+If you return `next()` for the app shell too, the page is served without its fragment, and nothing reports an error.
+
+Vercel doesn't tell Routing Middleware when a visitor leaves, so a fragment server keeps sending its response until it's done.
+If your fragments stream for a long time, run `getNodeMiddleware()` in a [Vercel Function](https://vercel.com/docs/functions) instead, and turn on [`supportsCancellation`](https://vercel.com/docs/functions/functions-api-reference#cancel-requests) for it in `vercel.json`.
 
 #### Node.js
 

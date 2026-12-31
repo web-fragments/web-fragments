@@ -155,6 +155,8 @@ const middleware = getWebMiddleware(gateway);
 const response = await middleware(request, next);
 ```
 
+On Vercel, `next()` doesn't return your application's response, so it needs [a few more lines](/documentation/getting-started#vercel).
+
 In Node.js servers, such as Express or Connect, use `getNodeMiddleware()`:
 
 ```javascript
@@ -464,13 +466,19 @@ In local development, use wrangler 4.176.2 or later, or `@cloudflare/vite-plugin
 
 Nothing to do. Netlify runs edge functions on Deno, whose `fetch()` decodes `gzip` and `br` responses. The gateway drops the headers that still describe the compressed payload, so responses leave the gateway uncompressed. It asks the app shell and `endpoint` functions for uncompressed html where it's going to rewrite it.
 
+Netlify's CDN then compresses text for the client with `br` or `gzip`, and still streams it. It doesn't do that for a response with `Cache-Control: no-transform`, so a fragment's assets with that header reach the client uncompressed.
+
+#### Vercel Routing Middleware
+
+Nothing to do. Routing Middleware runs on Node.js, whose `fetch()` decodes every compressed response, so responses leave the gateway uncompressed, as on Netlify. Vercel's CDN then compresses text for the client with `br` or `gzip`, also with `Cache-Control: no-transform`, and still streams it.
+
 #### Service Workers
 
 Nothing to do. The browser decodes what the gateway fetches, and nothing is compressed between a Service Worker and its page.
 
 #### Node.js
 
-On a Node.js server, use `getNodeMiddleware()` from `web-fragments/gateway/node`. `getWebMiddleware()` works on Node.js too, for platforms that need a function with the signature of the fetch API, such as Vercel Routing Middleware. But `fetch()` on Node.js decodes every compressed response, so everything leaves `getWebMiddleware()` uncompressed, as on Netlify Edge Functions. Bun isn't supported.
+On a Node.js server, use `getNodeMiddleware()` from `web-fragments/gateway/node`. `getWebMiddleware()` works on Node.js too, for platforms that need a function with the signature of the fetch API, such as Vercel Routing Middleware. But `fetch()` on Node.js decodes every compressed response, so everything leaves `getWebMiddleware()` uncompressed. Bun isn't supported.
 
 `getNodeMiddleware()` doesn't use `fetch()`. It decodes only the html that it rewrites:
 
