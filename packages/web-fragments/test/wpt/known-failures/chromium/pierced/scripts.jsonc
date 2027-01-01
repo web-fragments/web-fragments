@@ -987,15 +987,6 @@
 				]
 			}
 		},
-		"/html/semantics/scripting-1/the-script-element/module/import-meta/import-meta-resolve-multiple-scripts.html": {
-			"of": 3,
-			"fails": {
-				"window-frames": [
-					"import.meta.resolve resolves URLs relative to the import.meta.url, not relative to the active script when it is called: another global's inline script",
-					"import.meta.resolve still works if its global has been destroyed (by detaching the iframe)"
-				]
-			}
-		},
 		"/html/semantics/scripting-1/the-script-element/module/inline-async-execorder.html": {
 			"of": 1,
 			"fails": {
@@ -1995,13 +1986,6 @@
 			},
 			"timesOut": true
 		},
-		"/html/webappapis/microtask-queuing/queue-microtask-cross-realm-callback-report-exception.html": {
-			"of": 1,
-			"fails": {
-				"window-frames": "all"
-			},
-			"timesOut": true
-		},
 		"/html/webappapis/microtask-queuing/queue-microtask-exceptions.any.html": {
 			"of": 1,
 			"fails": {
@@ -2251,12 +2235,6 @@
 				]
 			}
 		},
-		"/html/webappapis/scripting/events/event-handler-idl-attribute-realm.window.html": {
-			"of": 2,
-			"fails": {
-				"window-frames": "all"
-			}
-		},
 		"/html/webappapis/scripting/events/event-handler-javascript.html": {
 			"of": 1,
 			"fails": {
@@ -2280,20 +2258,6 @@
 			"fails": {
 				"window-event-handler-properties": "all"
 			}
-		},
-		"/html/webappapis/scripting/events/event-handler-processing-algorithm-error/frameset-element-synthetic-errorevent.html": {
-			"of": 2,
-			"fails": {
-				"named-access": "all"
-			},
-			"timesOut": true
-		},
-		"/html/webappapis/scripting/events/event-handler-processing-algorithm-error/frameset-element-synthetic-event.html": {
-			"of": 1,
-			"fails": {
-				"named-access": "all"
-			},
-			"timesOut": true
 		},
 		"/html/webappapis/scripting/events/event-handler-processing-algorithm-error/script-element.html": {
 			"of": 3,
@@ -2333,12 +2297,6 @@
 				"window-event-handler-properties": [
 					"error event handler on connected body, reflected to Window"
 				]
-			}
-		},
-		"/html/webappapis/scripting/events/eventhandler-cancellation.html": {
-			"of": 15,
-			"fails": {
-				"window-frames": "all"
 			}
 		},
 		"/html/webappapis/scripting/events/inline-event-handler-ordering.html": {
@@ -2431,27 +2389,6 @@
 			"fails": {
 				"window-event-handler-properties": "all"
 			}
-		},
-		"/html/webappapis/scripting/processing-model-2/integration-with-the-javascript-job-queue/promise-job-entry-different-function-realm.html": {
-			"of": 5,
-			"fails": {
-				"window-frames": "all"
-			},
-			"timesOut": true
-		},
-		"/html/webappapis/scripting/processing-model-2/integration-with-the-javascript-job-queue/promise-job-entry.html": {
-			"of": 6,
-			"fails": {
-				"window-frames": "all"
-			},
-			"timesOut": true
-		},
-		"/html/webappapis/scripting/processing-model-2/integration-with-the-javascript-job-queue/promise-job-incumbent.html": {
-			"of": 6,
-			"fails": {
-				"window-frames": "all"
-			},
-			"timesOut": true
 		},
 		"/html/webappapis/scripting/processing-model-2/runtime-error-cross-origin-setInterval.html": {
 			"of": 1,
@@ -2563,30 +2500,6 @@
 					"correct url passed to window.onerror",
 					"correct line number passed to window.onerror"
 				]
-			}
-		},
-		"/html/webappapis/scripting/processing-model-2/window-onerror-with-cross-frame-event-listeners-1.html": {
-			"of": 1,
-			"fails": {
-				"window-frames": "all"
-			}
-		},
-		"/html/webappapis/scripting/processing-model-2/window-onerror-with-cross-frame-event-listeners-2.html": {
-			"of": 1,
-			"fails": {
-				"window-frames": "all"
-			}
-		},
-		"/html/webappapis/scripting/processing-model-2/window-onerror-with-cross-frame-event-listeners-3.html": {
-			"of": 1,
-			"fails": {
-				"window-frames": "all"
-			}
-		},
-		"/html/webappapis/scripting/processing-model-2/window-onerror-with-cross-frame-event-listeners-4.html": {
-			"of": 1,
-			"fails": {
-				"window-frames": "all"
 			}
 		},
 		"/html/webappapis/scripting/processing-model-2/window-onerror-with-cross-frame-event-listeners-5.html": {
@@ -2824,7 +2737,10 @@
 		"/trusted-types/modify-attributes-in-callback.html": {
 			"of": 9,
 			"fails": {
-				"named-access": "all"
+				"host-realm-objects": [
+					"Ensure setAttributeNode throws InUseAttributeError when callback assigns attributes.",
+					"Ensure setAttributeNodeNS throws InUseAttributeError when callback assigns attributes."
+				]
 			}
 		},
 		"/trusted-types/navigate-to-javascript-url-001.html": {
@@ -2881,24 +2797,126 @@
 			"timesOut": true
 		},
 		"/trusted-types/script-enforcement-001.html": {
-			"of": 35,
+			"of": 36,
 			"fails": {
-				"named-access": "all"
+				"content-security-policy": [
+					"Script source set via TrustedScript sink HTMLScriptElement.innerText keeps trustworthiness.",
+					"Script source set via HTMLElement.innerText drops trustworthiness.",
+					"Script source set via TrustedScript sink HTMLScriptElement.textContent keeps trustworthiness.",
+					"Script source set Node.textContent drops trustworthiness.",
+					"Script source set via TrustedScript sink HTMLScriptElement.text keeps trustworthiness.",
+					"Script source set via TrustedHTML sink Element.innerHTML drops trustworthiness.",
+					"Script source set via TrustedHTML sink Element.setHTMLUnsafe() drops trustworthiness.",
+					"Script source cannot be set via Element.setHTML().",
+					"Splitting script source via Text.splitText() keeps trustworthiness.",
+					"Normalizing script source via Element.normalize() keeps trustworthiness.",
+					"Script source set via Node.nodeValue drops trustworthiness.",
+					"Setting script source via CharacterData.data drops trustworthiness.",
+					"Setting script source via CharacterData.appendData() drops trustworthiness.",
+					"Setting script source via CharacterData.insertData() drops trustworthiness.",
+					"Setting script source via CharacterData.replaceData() drops trustworthiness.",
+					"Setting script source via CharacterData.deleteData() drops trustworthiness.",
+					"Setting script source via CharacterData.before() drops trustworthiness.",
+					"Setting script source via CharacterData.after() drops trustworthiness.",
+					"Setting script source via CharacterData.remove() drops trustworthiness.",
+					"Setting script source via CharacterData.replaceWith() drops trustworthiness.",
+					"Setting script source via Node.appendChild() drops trustworthiness.",
+					"Setting script source via Node.insertBefore() drops trustworthiness.",
+					"Setting script source via Node.replaceChild() drops trustworthiness.",
+					"Setting script source via Node.removeChild() drops trustworthiness.",
+					"Setting script source via Element.prepend() drops trustworthiness.",
+					"Setting script source via Element.append() drops trustworthiness.",
+					"Setting script source via Element.replaceChildren() drops trustworthiness.",
+					"Setting script source via Element.moveBefore() drops trustworthiness.",
+					"Setting script source via TrustedHTML sink Node.insertAdjacentHTML() drops trustworthiness.",
+					"Setting script source via Node.insertAdjacentText() drops trustworthiness.",
+					"Setting script source via Range.insertNode() drops trustworthiness.",
+					"Setting script source via Range.deleteContents() drops trustworthiness.",
+					"Cloning a script via Node.cloneNode() drops trustworthiness.",
+					"Cloning a script via Range.cloneContents() drops trustworthiness.",
+					"The page finishes without a timeout or an error"
+				]
 			},
 			"timesOut": true
 		},
 		"/trusted-types/script-enforcement-002.html": {
-			"of": 33,
+			"of": 34,
 			"fails": {
-				"named-access": "all"
+				"content-security-policy": [
+					"Default policy's calls when setting script source via HTMLScriptElement.innerText.",
+					"Verify when the default policy is called for script source via HTMLElement.innerText.",
+					"Default policy's calls when setting script source via HTMLScriptElement.textContent.",
+					"Verify when the default policy is called for script source set via Node.textContent.",
+					"Default policy's calls when setting script source via HTMLScriptElement.text.",
+					"Default policy's calls when setting script source via Element.innerHTML.",
+					"Default policy's calls when setting script source via Element.setHTMLUnsafe().",
+					"Default policy's calls when setting script source via Node.nodeValue.",
+					"Default policy's calls when setting script source via CharacterData.data.",
+					"Default policy's calls when setting script source via CharacterData.appendData().",
+					"Default policy's calls when setting script source via CharacterData.insertData().",
+					"Default policy's calls when setting script source via CharacterData.replaceData().",
+					"Default policy's calls when setting script source via CharacterData.deleteData().",
+					"Default policy's calls when setting script source via CharacterData.before().",
+					"Default policy's calls when setting script source via CharacterData.after().",
+					"Default policy's calls when setting script source via CharacterData.remove().",
+					"Default policy's calls when setting script source via CharacterData.replaceWith().",
+					"Default policy's calls when setting script source via Node.appendChild().",
+					"Default policy's calls when setting script source via Node.insertBefore().",
+					"Default policy's calls when setting script source via Node.replaceChild().",
+					"Default policy's calls when setting script source via Node.removeChild().",
+					"Default policy's calls when setting script source via Element.prepend().",
+					"Default policy's calls when setting script source via Element.append().",
+					"Default policy's calls when setting script source via Element.replaceChildren().",
+					"Default policy's calls when setting script source via Element.moveBefore().",
+					"Default policy's calls when setting script source via Node.insertAdjacentText().",
+					"Default policy's calls when setting script source via Node.insertAdjacentHTML().",
+					"Default policy's calls when setting source via Range.insertNode().",
+					"Default policy's calls when setting script source via Range.deleteContents().",
+					"Default policy's calls when cloning a script via Node.cloneNode().",
+					"Default policy's calls when cloning a script via Range.cloneContents().",
+					"The page finishes without a timeout or an error"
+				]
 			}
 		},
 		"/trusted-types/script-enforcement-003.html": {
-			"of": 33,
+			"of": 34,
 			"fails": {
-				"svg-scripts": "all"
-			},
-			"timesOut": true
+				"svg-scripts": [
+					"The SVGScriptElement is initially trusted.",
+					"Script source set via Node.textContent drops trustworthiness.",
+					"Script source set via TrustedHTML sink Element.innerHTML drops trustworthiness.",
+					"Script source set via TrustedHTML sink Element.outerHTML drops trustworthiness.",
+					"Script source set via TrustedHTML sink Element.setHTMLUnsafe() drops trustworthiness.",
+					"Script source cannot be set via Element.setHTML().",
+					"Splitting script source via Text.splitText() keeps trustworthiness.",
+					"Normalizing script source via Element.normalize() keeps trustworthiness.",
+					"Script source set via Node.nodeValue drops trustworthiness.",
+					"Setting script source via CharacterData.data drops trustworthiness.",
+					"Setting script source via CharacterData.appendData() drops trustworthiness.",
+					"Setting script source via CharacterData.insertData() drops trustworthiness.",
+					"Setting script source via CharacterData.replaceData() drops trustworthiness.",
+					"Setting script source via CharacterData.deleteData() drops trustworthiness.",
+					"Setting script source via CharacterData.before() drops trustworthiness.",
+					"Setting script source via CharacterData.after() drops trustworthiness.",
+					"Setting script source via CharacterData.remove() drops trustworthiness.",
+					"Setting script source via CharacterData.replaceWith() drops trustworthiness.",
+					"Setting script source via Node.appendChild() drops trustworthiness.",
+					"Setting script source via Node.insertBefore() drops trustworthiness.",
+					"Setting script source via Node.replaceChild() drops trustworthiness.",
+					"Setting script source via Node.removeChild() drops trustworthiness.",
+					"Setting script source via Element.prepend() drops trustworthiness.",
+					"Setting script source via Element.append() drops trustworthiness.",
+					"Setting script source via Element.replaceChildren() drops trustworthiness.",
+					"Setting script source via Element.moveBefore() drops trustworthiness.",
+					"Setting script source via TrustedHTML sink Node.insertAdjacentHTML() drops trustworthiness.",
+					"Setting script source via Node.insertAdjacentText() drops trustworthiness.",
+					"Setting script source via Range.insertNode() drops trustworthiness.",
+					"Setting script source via Range.deleteContents() drops trustworthiness.",
+					"Cloning a script via Node.cloneNode() drops trustworthiness.",
+					"Cloning a script via Range.cloneContents() drops trustworthiness.",
+					"The page finishes without a timeout or an error"
+				]
+			}
 		},
 		"/trusted-types/script-enforcement-004.html": {
 			"of": 31,

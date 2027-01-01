@@ -87,6 +87,25 @@ describe('nested iframes', () => {
 		await expect(fragment.locator('#note')).toHaveCount(1);
 	});
 
+	test('the name of an iframe wins over the id of an element', async ({ page }) => {
+		const fragmentContext = await getFragmentContext(page.locator('web-fragment'));
+		const result = await fragmentContext.evaluate(async () => {
+			const frames = window.frames as unknown as Record<string, unknown>;
+			const isWindow = (value: unknown) => (value as Window | undefined)?.frameElement?.localName === 'iframe';
+
+			const element = document.createElement('div');
+			element.id = 'checkout';
+			document.body.append(element);
+			await Promise.resolve();
+			const before = frames.checkout === element;
+			const iframe = document.createElement('iframe');
+			iframe.name = 'checkout';
+			element.append(iframe);
+			return { static: isWindow(frames['static-frame']), before, after: isWindow(frames.checkout) };
+		});
+		expect(result).toEqual({ static: true, before: true, after: true });
+	});
+
 	test('named iframes inserted together with other nodes can be found by name', async ({ page }) => {
 		const fragment = page.locator('web-fragment');
 		await expect(fragment.locator('#frame-mounted')).toBeChecked();
@@ -174,10 +193,13 @@ describe('named iframes in a fragment that did not set exportNamedIframes', () =
 		await expect(page).toHaveTitle('WF Playground: nested-iframes-not-exported');
 		const fragment = page.locator('web-fragment');
 
-		// without the opt-in, Stripe's stand-in fails like on main: Firefox lists shadow-tree iframes in the parent's
-		// window.frames, so there the iframe's own check passes, but the fragment can't look the iframe up by name
+		// Without the opt-in, Stripe's stand-in fails. Firefox lists shadow-tree iframes in the parent's window.frames, so
+		// there the iframe's own check passes, and the fragment finds the iframe by name. But the message that it sends comes
+		// from the fragment's window, which isn't the parent of the iframe.
 		await expect(fragment.locator('#frame-error')).toHaveText(
-			browserName === 'firefox' ? 'Frame lookup by name failed.' : "Element didn't mount normally.",
+			browserName === 'firefox'
+				? 'ignored a message that did not come from window.parent'
+				: "Element didn't mount normally.",
 		);
 		await expect(fragment.locator(frameSelector)).toHaveCount(1);
 		expect(await page.evaluate(() => document.querySelectorAll('iframe[name="__privateStripeFrame1234"]').length)).toBe(

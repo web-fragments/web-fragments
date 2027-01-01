@@ -3,7 +3,7 @@ import { reframedMetadataSymbol, type ReframedShadowRoot } from './reframed';
 /**
  * Warns once per fragment when a fragment that didn't set `exportNamedIframes` loads a named cross-origin iframe.
  *
- * Browsers leave iframes in a shadow root out of `window.frames`, so third-party scripts that look their iframes up by
+ * Browsers leave iframes in a shadow root out of the page's `window.frames`, so third-party scripts that look their iframes up by
  * name, such as Stripe.js, fail inside a fragment unless it opts in. They usually fail with an error that doesn't point
  * to Web Fragments (Stripe.js: "Element didn't mount normally."), so we point it out.
  *
@@ -30,7 +30,7 @@ export function warnAboutNamedIframes(root: ReframedShadowRoot, fragmentId: stri
 		root.removeEventListener('load', onLoad, { capture: true });
 		console.warn(
 			`web-fragments: fragment "${fragmentId}" loaded the cross-origin iframe "${iframe.name}" (${origin}). ` +
-				`Iframes inside a fragment aren't in window.frames, so third-party scripts that look up their iframes by name, ` +
+				`Iframes inside a fragment aren't in the window.frames of the page, so third-party scripts that look up their iframes by name, ` +
 				`such as Stripe.js, can fail. If this iframe doesn't work, set exportNamedIframes: true in the fragment's ` +
 				`registerFragment() config, or set it to false to silence this warning. ` +
 				`See https://web-fragments.dev/documentation/reframing#iframes-inside-a-fragment`,
