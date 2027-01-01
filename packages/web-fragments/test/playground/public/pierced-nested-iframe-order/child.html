@@ -1,0 +1,6 @@
+<!doctype html>
+<title>child page</title>
+<script>
+	const params = new URLSearchParams(location.search);
+	parent.postMessage({ from: params.get('name') + (params.has('theme') ? `-${params.get('theme')}` : '') }, '*');
+</script>

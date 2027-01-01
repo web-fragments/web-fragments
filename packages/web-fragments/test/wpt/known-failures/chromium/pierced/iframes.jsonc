@@ -117,22 +117,19 @@
 			"of": 1,
 			"fails": {
 				"inline-event-handlers": "all"
-			},
-			"timesOut": true
+			}
 		},
 		"/html/semantics/embedded-content/the-iframe-element/iframe_javascript_url_not_about_blank.html": {
 			"of": 1,
 			"fails": {
 				"inline-event-handlers": "all"
-			},
-			"timesOut": true
+			}
 		},
 		"/html/semantics/embedded-content/the-iframe-element/iframe_javascript_url_remove_srcdoc.html": {
 			"of": 1,
 			"fails": {
 				"inline-event-handlers": "all"
-			},
-			"timesOut": true
+			}
 		},
 		"/html/semantics/embedded-content/the-iframe-element/iframe_sandbox_allow_top_navigation-1.html": {
 			"of": 1,
@@ -180,29 +177,25 @@
 			"of": 1,
 			"fails": {
 				"inline-event-handlers": "all"
-			},
-			"timesOut": true
+			}
 		},
 		"/html/semantics/embedded-content/the-iframe-element/iframe_sandbox_navigate_history_go_back-3.html": {
 			"of": 1,
 			"fails": {
 				"inline-event-handlers": "all"
-			},
-			"timesOut": true
+			}
 		},
 		"/html/semantics/embedded-content/the-iframe-element/iframe_sandbox_navigate_history_go_back.html": {
 			"of": 1,
 			"fails": {
 				"inline-event-handlers": "all"
-			},
-			"timesOut": true
+			}
 		},
 		"/html/semantics/embedded-content/the-iframe-element/iframe_sandbox_navigate_history_go_forward.html": {
 			"of": 1,
 			"fails": {
 				"inline-event-handlers": "all"
-			},
-			"timesOut": true
+			}
 		},
 		"/html/semantics/embedded-content/the-iframe-element/iframe_sandbox_navigate_itself.html": {
 			"of": 1,
@@ -266,122 +259,16 @@
 			},
 			"timesOut": true
 		},
-		"/html/semantics/embedded-content/the-iframe-element/sandbox_001.htm": {
-			"of": 1,
-			"fails": {
-				"window-parent-top": "all"
-			},
-			"timesOut": true
-		},
-		"/html/semantics/embedded-content/the-iframe-element/sandbox_012.htm": {
-			"of": 1,
-			"fails": {
-				"window-parent-top": "all"
-			}
-		},
-		"/html/semantics/embedded-content/the-iframe-element/sandbox_013.htm": {
-			"of": 1,
-			"fails": {
-				"window-parent-top": "all"
-			}
-		},
-		"/html/semantics/embedded-content/the-iframe-element/sandbox_014.htm": {
-			"of": 1,
-			"fails": {
-				"window-parent-top": "all"
-			}
-		},
-		"/html/semantics/embedded-content/the-iframe-element/sandbox_015.htm": {
-			"of": 1,
-			"fails": {
-				"window-parent-top": "all"
-			}
-		},
-		"/html/semantics/embedded-content/the-iframe-element/sandbox_016.htm": {
-			"of": 1,
-			"fails": {
-				"window-parent-top": "all"
-			},
-			"timesOut": true
-		},
-		"/html/semantics/embedded-content/the-iframe-element/sandbox_017.htm": {
-			"of": 1,
-			"fails": {
-				"window-parent-top": "all"
-			}
-		},
-		"/html/semantics/embedded-content/the-iframe-element/sandbox_018.htm": {
-			"of": 1,
-			"fails": {
-				"window-parent-top": "all"
-			}
-		},
-		"/html/semantics/embedded-content/the-iframe-element/sandbox_019.htm": {
-			"of": 1,
-			"fails": {
-				"window-parent-top": "all"
-			}
-		},
-		"/html/semantics/embedded-content/the-iframe-element/sandbox_023.htm": {
-			"of": 1,
-			"fails": {
-				"window-parent-top": "all"
-			}
-		},
-		"/html/semantics/embedded-content/the-iframe-element/sandbox_024.htm": {
-			"of": 1,
-			"fails": {
-				"window-parent-top": "all"
-			}
-		},
 		"/html/semantics/embedded-content/the-iframe-element/sandbox_025.htm": {
 			"of": 1,
 			"fails": {
 				"inline-event-handlers": "all"
-			},
-			"timesOut": true
-		},
-		"/html/semantics/embedded-content/the-iframe-element/sandbox_026.htm": {
-			"of": 1,
-			"fails": {
-				"window-parent-top": "all"
-			}
-		},
-		"/html/semantics/embedded-content/the-iframe-element/sandbox_027.htm": {
-			"of": 1,
-			"fails": {
-				"window-parent-top": "all"
-			}
-		},
-		"/html/semantics/embedded-content/the-iframe-element/sandbox_028.htm": {
-			"of": 1,
-			"fails": {
-				"window-parent-top": "all"
-			}
-		},
-		"/html/semantics/embedded-content/the-iframe-element/sandbox_029.htm": {
-			"of": 1,
-			"fails": {
-				"window-parent-top": "all"
 			}
 		},
 		"/html/semantics/embedded-content/the-iframe-element/sandbox_030.htm": {
 			"of": 1,
 			"fails": {
 				"inline-event-handlers": "all"
-			},
-			"timesOut": true
-		},
-		"/html/semantics/embedded-content/the-iframe-element/sandbox_031.htm": {
-			"of": 1,
-			"fails": {
-				"window-parent-top": "all"
-			}
-		},
-		"/html/semantics/embedded-content/the-iframe-element/sandbox_032.htm": {
-			"of": 1,
-			"fails": {
-				"window-parent-top": "all"
 			}
 		},
 		"/html/semantics/embedded-content/the-iframe-element/srcdoc-anchor.html": {

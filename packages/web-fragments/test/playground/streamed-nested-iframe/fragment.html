@@ -1,0 +1,22 @@
+<!doctype html>
+<html>
+	<head>
+		<meta charset="UTF-8" />
+		<title>streamed-nested-iframe fragment</title>
+	</head>
+	<body>
+		<h2>streamed-nested-iframe fragment</h2>
+		<p>
+			<label><input type="checkbox" id="script-ran" /> the script has run</label>
+		</p>
+		<p>Message from the iframe: <output id="message"></output></p>
+		<script>
+			window.addEventListener('message', (event) => {
+				if (event.data?.from) document.querySelector('#message').textContent = event.data.from;
+			});
+			document.querySelector('#script-ran').checked = true;
+		</script>
+		<!-- the rest streams in later -->
+		<iframe id="late" src="/streamed-nested-iframe/child.html"></iframe>
+	</body>
+</html>

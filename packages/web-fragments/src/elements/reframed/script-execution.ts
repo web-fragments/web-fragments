@@ -1,6 +1,12 @@
 import { assert } from './utils/assert';
 import { getInternalReference } from './iframe-patches';
 import type { NestedIframes } from './reframed';
+import {
+	heldBackNestedIframeSelector,
+	loadHeldBackNestedIframe,
+	loadLateNestedIframes,
+	nestedIframesReadyToLoad,
+} from './held-back-nested-iframes';
 
 export function reframedDomInsertion<T extends Node>(
 	nodeToInsert: T,
@@ -322,6 +328,19 @@ function stripAsciiWhitespace(value: string): string {
 	return value.replace(/^[\t\n\f\r ]+|[\t\n\f\r ]+$/g, '');
 }
 
+type InertElement = HTMLLinkElement | HTMLScriptElement | HTMLIFrameElement;
+
+/**
+ * Returns the elements of a pierced fragment that the gateway kept from running or loading, in document order.
+ */
+export function getInertElements(shadowRoot: ShadowRoot): InertElement[] {
+	return [
+		...shadowRoot.querySelectorAll<InertElement>(
+			`link[rel=inert-preload],link[rel=inert-prefetch],link[rel=inert-modulepreload],script,${heldBackNestedIframeSelector}`,
+		),
+	];
+}
+
 /**
  * Runs the scripts of a pierced fragment in the order in which the browser's html parser would run them.
  *
@@ -334,6 +353,7 @@ function stripAsciiWhitespace(value: string): string {
 export async function executeScriptsInPiercedFragment(
 	shadowRoot: ShadowRoot,
 	iframe: HTMLIFrameElement,
+	inertElements: InertElement[],
 ): Promise<void> {
 	const iframeDocument = iframe.contentDocument;
 	assert(iframeDocument !== null, 'iframe.contentDocument is not defined');
@@ -344,15 +364,9 @@ export async function executeScriptsInPiercedFragment(
 		patchSpecialHtmlElement(element, iframeDocument),
 	);
 
-	const scriptsAndLinks = [
-		...shadowRoot.querySelectorAll(
-			'link[rel=inert-preload],link[rel=inert-prefetch],link[rel=inert-modulepreload],script',
-		),
-	] as (HTMLLinkElement | HTMLScriptElement)[];
-
 	// Prepare all the scripts before the first one runs, so that the fragment's code can't observe it. This also keeps
 	// the scripts that wait for their turn from running in the main JS context when the fragment is portaled meanwhile.
-	scriptsAndLinks.forEach((inertElement) => {
+	inertElements.forEach((inertElement) => {
 		if (inertElement instanceof HTMLScriptElement) {
 			restoreScriptType(inertElement);
 			parserInsertedScripts.add(inertElement);
@@ -360,24 +374,33 @@ export async function executeScriptsInPiercedFragment(
 		}
 	});
 
-	for (const [index, inertElement] of scriptsAndLinks.entries()) {
+	for (const [index, inertElement] of inertElements.entries()) {
+		if (inertElement instanceof HTMLIFrameElement) {
+			await nestedIframesReadyToLoad();
+			loadHeldBackNestedIframe(inertElement, shadowRoot);
+			continue;
+		}
+
 		// does nothing if the fragment's code moved the element while it waited for its turn, because that runs it
 		const parserBlockingScriptRun = executeElement(inertElement, iframeDocument);
 
 		if (parserBlockingScriptRun) {
-			preloadScriptsAndLinks(scriptsAndLinks.slice(index + 1), iframeDocument);
+			preloadScriptsAndLinks(inertElements.slice(index + 1), iframeDocument);
 			await parserBlockingScriptRun;
 		}
 	}
+	loadLateNestedIframes(shadowRoot);
 }
 
 /**
  * Starts the downloads of elements that wait for a parser-blocking script, like the browser's preload scanner does.
  */
-function preloadScriptsAndLinks(elements: (HTMLScriptElement | HTMLLinkElement)[], iframeDocument: Document) {
+function preloadScriptsAndLinks(elements: InertElement[], iframeDocument: Document) {
 	let importMapPending = false;
 
 	for (const element of elements) {
+		if (element instanceof HTMLIFrameElement) continue;
+
 		if (element instanceof HTMLLinkElement) {
 			// Some browsers ignore an import map that is added after the first module started to load.
 			if (importMapPending && element.rel === 'inert-modulepreload') continue;

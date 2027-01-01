@@ -1,0 +1,39 @@
+<!doctype html>
+<html>
+	<head>
+		<meta charset="UTF-8" />
+		<title>pierced-nested-iframe-order fragment</title>
+		<script>
+			window.events = [];
+			window.addEventListener('load', () => events.push('window load'));
+		</script>
+	</head>
+	<body>
+		<h2>pierced-nested-iframe-order fragment</h2>
+
+		<!-- listens for the messages of the iframes, which send theirs only once, while they load -->
+		<script vite-ignore src="/pierced-nested-iframe-order/listener.js"></script>
+
+		<!-- counts how often it loads -->
+		<iframe
+			id="embed"
+			onload="this.dataset.loads = Number(this.dataset.loads ?? 0) + 1"
+			src="/pierced-nested-iframe-order/child.html?name=embed&amp;theme=dark"
+		></iframe>
+		<iframe id="inline" srcdoc="<script>parent.postMessage({ from: 'inline' }, '*')</script>"></iframe>
+		<iframe
+			id="blank-srcdoc"
+			src="about:blank"
+			srcdoc="<script>parent.postMessage({ from: 'blank-srcdoc' }, '*')</script>"
+		></iframe>
+		<!-- the fragment sets exportNamedIframes, so this one is moved out of the shadow root -->
+		<iframe name="named-embed" src="/pierced-nested-iframe-order/child.html?name=named"></iframe>
+		<iframe id="blank" src="about:blank"></iframe>
+		<!-- has no load event, because it returns nothing -->
+		<iframe id="script" src="javascript:void 0"></iframe>
+		<iframe id="slow" src="/pierced-nested-iframe-order/slow.html"></iframe>
+		<!-- far below the visible part of the page, so it never loads -->
+		<div style="height: 20000px"></div>
+		<iframe id="lazy" loading="lazy" src="/pierced-nested-iframe-order/child.html?name=lazy"></iframe>
+	</body>
+</html>

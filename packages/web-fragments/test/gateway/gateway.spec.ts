@@ -1396,6 +1396,79 @@ for (const environment of environments) {
 				);
 			});
 
+			describe("iframes in a pierced fragment's html", () => {
+				async function pierce(html: string) {
+					mockShellAppResponse(
+						new Response('<html><body></body></html>', { headers: { 'content-type': 'text/html' } }),
+					);
+					mockFragmentFooResponse('/foo', new Response(html));
+					const response = await testRequest(
+						new Request('http://localhost/foo', { headers: { 'sec-fetch-dest': 'document' } }),
+					);
+					return (await response.text()).match(/<wf-document>(.*)<\/wf-document>/s)![1];
+				}
+				const script = '<script>1</script>';
+				const inertScript = '<script type="inert">1</script>';
+
+				for (const [description, html, expected] of [
+					['hold back src', '<iframe src="/a?b&amp;c"></iframe>', '<iframe data-inert-src="/a?b&amp;c"></iframe>'],
+					[
+						'hold back srcdoc',
+						'<iframe srcdoc=\'<p id="a">\'></iframe>',
+						'<iframe data-inert-srcdoc="<p id=&quot;a&quot;>"></iframe>',
+					],
+					[
+						'hold back a blank src next to srcdoc',
+						'<iframe src="about:blank" srcdoc="a"></iframe>',
+						'<iframe data-inert-srcdoc="a" data-inert-src="about:blank"></iframe>',
+					],
+					[
+						'hold back an empty src next to srcdoc',
+						'<iframe src="" srcdoc="a"></iframe>',
+						'<iframe data-inert-srcdoc="a" data-inert-src=""></iframe>',
+					],
+					[
+						'hold back onload',
+						'<iframe src="/a" onload="b()"></iframe>',
+						'<iframe data-inert-onload="b()" data-inert-src="/a"></iframe>',
+					],
+					['leave about:blank as it is', '<iframe src="about:blank"></iframe>', '<iframe src="about:blank"></iframe>'],
+					['leave an iframe without a page as it is', '<iframe></iframe>', '<iframe></iframe>'],
+					[
+						'leave <template> as it is',
+						'<template><iframe src="/a"></iframe></template>',
+						'<template><iframe src="/a"></iframe></template>',
+					],
+					[
+						'leave <noscript> as it is',
+						'<noscript><iframe src="/a"></iframe></noscript>',
+						'<noscript><iframe src="/a"></iframe></noscript>',
+					],
+				]) {
+					it(`should ${description} below a script`, async () => {
+						expect(await pierce(script + html)).toBe(inertScript + expected);
+					});
+				}
+
+				for (const [description, html, isBlocking] of [
+					['above the script', '', false],
+					['below an external script', '<script src="/a.js"></script>', true],
+					['below a script with a JavaScript type', '<script type="text/javascript">1</script>', true],
+					['below an inline script with async', '<script async>1</script>', true],
+					['below an async script', '<script async src="/a.js"></script>', false],
+					['below a defer script', '<script defer src="/a.js"></script>', false],
+					['below a module script', '<script type="module">1</script>', false],
+					['below a data block', '<script type="application/json">1</script>', false],
+					['below a nomodule script', '<script nomodule src="/a.js"></script>', false],
+					['below a script in a <template>', '<template><script>1</script></template>', false],
+				] as const) {
+					it(`should ${isBlocking ? 'hold back' : 'not hold back'} an iframe ${description}`, async () => {
+						const result = await pierce(`${html}<iframe src="/b"></iframe>${html ? '' : script}`);
+						expect(result).toContain(isBlocking ? '<iframe data-inert-src="/b">' : '<iframe src="/b">');
+					});
+				}
+			});
+
 			describe('navigations with a request body', () => {
 				const formPost = (path: string, method = 'POST', body = 'comment=hello&remember=on') =>
 					new Request(`http://localhost${path}`, {

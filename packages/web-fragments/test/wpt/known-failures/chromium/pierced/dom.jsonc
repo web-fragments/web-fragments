@@ -617,8 +617,7 @@
 					"Removed iframe",
 					"The page finishes without a timeout or an error"
 				]
-			},
-			"timesOut": true
+			}
 		},
 		"/dom/nodes/Node-properties.html": {
 			"of": 726,

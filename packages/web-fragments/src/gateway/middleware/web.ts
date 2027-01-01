@@ -1141,14 +1141,48 @@ export function prefixHtmlHeadBody(fragmentResponse: Response): Response {
 		.transform(fragmentResponse);
 }
 
+/** The types of a `<script>` that make it a classic script. Without a type, it's one too. */
+const JAVASCRIPT_TYPE = /^\s*(text|application)\/(x-)?(javascript|ecmascript)\s*$/i;
+
 /**
- * Rewrites html so that any script tags and script preload/prefetch links become inert and don't execute.
+ * Rewrites html so that any script tags and script preload/prefetch links become inert and don't execute, and the
+ * nested iframes below a parser-blocking script don't load.
+ *
+ * reframed runs the scripts once the fragment's html is parsed. In a document, an iframe loads only after the
+ * parser-blocking scripts above it have run, which can then listen for its first message. So reframed loads these nested
+ * iframes when it's their turn (see held-back-nested-iframes.ts).
  *
  * @param {Response} fragmentResponse response to rewrite
  * @returns {Response} rewritten response
  */
 export function neutralizeScriptAndLinkTags(fragmentResponse: Response): Response {
+	let afterBlockingScript = false;
+	// The contents of a <template> aren't part of the page, and those of a <noscript> only are if there are no scripts.
+	let inertDepth = 0;
+
 	return new HTMLRewriter()
+		.on('template, noscript', {
+			element(element: any) {
+				inertDepth++;
+				element.onEndTag(() => {
+					inertDepth--;
+				});
+			},
+		})
+		.on('iframe', {
+			element(element: any) {
+				if (!afterBlockingScript || inertDepth > 0) return;
+				// an empty iframe has nothing to wait for, and is complete as soon as it's parsed
+				if (!element.hasAttribute('srcdoc') && /^\s*(about:blank.*)?$/i.test(element.getAttribute('src') ?? '')) return;
+				// without onload, because the browser loads an empty page into the iframe until it gets its url
+				for (const name of ['onload', 'srcdoc', 'src']) {
+					const value = element.getAttribute(name);
+					if (value === null) continue;
+					element.setAttribute(`data-inert-${name}`, value);
+					element.removeAttribute(name);
+				}
+			},
+		})
 		.on('link', {
 			element(element: any) {
 				const linkType = element.getAttribute('rel');
@@ -1160,6 +1194,12 @@ export function neutralizeScriptAndLinkTags(fragmentResponse: Response): Respons
 		.on('script', {
 			element(element: any) {
 				const scriptType = element.getAttribute('type');
+				const isClassicScript = !scriptType || JAVASCRIPT_TYPE.test(scriptType);
+				const runsLater =
+					element.hasAttribute('src') && (element.hasAttribute('async') || element.hasAttribute('defer'));
+				if (isClassicScript && !runsLater && !element.hasAttribute('nomodule') && inertDepth === 0) {
+					afterBlockingScript = true;
+				}
 				if (scriptType) {
 					element.setAttribute('data-script-type', scriptType);
 				}
