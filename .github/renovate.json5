@@ -1,6 +1,19 @@
 // Renovate opens the pull requests for our regular updates, so that nobody has to remember them. It merges nothing.
 // All options: https://docs.renovatebot.com/configuration-options/
 //
+// Why Renovate and not Dependabot, which is built into GitHub (decided in December 2026):
+// - Dependabot doesn't update pnpm itself, in the `packageManager` field:
+//   https://github.com/dependabot/dependabot-core/issues/4830
+// - Dependabot can't update the newest Node.js version in ci.yml. It only knows fixed file formats, while Renovate
+//   accepts a pattern of our own (see `customManagers`).
+// - Dependabot has one schedule for all npm packages in a directory. We want Playwright right away and the rest monthly.
+// Both can group updates, run monthly and wait before they use a new release, so that didn't decide it.
+// The price is a third-party app with write access, which creates its `renovate/*` branches in this repo.
+// If Dependabot closes these gaps, switching would remove that app.
+//
+// Dependabot alerts stay on, because Renovate reads them to open security fixes. Dependabot's own pull requests stay
+// off, and there is no dependabot.yml, so that we don't get every update twice.
+//
 // What it can't do, because it needs our judgment or more than a new version number:
 // - dropping a Node.js version that reached end of life
 // - compatibility dates in the wrangler.jsonc files
