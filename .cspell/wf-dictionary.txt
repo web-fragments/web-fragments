@@ -2,6 +2,7 @@
 baselined
 bfcache
 autosquash
+srcdoc
 unsquashed
 oneline
 Cina

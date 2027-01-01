@@ -464,8 +464,7 @@
 			"of": 1,
 			"fails": {
 				"inline-event-handlers": "all"
-			},
-			"timesOut": true
+			}
 		},
 		"/html/browsers/browsing-the-web/scroll-to-fragid/003.html": {
 			"of": 1,
@@ -1045,29 +1044,25 @@
 			"of": 1,
 			"fails": {
 				"inline-event-handlers": "all"
-			},
-			"timesOut": true
+			}
 		},
 		"/html/browsers/sandboxing/sandbox-allow-scripts.html": {
 			"of": 1,
 			"fails": {
 				"inline-event-handlers": "all"
-			},
-			"timesOut": true
+			}
 		},
 		"/html/browsers/sandboxing/sandbox-disallow-same-origin.html": {
 			"of": 1,
 			"fails": {
 				"inline-event-handlers": "all"
-			},
-			"timesOut": true
+			}
 		},
 		"/html/browsers/sandboxing/sandbox-disallow-scripts.html": {
 			"of": 1,
 			"fails": {
 				"inline-event-handlers": "all"
-			},
-			"timesOut": true
+			}
 		},
 		"/html/browsers/sandboxing/sandbox-document-open-mutation.window.html": {
 			"of": 1,
@@ -1094,8 +1089,7 @@
 			"of": 3,
 			"fails": {
 				"inline-event-handlers": "all"
-			},
-			"timesOut": true
+			}
 		},
 		"/html/browsers/the-window-object/accessing-other-browsing-contexts/indexed-browsing-contexts-02.html": {
 			"of": 1,
@@ -1201,8 +1195,7 @@
 					"Check if window['d'] returns the element with id='d'",
 					"The page finishes without a timeout or an error"
 				]
-			},
-			"timesOut": true
+			}
 		},
 		"/html/browsers/the-window-object/named-access-on-the-window-object/nested-context.html": {
 			"of": 2,
@@ -1561,13 +1554,6 @@
 			},
 			"timesOut": true
 		},
-		"/html/browsers/windows/browsing-context-names/choose-_self-001.html": {
-			"of": 1,
-			"fails": {
-				"window-parent-top": "all"
-			},
-			"timesOut": true
-		},
 		"/html/browsers/windows/browsing-context-names/choose-_top-001.html": {
 			"of": 1,
 			"fails": {
@@ -1593,20 +1579,6 @@
 					"A embedded browsing context has empty-string default name"
 				]
 			}
-		},
-		"/html/browsers/windows/browsing-context-names/choose-default-002.html": {
-			"of": 1,
-			"fails": {
-				"window-parent-top": "all"
-			},
-			"timesOut": true
-		},
-		"/html/browsers/windows/browsing-context-names/choose-existing-001.html": {
-			"of": 1,
-			"fails": {
-				"window-parent-top": "all"
-			},
-			"timesOut": true
 		},
 		"/html/browsers/windows/browsing-context.html": {
 			"of": 3,

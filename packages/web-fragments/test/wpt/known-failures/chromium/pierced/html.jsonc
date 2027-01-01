@@ -420,18 +420,6 @@
 			},
 			"timesOut": true
 		},
-		"/html/dom/elements/global-attributes/cdata-dir_auto.html": {
-			"of": 5,
-			"fails": {
-				"nested-iframe-stub": [
-					"Text in CDATASection is considered when determining auto directionality",
-					"Directionality is updated when removing CDATASection",
-					"Directionality is updated when changing text of CDATASection",
-					"The page finishes without a timeout or an error"
-				]
-			},
-			"timesOut": true
-		},
 		"/html/dom/elements/global-attributes/dataset-binding.window.html": {
 			"of": 4,
 			"fails": {

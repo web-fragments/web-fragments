@@ -71,6 +71,10 @@ export function failOnBrowserErrors({ page }: { page: Page }) {
 				// the browser cancels the request of a stylesheet that's removed while it's loading
 				if (request.url().endsWith('/slow.css')) return;
 				break;
+			case 'WF Playground: pierced-nested-iframe-order':
+				// the browser cancels the request of an iframe that's removed while it's loading
+				if (request.url().endsWith('/slow.html')) return;
+				break;
 			case 'WF Playground: fragment-load-events':
 				// the tests abort requests for this fragment, or cut their responses off, to simulate network failures
 				if (/\/fragment-load-events\/fragment\?widget=(recommendations|cut-off)$/.test(request.url())) return;

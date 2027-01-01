@@ -1,0 +1,18 @@
+<!doctype html>
+<html>
+	<head>
+		<meta charset="UTF-8" />
+		<title>WF Playground: streamed-nested-iframe</title>
+	</head>
+	<body>
+		<h1>WF Playground: streamed-nested-iframe</h1>
+
+		<!-- async, so that Web Fragments starts while the page is still streaming -->
+		<script async type="module">
+			import { initializeWebFragments } from 'web-fragments';
+			initializeWebFragments();
+		</script>
+
+		<web-fragment fragment-id="streamed-nested-iframe"></web-fragment>
+	</body>
+</html>
