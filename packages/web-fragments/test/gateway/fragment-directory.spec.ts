@@ -53,6 +53,7 @@ describe.each(Object.entries(environments))("a fragment's directory (%s)", (_, r
 		['fetch() and XHR', { 'sec-fetch-dest': 'empty' }],
 		['scripts', { 'sec-fetch-dest': 'script' }],
 		['requests that do not say what they are', undefined],
+		['EventSource requests', { accept: 'text/event-stream', 'sec-fetch-dest': 'empty' }],
 		['requests that name another fragment', { 'sec-fetch-dest': 'empty', 'x-web-fragment-id': 'com.example.shop' }],
 	])('should send %s to the fragment with that id', async (_, headers) => {
 		const response = await request('/__wf/com.example.cart/api/items?page=2', { headers });
@@ -67,6 +68,11 @@ describe.each(Object.entries(environments))("a fragment's directory (%s)", (_, r
 	it('should send a POST and an encoded id to the fragment', async () => {
 		const response = await request('/__wf/%63om.example.cart/api/items', { method: 'POST', body: 'item' });
 		expect(await response.json()).toMatchObject({ name: 'cart', method: 'POST' });
+	});
+
+	it('should reserve nothing inside the directory, and pass the path on unchanged', async () => {
+		const response = await request('/__wf/com.example.cart/_/request/x/?a=%2F');
+		expect(await response.json()).toMatchObject({ name: 'cart', url: '/__wf/com.example.cart/_/request/x/?a=%2F' });
 	});
 
 	it("should answer reframed's iframe request with the stub", async () => {
@@ -113,10 +119,13 @@ describe.each(Object.entries(environments))("a fragment's directory (%s)", (_, r
 		},
 	);
 
-	it.each(['/__wf/COM.example.cart/app.js', '/__wf/%zz/app.js', '/__wf//app.js', '/__wf/_/app.js'])(
-		'should answer %s with a 404',
-		async (url) => expect((await request(url)).status).toBe(404),
-	);
+	it.each([
+		'/__wf/COM.example.cart/app.js',
+		'/__wf/%zz/app.js',
+		'/__wf//app.js',
+		'/__wf/_/app.js',
+		'/__wf/_/request/com.example.cart/x',
+	])('should answer %s with a 404', async (url) => expect((await request(url)).status).toBe(404));
 
 	it('should still match files directly in /__wf/ by the route patterns', async () => {
 		expect(await (await request('/__wf/client-1234.js')).json()).toMatchObject({ name: 'shop' });
@@ -129,6 +138,7 @@ describe('route patterns in a directory', () => {
 			'the route pattern "/__wf/com.example.cart/:_*" of fragment "com.example.shop" has no effect',
 		);
 		expect(warnings).toContain("use the directory's name as the `fragmentId`");
+		expect(warnings).toContain('This will be an error in 1.0.');
 	});
 
 	it("should not warn about a fragment's own directory", () => {
@@ -154,6 +164,29 @@ function register(fragmentId: string, routePatterns: string[] = []): string {
 	}
 }
 
+describe('two fragments with the same id', () => {
+	it('should ignore the second one, and warn', async () => {
+		const gateway = new FragmentGateway();
+		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+		const register = (name: string) =>
+			gateway.registerFragment({ fragmentId: 'com.example.cart', routePatterns: [`/${name}`], endpoint: answer(name) });
+		register('first');
+		expect(warn).not.toHaveBeenCalled();
+		register('second');
+		const messages = warn.mock.calls.flat();
+		warn.mockRestore();
+
+		expect(messages).toEqual([
+			'\x1b[33m Web Fragments gateway warning: a fragment with the id "com.example.cart" is already registered, so this' +
+				' registration is ignored. Give each fragment an id of its own. This will be an error in 1.0. \x1b[0m',
+		]);
+		const middleware = getWebMiddleware(gateway);
+		const request = new Request('http://shop.example/__wf/com.example.cart/app.js');
+		expect(await (await middleware(request, async () => new Response('host'))).json()).toMatchObject({ name: 'first' });
+		expect(gateway.matchRequestToFragment('/second')).toBeNull();
+	});
+});
+
 describe('reserved urls', () => {
 	it.each(['/__wf/client.js', '/__wf/:_*', '/__wf/_/request/:_*'])(
 		'should warn about the route pattern %s',
@@ -161,6 +194,7 @@ describe('reserved urls', () => {
 			expect(register('com.example.cart', [pattern])).toContain(
 				`the route pattern "${pattern}" of fragment "com.example.cart" is for urls that are reserved for Web Fragments`,
 			);
+			expect(register('com.example.cart', [pattern])).toContain('This will be an error in 1.0.');
 		},
 	);
 
@@ -173,10 +207,28 @@ describe('the syntax of a fragment id', () => {
 	const label = 'a'.repeat(63);
 	const longestId = [label, label, label, 'a'.repeat(61)].join('.');
 
-	it.each(['cart', 'a', '2fa', 'com.3m.cart', 'com.example.payment-form', label, longestId])(
-		'should accept "%s"',
-		(id) => expect(register(id)).toBe(''),
+	it.each([
+		'com.example.cart',
+		'com.example.payment-form',
+		'com.3m.cart',
+		'3com.example.cart',
+		'test.cart',
+		`test.${label}`,
+		longestId,
+	])('should accept "%s"', (id) => expect(register(id)).toBe(''));
+
+	it.each(['cart', 'a', '2fa', 'payment-form', label])('should warn that "%s" has no domain', (id) =>
+		expect(register(id)).toBe(
+			`\x1b[33m Web Fragments gateway warning: the fragment id "${id}" needs a domain, such as "com.example.${id}".` +
+				' This will be an error in 1.0. See https://web-fragments.dev/documentation/naming-fragments \x1b[0m',
+		),
 	);
+
+	it('should log one warning for an id that is not valid and has no domain', () => {
+		const message = register('shoppingCart');
+		expect(message).toContain('the fragment id "shoppingCart" is not valid');
+		expect(message).not.toContain('needs a domain');
+	});
 
 	it.each([
 		'shoppingCart',
