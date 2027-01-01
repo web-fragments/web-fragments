@@ -27,7 +27,7 @@
 		<!-- <button id="reset">reset fragment src</button> -->
 		<button id="add">add fragment</button>
 
-		<web-fragment fragment-id="fragment-destruction"></web-fragment>
+		<web-fragment fragment-id="test.fragment-destruction"></web-fragment>
 
 		<script type="module">
 			document.querySelector('button#remove').addEventListener('click', (event) => {
@@ -43,7 +43,7 @@
 				const f = document.createElement('web-fragment');
 				fragmentCounter++;
 				f.setAttribute('src', '/fragment-destruction/fragment?counter=' + fragmentCounter);
-				f.setAttribute('fragment-id', `fragment-destruction${fragmentCounter}`);
+				f.setAttribute('fragment-id', `test.fragment-destruction${fragmentCounter}`);
 				document.body.appendChild(f);
 			});
 

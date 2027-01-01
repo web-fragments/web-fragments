@@ -26,7 +26,7 @@ test('reframed: scripts wait for the parser-blocking external scripts before the
 	const library = await holdLibrary(page);
 
 	await page.goto('/reframed-script-order/');
-	const fragment = page.locator('web-fragment[fragment-id="reframed-script-order"]');
+	const fragment = page.locator('web-fragment[fragment-id="test.reframed-script-order"]');
 	const executionOrder = fragment.locator('#execution-order');
 
 	await step('only the scripts before library.js run while it loads', async () => {
@@ -84,7 +84,7 @@ test('reframed: scripts that the fragment moves while they wait for their turn r
 
 	const library = await holdLibrary(page);
 	await page.goto('/reframed-script-order/');
-	const fragment = page.locator('web-fragment[fragment-id="reframed-script-order"]');
+	const fragment = page.locator('web-fragment[fragment-id="test.reframed-script-order"]');
 	const fragmentContext = await getFragmentContext(fragment);
 	await library.requested;
 	await expect(fragment.getByRole('heading')).toBeVisible();

@@ -81,8 +81,8 @@ beforeEach(async ({ page, browserName, navigationApi }) => {
 		reloadButton: mainSection.locator('button#reload'),
 	};
 
-	boundFragment = page.locator('web-fragment[fragment-id="location-and-history"]');
-	unboundFragment = page.locator('web-fragment[fragment-id="unbound"]');
+	boundFragment = page.locator('web-fragment[fragment-id="test.location-and-history"]');
+	unboundFragment = page.locator('web-fragment[fragment-id="test.unbound"]');
 
 	boundContext = await getFragmentContext(boundFragment);
 	unboundContext = await getFragmentContext(unboundFragment);

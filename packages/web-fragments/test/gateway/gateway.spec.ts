@@ -52,7 +52,7 @@ describe('deprecated onSsrFetchError', () => {
 	): Promise<string> {
 		const gateway = new FragmentGateway();
 		gateway.registerFragment({
-			fragmentId: 'cart',
+			fragmentId: 'test.cart',
 			routePatterns: ['/cart/:_*'],
 			endpoint: async () => new Response('broken', { status: 500 }),
 			...handlers,
@@ -72,7 +72,7 @@ describe('deprecated onSsrFetchError', () => {
 		expect(warn).toHaveBeenCalledOnce();
 		expect(warn.mock.calls[0][0]).toContain(
 			"You're using the deprecated `onSsrFetchError` property in the fragment config for fragment with id" +
-				' "cart". Please use `onEndpointFetchError` instead. `onSsrFetchError` will be removed in 1.0.',
+				' "test.cart". Please use `onEndpointFetchError` instead. `onSsrFetchError` will be removed in 1.0.',
 		);
 	});
 
@@ -103,7 +103,7 @@ describe('stubAllIframes middleware option (deprecated)', () => {
 
 	function middleware(options: { stubAllIframes?: boolean }) {
 		const gateway = new FragmentGateway();
-		gateway.registerFragment({ fragmentId: 'foo', routePatterns: ['/foo/:_*'], endpoint: 'http://foo.test:1234' });
+		gateway.registerFragment({ fragmentId: 'test.foo', routePatterns: ['/foo/:_*'], endpoint: 'http://foo.test:1234' });
 		const webMiddleware = getWebMiddleware(gateway, options);
 		return (request: Request) =>
 			webMiddleware(request, () => Promise.reject(new Error('unexpected app shell request')));
@@ -120,7 +120,7 @@ describe('stubAllIframes middleware option (deprecated)', () => {
 			new Request('http://localhost/foo/page', { headers: { 'sec-fetch-dest': 'iframe' } }),
 		);
 		expect(await response.text()).toBe(`<!doctype html><title>Web Fragments: reframed</title>`);
-		expect(response.headers.get('x-web-fragment-id')).toBe('foo');
+		expect(response.headers.get('x-web-fragment-id')).toBe('test.foo');
 
 		const markedResponse = await request(
 			new Request('http://localhost/foo/page?__wf=reframed', { headers: { 'sec-fetch-dest': 'iframe' } }),
@@ -358,11 +358,11 @@ for (const environment of environments) {
 
 				expect(response.status).toBe(200);
 				expect(await response.text()).toBe(
-					`<html><body>legacy host content<web-fragment-host class="foo" fragment-id="fragment-foo" data-piercing="true"><template shadowrootmode="open"><style>${WF_DOCUMENT_STYLES}</style><wf-document><p>foo fragment</p></wf-document></template></web-fragment-host></body></html>`,
+					`<html><body>legacy host content<web-fragment-host class="foo" fragment-id="test.fragment-foo" data-piercing="true"><template shadowrootmode="open"><style>${WF_DOCUMENT_STYLES}</style><wf-document><p>foo fragment</p></wf-document></template></web-fragment-host></body></html>`,
 				);
 				expect(response.headers.get('content-type')).toBe('text/html');
 				expect(response.headers.get('vary')).toBe(REWRITTEN_VARY + 'sec-fetch-dest');
-				expect(response.headers.get('x-web-fragment-id')).toBe('fragment-foo');
+				expect(response.headers.get('x-web-fragment-id')).toBe('test.fragment-foo');
 
 				// make one more request to the second fragment path
 				mockShellAppResponse(
@@ -376,9 +376,9 @@ for (const environment of environments) {
 
 				expect(response2.status).toBe(200);
 				expect(await response2.text()).toBe(
-					`<html><body>legacy host content<web-fragment-host class="bar" fragment-id="fragment-bar" export-named-iframes="true" data-piercing="true"><template shadowrootmode="open"><style>${WF_DOCUMENT_STYLES}</style><wf-document><p>bar fragment</p></wf-document></template></web-fragment-host></body></html>`,
+					`<html><body>legacy host content<web-fragment-host class="bar" fragment-id="test.fragment-bar" export-named-iframes="true" data-piercing="true"><template shadowrootmode="open"><style>${WF_DOCUMENT_STYLES}</style><wf-document><p>bar fragment</p></wf-document></template></web-fragment-host></body></html>`,
 				);
-				expect(response2.headers.get('x-web-fragment-id')).toBe('fragment-bar');
+				expect(response2.headers.get('x-web-fragment-id')).toBe('test.fragment-bar');
 
 				// make one last request, but this time pull the fragment request from a fetcher function
 				mockShellAppResponse(
@@ -390,15 +390,15 @@ for (const environment of environments) {
 
 				expect(response3.status).toBe(200);
 				expect(await response3.text()).toBe(
-					`<html><body>legacy host content<web-fragment-host class="baz" fragment-id="fragment-baz-fetcher" data-piercing="true"><template shadowrootmode="open"><style>${WF_DOCUMENT_STYLES}</style><wf-document>baz fetcher response to (GET /baz)</wf-document></template></web-fragment-host></body></html>`,
+					`<html><body>legacy host content<web-fragment-host class="baz" fragment-id="test.fragment-baz-fetcher" data-piercing="true"><template shadowrootmode="open"><style>${WF_DOCUMENT_STYLES}</style><wf-document>baz fetcher response to (GET /baz)</wf-document></template></web-fragment-host></body></html>`,
 				);
-				expect(response3.headers.get('x-web-fragment-id')).toBe('fragment-baz-fetcher');
+				expect(response3.headers.get('x-web-fragment-id')).toBe('test.fragment-baz-fetcher');
 			});
 
 			it(`should match a fragment and return html that combines the SSR-ed app shell and fragment payloads`, async () => {
 				mockShellAppResponse(
 					new Response(
-						'<html><body>legacy host content<web-fragment fragment-id="fragment-foo"></web-fragment></body></html>',
+						'<html><body>legacy host content<web-fragment fragment-id="test.fragment-foo"></web-fragment></body></html>',
 						{ headers: { 'content-type': 'text/html' } },
 					),
 				);
@@ -410,11 +410,11 @@ for (const environment of environments) {
 
 				expect(response.status).toBe(200);
 				expect(await response.text()).toBe(
-					`<html><body>legacy host content<web-fragment fragment-id="fragment-foo"><template shadowrootmode="open"><web-fragment-host class="foo" fragment-id="fragment-foo" data-piercing="true"><template shadowrootmode="open"><style>${WF_DOCUMENT_STYLES}</style><wf-document><p>foo fragment</p></wf-document></template></web-fragment-host></template></web-fragment></body></html>`,
+					`<html><body>legacy host content<web-fragment fragment-id="test.fragment-foo"><template shadowrootmode="open"><web-fragment-host class="foo" fragment-id="test.fragment-foo" data-piercing="true"><template shadowrootmode="open"><style>${WF_DOCUMENT_STYLES}</style><wf-document><p>foo fragment</p></wf-document></template></web-fragment-host></template></web-fragment></body></html>`,
 				);
 				expect(response.headers.get('content-type')).toBe('text/html');
 				expect(response.headers.get('vary')).toBe(REWRITTEN_VARY + 'sec-fetch-dest');
-				expect(response.headers.get('x-web-fragment-id')).toBe('fragment-foo');
+				expect(response.headers.get('x-web-fragment-id')).toBe('test.fragment-foo');
 			});
 
 			it(`should return the original app shell response but with vary header if the fragment's config disabled piercing`, async () => {
@@ -450,7 +450,7 @@ for (const environment of environments) {
 
 				expect(response.status).toBe(200);
 				expect(await response.text()).toBe(
-					`<html><body>legacy host content<web-fragment-host class="foo" fragment-id="fragment-foo" data-piercing="true"><template shadowrootmode="open"><style>${WF_DOCUMENT_STYLES}</style><wf-document><wf-html><wf-head><title>test</title></wf-head><wf-body>hello</wf-body></wf-html></wf-document></template></web-fragment-host></body></html>`,
+					`<html><body>legacy host content<web-fragment-host class="foo" fragment-id="test.fragment-foo" data-piercing="true"><template shadowrootmode="open"><style>${WF_DOCUMENT_STYLES}</style><wf-document><wf-html><wf-head><title>test</title></wf-head><wf-body>hello</wf-body></wf-html></wf-document></template></web-fragment-host></body></html>`,
 				);
 				expect(response.headers.get('content-type')).toBe('text/html');
 				expect(response.headers.get('vary')).toBe(REWRITTEN_VARY + 'sec-fetch-dest');
@@ -475,7 +475,7 @@ for (const environment of environments) {
 
 				expect(response.status).toBe(200);
 				expect(await response.text()).toBe(
-					`<html><body>legacy host content<web-fragment-host class="foo" fragment-id="fragment-foo" data-piercing="true"><template shadowrootmode="open"><style>${WF_DOCUMENT_STYLES}</style><wf-document><wf-html lang="en-US"><wf-head data-foo="bar"><meta>some head content</meta></wf-head><wf-body class="foo"><p>foo fragment</p></wf-body></wf-html></wf-document></template></web-fragment-host></body></html>`,
+					`<html><body>legacy host content<web-fragment-host class="foo" fragment-id="test.fragment-foo" data-piercing="true"><template shadowrootmode="open"><style>${WF_DOCUMENT_STYLES}</style><wf-document><wf-html lang="en-US"><wf-head data-foo="bar"><meta>some head content</meta></wf-head><wf-body class="foo"><p>foo fragment</p></wf-body></wf-html></wf-document></template></web-fragment-host></body></html>`,
 				);
 				expect(response.headers.get('content-type')).toBe('text/html');
 				expect(response.headers.get('vary')).toBe(REWRITTEN_VARY + 'sec-fetch-dest');
@@ -508,16 +508,16 @@ for (const environment of environments) {
 
 				expect(response.status).toBe(200);
 				expect(await response.text()).toBe(
-					`<html><body>legacy host content<web-fragment-host class="foo" fragment-id="fragment-foo" data-piercing="true"><template shadowrootmode="open"><style>${WF_DOCUMENT_STYLES}</style><wf-document><p>foo fragment</p></wf-document></template></web-fragment-host></body></html>`,
+					`<html><body>legacy host content<web-fragment-host class="foo" fragment-id="test.fragment-foo" data-piercing="true"><template shadowrootmode="open"><style>${WF_DOCUMENT_STYLES}</style><wf-document><p>foo fragment</p></wf-document></template></web-fragment-host></body></html>`,
 				);
 			});
 
 			describe('an app shell with more than one bound <web-fragment> for the fragment', () => {
 				const shell =
-					'<html><body>shell content<web-fragment fragment-id="fragment-foo"></web-fragment>between<web-fragment fragment-id="fragment-foo"></web-fragment><web-fragment fragment-id="fragment-foo"></web-fragment></body></html>';
-				const piercedElement = `<web-fragment fragment-id="fragment-foo"><template shadowrootmode="open"><web-fragment-host class="foo" fragment-id="fragment-foo" data-piercing="true"><template shadowrootmode="open"><style>${WF_DOCUMENT_STYLES}</style><wf-document><p>foo fragment</p></wf-document></template></web-fragment-host></template></web-fragment>`;
+					'<html><body>shell content<web-fragment fragment-id="test.fragment-foo"></web-fragment>between<web-fragment fragment-id="test.fragment-foo"></web-fragment><web-fragment fragment-id="test.fragment-foo"></web-fragment></body></html>';
+				const piercedElement = `<web-fragment fragment-id="test.fragment-foo"><template shadowrootmode="open"><web-fragment-host class="foo" fragment-id="test.fragment-foo" data-piercing="true"><template shadowrootmode="open"><style>${WF_DOCUMENT_STYLES}</style><wf-document><p>foo fragment</p></wf-document></template></web-fragment-host></template></web-fragment>`;
 				const message =
-					'Web Fragments: the app shell for /foo contains more than one bound <web-fragment fragment-id="fragment-foo">. ' +
+					'Web Fragments: the app shell for /foo contains more than one bound <web-fragment fragment-id="test.fragment-foo">. ' +
 					"A bound fragment shares the page's location, so only the first element shows it. " +
 					'To show it a second time, register it again under another fragmentId, and give the second element that id: ' +
 					'https://web-fragments.dev/documentation/elements/#showing-a-fragment-more-than-once';
@@ -545,7 +545,7 @@ for (const environment of environments) {
 
 					// the error is logged once for the page, and in development each extra element shows it
 					const shownMessage = message.replace(/[<>"']/g, (char) => `&#${char.charCodeAt(0)};`);
-					const duplicateElement = `<web-fragment fragment-id="fragment-foo"><template shadowrootmode="open"><p data-wf-duplicate style="color: #b00020; font: 14px/1.4 sans-serif;">${shownMessage}</p></template></web-fragment>`;
+					const duplicateElement = `<web-fragment fragment-id="test.fragment-foo"><template shadowrootmode="open"><p data-wf-duplicate style="color: #b00020; font: 14px/1.4 sans-serif;">${shownMessage}</p></template></web-fragment>`;
 					expect(html).toBe(
 						`<html><body>shell content${piercedElement}between${duplicateElement}${duplicateElement}</body></html>`,
 					);
@@ -569,7 +569,7 @@ for (const environment of environments) {
 				it(`should leave the others empty in production`, async () => {
 					const productionGateway = new FragmentGateway();
 					productionGateway.registerFragment({
-						fragmentId: 'fragment-foo',
+						fragmentId: 'test.fragment-foo',
 						piercingClassNames: ['foo'],
 						routePatterns: ['/foo'],
 						endpoint: 'http://foo.test:1234',
@@ -582,7 +582,7 @@ for (const environment of environments) {
 						async () => new Response(shell, { headers: { 'content-type': 'text/html' } }),
 					);
 
-					const emptyElement = '<web-fragment fragment-id="fragment-foo"></web-fragment>';
+					const emptyElement = '<web-fragment fragment-id="test.fragment-foo"></web-fragment>';
 					expect(await response.text()).toBe(
 						`<html><body>shell content${piercedElement}between${emptyElement}${emptyElement}</body></html>`,
 					);
@@ -590,7 +590,7 @@ for (const environment of environments) {
 				});
 
 				it(`should ignore an element in a <template>`, async () => {
-					const element = '<web-fragment fragment-id="fragment-foo"></web-fragment>';
+					const element = '<web-fragment fragment-id="test.fragment-foo"></web-fragment>';
 					// the declarative shadow root is as inert as the <template> around it
 					const template = `<template>${element}<template></template><div><template shadowrootmode="open">${element}</template></div>${element}</template>`;
 
@@ -607,7 +607,7 @@ for (const environment of environments) {
 					const page = (element: string) =>
 						`<html><body><app-layout><template shadowrootmode="open">${element}</template></app-layout></body></html>`;
 
-					const html = await servePage('/foo', page('<web-fragment fragment-id="fragment-foo"></web-fragment>'));
+					const html = await servePage('/foo', page('<web-fragment fragment-id="test.fragment-foo"></web-fragment>'));
 
 					expect(html).toBe(page(piercedElement));
 					expect(consoleError).not.toHaveBeenCalled();
@@ -618,10 +618,10 @@ for (const environment of environments) {
 				const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
 				try {
 					const unbound = (sku: number) =>
-						`<web-fragment fragment-id="fragment-foo" src="/foo/card?sku=${sku}"></web-fragment>`;
+						`<web-fragment fragment-id="test.fragment-foo" src="/foo/card?sku=${sku}"></web-fragment>`;
 					mockShellAppResponse(
 						new Response(
-							`<html><body>${unbound(1)}<web-fragment fragment-id="fragment-foo"></web-fragment>${unbound(2)}</body></html>`,
+							`<html><body>${unbound(1)}<web-fragment fragment-id="test.fragment-foo"></web-fragment>${unbound(2)}</body></html>`,
 							{ headers: { 'content-type': 'text/html' } },
 						),
 					);
@@ -632,7 +632,7 @@ for (const environment of environments) {
 					);
 
 					expect(await response.text()).toBe(
-						`<html><body>${unbound(1)}<web-fragment fragment-id="fragment-foo"><template shadowrootmode="open"><web-fragment-host class="foo" fragment-id="fragment-foo" data-piercing="true"><template shadowrootmode="open"><style>${WF_DOCUMENT_STYLES}</style><wf-document><p>foo fragment</p></wf-document></template></web-fragment-host></template></web-fragment>${unbound(2)}</body></html>`,
+						`<html><body>${unbound(1)}<web-fragment fragment-id="test.fragment-foo"><template shadowrootmode="open"><web-fragment-host class="foo" fragment-id="test.fragment-foo" data-piercing="true"><template shadowrootmode="open"><style>${WF_DOCUMENT_STYLES}</style><wf-document><p>foo fragment</p></wf-document></template></web-fragment-host></template></web-fragment>${unbound(2)}</body></html>`,
 					);
 					expect(consoleError).not.toHaveBeenCalled();
 				} finally {
@@ -643,9 +643,9 @@ for (const environment of environments) {
 			// https://github.com/web-fragments/web-fragments/issues/373
 			describe('streaming', () => {
 				const shell =
-					'<html><body>shell content<web-fragment fragment-id="fragment-foo"></web-fragment>after the fragment</body></html>';
+					'<html><body>shell content<web-fragment fragment-id="test.fragment-foo"></web-fragment>after the fragment</body></html>';
 				const pierced = (fragmentHtml: string) =>
-					`<html><body>shell content<web-fragment fragment-id="fragment-foo"><template shadowrootmode="open"><web-fragment-host class="foo" fragment-id="fragment-foo" data-piercing="true"><template shadowrootmode="open"><style>${WF_DOCUMENT_STYLES}</style><wf-document>${fragmentHtml}</wf-document></template></web-fragment-host></template></web-fragment>after the fragment</body></html>`;
+					`<html><body>shell content<web-fragment fragment-id="test.fragment-foo"><template shadowrootmode="open"><web-fragment-host class="foo" fragment-id="test.fragment-foo" data-piercing="true"><template shadowrootmode="open"><style>${WF_DOCUMENT_STYLES}</style><wf-document>${fragmentHtml}</wf-document></template></web-fragment-host></template></web-fragment>after the fragment</body></html>`;
 
 				/** A fragment body that sends its first chunk, then waits for release() before it sends the rest. */
 				function gatedFragmentBody(first: string, rest: string) {
@@ -723,7 +723,7 @@ for (const environment of environments) {
 				it(`should pass comments in the app shell and the fragment through as they are`, async () => {
 					mockShellAppResponse(
 						new Response(
-							'<html><body><!--wf-fragment-forged-->shell content<web-fragment fragment-id="fragment-foo"></web-fragment>after the fragment</body></html>',
+							'<html><body><!--wf-fragment-forged-->shell content<web-fragment fragment-id="test.fragment-foo"></web-fragment>after the fragment</body></html>',
 							{ headers: { 'content-type': 'text/html' } },
 						),
 					);
@@ -777,7 +777,7 @@ for (const environment of environments) {
 						// real connection, so the gateway sees the reset as the connection's error.
 						expect(consoleError.mock.calls).toEqual([
 							[
-								'WF Gateway: the response of fragment "fragment-foo" failed, aborted the page',
+								'WF Gateway: the response of fragment "test.fragment-foo" failed, aborted the page',
 								isWebMiddleware
 									? new Error('fragment connection reset')
 									: expect.objectContaining({ code: 'ECONNRESET' }),
@@ -961,7 +961,7 @@ for (const environment of environments) {
 			});
 
 			describe('validators of pierced pages', () => {
-				const pierced = `<html><body>legacy host content<web-fragment-host class="foo" fragment-id="fragment-foo" data-piercing="true"><template shadowrootmode="open"><style>${WF_DOCUMENT_STYLES}</style><wf-document><p>foo fragment v2</p></wf-document></template></web-fragment-host></body></html>`;
+				const pierced = `<html><body>legacy host content<web-fragment-host class="foo" fragment-id="test.fragment-foo" data-piercing="true"><template shadowrootmode="open"><style>${WF_DOCUMENT_STYLES}</style><wf-document><p>foo fragment v2</p></wf-document></template></web-fragment-host></body></html>`;
 				const shellWithValidators = () =>
 					new Response('<html><body>legacy host content</body></html>', {
 						headers: {
@@ -1048,7 +1048,7 @@ for (const environment of environments) {
 						const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
 						const gateway = new FragmentGateway();
 						gateway.registerFragment({
-							fragmentId: 'fragment-foo',
+							fragmentId: 'test.fragment-foo',
 							piercingClassNames: ['foo'],
 							routePatterns: ['/foo/:_*'],
 							endpoint: 'http://foo.test:1234',
@@ -1101,7 +1101,7 @@ for (const environment of environments) {
 				// CORS requests from a Service Worker gateway, so every runtime forwards it the same way
 				fetchMock.doMockIf((request) => {
 					if (request.url.toString() === 'http://foo.test:1234/foo') {
-						expect(request.headers.get('x-web-fragment-id')).toBe('fragment-foo');
+						expect(request.headers.get('x-web-fragment-id')).toBe('test.fragment-foo');
 						return true;
 					}
 					return false;
@@ -1109,7 +1109,7 @@ for (const environment of environments) {
 
 				const response = await testRequest(
 					new Request('http://localhost/foo', {
-						headers: { 'sec-fetch-dest': 'empty', 'x-web-fragment-id': 'fragment-foo' },
+						headers: { 'sec-fetch-dest': 'empty', 'x-web-fragment-id': 'test.fragment-foo' },
 					}),
 				);
 
@@ -1175,7 +1175,7 @@ for (const environment of environments) {
 
 				expect(response.status).toBe(200);
 				expect(await response.text()).toBe(
-					`<html><body>app shell<web-fragment-host class="foo" fragment-id="fragment-foo" data-piercing="true"><template shadowrootmode="open"><style>${WF_DOCUMENT_STYLES}</style><wf-document><p>foo fragment</p></wf-document></template></web-fragment-host></body></html>`,
+					`<html><body>app shell<web-fragment-host class="foo" fragment-id="test.fragment-foo" data-piercing="true"><template shadowrootmode="open"><style>${WF_DOCUMENT_STYLES}</style><wf-document><p>foo fragment</p></wf-document></template></web-fragment-host></body></html>`,
 				);
 				expect(response.headers.get('set-cookie')?.replace(/\s/g, '')).toBe('c1=val1;httpOnly,c2=val2,c3=val3');
 			});
@@ -1232,7 +1232,7 @@ for (const environment of environments) {
 
 					expect(await response.text()).toContain('<wf-document><p>bar fragment</p></wf-document>');
 					expect(response.headers.get('x-fragment-version')).toBe('bar-v2');
-					expect(response.headers.get('x-web-fragment-id')).toBe('fragment-bar');
+					expect(response.headers.get('x-web-fragment-id')).toBe('test.fragment-bar');
 					expect(response.headers.has('x-web-fragment')).toBe(false);
 					expect(response.headers.has('x-web-fragment-foo')).toBe(false);
 
@@ -1248,7 +1248,7 @@ for (const environment of environments) {
 
 					expect(await fallbackResponse.text()).toContain('<wf-document><p>bar fallback</p></wf-document>');
 					expect(fallbackResponse.headers.get('x-fragment-version')).toBe('bar-v2');
-					expect(fallbackResponse.headers.get('x-web-fragment-id')).toBe('fragment-bar');
+					expect(fallbackResponse.headers.get('x-web-fragment-id')).toBe('test.fragment-bar');
 					expect(fallbackResponse.headers.has('x-web-fragment')).toBe(false);
 					expect(fallbackResponse.headers.has('x-web-fragment-foo')).toBe(false);
 				});
@@ -1325,7 +1325,7 @@ for (const environment of environments) {
 				it(`should not keep listed headers that describe the body that the default error replaces`, async () => {
 					const productionGateway = new FragmentGateway();
 					productionGateway.registerFragment({
-						fragmentId: 'fragment-error',
+						fragmentId: 'test.fragment-error',
 						piercingClassNames: [],
 						routePatterns: ['/error'],
 						endpoint: async () =>
@@ -1382,7 +1382,7 @@ for (const environment of environments) {
 
 				expect(response.status).toBe(200);
 				expect(await response.text()).toBe(
-					`<html><body>legacy host content<web-fragment-host class="foo" fragment-id="fragment-foo" data-piercing="true"><template shadowrootmode="open"><style>${WF_DOCUMENT_STYLES}</style><wf-document>${
+					`<html><body>legacy host content<web-fragment-host class="foo" fragment-id="test.fragment-foo" data-piercing="true"><template shadowrootmode="open"><style>${WF_DOCUMENT_STYLES}</style><wf-document>${
 						'<link rel="inert-preload" href="_fragments/foo/preload.js" as="script">' +
 						'<link rel="inert-prefetch" href="_fragments/foo/prefetch.js" as="script">' +
 						'<link rel="inert-modulepreload" href="_fragments/foo/modulepreload.js" as="script">' +
@@ -1490,9 +1490,9 @@ for (const environment of environments) {
 
 						expect(response.status).toBe(200);
 						expect(await response.text()).toBe(
-							`<html><body>legacy host content<web-fragment-host class="foo" fragment-id="fragment-foo" data-piercing="true"><template shadowrootmode="open"><style>${WF_DOCUMENT_STYLES}</style><wf-document><p>foo fragment</p></wf-document></template></web-fragment-host></body></html>`,
+							`<html><body>legacy host content<web-fragment-host class="foo" fragment-id="test.fragment-foo" data-piercing="true"><template shadowrootmode="open"><style>${WF_DOCUMENT_STYLES}</style><wf-document><p>foo fragment</p></wf-document></template></web-fragment-host></body></html>`,
 						);
-						expect(response.headers.get('x-web-fragment-id')).toBe('fragment-foo');
+						expect(response.headers.get('x-web-fragment-id')).toBe('test.fragment-foo');
 
 						// the app shell got the request body
 						expect(mockShellAppResponse.requestBody).toBe('comment=hello&remember=on');
@@ -1631,7 +1631,7 @@ for (const environment of environments) {
 					expect(response.status).toBe(200);
 					expect(stripMultipleSpaces(await errorHtml(response))).toBe(
 						stripMultipleSpaces(
-							`<html><body>app shell 🙂<web-fragment-host class="foo" fragment-id="fragment-foo" data-piercing="true"><template shadowrootmode="open"><style>${WF_DOCUMENT_STYLES}</style><wf-document><p>Failed to fetch fragment!<br>Fragment: fragment-foo<br>Endpoint: ${endpointOf('http://foo.test:1234')}<br>Request: GET http://${testHost()}/foo<br>Response: HTTP 500</p><details><summary>Response headers</summary><pre><code>content-type: text/plain;charset=UTF-8</code></pre></details><details><summary>Response body</summary><pre><code>fragment failed to render 🙈</code></pre></details></wf-document></template></web-fragment-host></body></html>`,
+							`<html><body>app shell 🙂<web-fragment-host class="foo" fragment-id="test.fragment-foo" data-piercing="true"><template shadowrootmode="open"><style>${WF_DOCUMENT_STYLES}</style><wf-document><p>Failed to fetch fragment!<br>Fragment: test.fragment-foo<br>Endpoint: ${endpointOf('http://foo.test:1234')}<br>Request: GET http://${testHost()}/foo<br>Response: HTTP 500</p><details><summary>Response headers</summary><pre><code>content-type: text/plain;charset=UTF-8</code></pre></details><details><summary>Response body</summary><pre><code>fragment failed to render 🙈</code></pre></details></wf-document></template></web-fragment-host></body></html>`,
 						),
 					);
 				});
@@ -1658,7 +1658,7 @@ for (const environment of environments) {
 					expect(response.status).toBe(200);
 					expect(stripMultipleSpaces(await errorHtml(response))).toBe(
 						stripMultipleSpaces(
-							`<html><body>app shell 🙂<web-fragment-host class="foo" fragment-id="fragment-foo" data-piercing="true"><template shadowrootmode="open"><style>${WF_DOCUMENT_STYLES}</style><wf-document><p>Failed to fetch fragment!<br>Fragment: fragment-foo<br>Endpoint: ${endpointOf('http://foo.test:1234')}<br>Request: GET http://${testHost()}/foo<br>Response: HTTP 302<br>Location: /foo/bar</p><details><summary>Response headers</summary><pre><code>location: /foo/bar</code></pre></details></wf-document></template></web-fragment-host></body></html>`,
+							`<html><body>app shell 🙂<web-fragment-host class="foo" fragment-id="test.fragment-foo" data-piercing="true"><template shadowrootmode="open"><style>${WF_DOCUMENT_STYLES}</style><wf-document><p>Failed to fetch fragment!<br>Fragment: test.fragment-foo<br>Endpoint: ${endpointOf('http://foo.test:1234')}<br>Request: GET http://${testHost()}/foo<br>Response: HTTP 302<br>Location: /foo/bar</p><details><summary>Response headers</summary><pre><code>location: /foo/bar</code></pre></details></wf-document></template></web-fragment-host></body></html>`,
 						),
 					);
 				});
@@ -1693,7 +1693,7 @@ for (const environment of environments) {
 					// but the response should contain a custom error message from the fragment gateway
 					expect(stripMultipleSpaces(await response.text())).toBe(
 						stripMultipleSpaces(
-							`<html><body>app shell 🙂<web-fragment-host class="bar" fragment-id="fragment-bar" export-named-iframes="true" data-piercing="true"><template shadowrootmode="open"><style>${WF_DOCUMENT_STYLES}</style><wf-document><p>custom error: Fetching Bar fragment failed!<br>url: http://${testHost()}/bar<br>error: fragment failed to render 🙈</p></wf-document></template></web-fragment-host></body></html>`,
+							`<html><body>app shell 🙂<web-fragment-host class="bar" fragment-id="test.fragment-bar" export-named-iframes="true" data-piercing="true"><template shadowrootmode="open"><style>${WF_DOCUMENT_STYLES}</style><wf-document><p>custom error: Fetching Bar fragment failed!<br>url: http://${testHost()}/bar<br>error: fragment failed to render 🙈</p></wf-document></template></web-fragment-host></body></html>`,
 						),
 					);
 				});
@@ -1742,7 +1742,7 @@ for (const environment of environments) {
 
 					expect(response.status).toBe(503);
 					expect(await response.text()).toBe('custom unavailable');
-					expect(response.headers.get('x-web-fragment-id')).toBe('fragment-bar');
+					expect(response.headers.get('x-web-fragment-id')).toBe('test.fragment-bar');
 				});
 
 				for (const status of [404, 500]) {
@@ -1761,7 +1761,7 @@ for (const environment of environments) {
 
 						expect(response.status).toBe(200);
 						expect(await response.text()).toBe(`<wf-html><wf-body>embedded ${status} bar failed</wf-body></wf-html>`);
-						expect(response.headers.get('x-web-fragment-id')).toBe('fragment-bar');
+						expect(response.headers.get('x-web-fragment-id')).toBe('test.fragment-bar');
 					});
 				}
 
@@ -1786,7 +1786,7 @@ for (const environment of environments) {
 				it('should not wait for the body of an error response in production, where the default error does not show it', async () => {
 					const productionGateway = new FragmentGateway();
 					productionGateway.registerFragment({
-						fragmentId: 'fragment-slow-error',
+						fragmentId: 'test.fragment-slow-error',
 						piercingClassNames: [],
 						routePatterns: ['/slow-error'],
 						// the body of this response never ends
@@ -1829,7 +1829,7 @@ for (const environment of environments) {
 					expect(softNavigation.status).toBe(404);
 					const html = await errorHtml(softNavigation);
 					expect(html).toMatch(
-						/^<p>Failed to fetch fragment!<br>Fragment: fragment-foo<br>.*a=1&#38;b=2<br>Response: HTTP 404.*<\/p><details><summary>Response headers<\/summary><pre><code>content-type: text\/plain;charset=UTF-8\nset-cookie: sid=…; HttpOnly\nx-foo: &#60;1&#62;<\/code><\/pre><\/details><details><summary>Response body<\/summary><pre><code>&#60;b&#62;no such foo&#60;\/b&#62;<\/code><\/pre><\/details>$/,
+						/^<p>Failed to fetch fragment!<br>Fragment: test\.fragment-foo<br>.*a=1&#38;b=2<br>Response: HTTP 404.*<\/p><details><summary>Response headers<\/summary><pre><code>content-type: text\/plain;charset=UTF-8\nset-cookie: sid=…; HttpOnly\nx-foo: &#60;1&#62;<\/code><\/pre><\/details><details><summary>Response body<\/summary><pre><code>&#60;b&#62;no such foo&#60;\/b&#62;<\/code><\/pre><\/details>$/,
 					);
 
 					respond();
@@ -1847,7 +1847,7 @@ for (const environment of environments) {
 					it(`should show the same generic error for ${description} in production, without internals`, async () => {
 						const productionGateway = new FragmentGateway();
 						productionGateway.registerFragment({
-							fragmentId: 'fragment-secret',
+							fragmentId: 'test.fragment-secret',
 							piercingClassNames: [],
 							routePatterns: ['/secret'],
 							endpoint,
@@ -1953,7 +1953,7 @@ for (const environment of environments) {
 							});
 							const gateway = new FragmentGateway();
 							gateway.registerFragment({
-								fragmentId: 'fragment-foo',
+								fragmentId: 'test.fragment-foo',
 								routePatterns: ['/foo/:_*'],
 								endpoint: 'http://foo.test:1234',
 							});
@@ -2031,7 +2031,7 @@ for (const environment of environments) {
 
 					expect(response.status).toBe(200);
 					expect(await response.text()).toBe(
-						`<html><head><style>${WF_HOST_STYLES}</style><style>.appStyle { color: red }</style></head><body>legacy host content<web-fragment-host class="foo" fragment-id="fragment-foo" data-piercing="true"><template shadowrootmode="open"><style>${WF_DOCUMENT_STYLES}</style><wf-document><p>foo fragment</p></wf-document></template></web-fragment-host></body></html>`,
+						`<html><head><style>${WF_HOST_STYLES}</style><style>.appStyle { color: red }</style></head><body>legacy host content<web-fragment-host class="foo" fragment-id="test.fragment-foo" data-piercing="true"><template shadowrootmode="open"><style>${WF_DOCUMENT_STYLES}</style><wf-document><p>foo fragment</p></wf-document></template></web-fragment-host></body></html>`,
 					);
 				});
 			});
@@ -2050,7 +2050,7 @@ for (const environment of environments) {
 				expect(Object.fromEntries(response.headers.entries())).toMatchObject({
 					'content-type': 'text/html;charset=UTF-8',
 					vary: 'sec-fetch-dest',
-					'x-web-fragment-id': 'fragment-foo',
+					'x-web-fragment-id': 'test.fragment-foo',
 					'cache-control': 'max-age=3600, public, stale-while-revalidate=31536000',
 				});
 
@@ -2069,7 +2069,7 @@ for (const environment of environments) {
 				expect(Object.fromEntries(response2.headers.entries())).toMatchObject({
 					'content-type': 'text/html;charset=UTF-8',
 					vary: 'sec-fetch-dest',
-					'x-web-fragment-id': 'fragment-bar',
+					'x-web-fragment-id': 'test.fragment-bar',
 					'cache-control': 'max-age=3600, public, stale-while-revalidate=31536000',
 				});
 			});
@@ -2083,7 +2083,7 @@ for (const environment of environments) {
 
 				expect(response.status).toBe(200);
 				expect(await response.text()).toBe(`<!doctype html><title>Web Fragments: reframed</title>`);
-				expect(response.headers.get('x-web-fragment-id')).toBe('fragment-search');
+				expect(response.headers.get('x-web-fragment-id')).toBe('test.fragment-search');
 			});
 
 			it(`should proxy an iframe of the fragment to the fragment endpoint`, async () => {
@@ -2102,7 +2102,7 @@ for (const environment of environments) {
 				expect(await response.text()).toBe('<!doctype html><title>embedded page</title><p>embedded foo page</p>');
 				expect(response.headers.get('content-type')).toBe('text/html');
 				expect(response.headers.get('vary')).toBe('sec-fetch-dest');
-				expect(response.headers.get('x-web-fragment-id')).toBe('fragment-foo');
+				expect(response.headers.get('x-web-fragment-id')).toBe('test.fragment-foo');
 			});
 
 			it(`should not serve the stub to a request that only carries the marker without being an iframe request`, async () => {
@@ -2128,7 +2128,7 @@ for (const environment of environments) {
 					// over-written by the fragment config
 					'content-type': 'application/xhtml+xml',
 					vary: 'sec-fetch-dest',
-					'x-web-fragment-id': 'fragment-baz-fetcher',
+					'x-web-fragment-id': 'test.fragment-baz-fetcher',
 					'cache-control': 'max-age=3600, public, stale-while-revalidate=31536000',
 					// added by the fragment config
 					'custom-header-1': 'value-1',
@@ -2178,7 +2178,7 @@ for (const environment of environments) {
 				expect(await softNavResponse.text()).toBe('<p>foo</p>');
 				expect(softNavResponse.headers.get('custom-header')).toBe('my value');
 				expect(softNavResponse.headers.get('x-web-fragmentation')).toBe('unrelated');
-				expect(softNavResponse.headers.get('x-web-fragment-id')).toBe('fragment-foo');
+				expect(softNavResponse.headers.get('x-web-fragment-id')).toBe('test.fragment-foo');
 				expect(softNavResponse.headers.has('x-web-fragment')).toBe(false);
 				expect(softNavResponse.headers.has('x-web-fragment-foo')).toBe(false);
 				expect(softNavResponse.headers.has('x-web-fragment-export-named-iframes')).toBe(false);
@@ -2202,7 +2202,7 @@ for (const environment of environments) {
 				expect(softNavResponse.headers.get('vary')).toBe(
 					REWRITTEN_VARY + 'sec-fetch-dest, x-fragment-mode, x-web-fragment-id',
 				);
-				expect(softNavResponse.headers.get('x-web-fragment-id')).toBe('fragment-foo');
+				expect(softNavResponse.headers.get('x-web-fragment-id')).toBe('test.fragment-foo');
 				// fragment-foo doesn't set exportNamedIframes
 				expect(softNavResponse.headers.has('x-web-fragment-export-named-iframes')).toBe(false);
 				// pass through all custom headers
@@ -2224,11 +2224,11 @@ for (const environment of environments) {
 
 				expect(hardNavResponse.status).toBe(200);
 				expect(await hardNavResponse.text()).toBe(
-					`<html><body>legacy host content<web-fragment-host class="foo" fragment-id="fragment-foo" data-piercing="true"><template shadowrootmode="open"><style>${WF_DOCUMENT_STYLES}</style><wf-document><p>hello foo world!</p></wf-document></template></web-fragment-host></body></html>`,
+					`<html><body>legacy host content<web-fragment-host class="foo" fragment-id="test.fragment-foo" data-piercing="true"><template shadowrootmode="open"><style>${WF_DOCUMENT_STYLES}</style><wf-document><p>hello foo world!</p></wf-document></template></web-fragment-host></body></html>`,
 				);
 				expect(hardNavResponse.headers.get('content-type')).toBe('text/html');
 				expect(hardNavResponse.headers.get('vary')).toBe(REWRITTEN_VARY + 'sec-fetch-dest');
-				expect(hardNavResponse.headers.get('x-web-fragment-id')).toBe('fragment-foo');
+				expect(hardNavResponse.headers.get('x-web-fragment-id')).toBe('test.fragment-foo');
 			});
 
 			it(`should serve a redirect response as is for a fragment soft navigation request`, async () => {
@@ -2257,7 +2257,7 @@ for (const environment of environments) {
 				expect(softNavResponse.headers.get('vary')).toBe(
 					REWRITTEN_VARY + 'sec-fetch-dest, x-fragment-mode, x-web-fragment-id',
 				);
-				expect(softNavResponse.headers.get('x-web-fragment-id')).toBe('fragment-foo');
+				expect(softNavResponse.headers.get('x-web-fragment-id')).toBe('test.fragment-foo');
 			});
 
 			it(`should disambiguate and serve a fragment soft navigation request`, async () => {
@@ -2285,17 +2285,17 @@ for (const environment of environments) {
 
 				// if ambiguous default to the first registered fragment
 				expect(await softNavResponse.text()).toBe(`<p>Dupe A!</p>`);
-				expect(softNavResponse.headers.get('x-web-fragment-id')).toBe('dupe-fragment-a');
+				expect(softNavResponse.headers.get('x-web-fragment-id')).toBe('test.dupe-fragment-a');
 
 				// if requested return dupeB
 				const softNavResponseB = await testRequest(
 					new Request('http://localhost/dupe/', {
-						headers: { ...SOFT_NAV_HEADERS, 'x-web-fragment-id': 'dupe-fragment-b' },
+						headers: { ...SOFT_NAV_HEADERS, 'x-web-fragment-id': 'test.dupe-fragment-b' },
 					}),
 				);
 
 				expect(await softNavResponseB.text()).toBe(`<p>Dupe B!</p>`);
-				expect(softNavResponseB.headers.get('x-web-fragment-id')).toBe('dupe-fragment-b');
+				expect(softNavResponseB.headers.get('x-web-fragment-id')).toBe('test.dupe-fragment-b');
 				expect(softNavResponseB.headers.get('vary')).toBe(
 					REWRITTEN_VARY + 'sec-fetch-dest, x-fragment-mode, x-web-fragment-id',
 				);
@@ -2303,12 +2303,12 @@ for (const environment of environments) {
 				// if requested return dupeA
 				const softNavResponseA = await testRequest(
 					new Request('http://localhost/dupe/', {
-						headers: { ...SOFT_NAV_HEADERS, 'x-web-fragment-id': 'dupe-fragment-a' },
+						headers: { ...SOFT_NAV_HEADERS, 'x-web-fragment-id': 'test.dupe-fragment-a' },
 					}),
 				);
 
 				expect(await softNavResponseA.text()).toBe(`<p>Dupe A!</p>`);
-				expect(softNavResponseA.headers.get('x-web-fragment-id')).toBe('dupe-fragment-a');
+				expect(softNavResponseA.headers.get('x-web-fragment-id')).toBe('test.dupe-fragment-a');
 			});
 
 			it(`should rewrite any <html>, <head>, or <body> tags in the served a fragment soft navigation response`, async () => {
@@ -2348,7 +2348,7 @@ for (const environment of environments) {
 
 				expect(hardNavResponse.status).toBe(200);
 				expect(await hardNavResponse.text()).toBe(
-					`<html><body>legacy host content<web-fragment-host class="foo" fragment-id="fragment-foo" data-piercing="true"><template shadowrootmode="open"><style>${WF_DOCUMENT_STYLES}</style><wf-document><p>hello foo world!</p></wf-document></template></web-fragment-host></body></html>`,
+					`<html><body>legacy host content<web-fragment-host class="foo" fragment-id="test.fragment-foo" data-piercing="true"><template shadowrootmode="open"><style>${WF_DOCUMENT_STYLES}</style><wf-document><p>hello foo world!</p></wf-document></template></web-fragment-host></body></html>`,
 				);
 				expect(hardNavResponse.headers.get('content-type')).toBe('text/html');
 				expect(hardNavResponse.headers.get('vary')).toBe(REWRITTEN_VARY + 'sec-fetch-dest');
@@ -2422,7 +2422,7 @@ for (const environment of environments) {
 				expect(await response.text()).toBe(HTML_IN_JSON);
 				expect(response.headers.get('content-type')).toBe('application/json');
 				expect(response.headers.get('custom-header')).toBe('my value');
-				expect(response.headers.get('x-web-fragment-id')).toBe('fragment-foo');
+				expect(response.headers.get('x-web-fragment-id')).toBe('test.fragment-foo');
 				expect(response.headers.get('vary')).toBe('sec-fetch-dest, x-fragment-mode, x-web-fragment-id');
 			});
 
@@ -2434,7 +2434,7 @@ for (const environment of environments) {
 
 				expect(response.status).toBe(200);
 				expect(await response.text()).toBe(html);
-				expect(response.headers.get('x-web-fragment-id')).toBe('fragment-bar');
+				expect(response.headers.get('x-web-fragment-id')).toBe('test.fragment-bar');
 				// only soft navigations tell the browser the fragment's exportNamedIframes config
 				expect(response.headers.has('x-web-fragment-export-named-iframes')).toBe(false);
 			});
@@ -2546,7 +2546,7 @@ for (const environment of environments) {
 				);
 
 				expect(await response.text()).toBe('search fragment asset');
-				expect(response.headers.get('x-web-fragment-id')).toBe('fragment-search');
+				expect(response.headers.get('x-web-fragment-id')).toBe('test.fragment-search');
 			});
 
 			it(`should serve a data request from the fragment named in its X-Web-Fragment-Id header`, async () => {
@@ -2566,12 +2566,12 @@ for (const environment of environments) {
 
 				const response = await testRequest(
 					new Request('http://localhost/dupe/', {
-						headers: { 'sec-fetch-dest': 'empty', 'x-web-fragment-id': 'dupe-fragment-b' },
+						headers: { 'sec-fetch-dest': 'empty', 'x-web-fragment-id': 'test.dupe-fragment-b' },
 					}),
 				);
 
 				expect(await response.json()).toEqual({ from: 'B' });
-				expect(response.headers.get('x-web-fragment-id')).toBe('dupe-fragment-b');
+				expect(response.headers.get('x-web-fragment-id')).toBe('test.dupe-fragment-b');
 				// a request for the same url that names another fragment mustn't get this response from the HTTP cache
 				expect(response.headers.get('vary')).toBe('sec-fetch-dest, x-fragment-mode, x-web-fragment-id');
 			});
@@ -2583,18 +2583,18 @@ for (const environment of environments) {
 				for (let i = 0; i < 2; i++) {
 					const response = await testRequest(
 						new Request('http://localhost/dupe/', {
-							headers: { 'sec-fetch-dest': 'empty', 'x-web-fragment-id': 'fragment-search' },
+							headers: { 'sec-fetch-dest': 'empty', 'x-web-fragment-id': 'test.fragment-search' },
 						}),
 					);
 					expect(await response.json()).toEqual({ from: 'A' });
-					expect(response.headers.get('x-web-fragment-id')).toBe('dupe-fragment-a');
+					expect(response.headers.get('x-web-fragment-id')).toBe('test.dupe-fragment-a');
 				}
 
 				expect(warn).toHaveBeenCalledTimes(1);
 				expect(warn.mock.calls[0][0]).toContain(
-					'a request for "/dupe/" names fragment "fragment-search" in its X-Web-Fragment-Id header, but the route' +
-						' patterns of fragments "dupe-fragment-a", "dupe-fragment-b" match its path, and none of them has that id.' +
-						' It\'s served by "dupe-fragment-a", the first one registered.',
+					'a request for "/dupe/" names fragment "test.fragment-search" in its X-Web-Fragment-Id header, but the route' +
+						' patterns of fragments "test.dupe-fragment-a", "test.dupe-fragment-b" match its path, and none of them has that id.' +
+						' It\'s served by "test.dupe-fragment-a", the first one registered.',
 				);
 			});
 
@@ -2609,7 +2609,7 @@ for (const environment of environments) {
 					}),
 				);
 				expect(await fragmentResponse.text()).toBe('search data');
-				expect(fragmentResponse.headers.get('x-web-fragment-id')).toBe('fragment-search');
+				expect(fragmentResponse.headers.get('x-web-fragment-id')).toBe('test.fragment-search');
 
 				mockShellAppResponse(new Response('<p>app shell</p>'));
 				const appShellResponse = await testRequest(
@@ -2679,7 +2679,7 @@ for (const environment of environments) {
 				expect(jsResponse.status).toBe(200);
 				expect(await jsResponse.text()).toBe(`globalThis.$ = () => {};`);
 				expect(jsResponse.headers.get('content-type')).toBe('text/javascript');
-				expect(jsResponse.headers.get('x-web-fragment-id')).toBe('fragment-foo');
+				expect(jsResponse.headers.get('x-web-fragment-id')).toBe('test.fragment-foo');
 
 				// fetch a barFragment path
 				mockFragmentBarResponse(
@@ -2700,7 +2700,7 @@ for (const environment of environments) {
 				expect(await barImgResponse.text()).toBe(`bar cat img`);
 				expect(barImgResponse.headers.get('content-type')).toBe('image/jpeg');
 				// the gateway drops the fragment's own reserved x-web-fragment headers
-				expect(barImgResponse.headers.get('x-web-fragment-id')).toBe('fragment-bar');
+				expect(barImgResponse.headers.get('x-web-fragment-id')).toBe('test.fragment-bar');
 				expect(barImgResponse.headers.has('x-web-fragment-foo')).toBe(false);
 			});
 
@@ -2856,7 +2856,7 @@ for (const environment of environments) {
 
 						expect(response.status).toBe(200);
 						expect(await response.text()).toBe('<html>data</html>');
-						expect(response.headers.get('x-web-fragment-id')).toBe('fragment-endpoint-function');
+						expect(response.headers.get('x-web-fragment-id')).toBe('test.fragment-endpoint-function');
 						expect(requests.map(({ method, url }) => [method, url])).toEqual([['GET', URL_IN_APP]]);
 						const { headers } = requests[0];
 						expect(headers.get('x-from-client')).toBe('yes');
@@ -2981,7 +2981,7 @@ for (const environment of environments) {
 				it(`should keep a path with repeated slashes on the returned origin`, async () => {
 					const catchAllGateway = new FragmentGateway();
 					catchAllGateway.registerFragment({
-						fragmentId: 'catch-all',
+						fragmentId: 'test.catch-all',
 						routePatterns: ['/:_(.*)'],
 						endpoint: () => APP_ORIGIN,
 					});
@@ -3035,7 +3035,7 @@ for (const environment of environments) {
 				} else {
 					expect(response.status).toBe(503);
 					expect((endpointFunctionError as Error).message).toBe(
-						'Web Fragments: the endpoint function of fragment "fragment-endpoint-function" returned a Request with ' +
+						'Web Fragments: the endpoint function of fragment "test.fragment-endpoint-function" returned a Request with ' +
 							"redirect: 'error', but the gateway always passes redirects on to the browser. Remove the redirect option.",
 					);
 					expect(fetchMock).not.toHaveBeenCalled();
@@ -3194,7 +3194,7 @@ for (const environment of environments) {
 					expect(response.status).toBe(503);
 					expect(await response.text()).toBe('endpoint function fallback');
 					expect((endpointFunctionError as Error).message).toBe(
-						`Web Fragments: the endpoint function of fragment "fragment-endpoint-function" returned the string "${shown}", ` +
+						`Web Fragments: the endpoint function of fragment "test.fragment-endpoint-function" returned the string "${shown}", ` +
 							'but a string must be an http: or https: origin, such as "https://shop.example.com". The gateway adds the ' +
 							'path and query of the request itself. To change the path, return a Request.',
 					);
@@ -3217,7 +3217,7 @@ for (const environment of environments) {
 
 					expect(response.status).toBe(503);
 					expect((endpointFunctionError as Error).message).toBe(
-						'Web Fragments: the endpoint function of fragment "fragment-endpoint-function" must return a string (the ' +
+						'Web Fragments: the endpoint function of fragment "test.fragment-endpoint-function" must return a string (the ' +
 							'origin to send the request to), a Request (an instance of the global Request class) or a Response, or a ' +
 							`promise of one of them, but it returned ${shown}.`,
 					);
@@ -3260,7 +3260,7 @@ for (const environment of environments) {
 			const fragmentGateway = new FragmentGateway();
 
 			fragmentGateway.registerFragment({
-				fragmentId: 'fragment-foo',
+				fragmentId: 'test.fragment-foo',
 				piercingClassNames: ['foo'],
 				routePatterns: ['/foo/:_*', '/_fragment/foo/:_*'],
 				endpoint: endpointOf('http://foo.test:1234'),
@@ -3269,7 +3269,7 @@ for (const environment of environments) {
 			});
 
 			fragmentGateway.registerFragment({
-				fragmentId: 'fragment-bar',
+				fragmentId: 'test.fragment-bar',
 				piercingClassNames: ['bar'],
 				routePatterns: ['/bar/:_*', '/_fragment/bar/:_*'],
 				endpoint: endpointOf('http://bar.test:4321'),
@@ -3291,7 +3291,7 @@ for (const environment of environments) {
 			});
 
 			fragmentGateway.registerFragment({
-				fragmentId: 'fragment-baz-fetcher',
+				fragmentId: 'test.fragment-baz-fetcher',
 				piercingClassNames: ['baz'],
 				routePatterns: ['/baz/:_*', '/_fragment/baz/:_*'],
 				endpoint: async function bazFetcher(request: Request) {
@@ -3308,7 +3308,7 @@ for (const environment of environments) {
 			});
 
 			fragmentGateway.registerFragment({
-				fragmentId: 'fragment-endpoint-function',
+				fragmentId: 'test.fragment-endpoint-function',
 				routePatterns: ['/endpoint-function/:_*'],
 				endpoint: (request, init) => endpointFunction(request, init),
 				onEndpointFetchError: (_request, responseOrError) => {
@@ -3318,7 +3318,7 @@ for (const environment of environments) {
 			});
 
 			fragmentGateway.registerFragment({
-				fragmentId: 'fragment-configurable-fetcher',
+				fragmentId: 'test.fragment-configurable-fetcher',
 				routePatterns: ['/_fragment/configurable-fetcher/:_*'],
 				endpoint: async function configurableFetcher(request: Request) {
 					return configurableFetcherResponse(request);
@@ -3326,7 +3326,7 @@ for (const environment of environments) {
 			});
 
 			fragmentGateway.registerFragment({
-				fragmentId: 'unpierced-fragment',
+				fragmentId: 'test.unpierced-fragment',
 				piercing: false,
 				piercingClassNames: [],
 				routePatterns: ['/unpierced/:_*', '/_fragment/unpierced/:_*'],
@@ -3335,19 +3335,19 @@ for (const environment of environments) {
 			});
 
 			fragmentGateway.registerFragment({
-				fragmentId: 'fragment-search',
+				fragmentId: 'test.fragment-search',
 				routePatterns: ['/search-page?fragment=search'],
 				endpoint: endpointOf('http://search.test:1234'),
 			});
 
 			fragmentGateway.registerFragment({
-				fragmentId: 'dupe-fragment-a',
+				fragmentId: 'test.dupe-fragment-a',
 				routePatterns: ['/dupe/'],
 				endpoint: endpointOf('http://dupe-a.test:1234'),
 			});
 
 			fragmentGateway.registerFragment({
-				fragmentId: 'dupe-fragment-b',
+				fragmentId: 'test.dupe-fragment-b',
 				routePatterns: ['/dupe/'],
 				endpoint: endpointOf('http://dupe-b.test:1234'),
 			});

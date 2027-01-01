@@ -12,7 +12,7 @@ import { getWebMiddleware } from '../../src/gateway/middleware/web';
 
 const GENERIC_ERROR = 'Sorry, something went wrong';
 const DUPLICATE_ERROR = 'contains more than one bound';
-const CART = '<web-fragment fragment-id="cart"></web-fragment>';
+const CART = '<web-fragment fragment-id="test.cart"></web-fragment>';
 
 // a real server, because getNodeMiddleware() doesn't send its requests with fetch()
 let respond: http.RequestListener;
@@ -41,7 +41,7 @@ afterAll(() => {
 
 function createGateway(onEndpointFetchError?: FragmentConfig['onEndpointFetchError']) {
 	const gateway = new FragmentGateway();
-	gateway.registerFragment({ fragmentId: 'cart', routePatterns: ['/cart'], endpoint, onEndpointFetchError });
+	gateway.registerFragment({ fragmentId: 'test.cart', routePatterns: ['/cart'], endpoint, onEndpointFetchError });
 	return gateway;
 }
 
@@ -121,14 +121,14 @@ for (const [name, requestCart] of [
 				respond = respondWithError;
 				await requestCart(CART, options);
 				expect(console.error).toHaveBeenCalledExactlyOnceWith(
-					'WF Gateway: fragment "cart" answered GET /cart with HTTP 500',
+					'WF Gateway: fragment "test.cart" answered GET /cart with HTTP 500',
 				);
 
 				vi.mocked(console.error).mockClear();
 				respond = closeConnection;
 				await requestCart(CART, options);
 				expect(console.error).toHaveBeenCalledExactlyOnceWith(
-					'WF Gateway: couldn\'t fetch fragment "cart" for GET /cart',
+					'WF Gateway: couldn\'t fetch fragment "test.cart" for GET /cart',
 					expect.any(Error),
 				);
 			});
@@ -147,7 +147,7 @@ for (const [name, requestCart] of [
 			expect(errorResponseHtml).toContain(endpoint);
 			expect(errorResponseHtml).toContain('secret error page');
 			expect(console.error).toHaveBeenCalledExactlyOnceWith(
-				'WF Gateway: fragment "cart" answered GET /cart with HTTP 500',
+				'WF Gateway: fragment "test.cart" answered GET /cart with HTTP 500',
 			);
 
 			respond = closeConnection;

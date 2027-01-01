@@ -16,7 +16,7 @@ async function fragmentLoaded(fragment: Locator) {
 
 async function openFragment(page: Page) {
 	await page.goto('/fragment-iframes/');
-	const fragment = page.locator('web-fragment[fragment-id="fragment-iframes"]');
+	const fragment = page.locator('web-fragment[fragment-id="test.fragment-iframes"]');
 	await fragmentLoaded(fragment);
 	return fragment;
 }
@@ -32,7 +32,7 @@ test('fragment iframes', async ({ page }) => {
 	await page.goto('/fragment-iframes/');
 	await expect(page).toHaveTitle('WF Playground: fragment-iframes');
 
-	const fragment = page.locator('web-fragment[fragment-id="fragment-iframes"]');
+	const fragment = page.locator('web-fragment[fragment-id="test.fragment-iframes"]');
 
 	await step('fragment renders', async () => {
 		await expect(fragment.getByRole('heading', { level: 2 })).toHaveText('fragment with iframes');

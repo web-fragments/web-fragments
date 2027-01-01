@@ -7,7 +7,7 @@ beforeEach(failOnBrowserErrors);
 test('reframed: errors in scripts neither hang DOMContentLoaded nor make it fire early', async ({ page }) => {
 	await page.goto('/reframed-deferred-scripts-errors/');
 
-	const fragment = page.locator('web-fragment[fragment-id="reframed-deferred-scripts-errors"]');
+	const fragment = page.locator('web-fragment[fragment-id="test.reframed-deferred-scripts-errors"]');
 	const executionOrder = fragment.locator('#execution-order');
 
 	await step('DOMContentLoaded fires', async () => {

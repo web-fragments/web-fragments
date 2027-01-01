@@ -10,8 +10,8 @@ If the scenario name or what to test is missing, ask. Before writing, look at on
 
 ## How the playground works
 
-- Each directory in `packages/web-fragments/test/playground/` is one scenario, and its **directory name is the fragment id**.
-- `vite.config.ts` registers every scenario directory with a `FragmentGateway`: `fragmentId: <dir>`, `routePatterns: ['/<dir>/:_*']`, endpoint = the Vite server itself, `piercing` on unless `PIERCING=false`. Per-scenario gateway options (such as `iframeHeaders`) go in the `switch (fragmentId)` block there.
+- Each directory in `packages/web-fragments/test/playground/` is one scenario, and its fragment's id is **`test.` followed by the directory name**.
+- `vite.config.ts` registers every scenario directory with a `FragmentGateway`: `fragmentId: 'test.<dir>'`, `routePatterns: ['/<dir>/:_*']`, endpoint = the Vite server itself, `piercing` on unless `PIERCING=false`. Per-scenario gateway options (such as `iframeHeaders`) go in the `switch (name)` block there. A warning about the config is an error.
 - A browser request to `/<dir>/` goes through the gateway and serves `index.html` (the host page). The gateway's own request for the fragment serves `fragment.html` from the same directory.
 - Both pages import from `'web-fragments'`, which resolves to the package source.
 - The whole suite runs twice, with `PIERCING=true` and `PIERCING=false` (`pnpm test:playground:pierced` / `:nonpierced`), on Chromium, Firefox and WebKit.
@@ -35,7 +35,7 @@ If the scenario name or what to test is missing, ask. Before writing, look at on
 			initializeWebFragments();
 		</script>
 
-		<web-fragment fragment-id="<scenario-name>"></web-fragment>
+		<web-fragment fragment-id="test.<scenario-name>"></web-fragment>
 	</body>
 </html>
 ```
@@ -70,7 +70,7 @@ beforeEach(failOnBrowserErrors);
 test('<scenario-name>', async ({ page }) => {
 	await page.goto('/<scenario-name>/');
 
-	const fragment = page.locator('web-fragment[fragment-id="<scenario-name>"]');
+	const fragment = page.locator('web-fragment[fragment-id="test.<scenario-name>"]');
 
 	await step('fragment renders', async () => {
 		await expect(fragment.getByRole('heading')).toHaveText('hello world!');

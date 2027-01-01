@@ -14,13 +14,13 @@ declare global {
 const PIERCING = process.env.PIERCING !== 'false';
 
 function getFragment(page: Page) {
-	return page.locator('web-fragment[fragment-id="pierced-nested-iframe-order"]');
+	return page.locator('web-fragment[fragment-id="test.pierced-nested-iframe-order"]');
 }
 
 /** What happened in the fragment so far. */
 async function getEvents(page: Page) {
 	// the page may not have created the fragment's context yet
-	const context = page.frame({ name: 'wf:pierced-nested-iframe-order' });
+	const context = page.frame({ name: 'wf:test.pierced-nested-iframe-order' });
 	return (await context?.evaluate(() => window.events)) ?? ['no script has run'];
 }
 

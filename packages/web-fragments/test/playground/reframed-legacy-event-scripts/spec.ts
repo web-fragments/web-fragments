@@ -6,7 +6,7 @@ beforeEach(failOnBrowserErrors);
 
 test('reframed: scripts do not wait for a legacy <script for event>, which never runs', async ({ page }) => {
 	await page.goto('/reframed-legacy-event-scripts/');
-	const fragment = page.locator('web-fragment[fragment-id="reframed-legacy-event-scripts"]');
+	const fragment = page.locator('web-fragment[fragment-id="test.reframed-legacy-event-scripts"]');
 	const fragmentContext = await getFragmentContext(fragment);
 
 	await expect

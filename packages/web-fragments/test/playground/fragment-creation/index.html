@@ -17,12 +17,12 @@
 			initializeWebFragments();
 		</script>
 
-		<web-fragment fragment-id="fragment-creation"></web-fragment>
+		<web-fragment fragment-id="test.fragment-creation"></web-fragment>
 
 		<script type="module">
 			const fragment2 = document.createElement('web-fragment');
 			fragment2.id = 'fragment2';
-			fragment2.setAttribute('fragment-id', 'fragment-creation2');
+			fragment2.setAttribute('fragment-id', 'test.fragment-creation2');
 			document.body.appendChild(fragment2);
 		</script>
 
@@ -31,7 +31,7 @@
 
 			const fragment3 = new WebFragment();
 			fragment3.id = 'fragment3';
-			fragment3.setAttribute('fragment-id', 'fragment-creation3');
+			fragment3.setAttribute('fragment-id', 'test.fragment-creation3');
 			document.body.appendChild(fragment3);
 		</script>
 
@@ -41,7 +41,7 @@
 			const fragment4 = new WebFragment();
 			fragment4.id = 'fragment4';
 			fragment4.setAttribute('src', '/fragment-creation/fragment?name=Natalia');
-			fragment4.setAttribute('fragment-id', 'fragment-creation4');
+			fragment4.setAttribute('fragment-id', 'test.fragment-creation4');
 			document.body.appendChild(fragment4);
 		</script>
 
@@ -50,13 +50,13 @@
 			const fragment5 = document.createElement('web-fragment');
 			fragment5.id = 'fragment5';
 			document.body.appendChild(fragment5);
-			fragment5.setAttribute('fragment-id', 'fragment-creation5');
+			fragment5.setAttribute('fragment-id', 'test.fragment-creation5');
 
 			// one attribute after another: src must still apply
 			const fragment6 = document.createElement('web-fragment');
 			fragment6.id = 'fragment6';
 			document.body.appendChild(fragment6);
-			fragment6.setAttribute('fragment-id', 'fragment-creation6');
+			fragment6.setAttribute('fragment-id', 'test.fragment-creation6');
 			fragment6.setAttribute('src', '/fragment-creation/fragment?name=Igor');
 		</script>
 	</body>

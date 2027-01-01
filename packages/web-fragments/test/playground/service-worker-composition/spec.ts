@@ -25,7 +25,7 @@ process.env.PIERCING !== 'false' &&
 				await page.goto(`/service-worker-composition/${piercing ? '' : '#piercing=false'}`);
 				await expect.poll(() => isControlledByServiceWorker(page)).toBe(true);
 
-				const fragment = page.locator('web-fragment[fragment-id="service-worker-composition"]');
+				const fragment = page.locator('web-fragment[fragment-id="test.service-worker-composition"]');
 
 				await step('the fragment renders, with its scripts and assets', async () => {
 					await expect(fragment.getByRole('heading')).toHaveText(

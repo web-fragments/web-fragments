@@ -141,7 +141,7 @@
 		<script id="inline-script-sync" vite-ignore>
 			document.getElementById('inline-script-sync-running').checked = true;
 
-			if (window.name === 'wf:script-loading') {
+			if (window.name === 'wf:test.script-loading') {
 				document.getElementById('inline-script-sync-reframed').checked = true;
 			}
 
@@ -155,7 +155,7 @@
 		<script async id="inline-script-async" vite-ignore>
 			document.getElementById('inline-script-async-running').checked = true;
 
-			if (window.name === 'wf:script-loading') {
+			if (window.name === 'wf:test.script-loading') {
 				document.getElementById('inline-script-async-reframed').checked = true;
 			}
 
@@ -168,7 +168,7 @@
 		<script type="module" vite-ignore>
 			document.getElementById('inline-script-module-running').checked = true;
 
-			if (window.name === 'wf:script-loading') {
+			if (window.name === 'wf:test.script-loading') {
 				document.getElementById('inline-script-module-reframed').checked = true;
 			}
 
@@ -296,7 +296,7 @@
 			const emptyScriptText = (id) =>
 				document.createTextNode(`
 					document.getElementById('${id}-running').checked = true;
-					if (window.name === 'wf:script-loading') {
+					if (window.name === 'wf:test.script-loading') {
 						document.getElementById('${id}-reframed').checked = true;
 					}
 				`);

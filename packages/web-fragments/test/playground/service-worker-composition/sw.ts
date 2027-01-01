@@ -1,5 +1,6 @@
 /// <reference lib="WebWorker" />
 import { FragmentGateway, getWebMiddleware } from '../../../src/gateway';
+import { throwOnWarnings } from '../gateway.utils';
 
 declare const self: ServiceWorkerGlobalScope;
 
@@ -7,12 +8,14 @@ declare const self: ServiceWorkerGlobalScope;
 // every request, and asks the gateway instead of the network for what it doesn't have.
 
 const gateway = new FragmentGateway();
-gateway.registerFragment({
-	fragmentId: 'service-worker-composition',
-	piercing: new URL(self.location.href).searchParams.get('piercing') !== 'false',
-	routePatterns: ['/service-worker-composition/:_*'],
-	// the vite server serves fragment.html to requests from a gateway, see vite.config.ts
-	endpoint: self.location.origin,
+throwOnWarnings(() => {
+	gateway.registerFragment({
+		fragmentId: 'test.service-worker-composition',
+		piercing: new URL(self.location.href).searchParams.get('piercing') !== 'false',
+		routePatterns: ['/service-worker-composition/:_*'],
+		// the vite server serves fragment.html to requests from a gateway, see vite.config.ts
+		endpoint: self.location.origin,
+	});
 });
 
 const middleware = getWebMiddleware(gateway);

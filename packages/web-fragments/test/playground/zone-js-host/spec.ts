@@ -259,7 +259,7 @@ test("an unbound addEventListener() call adds a fragment's listener to the host 
 	await expect.poll(() => page.evaluate(() => Array.isArray(window.hostZoneLog))).toBe(true);
 
 	const zoneLog = await page.evaluate(() => {
-		const fragmentWindow = window.frames['wf:zone-js-host' as never] as Window;
+		const fragmentWindow = window.frames['wf:test.zone-js-host' as never] as Window;
 		const { addEventListener } = EventTarget.prototype;
 		fragmentWindow.listenVia((listener) => addEventListener('unbound', listener), 'unbound');
 
@@ -276,12 +276,12 @@ test("two fragments' listeners each run in their own fragment's zone", async ({ 
 	await page.goto('/zone-js-host/');
 	await page.evaluate(() => {
 		const secondFragment = document.createElement('web-fragment');
-		secondFragment.setAttribute('fragment-id', 'zone-js-host-injected-client');
+		secondFragment.setAttribute('fragment-id', 'test.zone-js-host-injected-client');
 		secondFragment.setAttribute('src', '/zone-js-host-injected-client/');
 		document.body.append(secondFragment);
 	});
 
-	const fragmentIds = ['zone-js-host', 'zone-js-host-injected-client'];
+	const fragmentIds = ['test.zone-js-host', 'test.zone-js-host-injected-client'];
 	for (const id of fragmentIds) {
 		const fragment = page.locator(`web-fragment[fragment-id="${id}"]`);
 		await expect(fragment.getByRole('heading')).toBeVisible();

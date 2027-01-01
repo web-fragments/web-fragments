@@ -27,7 +27,7 @@ process.env.PIERCING !== 'false' &&
 					await expect.poll(() => isControlledByServiceWorker(page)).toBe(true);
 				});
 
-				const fragment = page.locator('web-fragment[fragment-id="service-worker-gateway"]');
+				const fragment = page.locator('web-fragment[fragment-id="test.service-worker-gateway"]');
 
 				await step('the fragment renders', async () => {
 					await expect(fragment.getByRole('heading')).toHaveText(
@@ -62,7 +62,7 @@ process.env.PIERCING !== 'false' &&
 			expect(await page.evaluate(() => navigator.serviceWorker.controller?.scriptURL)).toMatch(
 				/\/sw-classic\.js\?classic$/,
 			);
-			const fragment = page.locator('web-fragment[fragment-id="service-worker-gateway"]');
+			const fragment = page.locator('web-fragment[fragment-id="test.service-worker-gateway"]');
 			await expect(fragment.getByRole('heading')).toHaveText(
 				'Hello from a fragment served by a Service Worker gateway!',
 			);
@@ -78,11 +78,11 @@ process.env.PIERCING !== 'false' &&
 			// a soft navigation request, like the one <web-fragment> makes, to the endpoint that sends these headers
 			const headers = await page.evaluate(async () => {
 				const response = await fetch('/service-worker-gateway/', {
-					headers: { 'x-fragment-mode': 'embedded', 'x-web-fragment-id': 'service-worker-gateway' },
+					headers: { 'x-fragment-mode': 'embedded', 'x-web-fragment-id': 'test.service-worker-gateway' },
 				});
 				return { id: response.headers.get('x-web-fragment-id'), foo: response.headers.get('x-web-fragment-foo') };
 			});
-			expect(headers).toEqual({ id: 'service-worker-gateway', foo: null });
+			expect(headers).toEqual({ id: 'test.service-worker-gateway', foo: null });
 		});
 
 		test('should tell the client that the fragment endpoint redirected', async ({ page }) => {
@@ -94,7 +94,7 @@ process.env.PIERCING !== 'false' &&
 				// updates the fragment's location (see fragment-redirects)
 				await page.evaluate(() => {
 					const redirectedFragment = document.createElement('web-fragment');
-					redirectedFragment.setAttribute('fragment-id', 'service-worker-gateway');
+					redirectedFragment.setAttribute('fragment-id', 'test.service-worker-gateway');
 					redirectedFragment.setAttribute('src', '/service-worker-gateway/redirect-in');
 					document.body.append(redirectedFragment);
 				});
@@ -104,8 +104,8 @@ process.env.PIERCING !== 'false' &&
 		});
 
 		for (const [returned, fragmentId] of [
-			['an origin', 'service-worker-gateway-function'],
-			['a Request', 'service-worker-gateway-request'],
+			['an origin', 'test.service-worker-gateway-function'],
+			['a Request', 'test.service-worker-gateway-request'],
 		]) {
 			test(`should send requests where an endpoint function that returns ${returned} says`, async ({ page }) => {
 				await page.goto('/service-worker-gateway/');

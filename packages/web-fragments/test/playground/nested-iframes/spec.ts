@@ -185,7 +185,7 @@ describe('named iframes in a fragment that did not set exportNamedIframes', () =
 		);
 
 		await expect.poll(() => warnings).toHaveLength(1);
-		expect(warnings[0]).toContain('fragment "nested-iframes-not-exported"');
+		expect(warnings[0]).toContain('fragment "test.nested-iframes-not-exported"');
 		expect(warnings[0]).toContain('"__privateStripeFrame1234"');
 		// the same-origin static-frame doesn't need the opt-in, so it isn't mentioned
 		expect(warnings[0]).not.toContain('static-frame');

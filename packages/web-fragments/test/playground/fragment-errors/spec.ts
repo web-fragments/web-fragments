@@ -12,7 +12,7 @@ test('a fragment that fails shows the same error whether it is pierced or fetche
 	await step('the error of the gateway is shown, with the headers and source of the response collapsed', async () => {
 		await expect(fragment.locator('wf-document > p')).toHaveText(
 			'Failed to fetch fragment!' +
-				'Fragment: fragment-errors' +
+				'Fragment: test.fragment-errors' +
 				`Endpoint: ${new URL(baseURL!).origin}` +
 				`Request: GET ${new URL('/fragment-errors/', baseURL).href}` +
 				'Response: HTTP 404 Not Found',

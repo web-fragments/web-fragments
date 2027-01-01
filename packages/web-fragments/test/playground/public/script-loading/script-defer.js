@@ -1,6 +1,6 @@
 document.getElementById('external-script-defer-running').checked = true;
 
-if (window.name === 'wf:script-loading') {
+if (window.name === 'wf:test.script-loading') {
 	document.getElementById('external-script-defer-reframed').checked = true;
 }
 

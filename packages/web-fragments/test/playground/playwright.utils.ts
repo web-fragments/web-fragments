@@ -159,13 +159,13 @@ export async function addStreamedFragment(page: Page, scenarioPath: string) {
 		window.fetch = async (input, init) => (input === src ? new Response(body) : originalFetch(input, init));
 
 		const fragment = document.createElement('web-fragment');
-		fragment.setAttribute('fragment-id', 'streamed');
+		fragment.setAttribute('fragment-id', 'test.streamed');
 		fragment.setAttribute('src', src);
 		document.body.append(fragment);
 	}, `${scenarioPath}streamed`);
 
 	return {
-		fragment: page.locator('web-fragment[fragment-id="streamed"]'),
+		fragment: page.locator('web-fragment[fragment-id="test.streamed"]'),
 		response: {
 			write: (html: string) =>
 				page.evaluate((html) => window.streamedResponse.enqueue(new TextEncoder().encode(html)), html),

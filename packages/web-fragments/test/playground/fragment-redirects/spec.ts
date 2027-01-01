@@ -15,10 +15,10 @@ async function insertBoundFragment(page: Page, path: string) {
 	await page.evaluate((path) => {
 		history.pushState({}, '', path);
 		const fragment = document.createElement('web-fragment');
-		fragment.setAttribute('fragment-id', 'fragment-redirects');
+		fragment.setAttribute('fragment-id', 'test.fragment-redirects');
 		document.body.appendChild(fragment);
 	}, path);
-	return page.locator('web-fragment[fragment-id="fragment-redirects"]');
+	return page.locator('web-fragment[fragment-id="test.fragment-redirects"]');
 }
 
 /**
@@ -27,11 +27,11 @@ async function insertBoundFragment(page: Page, path: string) {
 async function insertUnboundFragment(page: Page, src: string) {
 	await page.evaluate((src) => {
 		const fragment = document.createElement('web-fragment');
-		fragment.setAttribute('fragment-id', 'fragment-redirects');
+		fragment.setAttribute('fragment-id', 'test.fragment-redirects');
 		fragment.setAttribute('src', src);
 		document.body.appendChild(fragment);
 	}, src);
-	return page.locator('web-fragment[fragment-id="fragment-redirects"]');
+	return page.locator('web-fragment[fragment-id="test.fragment-redirects"]');
 }
 
 const historyLength = (page: Page) => page.evaluate(() => history.length);
@@ -109,7 +109,7 @@ test('an unbound fragment that is redirected outside of the fragment shows an er
 	const fragment = await insertUnboundFragment(page, '/fragment-redirects/app/redirect-out');
 
 	await expect(fragment.locator('wf-document')).toContainText(
-		/the fragment endpoint redirected to http:\/\/[^/]+\/fragment-redirects\/\?out, which is not served by fragment "fragment-redirects"/,
+		/the fragment endpoint redirected to http:\/\/[^/]+\/fragment-redirects\/\?out, which is not served by fragment "test\.fragment-redirects"/,
 	);
 
 	// the host's location and history are untouched

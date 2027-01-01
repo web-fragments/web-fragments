@@ -29,7 +29,7 @@ test('script isolation of fragments', async ({ page }) => {
 		expect(await page.evaluate(() => window.DOCUMENT_FRAGMENT_SCRIPT_MARKER)).toBe(undefined);
 	});
 
-	const fragmentA2 = page.locator('web-fragment[fragment-id=script-isolation2]');
+	const fragmentA2 = page.locator('web-fragment[fragment-id="test.script-isolation2"]');
 	const contextA2 = await getFragmentContext(fragmentA2);
 
 	await step('ensure that the second fragment A has its own dedicated JS context', async () => {

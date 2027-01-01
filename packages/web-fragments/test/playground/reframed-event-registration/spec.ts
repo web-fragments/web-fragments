@@ -607,7 +607,7 @@ describe('reframed: event registration', () => {
 		expect(eventLog).toHaveLength(0);
 
 		// oddly webkit refuses to click on the input and claims that the following:
-		//   <web-fragment fragment-id="reframed-event-registration"></web-fragment> intercepts pointer events
+		//   <web-fragment fragment-id="test.reframed-event-registration"></web-fragment> intercepts pointer events
 		// which doesn't make sense — `{force :true}` helps to overcome this issue
 		// eslint-disable-next-line playwright/no-force-option
 		await fragment.locator('#wfFocusableInput').click({ force: true });

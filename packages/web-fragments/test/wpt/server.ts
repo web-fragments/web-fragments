@@ -53,7 +53,7 @@ const testHarnessReport = `{
 	const log = console.debug.bind(console);
 	const isLong = document.querySelector('meta[name="timeout"][content="long"]') !== null;
 	setup({ output: false, explicit_timeout: true });
-	if (window.frameElement?.name === 'wf:wpt' && !top.opener) setup({ message_events: [] });
+	if (window.frameElement?.name === 'wf:test.wpt' && !top.opener) setup({ message_events: [] });
 	setTimeout(timeout, isLong ? ${timeouts.long} : ${timeouts.normal});
 	add_completion_callback((tests, { status, message }) => {
 		const subtests = tests.map((test) => [test.name, test.status, (test.message ?? '').slice(0, 300)]);
@@ -195,7 +195,7 @@ export async function serveFragments(endpoint: string, { piercing }: { piercing:
 	rmSync(outDir, { recursive: true });
 
 	const gateway = new FragmentGateway();
-	gateway.registerFragment({ fragmentId: 'wpt', piercing, routePatterns: ['/:_*'], endpoint });
+	gateway.registerFragment({ fragmentId: 'test.wpt', piercing, routePatterns: ['/:_*'], endpoint });
 	const middleware = getNodeMiddleware(gateway);
 	const appShell = `<!doctype html>
 <html>
@@ -204,7 +204,7 @@ export async function serveFragments(endpoint: string, { piercing }: { piercing:
 		<style>body { margin: 0 }</style>
 	</head>
 	<body>
-		<web-fragment fragment-id="wpt"></web-fragment>
+		<web-fragment fragment-id="test.wpt"></web-fragment>
 		<script type="module">
 			import { initializeWebFragments } from '/__host/elements.js';
 			initializeWebFragments();

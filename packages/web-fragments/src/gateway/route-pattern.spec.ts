@@ -19,7 +19,7 @@ function compile(URLPattern: URLPatternConstructor, pattern: string) {
 	const get = vi.spyOn(urlPatternLoader, 'get').mockReturnValue(URLPattern);
 	const isReady = vi.spyOn(urlPatternLoader, 'isReady').mockReturnValue(true);
 	const gateway = new FragmentGateway();
-	gateway.registerFragment({ fragmentId: 'f', routePatterns: [pattern], endpoint: 'https://f.example' });
+	gateway.registerFragment({ fragmentId: 'test.f', routePatterns: [pattern], endpoint: 'https://f.example' });
 	get.mockRestore();
 	isReady.mockRestore();
 	return (pathname: string) => gateway.matchRequestToFragment(pathname) !== null;
@@ -128,9 +128,9 @@ describe('toComparablePathname()', () => {
 
 	test('keeps the prefix check from rejecting paths that are not normalized', () => {
 		const gateway = new FragmentGateway();
-		gateway.registerFragment({ fragmentId: 'f', routePatterns: ['/foo/:id'], endpoint: 'https://f.example' });
+		gateway.registerFragment({ fragmentId: 'test.f', routePatterns: ['/foo/:id'], endpoint: 'https://f.example' });
 		for (const path of ['/a/../foo/b', '/a/%2e%2e/foo/b', '/./foo/b', '/FOO/b']) {
-			expect(gateway.matchRequestToFragment(path)?.fragmentId, path).toBe('f');
+			expect(gateway.matchRequestToFragment(path)?.fragmentId, path).toBe('test.f');
 		}
 	});
 });

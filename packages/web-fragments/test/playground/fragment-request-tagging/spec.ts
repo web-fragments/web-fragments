@@ -14,7 +14,7 @@ describe('fragment request tagging', () => {
 
 	beforeEach(async ({ page }) => {
 		await page.goto('/fragment-request-tagging/');
-		fragment = page.locator('web-fragment[fragment-id="fragment-request-tagging"]');
+		fragment = page.locator('web-fragment[fragment-id="test.fragment-request-tagging"]');
 		await expect(fragment.locator('h2')).toHaveText('fragment-request-tagging fragment');
 		fragmentContext = await getFragmentContext(fragment);
 	});
@@ -22,7 +22,7 @@ describe('fragment request tagging', () => {
 	test('tags same-origin fetch() calls with X-Web-Fragment-Id', async () => {
 		const headers = await fragmentContext.evaluate(async (path) => (await fetch(path)).json(), ECHO_PATH);
 
-		expect(headers['x-web-fragment-id']).toBe('fragment-request-tagging');
+		expect(headers['x-web-fragment-id']).toBe('test.fragment-request-tagging');
 	});
 
 	test('keeps the headers of a Request object and of the init object', async () => {
@@ -34,7 +34,7 @@ describe('fragment request tagging', () => {
 		// like fetch() itself, the init headers replace the request's headers
 		expect(headers['x-from-init']).toBe('init');
 		expect(headers['x-from-request']).toBeUndefined();
-		expect(headers['x-web-fragment-id']).toBe('fragment-request-tagging');
+		expect(headers['x-web-fragment-id']).toBe('test.fragment-request-tagging');
 
 		const requestHeaders = await fragmentContext.evaluate(async (path) => {
 			const request = new Request(path, { method: 'POST', body: 'hi', headers: { 'X-From-Request': 'request' } });
@@ -42,7 +42,7 @@ describe('fragment request tagging', () => {
 		}, ECHO_PATH);
 
 		expect(requestHeaders['x-from-request']).toBe('request');
-		expect(requestHeaders['x-web-fragment-id']).toBe('fragment-request-tagging');
+		expect(requestHeaders['x-web-fragment-id']).toBe('test.fragment-request-tagging');
 	});
 
 	test('replaces an X-Web-Fragment-Id header that the fragment set itself', async () => {
@@ -51,7 +51,7 @@ describe('fragment request tagging', () => {
 			ECHO_PATH,
 		);
 
-		expect(headers['x-web-fragment-id']).toBe('fragment-request-tagging');
+		expect(headers['x-web-fragment-id']).toBe('test.fragment-request-tagging');
 	});
 
 	test('tags same-origin XMLHttpRequest calls with X-Web-Fragment-Id', async () => {
@@ -68,7 +68,7 @@ describe('fragment request tagging', () => {
 			ECHO_PATH,
 		);
 
-		expect(headers['x-web-fragment-id']).toBe('fragment-request-tagging');
+		expect(headers['x-web-fragment-id']).toBe('test.fragment-request-tagging');
 		expect(headers['x-custom']).toBe('custom');
 	});
 
@@ -86,7 +86,7 @@ describe('fragment request tagging', () => {
 			ECHO_PATH,
 		);
 
-		expect(headers['x-web-fragment-id']).toBe('fragment-request-tagging');
+		expect(headers['x-web-fragment-id']).toBe('test.fragment-request-tagging');
 	});
 
 	test("doesn't tag cross-origin calls, so they need no CORS preflight", async ({ page }) => {

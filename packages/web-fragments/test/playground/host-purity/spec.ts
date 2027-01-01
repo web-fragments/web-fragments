@@ -40,7 +40,7 @@ const knownHostRealmChanges = [
 	'window[Symbol(reframed:initialized)]',
 
 	// the browser exposes the fragment's iframe on the document by its name
-	'document.wf:host-purity',
+	'document.wf:test.host-purity',
 ];
 
 declare global {

@@ -26,8 +26,8 @@ test('load event tells the app that a fragment is ready', async ({ page }) => {
 	await step('load fires once per fragment and no error is reported', async () => {
 		expect(await page.evaluate(() => window.fragmentEvents)).toEqual(
 			expect.arrayContaining([
-				{ fragmentId: 'fragment-load-events', type: 'load' },
-				{ fragmentId: 'recommendations', type: 'load' },
+				{ fragmentId: 'test.fragment-load-events', type: 'load' },
+				{ fragmentId: 'test.recommendations', type: 'load' },
 			]),
 		);
 		expect(await page.evaluate(() => window.fragmentEvents.length)).toBe(2);
@@ -36,8 +36,8 @@ test('load event tells the app that a fragment is ready', async ({ page }) => {
 
 	await step('load fires after the fragment loaded and is displayed in <web-fragment>', async () => {
 		expect(await page.evaluate(() => window.fragmentStateOnLoad)).toEqual({
-			'fragment-load-events': { readyState: 'complete', status: 'window loaded', displayed: true },
-			recommendations: { readyState: 'complete', status: 'window loaded', displayed: true },
+			'test.fragment-load-events': { readyState: 'complete', status: 'window loaded', displayed: true },
+			'test.recommendations': { readyState: 'complete', status: 'window loaded', displayed: true },
 		});
 	});
 });
@@ -80,15 +80,15 @@ test('error event lets the app show a fallback and retry when the fragment serve
 
 	await step('each attempt fired exactly one event', async () => {
 		expect(
-			await page.evaluate(() => window.fragmentEvents.filter((event) => event.fragmentId === 'recommendations')),
+			await page.evaluate(() => window.fragmentEvents.filter((event) => event.fragmentId === 'test.recommendations')),
 		).toEqual([
 			{
-				fragmentId: 'recommendations',
+				fragmentId: 'test.recommendations',
 				type: 'error',
 				message:
 					'Failed to fetch fragment from /fragment-load-events/fragment?widget=recommendations (HTTP Status = 503)',
 			},
-			{ fragmentId: 'recommendations', type: 'load' },
+			{ fragmentId: 'test.recommendations', type: 'load' },
 		]);
 	});
 });
@@ -139,7 +139,7 @@ test('error event reports a response that fails midway', async ({ page }) => {
 	// failOnBrowserErrors fails this test if it surfaces as an unhandled rejection
 	expect(
 		await page.evaluate(() =>
-			window.fragmentEvents.filter((event) => event.fragmentId === 'recommendations').map((event) => event.type),
+			window.fragmentEvents.filter((event) => event.fragmentId === 'test.recommendations').map((event) => event.type),
 		),
 	).toEqual(['error']);
 	expect(await page.evaluate(() => window.reportedErrors.map((error) => error.cause instanceof Error))).toEqual([true]);
@@ -166,7 +166,7 @@ test('error event reports code of Web Fragments that fails to load', async ({ pa
 		() =>
 			new Promise((resolve) => {
 				const fragment = document.createElement('web-fragment');
-				fragment.setAttribute('fragment-id', 'nested-iframes');
+				fragment.setAttribute('fragment-id', 'test.nested-iframes');
 				fragment.setAttribute('src', '/nested-iframes/');
 				fragment.addEventListener('load', () => resolve('load'));
 				fragment.addEventListener('error', (event) => resolve(`error: ${(event as ErrorEvent).message}`));

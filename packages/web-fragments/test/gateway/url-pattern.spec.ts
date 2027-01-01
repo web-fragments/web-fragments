@@ -10,7 +10,7 @@ import type { AddressInfo } from 'node:net';
 
 function createGateway(routePattern: string) {
 	const gateway = new FragmentGateway();
-	gateway.registerFragment({ fragmentId: 'f', routePatterns: [routePattern], endpoint: 'https://f.example' });
+	gateway.registerFragment({ fragmentId: 'test.f', routePatterns: [routePattern], endpoint: 'https://f.example' });
 	return gateway;
 }
 

@@ -34,7 +34,7 @@ test('fragment with iframe delivered with the x-frame-options=deny response head
 	});
 
 	await step('fragment should forcefully fail when x-frame-options=deny is set', async () => {
-		const fragment = page.locator('web-fragment[fragment-id=fragment-x-frame-options-deny]');
+		const fragment = page.locator('web-fragment[fragment-id="test.fragment-x-frame-options-deny"]');
 		await expect(fragment).toBeAttached();
 		expect(await fragment.innerHTML()).toBe('');
 		expect(lastError?.message).toBe(

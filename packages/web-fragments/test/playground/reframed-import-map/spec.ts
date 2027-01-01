@@ -19,7 +19,7 @@ test('reframed: modules download only once the import map before them is added',
 	});
 
 	await page.goto('/reframed-import-map/');
-	const fragment = page.locator('web-fragment[fragment-id="reframed-import-map"]');
+	const fragment = page.locator('web-fragment[fragment-id="test.reframed-import-map"]');
 	const fragmentContext = await getFragmentContext(fragment);
 
 	await step('while a parser-blocking script loads, the modules after the import map wait', async () => {
