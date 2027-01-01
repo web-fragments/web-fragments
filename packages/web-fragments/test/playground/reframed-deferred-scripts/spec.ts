@@ -8,7 +8,7 @@ test('reframed: module and defer scripts run in order before DOMContentLoaded', 
 	const dynamicModule = await holdRequests(page, '**/reframed-deferred-scripts/dynamic-module.js*');
 	await page.goto('/reframed-deferred-scripts/');
 
-	const fragment = page.locator('web-fragment[fragment-id="reframed-deferred-scripts"]');
+	const fragment = page.locator('web-fragment[fragment-id="test.reframed-deferred-scripts"]');
 	const executionOrder = fragment.locator('#execution-order');
 
 	await step('fragment renders', async () => {
@@ -54,7 +54,7 @@ test('reframed: module and defer scripts download while the html is parsed', asy
 	page.on('requestfinished', (request) => network.push(`end ${scriptName(request.url())}`));
 
 	await page.goto('/reframed-deferred-scripts/');
-	const fragment = page.locator('web-fragment[fragment-id="reframed-deferred-scripts"]');
+	const fragment = page.locator('web-fragment[fragment-id="test.reframed-deferred-scripts"]');
 	await expect(fragment.locator('#execution-order')).toContainText('DOMContentLoaded');
 
 	for (const script of ['slow-module', 'defer-script', 'fast-module']) {

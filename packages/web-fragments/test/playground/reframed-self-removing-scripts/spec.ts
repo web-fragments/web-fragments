@@ -6,7 +6,7 @@ beforeEach(failOnBrowserErrors);
 
 test('reframed: a fragment keeps loading after scripts that remove themselves', async ({ page }) => {
 	await page.goto('/reframed-self-removing-scripts/');
-	const fragment = page.locator('web-fragment[fragment-id="reframed-self-removing-scripts"]');
+	const fragment = page.locator('web-fragment[fragment-id="test.reframed-self-removing-scripts"]');
 
 	await step('the html after the scripts is rendered', async () => {
 		await expect(fragment.getByRole('heading')).toHaveText('reframed-self-removing-scripts fragment');

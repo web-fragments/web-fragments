@@ -85,9 +85,9 @@ describe('script loading in fragments', () => {
 	});
 
 	test(`ensure all script loaded in fragment's JS context and not in the main context`, async ({ page }) => {
-		const frame = page.frame({ name: 'wf:script-loading' });
+		const frame = page.frame({ name: 'wf:test.script-loading' });
 		expect(frame).not.toBe(null);
-		expect(await frame?.evaluate(() => window.name)).toBe('wf:script-loading');
+		expect(await frame?.evaluate(() => window.name)).toBe('wf:test.script-loading');
 		// 3 inline, 4 external, 2 child scripts
 		await expect.poll(() => frame?.evaluate(() => window.SCRIPT_COUNTER)).toBe(9);
 		expect(await page?.evaluate(() => window.SCRIPT_COUNTER)).toBe(undefined);

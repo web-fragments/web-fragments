@@ -30,7 +30,7 @@ const clearZoneLog = (fragmentContext: Frame) => fragmentContext.evaluate(() => 
 test('fragment event listeners run in the zone that registered them (zone.js)', async ({ page }) => {
 	await page.goto('/zone-js/');
 
-	const fragment = page.locator('web-fragment[fragment-id="zone-js"]');
+	const fragment = page.locator('web-fragment[fragment-id="test.zone-js"]');
 	await expect(fragment.getByRole('heading')).toHaveText('zone.js fragment');
 	const fragmentContext = await getFragmentContext(fragment);
 	await expect.poll(() => fragmentContext.evaluate(() => Array.isArray(window.zoneLog))).toBe(true);

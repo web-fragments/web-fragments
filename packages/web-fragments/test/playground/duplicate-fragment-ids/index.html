@@ -25,7 +25,7 @@
 
 			const createFragment = () => {
 				const fragment = document.createElement('web-fragment');
-				fragment.setAttribute('fragment-id', 'duplicate-fragment-ids');
+				fragment.setAttribute('fragment-id', 'test.duplicate-fragment-ids');
 				record(fragment);
 				return fragment;
 			};
@@ -45,11 +45,11 @@
 		</script>
 
 		<section id="first" aria-label="First">
-			<web-fragment fragment-id="duplicate-fragment-ids"></web-fragment>
+			<web-fragment fragment-id="test.duplicate-fragment-ids"></web-fragment>
 		</section>
 
 		<section id="second" aria-label="Second">
-			<web-fragment fragment-id="duplicate-fragment-ids"></web-fragment>
+			<web-fragment fragment-id="test.duplicate-fragment-ids"></web-fragment>
 		</section>
 
 		<section id="added" aria-label="Added"></section>

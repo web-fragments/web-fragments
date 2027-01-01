@@ -4,7 +4,7 @@ s1.id = 'inline-child-script-sync';
 s1.textContent = `
   document.getElementById('inline-child-script-sync-running').checked = true;
   
-  if (window.name === 'wf:script-loading') {
+  if (window.name === 'wf:test.script-loading') {
     document.getElementById('inline-child-script-sync-reframed').checked = true;
   }
   

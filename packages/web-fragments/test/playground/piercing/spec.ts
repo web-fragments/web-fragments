@@ -39,7 +39,7 @@ process.env.PIERCING !== 'false' &&
 				() =>
 					new Promise((resolve) => {
 						const webFragment = document.createElement('web-fragment');
-						webFragment.setAttribute('fragment-id', 'piercing');
+						webFragment.setAttribute('fragment-id', 'test.piercing');
 						document.body.appendChild(webFragment);
 
 						webFragment.addEventListener('load', () =>

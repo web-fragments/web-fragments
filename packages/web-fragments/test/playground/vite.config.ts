@@ -7,6 +7,7 @@ import type { AddressInfo } from 'node:net';
 import path from 'node:path';
 import { FragmentGateway } from '../../src/gateway';
 import { getNodeMiddleware } from '../../src/gateway/middleware/node';
+import { throwOnWarnings } from './gateway.utils';
 
 // These scenarios run the gateway in a Service Worker, so the server doesn't run one for them.
 const SERVICE_WORKER_SCENARIOS = ['service-worker-gateway', 'service-worker-composition'];
@@ -209,20 +210,21 @@ async function getFragmentGatewayMiddleware(getServerUrl: () => string) {
 		if (appDir === 'fragment-infinite-recursion-breaker') return;
 		if (SERVICE_WORKER_SCENARIOS.includes(appDir)) return;
 
-		const fragmentId = path.basename(appDir);
+		const name = path.basename(appDir);
+		const fragmentId = `test.${name}`;
 
 		console.log(`Registering fragment: ${fragmentId}`);
 		const fragmentConfig: FragmentConfig = {
-			fragmentId: fragmentId,
+			fragmentId,
 			piercing: process.env.PIERCING === 'false' ? false : true,
-			routePatterns: [`/${fragmentId}/:_*`],
+			routePatterns: [`/${name}/:_*`],
 			get endpoint() {
 				return getServerUrl();
 			},
 		};
 
 		// fragment specific config
-		switch (fragmentId) {
+		switch (name) {
 			case 'fragment-x-frame-options-deny':
 				fragmentConfig.iframeHeaders = { 'X-Frame-Options': 'deny' };
 				break;
@@ -248,7 +250,7 @@ async function getFragmentGatewayMiddleware(getServerUrl: () => string) {
 				break;
 		}
 
-		fragmentGateway.registerFragment(fragmentConfig);
+		throwOnWarnings(() => fragmentGateway.registerFragment(fragmentConfig));
 	});
 
 	const fragmentGatewayMiddleware = getNodeMiddleware(fragmentGateway, { mode: 'development' });

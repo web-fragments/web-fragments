@@ -13,7 +13,7 @@ declare global {
 }
 
 const browserMessage =
-	'Web Fragments: this page contains more than one bound <web-fragment fragment-id="duplicate-fragment-ids">. ' +
+	'Web Fragments: this page contains more than one bound <web-fragment fragment-id="test.duplicate-fragment-ids">. ' +
 	"A bound fragment shares the page's location, so only the first element shows it. " +
 	'To show it a second time, register it again under another fragmentId, and give the second element that id: ' +
 	'https://web-fragments.dev/documentation/elements/#showing-a-fragment-more-than-once';
@@ -59,7 +59,7 @@ test('a second bound <web-fragment> in the page html fails right away, for good'
 		await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 1000)));
 		await expect(second.getByRole('heading')).toHaveCount(0);
 		expect(await eventsOf(page, 'second')).toEqual([duplicateError('second')]);
-		await expect(page.locator('iframe[name="wf:duplicate-fragment-ids"]')).toHaveCount(0);
+		await expect(page.locator('iframe[name="wf:test.duplicate-fragment-ids"]')).toHaveCount(0);
 	});
 
 	expect(duplicateErrors).toHaveLength(1);
@@ -102,7 +102,7 @@ test('replacing a <web-fragment> in one go reports nothing', async ({ page }) =>
 	await expect.poll(() => eventsOf(page, 'first')).toEqual([load('first'), load('first')]);
 	await expect(first.locator('web-fragment')).toHaveCount(1);
 	await expect(first.getByRole('heading')).toHaveText('hello world!');
-	await expect(page.locator('iframe[name="wf:duplicate-fragment-ids"]')).toHaveCount(1);
+	await expect(page.locator('iframe[name="wf:test.duplicate-fragment-ids"]')).toHaveCount(1);
 	expect(duplicateErrors).toHaveLength(duplicateErrorsBefore);
 });
 
@@ -113,6 +113,6 @@ process.env.PIERCING !== 'false' &&
 		await page.goto('/duplicate-fragment-ids/');
 
 		await expect(page.getByRole('region', { name: 'Second' }).locator('web-fragment')).toContainText(
-			'the app shell for /duplicate-fragment-ids/ contains more than one bound <web-fragment fragment-id="duplicate-fragment-ids">',
+			'the app shell for /duplicate-fragment-ids/ contains more than one bound <web-fragment fragment-id="test.duplicate-fragment-ids">',
 		);
 	});

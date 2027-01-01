@@ -241,19 +241,19 @@ for (const environment of ['connect', 'express'] as const) {
 			const gateway = new FragmentGateway();
 			for (const endpointKind of ENDPOINT_KINDS) {
 				gateway.registerFragment({
-					fragmentId: prefixOf(endpointKind).slice(1),
+					fragmentId: `test.${prefixOf(endpointKind).slice(1)}`,
 					routePatterns: [`${prefixOf(endpointKind)}/:_*`],
 					endpoint: ENDPOINTS[endpointKind](),
 				});
 			}
 			gateway.registerFragment({
-				fragmentId: 'unpierced',
+				fragmentId: 'test.unpierced',
 				piercing: false,
 				routePatterns: ['/unpierced/:_*'],
 				endpoint: originUrl,
 			});
 			gateway.registerFragment({
-				fragmentId: 'fallback',
+				fragmentId: 'test.fallback',
 				routePatterns: ['/fallback/:_*'],
 				endpoint: (async () => {
 					throw new Error('the fragment is down');
@@ -261,18 +261,18 @@ for (const environment of ['connect', 'express'] as const) {
 				onEndpointFetchError: async () => ({ response: await fallbackResponse() }),
 			});
 			gateway.registerFragment({
-				fragmentId: 'own-error-page',
+				fragmentId: 'test.own-error-page',
 				routePatterns: ['/own-error-page/:_*'],
 				endpoint: (request) => customEndpoint(request),
 				onEndpointFetchError: (_request, response) => ({ response: response as Response }),
 			});
 			gateway.registerFragment({
-				fragmentId: 'custom',
+				fragmentId: 'test.custom',
 				routePatterns: ['/custom/:_*'],
 				endpoint: (request) => customEndpoint(request),
 			});
 			gateway.registerFragment({
-				fragmentId: 'no-forwarding',
+				fragmentId: 'test.no-forwarding',
 				routePatterns: ['/no-forwarding/:_*'],
 				// like a function that builds its own request, and so doesn't forward the gateway's Accept-Encoding
 				endpoint: ((request: Request) => fetch(originUrl + new URL(request.url).pathname)) as typeof fetch,
@@ -1009,7 +1009,9 @@ for (const environment of ['connect', 'express'] as const) {
 
 					expect(consoleError).toHaveBeenCalledOnce();
 					const [message, error] = consoleError.mock.calls[0];
-					expect(message).toContain(`couldn't fetch fragment "endpoint-0" for GET ${prefixOf('URL endpoint')}/page`);
+					expect(message).toContain(
+						`couldn't fetch fragment "test.endpoint-0" for GET ${prefixOf('URL endpoint')}/page`,
+					);
 					expect(String(error)).toContain(`the gateway can't decode content-encoding "${UNKNOWN}"`);
 				});
 
@@ -1069,7 +1071,7 @@ for (const environment of ['connect', 'express'] as const) {
 						expect(response.status).toBe(500);
 						expect(response.text).toContain('Failed to fetch fragment!');
 						expect(consoleError.mock.calls.flat().join(' ')).toContain(
-							`can't use the onEndpointFetchError response of fragment "fallback"`,
+							`can't use the onEndpointFetchError response of fragment "test.fallback"`,
 						);
 					});
 
@@ -1399,7 +1401,7 @@ describe('web middleware: content encoding', () => {
 	function createMiddleware(mode: 'development' | 'production' = 'production') {
 		const gateway = new FragmentGateway();
 		gateway.registerFragment({
-			fragmentId: 'fragment',
+			fragmentId: 'test.fragment',
 			routePatterns: ['/fragment/:_*'],
 			endpoint: (async (request: Request) => {
 				fragmentRequest = request;
@@ -1462,8 +1464,8 @@ describe('web middleware: content encoding', () => {
 				return response;
 			});
 			const gateway = new FragmentGateway();
-			const register = (fragmentId: string, endpoint: string | typeof fetch) =>
-				gateway.registerFragment({ fragmentId, routePatterns: [`/${fragmentId}/:_*`], endpoint });
+			const register = (name: string, endpoint: string | typeof fetch) =>
+				gateway.registerFragment({ fragmentId: `test.${name}`, routePatterns: [`/${name}/:_*`], endpoint });
 			register('url', 'http://fragment.test');
 			register('function', ((request: Request) => fetch(request)) as typeof fetch);
 			return { middleware: getWebMiddleware(gateway), requests };
@@ -1498,7 +1500,7 @@ describe('web middleware: content encoding', () => {
 				vi.stubGlobal('Deno', {});
 				const gateway = new FragmentGateway();
 				gateway.registerFragment({
-					fragmentId: 'function',
+					fragmentId: 'test.function',
 					routePatterns: ['/function/:_*'],
 					// a response that the app built has no url, so only the body tells if it's still encoded
 					endpoint: async () =>
@@ -1557,7 +1559,7 @@ describe('web middleware: content encoding', () => {
 			};
 			const gateway = new FragmentGateway();
 			gateway.registerFragment({
-				fragmentId: 'app',
+				fragmentId: 'test.app',
 				routePatterns: ['/app/:_*'],
 				endpoint: compressingApp('<p>fragment</p>'),
 			});
@@ -1599,7 +1601,7 @@ describe('web middleware: content encoding', () => {
 			});
 			const gateway = new FragmentGateway();
 			gateway.registerFragment({
-				fragmentId: 'fragment',
+				fragmentId: 'test.fragment',
 				routePatterns: ['/fragment/:_*'],
 				endpoint: 'http://fragment.test',
 			});
@@ -1631,7 +1633,7 @@ describe('web middleware: content encoding', () => {
 				servers.push(server);
 				const origin = await listen(server);
 				const gateway = new FragmentGateway();
-				gateway.registerFragment({ fragmentId: 'fragment', routePatterns: ['/fragment/:_*'], endpoint: origin });
+				gateway.registerFragment({ fragmentId: 'test.fragment', routePatterns: ['/fragment/:_*'], endpoint: origin });
 				const middleware = getWebMiddleware(gateway);
 				const get = (path: string, headers: Record<string, string>) => {
 					const request = new Request(`http://localhost${path}`, {
@@ -1664,7 +1666,7 @@ describe('web middleware: content encoding', () => {
 		const gateway = new FragmentGateway();
 		const endpoint = vi.fn(async () => new Response('<p>fragment</p>', { headers: { 'content-type': 'text/html' } }));
 		gateway.registerFragment({
-			fragmentId: 'fragment',
+			fragmentId: 'test.fragment',
 			routePatterns: ['/fragment/:_*'],
 			endpoint: endpoint as unknown as typeof fetch,
 		});

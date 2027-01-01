@@ -1,6 +1,6 @@
 document.getElementById('external-child-script-sync-running').checked = true;
 
-if (window.name === 'wf:script-loading') {
+if (window.name === 'wf:test.script-loading') {
 	document.getElementById('external-child-script-sync-reframed').checked = true;
 }
 

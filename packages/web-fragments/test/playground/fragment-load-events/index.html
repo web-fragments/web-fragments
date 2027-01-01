@@ -34,7 +34,7 @@
 				<p>Sorry, the product can't be shown right now. <span class="error-message"></span></p>
 				<button class="retry">Try again</button>
 			</div>
-			<web-fragment fragment-id="fragment-load-events"></web-fragment>
+			<web-fragment fragment-id="test.fragment-load-events"></web-fragment>
 		</section>
 
 		<!-- An unbound fragment that the app adds at runtime. -->
@@ -99,7 +99,7 @@
 
 			const recommendationsSlot = document.getElementById('recommendations');
 			const recommendations = createFragment(
-				'recommendations',
+				'test.recommendations',
 				'/fragment-load-events/fragment?widget=recommendations',
 			);
 			recommendationsSlot.append(recommendations);
