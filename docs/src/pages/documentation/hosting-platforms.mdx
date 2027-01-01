@@ -344,7 +344,9 @@ Scripts, styles and images are safe to cache if their names change when their co
   });
   ```
 
-- **Host your fragments on a server that allows CORS.** The Service Worker fetches them from the browser, which first asks that server for permission with a [preflight request](/documentation/service-worker#fragment-endpoints). GitHub Pages rejects these requests, so a fragment can only be on GitHub Pages if it has the same address as the app, for example both on `https://<user>.github.io`. Then the browser doesn't ask.
+- **Fragment endpoints can be in two places,** because the Service Worker fetches fragments from the visitor's browser:
+  - **On GitHub Pages, in the same account as the app.** Both are then on the same origin, for example `https://<user>.github.io`, so CORS isn't needed. This doesn't work if they are on different domains, for example because one of them has a custom domain of its own.
+  - **On any other host,** which must [allow CORS requests](/documentation/service-worker#fragment-endpoints) from your app. GitHub Pages can't do that for a fragment in another account, because it rejects preflight requests.
 
 ## Azure
 
