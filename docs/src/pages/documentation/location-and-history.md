@@ -18,7 +18,7 @@ When a navigation occurs from within a fragment, it is reflected in the browser'
 A bound web-fragment only needs an id, to be embedded.
 
 ```html
-<web-fragment fragment-id="my-bound-fragment-id" />
+<web-fragment fragment-id="com.example.catalog" />
 ```
 
 A bound fragment also follows navigations in the app shell. When the app shell navigates without loading a new page, the fragment's `location` and `history.state` are updated, and the fragment's `window` gets one `popstate` event, so the fragment's router can render the new route:
@@ -44,7 +44,7 @@ However, it may be the case that a web fragment may not need to share the locati
 To create unbound fragment, you'll need to specify it's initial location via the `src` attribute.
 
 ```html
-<web-fragment fragment-id="my-unbound-fragment-id" src="/my-unbound-fragment-source" />
+<web-fragment fragment-id="com.example.payment" src="/payment" />
 ```
 
 The `src` should map to a url that matches a `routePatterns` pattern the web fragment's registration.

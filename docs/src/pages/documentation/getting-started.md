@@ -57,6 +57,7 @@ Identify a place in your existing application's HTML or templates where you'd li
 
 The `fragment-id` attribute uniquely identifies the instance of the fragment in your application.
 We'll register this id with the fragment gateway in the next step.
+To pick an id for a fragment of your own, see [Naming fragments](/documentation/naming-fragments).
 
 For initial testing you can add the fragment to the root template of your application, or any route of your choosing.
 In either case ensure that the routable location of the web fragment in the application matches the `routePatterns` configuration in the `FragmentGateway` below.

@@ -10,7 +10,7 @@ These response headers are reserved for the gateway, which uses them to tell the
 
 ```ts
 gateway.registerFragment({
-	fragmentId: 'cart',
+	fragmentId: 'com.example.cart',
 	// ...
 	forwardFragmentHeaders: ['x-cart-version'], // before: 'x-web-fragment-version'
 });

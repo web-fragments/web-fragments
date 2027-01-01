@@ -10,7 +10,7 @@ To migrate, rename the option. The handler's parameters, its return value and wh
 
 ```diff
  gateway.registerFragment({
- 	fragmentId: 'cart',
+ 	fragmentId: 'com.example.cart',
  	// ...
 -	onSsrFetchError: () => ({ response: new Response('<p>The cart is unavailable.</p>') }),
 +	onEndpointFetchError: () => ({ response: new Response('<p>The cart is unavailable.</p>') }),

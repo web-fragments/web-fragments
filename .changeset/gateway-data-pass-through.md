@@ -8,7 +8,7 @@ fix(gateway): pass the body of responses to a fragment's own `fetch()` requests 
 
 ```js
 // in the fragment: the endpoint answers {"html":"<html><body>x</body></html>"}
-const { html } = await (await fetch('/_fragment/products/api/data')).json();
+const { html } = await (await fetch('/__wf/com.example.products/api/data')).json();
 // before: '<wf-html><wf-body>x</wf-body></wf-html>', now: '<html><body>x</body></html>'
 ```
 

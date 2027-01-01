@@ -46,9 +46,9 @@ For example a shopping cart application fragment hosted remotely and being fetch
 
 ```javascript
 gateway.registerFragment({
-	fragmentId: 'cart',
+	fragmentId: 'com.example.cart',
 	piercingClassNames: ['cart'],
-	routePatterns: ['/_fragment/cart/:_*', '/shop/:_*'],
+	routePatterns: ['/shop/:_*'],
 	endpoint: 'https://mycart.example.com',
 });
 ```
@@ -63,7 +63,7 @@ The `endpoint` can also be a function. The gateway calls it with each request fo
 
 ```js
 gateway.registerFragment({
-	fragmentId: 'generated-apps',
+	fragmentId: 'com.example.generated-apps',
 	routePatterns: ['/_generated/:appId/:_*'],
 	endpoint: (request) => lookUpAppOrigin(request), // 'https://app-42.example.com'
 });
@@ -116,8 +116,8 @@ A few things to know when the function returns a string or a `Request`:
 
 ```js
 gateway.registerFragment({
-	fragmentId: 'weather',
-	routePatterns: ['/_fragment/weather/:_*'],
+	fragmentId: 'com.example.weather',
+	routePatterns: ['/weather/:_*'],
 	endpoint: (request) => {
 		request.headers.delete('cookie'); // someone else runs this server
 		return 'https://widgets.example.com';
@@ -203,10 +203,10 @@ If a proxy or load balancer in front of the gateway handles `https:`, it can con
 
 ### URL patterns of a fragment
 
-A typical fragment has two kinds of url patterns which you need to configure in `routePatterns` of a web fragment configuration:
+A typical fragment has two kinds of urls:
 
-- The routable url pattern — navigating to a url matching this pattern with the browser should invoke a fragment
-- The asset url pattern — a pattern which uniquely identifies static assets of a fragment belonging to a particular fragment, such as `/_fragment/<fragment-id>/:_*`. You don't need one for assets in the fragment's own directory.
+- **Pages**, such as `/shop/shoes`: navigating to one of them with the browser shows the fragment. List their patterns in `routePatterns`.
+- **Assets and APIs**, such as scripts, styles and the urls that the fragment calls with `fetch()`. Put them in [the fragment's own directory](#a-fragments-own-directory), `/__wf/<fragmentId>/`, which needs no pattern. A fragment that can't do that needs a pattern for them too, one that no other fragment and no page of the app uses.
 
 ### A fragment's own directory
 
@@ -231,9 +231,9 @@ A fragment id follows the rules of domain names:
 
 - It has only lowercase letters, digits, `-` and `.`.
 - Each part between dots starts and ends with a letter or digit, and has at most 63 characters. The whole id has at most 253.
-- To keep it unique, start it with a domain that you control, in reverse order, such as `com.example.cart`.
+- To keep it unique, start it with a domain that you control, in reverse order, such as `com.example.cart`. See [Naming fragments](/documentation/naming-fragments).
 
-`registerFragment()` throws an error for an id that doesn't start with a letter or digit. It warns about ids that break the other rules for characters and length, which will be an error in 1.0.
+`registerFragment()` throws an error for an id that doesn't start with a letter or digit. It warns about ids that break one of the other rules or have no domain, such as `cart`, and about a second fragment with the same id, which it ignores. In 1.0, these warnings will be errors.
 
 ### Route patterns
 
@@ -294,7 +294,7 @@ When a fragment endpoint answers with a 4xx or 5xx status, `onEndpointFetchError
 
 ```js
 gateway.registerFragment({
-	fragmentId: 'cart',
+	fragmentId: 'com.example.cart',
 	// ...
 	onEndpointFetchError: (request, responseOrError) => {
 		const notFound = responseOrError instanceof Response && responseOrError.status === 404;
@@ -322,7 +322,7 @@ The default error message replaces the endpoint's response, so it doesn't have t
 
 ```js
 gateway.registerFragment({
-	fragmentId: 'cart',
+	fragmentId: 'com.example.cart',
 	// ...
 	forwardFragmentHeaders: ['set-cookie'],
 });
@@ -362,8 +362,8 @@ If apps need fragment forms that work without JavaScript, the gateway could supp
 Requests that a fragment's JavaScript makes with `fetch()`, `XMLHttpRequest` or `EventSource` are data requests. The gateway sends them to the fragment whose [directory](#a-fragments-own-directory) they're in, or whose `routePatterns` match, and passes the response body back unchanged, whatever its `Content-Type`: JSON, a stream of Server-Sent Events, or html. Their headers are handled like those of the fragment's assets.
 
 ```js
-// in the fragment, with '/_fragment/products/:_*' in the fragment's routePatterns
-const response = await fetch('/_fragment/products/api/list');
+// in the fragment com.example.products
+const response = await fetch('/__wf/com.example.products/api/list');
 const products = await response.json(); // the body that the fragment endpoint sent
 ```
 
@@ -478,7 +478,7 @@ For anything else, such as other timeouts or a mocked `fetch()` in tests, use an
 
 ```js
 gateway.registerFragment({
-	fragmentId: 'cart',
+	fragmentId: 'com.example.cart',
 	routePatterns: ['/cart/:_*'],
 	endpoint: (request, init) => {
 		const { pathname, search } = new URL(request.url);

@@ -35,7 +35,8 @@ updateDate: 2026-12-09
 
 **Solution**:
 
-- Check that the `routePatterns` cover both the routable URLs of the fragment and the unique prefix of its assets.
+- Check that the `routePatterns` cover the routable URLs of the fragment.
+- Check that the fragment's assets are in [its own directory](/documentation/gateway#a-fragments-own-directory), `/__wf/<fragmentId>/`, with exactly the id that is registered. Assets anywhere else need a route pattern too.
 - Check that the `endpoint` points to the fragment's origin and responds.
 - See [Requirements and conventions](/documentation/gateway#requirements-and-conventions) for how to configure a fragment.
 - Listen for the `error` event on the `<web-fragment>` element: its `error` property tells you why the fragment failed to load. See [Load and error events](/documentation/elements#load-and-error-events).

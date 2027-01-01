@@ -19,7 +19,7 @@ Now only the first bound element shows the fragment, and the mistake is reported
   ```js
   const fragment = document.querySelector('#sidebar web-fragment');
   fragment.addEventListener('error', (event) => {
-  	// Web Fragments: this page contains more than one bound <web-fragment fragment-id="cart">. …
+  	// Web Fragments: this page contains more than one bound <web-fragment fragment-id="com.example.cart">. …
   	console.log(event.message);
   });
   ```
@@ -33,8 +33,8 @@ bound one or without it. If the page has a bound element, the gateway now leaves
 piercing the html for the page's URL into them too:
 
 ```html
-<web-fragment fragment-id="product-card" src="/product-card?sku=1"></web-fragment>
-<web-fragment fragment-id="product-card" src="/product-card?sku=2"></web-fragment>
+<web-fragment fragment-id="com.example.product-card" src="/product-card?sku=1"></web-fragment>
+<web-fragment fragment-id="com.example.product-card" src="/product-card?sku=2"></web-fragment>
 ```
 
 The gateway also no longer pierces a fragment into a `<web-fragment>` inside a `<template>`, which isn't part of the page
@@ -48,19 +48,19 @@ the first one into the page:
 
 ```js
 // before
-gateway.registerFragment({ fragmentId: 'cart', ...cart });
+gateway.registerFragment({ fragmentId: 'com.example.cart', ...cart });
 
 // after
-gateway.registerFragment({ fragmentId: 'cart', ...cart });
-gateway.registerFragment({ fragmentId: 'cart-sidebar', ...cart, piercing: false });
+gateway.registerFragment({ fragmentId: 'com.example.cart', ...cart });
+gateway.registerFragment({ fragmentId: 'com.example.cart-sidebar', ...cart, piercing: false });
 ```
 
 ```html
 <!-- before -->
-<web-fragment fragment-id="cart"></web-fragment>
-<web-fragment fragment-id="cart"></web-fragment>
+<web-fragment fragment-id="com.example.cart"></web-fragment>
+<web-fragment fragment-id="com.example.cart"></web-fragment>
 
 <!-- after -->
-<web-fragment fragment-id="cart"></web-fragment>
-<web-fragment fragment-id="cart-sidebar"></web-fragment>
+<web-fragment fragment-id="com.example.cart"></web-fragment>
+<web-fragment fragment-id="com.example.cart-sidebar"></web-fragment>
 ```

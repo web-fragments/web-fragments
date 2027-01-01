@@ -10,7 +10,7 @@ A fragment opts in with its gateway config:
 
 ```ts
 gateway.registerFragment({
-	fragmentId: 'checkout',
+	fragmentId: 'com.example.checkout',
 	// ...
 	exportNamedIframes: true, // the checkout uses Stripe.js
 });

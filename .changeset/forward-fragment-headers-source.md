@@ -12,7 +12,7 @@ fix(gateway): forward the fragment's own headers with `forwardFragmentHeaders`
 
 ```ts
 gateway.registerFragment({
-	fragmentId: 'cart',
+	fragmentId: 'com.example.cart',
 	// ...
 	// the page now gets the cart fragment's cookies and Server-Timing, next to the app shell's
 	forwardFragmentHeaders: ['set-cookie', 'server-timing'],

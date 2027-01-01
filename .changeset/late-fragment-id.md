@@ -9,7 +9,7 @@ fix(elements): let `<web-fragment>` wait for a `fragment-id` that is set after t
 ```js
 const fragment = document.createElement('web-fragment');
 slot.append(fragment);
-fragment.setAttribute('fragment-id', 'recommendations'); // loads the fragment now
+fragment.setAttribute('fragment-id', 'com.example.recommendations'); // loads the fragment now
 ```
 
 If you set `fragment-id` after inserting the element, set `src` in the same task. If the element already has its `fragment-id` when you insert it, set `src` before inserting it. Once the element is in the document with a `fragment-id`, changing its `fragment-id` is ignored with a console warning, as before but no longer silently: insert a new `<web-fragment>` to show another fragment.

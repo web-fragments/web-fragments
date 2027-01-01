@@ -9,8 +9,8 @@ feat(elements): tag a fragment's same-origin `fetch()` and `XMLHttpRequest` call
 Cross-origin calls are left untouched, so they don't trigger a CORS preflight request. On a same-origin call, a value of `X-Web-Fragment-Id` that the fragment's code set itself is replaced with the fragment's id.
 
 ```js
-// inside the fragment "cart"
-await fetch('/api/cart'); // sent with X-Web-Fragment-Id: cart
+// inside the fragment "com.example.cart"
+await fetch('/api/cart'); // sent with X-Web-Fragment-Id: com.example.cart
 await fetch('https://api.stripe.com/v1/...'); // cross-origin: no header, no preflight
 ```
 
