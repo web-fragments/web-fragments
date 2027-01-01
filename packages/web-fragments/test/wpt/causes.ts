@@ -103,11 +103,6 @@ export const causes = {
 		status: 'gap',
 		issue: 479,
 	},
-	'window-event-handler-properties': {
-		title: 'window.onresize, document.onclick and <body onload> are never called',
-		status: 'gap',
-		issue: 480,
-	},
 	'document-node': {
 		title: "document.contains(), childNodes, evaluate() and observe(document) don't see the fragment's DOM",
 		status: 'gap',

@@ -1,3 +1,4 @@
+import { patchBodyEventHandlers, patchEventHandlerProperties } from './event-handler-properties';
 import { callHistoryFromFragment, onHostNavigation } from './host-navigation';
 import { initializeMainContextPatchesInFrame, registerFragmentRealm, unpatchedNodeProto } from './main-patches';
 import { ReframedShadowRoot, reframedMetadataSymbol } from './reframed';
@@ -770,17 +771,31 @@ export function initializeIFrameContext(
 	const getDocumentToCreateElement = (tagName: string, options?: string | ElementCreationOptions | null) =>
 		tagName.includes('-') || (typeof options === 'object' && options?.is) ? iframeDocument : mainDocument;
 
+	// The browser makes the handlers of a new <body> those of the main window, because it's an element of the main document.
+	const patchNewElement = (element: Element) => {
+		if (element instanceof HTMLBodyElement || element instanceof HTMLFrameSetElement) {
+			patchBodyEventHandlers(element, iframeDocument);
+		}
+		return element;
+	};
+
 	Object.defineProperties(iframeDocument, {
 		createElement: {
 			value: function createElement(...[tagName, options]: Parameters<Document['createElement']>) {
-				return Document.prototype.createElement.apply(getDocumentToCreateElement(tagName, options), arguments as any);
+				return patchNewElement(
+					Document.prototype.createElement.apply(getDocumentToCreateElement(tagName, options), arguments as any),
+				);
 			},
 		},
 		createElementNS: {
 			value: function createElementNS(...[namespaceURI, tagName, options]: Parameters<Document['createElementNS']>) {
-				return Document.prototype.createElementNS.apply(
-					namespaceURI === 'http://www.w3.org/1999/xhtml' ? getDocumentToCreateElement(tagName, options) : mainDocument,
-					arguments as any,
+				return patchNewElement(
+					Document.prototype.createElementNS.apply(
+						namespaceURI === 'http://www.w3.org/1999/xhtml'
+							? getDocumentToCreateElement(tagName, options)
+							: mainDocument,
+						arguments as any,
+					),
 				);
 			},
 		},
@@ -1147,6 +1162,10 @@ export function initializeIFrameContext(
 
 	iframeWindow.addEventListener = iframeDocument.addEventListener = reframedAddEventListener;
 	iframeWindow.removeEventListener = iframeDocument.removeEventListener = reframedRemoveEventListener;
+	patchEventHandlerProperties(iframeDocument, {
+		addEventListener: reframedAddEventListener,
+		removeEventListener: reframedRemoveEventListener,
+	});
 
 	// END: EVENT SYSTEM PATCHES
 }

@@ -410,16 +410,6 @@
 				"document-properties": "all"
 			}
 		},
-		"/html/dom/documents/resource-metadata-management/document-readyState.html": {
-			"of": 8,
-			"fails": {
-				"window-event-handler-properties": [
-					"readystatechange event is fired each time document.readyState changes",
-					"The page finishes without a timeout or an error"
-				]
-			},
-			"timesOut": true
-		},
 		"/html/dom/elements/global-attributes/dataset-binding.window.html": {
 			"of": 4,
 			"fails": {

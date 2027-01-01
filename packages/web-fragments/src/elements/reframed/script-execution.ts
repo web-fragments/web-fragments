@@ -1,4 +1,5 @@
 import { assert } from './utils/assert';
+import { patchBodyEventHandlers, setHandlersFromBodyAttributes } from './event-handler-properties';
 import { getInternalReference } from './iframe-patches';
 import type { NestedIframes } from './reframed';
 import {
@@ -50,6 +51,8 @@ export function reframedDomInsertion<T extends Node>(
 	// if the child is a wf-html/wf-head/wf-body element, then make it act like the html/head/body element
 	if (nodeToInsert instanceof HTMLElement) {
 		patchSpecialHtmlElement(nodeToInsert, iframeDocument);
+		// it's before all scripts that are inserted with it
+		setHandlersOfReachedBody(nodeToInsert, iframeDocument);
 	}
 
 	// if the child is a script, then append and execute it in a reframed context
@@ -71,19 +74,19 @@ export function reframedDomInsertion<T extends Node>(
 		return returnVal;
 	}
 
-	const nestedScriptsAndLinks: NodeListOf<HTMLScriptElement | HTMLLinkElement> = (
-		nodeToInsert as unknown as ParentNode
-	).querySelectorAll?.('script,link[rel=preload],link[rel=prefetch],link[rel=modulepreload]');
+	const nestedElements: NodeListOf<HTMLElement> = (nodeToInsert as unknown as ParentNode).querySelectorAll?.(
+		'wf-body,script,link[rel=preload],link[rel=prefetch],link[rel=modulepreload]',
+	);
 
-	// if the child doesn't contains nested scripts or links, then just append it
-	if (nestedScriptsAndLinks.length === 0) {
+	// if the child doesn't contain a nested <body>, script or link, then just append it
+	if (nestedElements.length === 0) {
 		return doInsertTheNode();
 	}
 
 	// otherwise, append the child and execute all nested scripts in a reframed context
-	nestedScriptsAndLinks.forEach((element) => prepareElement(element, iframeDocument));
+	nestedElements.forEach((element) => prepareElement(element, iframeDocument));
 	const returnVal = doInsertTheNode();
-	nestedScriptsAndLinks.forEach((element) => void executeElement(element, iframeDocument));
+	nestedElements.forEach((element) => void executeElement(element, iframeDocument));
 	return returnVal;
 }
 
@@ -123,7 +126,7 @@ export function reframedMultiNodeDomInsertion(
 	}
 
 	// a Set, because a script can be passed both on its own and inside another argument, and must be handled once
-	const scriptsAndLinks = new Set<HTMLScriptElement | HTMLLinkElement>();
+	const elementsToRun = new Set<HTMLElement>();
 
 	for (const node of nodes) {
 		if (typeof node === 'string') {
@@ -136,23 +139,22 @@ export function reframedMultiNodeDomInsertion(
 				.forEach((element) => patchSpecialHtmlElement(element, iframeDocument));
 		} else if (node instanceof HTMLElement) {
 			patchSpecialHtmlElement(node, iframeDocument);
+			if (unreachedBodies.has(node)) elementsToRun.add(node);
 		}
 
 		if (node instanceof HTMLScriptElement || isScriptPreloadLink(node)) {
-			scriptsAndLinks.add(node);
+			elementsToRun.add(node);
 		} else if (node instanceof Element || node instanceof DocumentFragment) {
 			node
-				.querySelectorAll<HTMLScriptElement | HTMLLinkElement>(
-					'script,link[rel=preload],link[rel=prefetch],link[rel=modulepreload]',
-				)
-				.forEach((element) => scriptsAndLinks.add(element));
+				.querySelectorAll<HTMLElement>('wf-body,script,link[rel=preload],link[rel=prefetch],link[rel=modulepreload]')
+				.forEach((element) => elementsToRun.add(element));
 		}
 	}
 
-	scriptsAndLinks.forEach((element) => prepareElement(element, iframeDocument));
+	elementsToRun.forEach((element) => prepareElement(element, iframeDocument));
 	doInsertTheNodes(nodesToInsert);
 	nestedIframes?.flush();
-	scriptsAndLinks.forEach((element) => void executeElement(element, iframeDocument));
+	elementsToRun.forEach((element) => void executeElement(element, iframeDocument));
 }
 
 function isScriptPreloadLink(node: Node): node is HTMLLinkElement {
@@ -166,26 +168,40 @@ function isScriptPreloadLink(node: Node): node is HTMLLinkElement {
  * Prepares a script or preload link that is about to be inserted into a reframed DOM, so that the insertion itself
  * doesn't run or load it in the main JS context.
  */
-function prepareElement(element: HTMLScriptElement | HTMLLinkElement, iframeDocument: Document) {
+function prepareElement(element: HTMLElement, iframeDocument: Document) {
 	if (element instanceof HTMLScriptElement) {
 		prepareScript(element, iframeDocument);
-	} else {
+	} else if (element instanceof HTMLLinkElement) {
 		// links stay inert in the reframed DOM, as we currently don't have another way of keeping them inert
 		setInertLinkRel(element);
 	}
 }
 
 /**
+ * Runs a script, loads a preload link, or sets the handlers of a `<body onload>`.
+ *
+ * Call it in the order of the html, like the parser: the handlers of the `<body>` replace those that the scripts before
+ * it have set.
+ *
  * @returns a promise if the element is a parser-blocking script, see `executeInertScript()`
  */
-function executeElement(
-	element: HTMLScriptElement | HTMLLinkElement,
-	iframeDocument: Document,
-): Promise<void> | undefined {
+function executeElement(element: HTMLElement, iframeDocument: Document): Promise<void> | undefined {
 	if (element instanceof HTMLScriptElement) {
 		return executeInertScript(element, iframeDocument);
 	}
-	executeInertPreloadLink(element, iframeDocument);
+	if (element instanceof HTMLLinkElement) {
+		executeInertPreloadLink(element, iframeDocument);
+	} else {
+		setHandlersOfReachedBody(element, iframeDocument);
+	}
+}
+
+/** The `<body>` elements of fragments whose attributes haven't set handlers of the window yet. */
+const unreachedBodies = new WeakSet<Element>();
+
+function setHandlersOfReachedBody(element: Element, iframeDocument: Document) {
+	// only once, and not again when the <body> is moved
+	if (unreachedBodies.delete(element)) setHandlersFromBodyAttributes(element, iframeDocument);
 }
 
 /**
@@ -328,15 +344,14 @@ function stripAsciiWhitespace(value: string): string {
 	return value.replace(/^[\t\n\f\r ]+|[\t\n\f\r ]+$/g, '');
 }
 
-type InertElement = HTMLLinkElement | HTMLScriptElement | HTMLIFrameElement;
-
 /**
- * Returns the elements of a pierced fragment that the gateway kept from running or loading, in document order.
+ * Returns the elements of a pierced fragment that the gateway kept from running or loading, and its `<body>`, whose
+ * handlers have to be set between the scripts before and after it, in document order.
  */
-export function getInertElements(shadowRoot: ShadowRoot): InertElement[] {
+export function getInertElements(shadowRoot: ShadowRoot): HTMLElement[] {
 	return [
-		...shadowRoot.querySelectorAll<InertElement>(
-			`link[rel=inert-preload],link[rel=inert-prefetch],link[rel=inert-modulepreload],script,${heldBackNestedIframeSelector}`,
+		...shadowRoot.querySelectorAll<HTMLElement>(
+			`wf-body,link[rel=inert-preload],link[rel=inert-prefetch],link[rel=inert-modulepreload],script,${heldBackNestedIframeSelector}`,
 		),
 	];
 }
@@ -353,7 +368,7 @@ export function getInertElements(shadowRoot: ShadowRoot): InertElement[] {
 export async function executeScriptsInPiercedFragment(
 	shadowRoot: ShadowRoot,
 	iframe: HTMLIFrameElement,
-	inertElements: InertElement[],
+	inertElements: HTMLElement[],
 ): Promise<void> {
 	const iframeDocument = iframe.contentDocument;
 	assert(iframeDocument !== null, 'iframe.contentDocument is not defined');
@@ -395,18 +410,17 @@ export async function executeScriptsInPiercedFragment(
 /**
  * Starts the downloads of elements that wait for a parser-blocking script, like the browser's preload scanner does.
  */
-function preloadScriptsAndLinks(elements: InertElement[], iframeDocument: Document) {
+function preloadScriptsAndLinks(elements: HTMLElement[], iframeDocument: Document) {
 	let importMapPending = false;
 
 	for (const element of elements) {
-		if (element instanceof HTMLIFrameElement) continue;
-
 		if (element instanceof HTMLLinkElement) {
 			// Some browsers ignore an import map that is added after the first module started to load.
 			if (importMapPending && element.rel === 'inert-modulepreload') continue;
 			executeInertPreloadLink(element, iframeDocument);
 			continue;
 		}
+		if (!(element instanceof HTMLScriptElement)) continue;
 
 		const kind = getScriptKind(element);
 		if (kind === 'importmap') {
@@ -982,5 +996,10 @@ function patchSpecialHtmlElement(node: Element, iframeDocument: Document) {
 		// otherwise we need to patch addEventListener and removeEventListener to support retargeting to main <html> and <body> elements
 		node.addEventListener = iframeDocument.addEventListener;
 		node.removeEventListener = iframeDocument.removeEventListener;
+
+		if (node.tagName === 'BODY') {
+			patchBodyEventHandlers(node, iframeDocument);
+			unreachedBodies.add(node);
+		}
 	}
 }

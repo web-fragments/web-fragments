@@ -1,0 +1,19 @@
+<!doctype html>
+<html>
+	<head>
+		<meta charset="UTF-8" />
+		<title>reframed-event-handler-properties fragment</title>
+		<script>
+			window.log = [];
+			document.onreadystatechange = () => log.push(`document.onreadystatechange: ${document.readyState}`);
+			window.onload = () => log.push('the handler that <body onload> replaces');
+		</script>
+	</head>
+	<body
+		onload="log.push(`body onload: ${event.type}, ${this === window}`)"
+		onresize="log.push(`body onresize: ${event.type}, ${this === window}`)"
+	>
+		<h2>reframed-event-handler-properties fragment</h2>
+		<button>click me</button>
+	</body>
+</html>

@@ -68,6 +68,14 @@ Depending on the event type, event target, and target of the listener registrati
 
 - [x] for all listener wrappers or retargeting proxy listeners, ensure that listener unregistration works correctly for both capturing and bubbling listeners
 
+## Event handler properties and attributes
+
+Handlers such as `window.onresize`, `document.onclick` and `<body onload>` are called by a listener that is registered as described above, so they're called for the same events as other listeners, with these differences:
+
+- [x] `load`, `unload`, `beforeunload` and `popstate` handlers of `window` are left to the browser, because the listeners for these events are registered on `iframeWindow` too
+- [x] the browser also fires some other events on `iframeWindow`, such as `message`, `storage` and `error`. Their handlers are set on `iframeWindow` too, and ignore the browser's own event on the main `window` if it would be the same event twice, or if it's about the code of the app shell
+- [x] the handlers of `<body>` that belong to the window, such as `onload` and `onresize`, are the ones of the fragment's `window`. The code of their attributes is compiled on the `<body>` of the iframe, so that it runs in the fragment
+
 ## Retargeting proxy listeners for Window, Document, `<html>`, `<body>` targets
 
 Special retargeting proxy listener should work as follows:
