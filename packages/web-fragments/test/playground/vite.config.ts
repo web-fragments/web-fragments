@@ -364,7 +364,8 @@ function serveStreamedFragment(req: http.IncomingMessage, res: http.ServerRespon
 
 async function getFragmentGatewayMiddleware(getServerUrl: () => string) {
 	const fragmentGateway = new FragmentGateway();
-	(await glob('**/', { ignore: ['dist/**', 'public/**', 'node_modules/**'] })).forEach((appDir) => {
+	// directories that start with an underscore, such as _callamity_, aren't scenarios
+	(await glob('**/', { ignore: ['_*/**', 'dist/**', 'public/**', 'node_modules/**'] })).forEach((appDir) => {
 		// ignore current dir
 		if (appDir === '.') return;
 
