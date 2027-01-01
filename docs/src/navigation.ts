@@ -35,6 +35,11 @@ export const headerData = {
 				},
 
 				{
+					text: 'Naming fragments',
+					href: getPermalink('/documentation/naming-fragments'),
+				},
+
+				{
 					text: 'Deploying the gateway',
 					href: getPermalink('/documentation/deployment'),
 				},

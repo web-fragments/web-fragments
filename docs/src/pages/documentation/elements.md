@@ -37,7 +37,7 @@ The app shell should load zone.js as early as possible, like Angular CLI apps do
 	<script type="module" src="web-fragments-setup.js"></script>
 </head>
 <body>
-	<web-fragment fragment-id="cart"></web-fragment>
+	<web-fragment fragment-id="com.example.cart"></web-fragment>
 	<app-root></app-root>
 	<!-- loads zone.js -->
 	<script type="module" src="polyfills.js"></script>
@@ -59,7 +59,7 @@ A fragment's listener object without a prototype, such as `Object.assign(Object.
 `<web-fragment>` have a `fragment-id` attribute to uniquely identify the fragment.
 
 ```html
-<web-fragment fragment-id="some-id"></web-fragment>
+<web-fragment fragment-id="com.example.cart"></web-fragment>
 ```
 
 Like an `<iframe>`'s `src`, `fragment-id` can be set after the element is inserted into the document, as frameworks do with bound attributes such as Angular's `[attr.fragment-id]`: the element waits for it.
@@ -86,8 +86,8 @@ This will cause a creation of an "unbound" fragments, which has its own `window.
 A page can contain any number of unbound copies of a fragment, next to a bound one or without it. Each copy has its own `src`, location and history:
 
 ```html
-<web-fragment fragment-id="product-card" src="/product-card?sku=1"></web-fragment>
-<web-fragment fragment-id="product-card" src="/product-card?sku=2"></web-fragment>
+<web-fragment fragment-id="com.example.product-card" src="/product-card?sku=1"></web-fragment>
+<web-fragment fragment-id="com.example.product-card" src="/product-card?sku=2"></web-fragment>
 ```
 
 The browser loads these copies. The gateway pierces only the bound fragment into the page.
@@ -103,13 +103,13 @@ To show a bound fragment a second time, register it with the gateway again, with
 ```js
 const cart = { endpoint: 'https://cart.example.com', routePatterns: ['/cart/:_*'] };
 
-gateway.registerFragment({ fragmentId: 'cart', ...cart });
-gateway.registerFragment({ fragmentId: 'cart-sidebar', ...cart, piercing: false });
+gateway.registerFragment({ fragmentId: 'com.example.cart', ...cart });
+gateway.registerFragment({ fragmentId: 'com.example.cart-sidebar', ...cart, piercing: false });
 ```
 
 ```html
-<main><web-fragment fragment-id="cart"></web-fragment></main>
-<aside><web-fragment fragment-id="cart-sidebar"></web-fragment></aside>
+<main><web-fragment fragment-id="com.example.cart"></web-fragment></main>
+<aside><web-fragment fragment-id="com.example.cart-sidebar"></web-fragment></aside>
 ```
 
 Both elements are bound, so both follow the page's location.
@@ -130,7 +130,7 @@ Use them, for example, to show a loading indicator, a fallback with a retry butt
 
 ```javascript
 const fragment = document.createElement('web-fragment');
-fragment.setAttribute('fragment-id', 'recommendations');
+fragment.setAttribute('fragment-id', 'com.example.recommendations');
 slot.append(fragment);
 
 slot.setAttribute('aria-busy', 'true');

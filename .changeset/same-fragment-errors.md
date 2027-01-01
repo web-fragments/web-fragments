@@ -13,7 +13,7 @@ fragment is pierced or fetched by `<web-fragment>`: the response of `onEndpointF
 
   ```ts
   gateway.registerFragment({
-  	fragmentId: 'cart',
+  	fragmentId: 'com.example.cart',
   	// ...
   	onEndpointFetchError: (request, responseOrError) => ({
   		response:
@@ -30,7 +30,7 @@ fragment is pierced or fetched by `<web-fragment>`: the response of `onEndpointF
 
   ```ts
   gateway.registerFragment({
-  	fragmentId: 'cart',
+  	fragmentId: 'com.example.cart',
   	// ...
   	forwardFragmentHeaders: ['set-cookie'],
   });

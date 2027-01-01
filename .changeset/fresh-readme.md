@@ -8,7 +8,7 @@ The README on npm now has a quick start, explains how Web Fragments works and wh
 
 ```js
 gateway.registerFragment({
-	fragmentId: 'generated-apps',
+	fragmentId: 'com.example.generated-apps',
 	piercing: false,
 	routePatterns: ['/_generated/:appId/:_*'],
 	endpoint: async (request) => {

@@ -10,7 +10,7 @@ went to the browser unchanged, so an error template was only shown on a full pag
 
 ```ts
 gateway.registerFragment({
-	fragmentId: 'cart',
+	fragmentId: 'com.example.cart',
 	// ...
 	// now also shown when a soft navigation within the fragment fails
 	onSsrFetchError: () => ({

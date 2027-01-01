@@ -109,7 +109,7 @@ An `endpoint` can also be a function. One registration can then serve any number
 
 ```js
 gateway.registerFragment({
-	fragmentId: 'generated-apps',
+	fragmentId: 'com.example.generated-apps',
 	piercing: false,
 	routePatterns: ['/_generated/:appId/:_*'],
 	endpoint: async (request) => {
@@ -122,7 +122,7 @@ gateway.registerFragment({
 ```
 
 ```html
-<web-fragment fragment-id="sales-report" src="/_generated/sales-report/"></web-fragment>
+<web-fragment fragment-id="com.example.sales-report" src="/_generated/sales-report/"></web-fragment>
 ```
 
 Generated code needs the same trust as the rest of your app: see [what is and isn't isolated](#what-is-and-isnt-isolated).
