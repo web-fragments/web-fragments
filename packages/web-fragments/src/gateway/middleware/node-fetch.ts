@@ -9,8 +9,8 @@
  * internal hosts. In between, this module hides the Content-Encoding of the response from `fetch()`, which then has
  * nothing to decode, and the statuses that `fetch()` handles itself.
  *
- * The `dispatcher` option of `fetch()` is documented, how to find the global dispatcher without the undici package isn't.
- * If a version of Node.js changes that, the responses arrive decoded, and say so (see `BodyState`).
+ * UNDOCUMENTED: this module depends on one thing that the Node.js docs don't describe, where Node.js keeps the global
+ * dispatcher. Only `getGlobalDispatcher()` uses it, see there.
  */
 
 import { getFetchedBodyState, type BodyState } from './node-encoding';
@@ -136,13 +136,30 @@ interface Dispatcher {
 }
 
 /**
- * The dispatcher that `fetch()` uses by default. undici 8, in Node.js 26, keeps it under the second symbol. Under the
- * first one it keeps a wrapper that takes the handlers of older versions.
+ * UNDOCUMENTED in Node.js: the names of the symbols on `globalThis` under which the undici inside Node.js
+ * keeps its global dispatcher.
+ *
+ * - `.1`: what `fetch()` uses in Node.js 22 and 24 (undici 6 and 7).
+ * - `.2`: what `fetch()` uses in Node.js 26 (undici 8), which also keeps a wrapper for the handlers of older versions
+ *   under `.1`. undici 7.27 and newer 7.x versions set it too, but don't use it.
+ *
+ * undici sets them when it loads, and the first `Request` loads it. So they always exist by the time the gateway sends one.
+ *
+ * The documented way is `getGlobalDispatcher()` of the undici package, which would be a new dependency. It reads the same
+ * symbols. Only the README of undici 8 mentions them: https://github.com/nodejs/undici#undicisetglobaldispatcherdispatcher
+ *
+ * If a version of Node.js moves the dispatcher, `getGlobalDispatcher()` returns undefined, and `send()` calls `fetch()`
+ * without our dispatcher. Responses then arrive decoded and say so (see `BodyState`), so pages keep working, but leave
+ * the gateway uncompressed unless it compresses them. The tests fail on that version.
  */
+const UNDOCUMENTED_GLOBAL_DISPATCHER_V1 = 'undici.globalDispatcher.1';
+const UNDOCUMENTED_GLOBAL_DISPATCHER_V2 = 'undici.globalDispatcher.2';
+
+/** The dispatcher that `fetch()` uses by default, or the one that takes the given handler. */
 function getGlobalDispatcher(handler?: object): Dispatcher | undefined {
 	const globals = globalThis as unknown as Record<symbol, Dispatcher | undefined>;
-	const current = globals[Symbol.for('undici.globalDispatcher.2')];
-	const legacy = globals[Symbol.for('undici.globalDispatcher.1')];
+	const legacy = globals[Symbol.for(UNDOCUMENTED_GLOBAL_DISPATCHER_V1)];
+	const current = globals[Symbol.for(UNDOCUMENTED_GLOBAL_DISPATCHER_V2)];
 	return handler && 'onHeaders' in handler ? legacy : (current ?? legacy);
 }
 
@@ -197,7 +214,7 @@ class Exchange {
 
 	async send(): Promise<Response> {
 		const { method, url, body } = this.#request;
-		// without the global dispatcher, fetch() still works, but decodes
+		// undefined if Node.js moved it, see UNDOCUMENTED_GLOBAL_DISPATCHER_V1. Then fetch() still works, but decodes.
 		const dispatcher = getGlobalDispatcher() && this.#createDispatcher();
 		const avoidCopy = Boolean(body && dispatcher && fetchCopiesUploads);
 		if (avoidCopy) this.#statusesToHide = [...STATUSES_HANDLED_BY_FETCH, ...REDIRECT_STATUSES];

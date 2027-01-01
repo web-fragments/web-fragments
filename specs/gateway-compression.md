@@ -119,11 +119,9 @@ fetch(url, { dispatcher })
   ▼  toResponse() renames it back
 ```
 
-**Why the global dispatcher, and not our own?** Apps and platforms replace it: with `setGlobalDispatcher()` for private certificates or timeouts, with a mock in tests, and [Watt](https://platformatic.dev) for the addresses of its apps (`http://cart.plt.local`) and its cache. All of that then applies to the gateway too, as does a replaced `fetch()`.
+**Why the global dispatcher, and not our own?** Apps and platforms replace it: with `setGlobalDispatcher()` for private certificates or timeouts, with a mock in tests, and [Watt](https://platformatic.dev) for the addresses of its apps (`http://cart.plt.local`) and its cache. All of that then applies to the gateway too, as does a replaced `fetch()`. How we find it isn't documented by Node.js, see [below](#undocumented-where-nodejs-keeps-the-global-dispatcher).
 
 **Why is the encoding renamed, and not kept in a variable?** The app or its framework can replace `fetch()` with a function that caches responses or shares one between requests. Our dispatcher doesn't run for a response from that cache, so what belongs to a response has to travel with it, in the header `web-fragments-content-encoding`. One that an origin sends is dropped. A plain `fetch()` of the app that finds such a response in the cache gets the encoded bytes, so a shared cache needs separate keys for the gateway's requests.
-
-**How is it found?** undici keeps it on `globalThis` under `Symbol.for('undici.globalDispatcher.1')`, and since version 8 (Node.js 26) under `.2`, with a wrapper for older handlers under `.1`. Every copy of undici shares it that way, but Node.js doesn't document it. So nothing breaks without it: the response then arrives decoded, `fetchUndecoded()` says so in `bodyState`, and the stale headers are dropped. Only compression is lost, and the tests fail on that version of Node.js.
 
 What `fetch()` doesn't do for us:
 
@@ -135,6 +133,26 @@ What `fetch()` doesn't do for us:
 - **Statuses:** it answers a `407` with an error, and sends the request again after a `421`. So our dispatcher reports a `400`, and the real status travels in the header `web-fragments-status`.
 - **Responses without a body:** a `304` may have the `Content-Length` of the full response. undici 6 waits for that body, and keeps the connection for 5 minutes. So `toResponse()` ends such a request itself.
 - **Retry:** once, for a `GET` or `HEAD` without a body, if the connection broke before the response started. The origin can close an idle connection at the moment it is reused. undici doesn't say if a connection that was reset had been used before, so a request can reach an origin twice if it resets a new connection.
+
+### Undocumented: where Node.js keeps the global dispatcher
+
+> [!WARNING]
+> This is the only undocumented API of Node.js that the gateway relies on.
+
+The `dispatcher` option of `fetch()` [is documented](https://nodejs.org/api/globals.html#custom-dispatcher), but how to get the global dispatcher without the `undici` package isn't. It's in one function, `getGlobalDispatcher()` in `node-fetch.ts`, and its two names start with `UNDOCUMENTED_`:
+
+```ts
+globalThis[Symbol.for('undici.globalDispatcher.1')]; // used by fetch() in Node.js 22 and 24 (undici 6 and 7)
+globalThis[Symbol.for('undici.globalDispatcher.2')]; // used by fetch() in Node.js 26 (undici 8)
+```
+
+- **Two names:** undici 8 changed the methods of a handler, so it has a new name for dispatchers that take the new ones. Under the old name it keeps a wrapper that takes the old ones. `getGlobalDispatcher(handler)` picks the one that fits the handler.
+- **When it exists:** undici sets it when it loads, and the first `Request` loads it, so it's always there when the gateway sends a request.
+- **Who uses it:** `send()` checks that the global dispatcher exists before it passes ours to `fetch()`. Our dispatcher, from `#createDispatcher()`, then hands each request on to it.
+- **Why we trust it:** every copy of undici finds the shared dispatcher this way, so `setGlobalDispatcher()` of the `undici` package depends on it too. The [README of undici 8](https://github.com/nodejs/undici#undicisetglobaldispatcherdispatcher) names both symbols. The docs of undici 6 and 7 and of Node.js don't.
+- **If it moves:** nothing breaks. The response then arrives decoded, `fetchUndecoded()` says so in `bodyState`, and the stale headers are dropped. Only compression is lost.
+- **How we'd notice:** the tests fail on that version of Node.js. One test hides the symbols, to check that pages keep working: "can be missing, and then the response says that fetch() decoded it" in `node-fetch.spec.ts`.
+- **What to do then:** add the new place to `getGlobalDispatcher()`, or go back to `node:http`, see the [design log](#2027-01-requests-to-fragments-go-through-fetch-again-on-nodejs).
 
 ### Node.js: receive, and know if a body is encoded
 
@@ -252,7 +270,7 @@ The newest entry comes first. Add one when the design changes.
 
 ### 2027-01: Requests to fragments go through `fetch()` again on Node.js
 
-The first version of this design sent them with `node:http`. That kept the bytes, but it bypassed everything that hooks into `fetch()`: `setGlobalDispatcher()`, mocks, and Watt, where a fragment with the endpoint `http://cart.plt.local` couldn't be reached at all. Hiding the `Content-Encoding` in a dispatcher keeps both, without a dependency. The price is that we rely on where undici keeps the global dispatcher, see above. If that ever stops working for good, `node:http` is the way back: its version of `node-fetch.ts` is in the history.
+The first version of this design sent them with `node:http`. That kept the bytes, but it bypassed everything that hooks into `fetch()`: `setGlobalDispatcher()`, mocks, and Watt, where a fragment with the endpoint `http://cart.plt.local` couldn't be reached at all. Hiding the `Content-Encoding` in a dispatcher keeps both, without a dependency. The price is that we rely on [where Node.js keeps the global dispatcher](#undocumented-where-nodejs-keeps-the-global-dispatcher), which is undocumented. If that ever stops working for good, `node:http` is the way back: its version of `node-fetch.ts` is in the history.
 
 Tried on the way, and dropped:
 
