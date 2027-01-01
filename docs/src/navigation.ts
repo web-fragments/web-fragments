@@ -45,6 +45,11 @@ export const headerData = {
 				},
 
 				{
+					text: 'Where to run the gateway',
+					href: getPermalink('/documentation/hosting-platforms'),
+				},
+
+				{
 					text: 'Service Worker gateway',
 					href: getPermalink('/documentation/service-worker'),
 				},

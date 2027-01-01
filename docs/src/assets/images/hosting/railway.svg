@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 564" role="img" aria-labelledby="railway-title railway-desc">
+<title id="railway-title">How a request travels through Railway</title>
+<desc id="railway-desc">At the nearest edge location a request passes Under Attack Mode and edge rules, then the CDN cache, all optional. Then it reaches your Express server with the gateway. The cache ignores the Vary headers that the gateway uses, so HTML should not be cached there.</desc>
+<defs><marker id="railway-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+<path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.5" stroke-linecap="round"/></marker></defs>
+<g class="c-gray">
+<rect x="70" y="40" width="360" height="56" rx="8" stroke-width="0.5"/>
+<text class="th" x="250" y="60" text-anchor="middle" dominant-baseline="central">Visitor</text>
+<text class="ts" x="250" y="79" text-anchor="middle" dominant-baseline="central">Your domain or up.railway.app</text></g>
+<path d="M250 96 L250 168" class="arr" fill="none" marker-end="url(#railway-arrow)"/>
+<rect x="40" y="126" width="420" height="216" rx="16" class="zone" stroke-dasharray="4 4"/>
+<text class="th" x="60" y="150" text-anchor="start" dominant-baseline="central">Nearest edge location</text>
+<text class="th" x="494" y="150" text-anchor="start" dominant-baseline="central">Can answer here</text>
+<g class="c-gray">
+<rect x="70" y="170" width="360" height="56" rx="8" stroke-width="0.5"/>
+<text class="th" x="250" y="190" text-anchor="middle" dominant-baseline="central">Under Attack Mode and edge rules</text>
+<text class="ts" x="250" y="209" text-anchor="middle" dominant-baseline="central">Optional</text></g>
+<path d="M430 198 L486 198" class="arr" fill="none" marker-end="url(#railway-arrow)"/>
+<text class="ts" x="494" y="198" text-anchor="start" dominant-baseline="central">Browser check, redirect or block</text>
+<path d="M250 226 L250 254" class="arr" fill="none" marker-end="url(#railway-arrow)"/>
+<g class="c-teal">
+<rect x="70" y="256" width="360" height="56" rx="8" stroke-width="0.5"/>
+<text class="th" x="250" y="276" text-anchor="middle" dominant-baseline="central">CDN cache</text>
+<text class="ts" x="250" y="295" text-anchor="middle" dominant-baseline="central">Off by default</text></g>
+<path d="M430 284 L486 284" class="arr" fill="none" marker-end="url(#railway-arrow)"/>
+<text class="ts" x="494" y="284" text-anchor="start" dominant-baseline="central">Cache hit</text>
+<path d="M250 312 L250 380" class="arr" fill="none" marker-end="url(#railway-arrow)"/>
+<g class="c-coral">
+<rect x="70" y="382" width="360" height="56" rx="8" stroke-width="0.5"/>
+<text class="th" x="250" y="402" text-anchor="middle" dominant-baseline="central">Your server</text>
+<text class="ts" x="250" y="421" text-anchor="middle" dominant-baseline="central">Express with the gateway and files</text></g>
+<path d="M430 410 L486 410" class="arr" fill="none" marker-end="url(#railway-arrow)"/>
+<text class="ts" x="494" y="410" text-anchor="start" dominant-baseline="central">Server response</text>
+<text class="th" x="40" y="472" text-anchor="start" dominant-baseline="central">What to know about the cache</text>
+<g class="c-amber">
+<rect x="40" y="488" width="190" height="36" rx="8" stroke-width="0.5"/>
+<text class="ts" x="135" y="506" text-anchor="middle" dominant-baseline="central">Ignores the gateway's Vary</text></g>
+<g class="c-amber">
+<rect x="245" y="488" width="190" height="36" rx="8" stroke-width="0.5"/>
+<text class="ts" x="340" y="506" text-anchor="middle" dominant-baseline="central">So never cache HTML</text></g>
+<g class="c-teal">
+<rect x="450" y="488" width="190" height="36" rx="8" stroke-width="0.5"/>
+<text class="ts" x="545" y="506" text-anchor="middle" dominant-baseline="central">Files: if names have a hash</text></g></svg>

@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 472" role="img" aria-labelledby="fly-io-title fly-io-desc">
+<title id="fly-io-title">How a request travels through Fly.io</title>
+<desc id="fly-io-desc">A request reaches Fly Proxy at an edge location near the visitor. It compresses responses but has no cache. Then it goes to your Express server with the gateway, in the closest region you run it in. Pages are streamed, compressed if needed, and never cached.</desc>
+<defs><marker id="fly-io-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+<path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.5" stroke-linecap="round"/></marker></defs>
+<g class="c-gray">
+<rect x="70" y="40" width="360" height="56" rx="8" stroke-width="0.5"/>
+<text class="th" x="250" y="60" text-anchor="middle" dominant-baseline="central">Visitor</text>
+<text class="ts" x="250" y="79" text-anchor="middle" dominant-baseline="central">Your domain or fly.dev</text></g>
+<path d="M250 96 L250 168" class="arr" fill="none" marker-end="url(#fly-io-arrow)"/>
+<rect x="40" y="126" width="420" height="130" rx="16" class="zone" stroke-dasharray="4 4"/>
+<text class="th" x="60" y="150" text-anchor="start" dominant-baseline="central">Edge location near the visitor</text>
+<text class="th" x="494" y="150" text-anchor="start" dominant-baseline="central">Can answer here</text>
+<g class="c-gray">
+<rect x="70" y="170" width="360" height="56" rx="8" stroke-width="0.5"/>
+<text class="th" x="250" y="190" text-anchor="middle" dominant-baseline="central">Fly Proxy</text>
+<text class="ts" x="250" y="209" text-anchor="middle" dominant-baseline="central">Compresses. Has no cache</text></g>
+<path d="M430 198 L486 198" class="arr" fill="none" marker-end="url(#fly-io-arrow)"/>
+<text class="ts" x="494" y="198" text-anchor="start" dominant-baseline="central">Redirect to https</text>
+<path d="M250 226 L250 288" class="arr" fill="none" marker-end="url(#fly-io-arrow)"/>
+<g class="c-coral">
+<rect x="70" y="290" width="360" height="56" rx="8" stroke-width="0.5"/>
+<text class="th" x="250" y="310" text-anchor="middle" dominant-baseline="central">Your server</text>
+<text class="ts" x="250" y="329" text-anchor="middle" dominant-baseline="central">Express with the gateway, closest region</text></g>
+<path d="M430 318 L486 318" class="arr" fill="none" marker-end="url(#fly-io-arrow)"/>
+<text class="ts" x="494" y="318" text-anchor="start" dominant-baseline="central">Server response</text>
+<text class="th" x="40" y="380" text-anchor="start" dominant-baseline="central">What happens to pages from the gateway</text>
+<g class="c-teal">
+<rect x="40" y="396" width="190" height="36" rx="8" stroke-width="0.5"/>
+<text class="ts" x="135" y="414" text-anchor="middle" dominant-baseline="central">Streamed as they arrive</text></g>
+<g class="c-teal">
+<rect x="245" y="396" width="190" height="36" rx="8" stroke-width="0.5"/>
+<text class="ts" x="340" y="414" text-anchor="middle" dominant-baseline="central">Compressed if needed</text></g>
+<g class="c-gray">
+<rect x="450" y="396" width="190" height="36" rx="8" stroke-width="0.5"/>
+<text class="ts" x="545" y="414" text-anchor="middle" dominant-baseline="central">Never cached</text></g></svg>

@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 910" role="img" aria-labelledby="netlify-title netlify-desc">
+<title id="netlify-title">How a request travels through Netlify</title>
+<desc id="netlify-desc">Requests go through the steps in order. Each step with an arrow to the right can answer without the later ones. The first four run at the edge location nearest to the visitor. Purple marks where the gateway or other code of yours runs, teal marks caches.</desc>
+<defs><marker id="netlify-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+<path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.5" stroke-linecap="round"/></marker></defs>
+<g class="c-gray">
+<rect x="70" y="40" width="360" height="56" rx="8" stroke-width="0.5"/>
+<text class="th" x="250" y="60" text-anchor="middle" dominant-baseline="central">Visitor</text>
+<text class="ts" x="250" y="79" text-anchor="middle" dominant-baseline="central">Your domain or netlify.app</text></g>
+<path d="M250 96 L250 168" class="arr" fill="none" marker-end="url(#netlify-arrow)"/>
+<rect x="40" y="126" width="420" height="388" rx="16" class="zone" stroke-dasharray="4 4"/>
+<text class="th" x="60" y="150" dominant-baseline="central">Nearest Netlify edge location</text>
+<text class="th" x="494" y="150" dominant-baseline="central">Can answer here</text>
+<g class="c-gray">
+<rect x="70" y="170" width="360" height="56" rx="8" stroke-width="0.5"/>
+<text class="th" x="250" y="190" text-anchor="middle" dominant-baseline="central">Firewall, rate limits, password</text>
+<text class="ts" x="250" y="209" text-anchor="middle" dominant-baseline="central">Security checks you configure</text></g>
+<path d="M430 198 L486 198" class="arr" fill="none" marker-end="url(#netlify-arrow)"/>
+<text class="ts" x="494" y="198" dominant-baseline="central">Blocked</text>
+<path d="M250 226 L250 254" class="arr" fill="none" marker-end="url(#netlify-arrow)"/>
+<g class="c-purple">
+<rect x="70" y="256" width="360" height="56" rx="8" stroke-width="0.5"/>
+<text class="th" x="250" y="276" text-anchor="middle" dominant-baseline="central">Edge Functions</text>
+<text class="ts" x="250" y="295" text-anchor="middle" dominant-baseline="central">Your code. The gateway runs here</text></g>
+<path d="M430 284 L486 284" class="arr" fill="none" marker-end="url(#netlify-arrow)"/>
+<text class="ts" x="494" y="284" dominant-baseline="central">Redirect or own response</text>
+<path d="M250 312 L250 340" class="arr" fill="none" marker-end="url(#netlify-arrow)"/>
+<g class="c-teal">
+<rect x="70" y="342" width="360" height="56" rx="8" stroke-width="0.5"/>
+<text class="th" x="250" y="362" text-anchor="middle" dominant-baseline="central">Edge cache</text>
+<text class="ts" x="250" y="381" text-anchor="middle" dominant-baseline="central">Static files and cached responses</text></g>
+<path d="M430 370 L486 370" class="arr" fill="none" marker-end="url(#netlify-arrow)"/>
+<text class="ts" x="494" y="370" dominant-baseline="central">Cache hit</text>
+<path d="M250 398 L250 426" class="arr" fill="none" marker-end="url(#netlify-arrow)"/>
+<g class="c-purple">
+<rect x="70" y="428" width="360" height="56" rx="8" stroke-width="0.5"/>
+<text class="th" x="250" y="448" text-anchor="middle" dominant-baseline="central">Edge Functions with cache: manual</text>
+<text class="ts" x="250" y="467" text-anchor="middle" dominant-baseline="central">Your code, runs on a cache miss</text></g>
+<path d="M430 456 L486 456" class="arr" fill="none" marker-end="url(#netlify-arrow)"/>
+<text class="ts" x="494" y="456" dominant-baseline="central">Own response</text>
+<path d="M250 484 L250 554" class="arr" fill="none" marker-end="url(#netlify-arrow)"/>
+<g class="c-teal">
+<rect x="70" y="556" width="360" height="56" rx="8" stroke-width="0.5"/>
+<text class="th" x="250" y="576" text-anchor="middle" dominant-baseline="central">Durable cache</text>
+<text class="ts" x="250" y="595" text-anchor="middle" dominant-baseline="central">Opt-in, shared by all locations</text></g>
+<path d="M430 584 L486 584" class="arr" fill="none" marker-end="url(#netlify-arrow)"/>
+<text class="ts" x="494" y="584" dominant-baseline="central">Cache hit</text>
+<path d="M250 612 L250 640" class="arr" fill="none" marker-end="url(#netlify-arrow)"/>
+<g class="c-purple">
+<rect x="70" y="642" width="360" height="56" rx="8" stroke-width="0.5"/>
+<text class="th" x="250" y="662" text-anchor="middle" dominant-baseline="central">Netlify Functions</text>
+<text class="ts" x="250" y="681" text-anchor="middle" dominant-baseline="central">One region, Ohio by default</text></g>
+<path d="M430 670 L486 670" class="arr" fill="none" marker-end="url(#netlify-arrow)"/>
+<text class="ts" x="494" y="670" dominant-baseline="central">Function response</text>
+<path d="M250 698 L250 726" class="arr" fill="none" marker-end="url(#netlify-arrow)"/>
+<g class="c-gray">
+<rect x="70" y="728" width="360" height="56" rx="8" stroke-width="0.5"/>
+<text class="th" x="250" y="748" text-anchor="middle" dominant-baseline="central">Redirects and rewrites</text>
+<text class="ts" x="250" y="767" text-anchor="middle" dominant-baseline="central">Static files win, unless forced</text></g>
+<path d="M430 756 L486 756" class="arr" fill="none" marker-end="url(#netlify-arrow)"/>
+<text class="ts" x="494" y="756" dominant-baseline="central">Redirect or other origin</text>
+<path d="M250 784 L250 812" class="arr" fill="none" marker-end="url(#netlify-arrow)"/>
+<g class="c-gray">
+<rect x="70" y="814" width="360" height="56" rx="8" stroke-width="0.5"/>
+<text class="th" x="250" y="834" text-anchor="middle" dominant-baseline="central">Static files</text>
+<text class="ts" x="250" y="853" text-anchor="middle" dominant-baseline="central">From your publish directory</text></g>
+<path d="M430 842 L486 842" class="arr" fill="none" marker-end="url(#netlify-arrow)"/>
+<text class="ts" x="494" y="842" dominant-baseline="central">File</text></svg>

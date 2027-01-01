@@ -1,0 +1,94 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 1142" role="img" aria-labelledby="vercel-title vercel-desc">
+<title id="vercel-title">How a request travels through Vercel</title>
+<desc id="vercel-desc">Requests enter at a Point of Presence and go through the steps of the nearest region in order. Each step with an arrow to the right can answer without the later ones. Only on a cache miss does a request reach an Edge Function in the same region, a Node.js Function, the ISR cache or an external origin. Purple marks where the gateway or other code of yours runs, teal marks caches.</desc>
+<defs><marker id="vercel-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+<path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.5" stroke-linecap="round"/></marker></defs>
+<g class="c-gray">
+<rect x="40" y="40" width="190" height="56" rx="8" stroke-width="0.5"/>
+<text class="th" x="135" y="60" text-anchor="middle" dominant-baseline="central">Production domain</text>
+<text class="ts" x="135" y="79" text-anchor="middle" dominant-baseline="central">Your domain or vercel.app</text></g>
+<g class="c-gray">
+<rect x="245" y="40" width="190" height="56" rx="8" stroke-width="0.5"/>
+<text class="th" x="340" y="60" text-anchor="middle" dominant-baseline="central">Preview URL</text>
+<text class="ts" x="340" y="79" text-anchor="middle" dominant-baseline="central">Can require a login</text></g>
+<g class="c-gray">
+<rect x="450" y="40" width="190" height="56" rx="8" stroke-width="0.5"/>
+<text class="th" x="545" y="60" text-anchor="middle" dominant-baseline="central">Another CDN or proxy</text>
+<text class="ts" x="545" y="79" text-anchor="middle" dominant-baseline="central">Optional, adds a hop</text></g>
+<g class="c-gray">
+<rect x="70" y="140" width="360" height="56" rx="8" stroke-width="0.5"/>
+<text class="th" x="250" y="160" text-anchor="middle" dominant-baseline="central">Point of Presence (PoP)</text>
+<text class="ts" x="250" y="179" text-anchor="middle" dominant-baseline="central">Nearest one, ends the TCP connection</text></g>
+<path d="M135 96 L135 138" class="arr" fill="none" marker-end="url(#vercel-arrow)"/>
+<path d="M340 96 L340 138" class="arr" fill="none" marker-end="url(#vercel-arrow)"/>
+<path d="M545 96 L545 168 L432 168" class="arr" fill="none" marker-end="url(#vercel-arrow)"/>
+<rect x="40" y="226" width="420" height="726" rx="16" class="zone" stroke-dasharray="4 4"/>
+<text class="th" x="60" y="250" dominant-baseline="central">Nearest Vercel region</text>
+<path d="M250 196 L250 268" class="arr" fill="none" marker-end="url(#vercel-arrow)"/>
+<g class="c-gray">
+<rect x="70" y="270" width="360" height="56" rx="8" stroke-width="0.5"/>
+<text class="th" x="250" y="290" text-anchor="middle" dominant-baseline="central">TLS and firewall</text>
+<text class="ts" x="250" y="309" text-anchor="middle" dominant-baseline="central">Decrypts, blocks attacks, your rules</text></g>
+<path d="M430 298 L486 298" class="arr" fill="none" marker-end="url(#vercel-arrow)"/>
+<text class="ts" x="494" y="298" dominant-baseline="central">Blocked</text>
+<path d="M250 326 L250 354" class="arr" fill="none" marker-end="url(#vercel-arrow)"/>
+<g class="c-gray">
+<rect x="70" y="356" width="360" height="56" rx="8" stroke-width="0.5"/>
+<text class="th" x="250" y="376" text-anchor="middle" dominant-baseline="central">Traffic management</text>
+<text class="ts" x="250" y="395" text-anchor="middle" dominant-baseline="central">Microfrontends, skew protection, rollouts</text></g>
+<path d="M250 412 L250 440" class="arr" fill="none" marker-end="url(#vercel-arrow)"/>
+<g class="c-gray">
+<rect x="70" y="442" width="360" height="56" rx="8" stroke-width="0.5"/>
+<text class="th" x="250" y="462" text-anchor="middle" dominant-baseline="central">Project-level routing</text>
+<text class="ts" x="250" y="481" text-anchor="middle" dominant-baseline="central">Bulk redirects, then dashboard routes</text></g>
+<path d="M430 470 L486 470" class="arr" fill="none" marker-end="url(#vercel-arrow)"/>
+<text class="ts" x="494" y="470" dominant-baseline="central">Redirect</text>
+<path d="M250 498 L250 526" class="arr" fill="none" marker-end="url(#vercel-arrow)"/>
+<g class="c-gray">
+<rect x="70" y="528" width="360" height="56" rx="8" stroke-width="0.5"/>
+<text class="th" x="250" y="548" text-anchor="middle" dominant-baseline="central">Deployment headers and redirects</text>
+<text class="ts" x="250" y="567" text-anchor="middle" dominant-baseline="central">From vercel.json or next.config.js</text></g>
+<path d="M430 556 L486 556" class="arr" fill="none" marker-end="url(#vercel-arrow)"/>
+<text class="ts" x="494" y="556" dominant-baseline="central">Redirect</text>
+<path d="M250 584 L250 612" class="arr" fill="none" marker-end="url(#vercel-arrow)"/>
+<g class="c-purple">
+<rect x="70" y="614" width="360" height="56" rx="8" stroke-width="0.5"/>
+<text class="th" x="250" y="634" text-anchor="middle" dominant-baseline="central">Routing Middleware</text>
+<text class="ts" x="250" y="653" text-anchor="middle" dominant-baseline="central">Your code. The gateway runs here</text></g>
+<path d="M430 642 L486 642" class="arr" fill="none" marker-end="url(#vercel-arrow)"/>
+<text class="ts" x="494" y="642" dominant-baseline="central">Redirect or own response</text>
+<path d="M250 670 L250 698" class="arr" fill="none" marker-end="url(#vercel-arrow)"/>
+<g class="c-gray">
+<rect x="70" y="700" width="360" height="56" rx="8" stroke-width="0.5"/>
+<text class="th" x="250" y="720" text-anchor="middle" dominant-baseline="central">Files, then rewrites</text>
+<text class="ts" x="250" y="739" text-anchor="middle" dominant-baseline="central">Finds the file, page, function or origin</text></g>
+<path d="M250 756 L250 784" class="arr" fill="none" marker-end="url(#vercel-arrow)"/>
+<g class="c-teal">
+<rect x="70" y="786" width="360" height="56" rx="8" stroke-width="0.5"/>
+<text class="th" x="250" y="806" text-anchor="middle" dominant-baseline="central">CDN cache</text>
+<text class="ts" x="250" y="825" text-anchor="middle" dominant-baseline="central">Static files and cached responses</text></g>
+<path d="M430 814 L486 814" class="arr" fill="none" marker-end="url(#vercel-arrow)"/>
+<text class="ts" x="494" y="814" dominant-baseline="central">Cache hit</text>
+<text class="th" x="494" y="250" dominant-baseline="central">Can answer here</text>
+<g class="c-purple">
+<rect x="155" y="872" width="190" height="56" rx="8" stroke-width="0.5"/>
+<text class="th" x="250" y="892" text-anchor="middle" dominant-baseline="central">Edge Function</text>
+<text class="ts" x="250" y="911" text-anchor="middle" dominant-baseline="central">Same region by default</text></g>
+<path d="M250 842 L250 870" class="arr" fill="none" marker-end="url(#vercel-arrow)"/>
+<path d="M110 842 L110 1044" class="arr" fill="none" marker-end="url(#vercel-arrow)"/>
+<path d="M385 842 L385 1044" class="arr" fill="none" marker-end="url(#vercel-arrow)"/>
+<path d="M415 842 L415 1002 L545 1002 L545 1044" class="arr" fill="none" marker-end="url(#vercel-arrow)"/>
+<text class="ts" x="120" y="1008" dominant-baseline="central">Cache miss</text>
+<g class="c-teal">
+<rect x="40" y="1046" width="190" height="56" rx="8" stroke-width="0.5"/>
+<text class="th" x="135" y="1066" text-anchor="middle" dominant-baseline="central">ISR cache</text>
+<text class="ts" x="135" y="1085" text-anchor="middle" dominant-baseline="central">One region, for ISR pages</text></g>
+<g class="c-purple">
+<rect x="245" y="1046" width="190" height="56" rx="8" stroke-width="0.5"/>
+<text class="th" x="340" y="1066" text-anchor="middle" dominant-baseline="central">Node.js Function</text>
+<text class="ts" x="340" y="1085" text-anchor="middle" dominant-baseline="central">One region by default</text></g>
+<g class="c-gray">
+<rect x="450" y="1046" width="190" height="56" rx="8" stroke-width="0.5"/>
+<text class="th" x="545" y="1066" text-anchor="middle" dominant-baseline="central">External origin</text>
+<text class="ts" x="545" y="1085" text-anchor="middle" dominant-baseline="central">Through a rewrite</text></g>
+<path d="M230 1074 L243 1074" class="arr" fill="none" marker-end="url(#vercel-arrow)"/></svg>

@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 814" role="img" aria-labelledby="aws-amplify-title aws-amplify-desc">
+<title id="aws-amplify-title">How a request travels through AWS Amplify</title>
+<desc id="aws-amplify-desc">Requests pass the firewall and redirects at the nearest edge location, then middleware with the gateway in one region, then the edge cache, static files and your server. Gateway pages are held back until complete, are not compressed, and failed at 11 MB.</desc>
+<defs><marker id="aws-amplify-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+<path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.5" stroke-linecap="round"/></marker></defs>
+<g class="c-gray">
+<rect x="70" y="40" width="360" height="56" rx="8" stroke-width="0.5"/>
+<text class="th" x="250" y="60" text-anchor="middle" dominant-baseline="central">Visitor</text>
+<text class="ts" x="250" y="79" text-anchor="middle" dominant-baseline="central">Your domain or amplify.app</text></g>
+<path d="M250 96 L250 168" class="arr" fill="none" marker-end="url(#aws-amplify-arrow)"/>
+<rect x="40" y="126" width="420" height="216" rx="16" class="zone" stroke-dasharray="4 4"/>
+<text class="th" x="60" y="150" text-anchor="start" dominant-baseline="central">Nearest edge location</text>
+<text class="th" x="494" y="150" text-anchor="start" dominant-baseline="central">Can answer here</text>
+<g class="c-gray">
+<rect x="70" y="170" width="360" height="56" rx="8" stroke-width="0.5"/>
+<text class="th" x="250" y="190" text-anchor="middle" dominant-baseline="central">Managed firewall</text>
+<text class="ts" x="250" y="209" text-anchor="middle" dominant-baseline="central">On by default</text></g>
+<path d="M430 198 L486 198" class="arr" fill="none" marker-end="url(#aws-amplify-arrow)"/>
+<text class="ts" x="494" y="198" text-anchor="start" dominant-baseline="central">Blocked</text>
+<path d="M250 226 L250 254" class="arr" fill="none" marker-end="url(#aws-amplify-arrow)"/>
+<g class="c-gray">
+<rect x="70" y="256" width="360" height="56" rx="8" stroke-width="0.5"/>
+<text class="th" x="250" y="276" text-anchor="middle" dominant-baseline="central">Redirects and rewrites</text>
+<text class="ts" x="250" y="295" text-anchor="middle" dominant-baseline="central">From amplify.jsonc</text></g>
+<path d="M430 284 L486 284" class="arr" fill="none" marker-end="url(#aws-amplify-arrow)"/>
+<text class="ts" x="494" y="284" text-anchor="start" dominant-baseline="central">Redirect</text>
+<path d="M250 312 L250 372" class="arr" fill="none" marker-end="url(#aws-amplify-arrow)"/>
+<g class="c-coral">
+<rect x="70" y="374" width="360" height="56" rx="8" stroke-width="0.5"/>
+<text class="th" x="250" y="394" text-anchor="middle" dominant-baseline="central">Middleware</text>
+<text class="ts" x="250" y="413" text-anchor="middle" dominant-baseline="central">One region. The gateway runs here</text></g>
+<path d="M430 402 L486 402" class="arr" fill="none" marker-end="url(#aws-amplify-arrow)"/>
+<text class="ts" x="494" y="402" text-anchor="start" dominant-baseline="central">Redirect or own response</text>
+<path d="M250 430 L250 458" class="arr" fill="none" marker-end="url(#aws-amplify-arrow)"/>
+<g class="c-teal">
+<rect x="70" y="460" width="360" height="56" rx="8" stroke-width="0.5"/>
+<text class="th" x="250" y="480" text-anchor="middle" dominant-baseline="central">Edge cache</text>
+<text class="ts" x="250" y="499" text-anchor="middle" dominant-baseline="central">Files and responses that allow it</text></g>
+<path d="M430 488 L486 488" class="arr" fill="none" marker-end="url(#aws-amplify-arrow)"/>
+<text class="ts" x="494" y="488" text-anchor="start" dominant-baseline="central">Cache hit</text>
+<path d="M250 516 L250 544" class="arr" fill="none" marker-end="url(#aws-amplify-arrow)"/>
+<g class="c-gray">
+<rect x="70" y="546" width="360" height="56" rx="8" stroke-width="0.5"/>
+<text class="th" x="250" y="566" text-anchor="middle" dominant-baseline="central">Static files</text>
+<text class="ts" x="250" y="585" text-anchor="middle" dominant-baseline="central">From your build output</text></g>
+<path d="M430 574 L486 574" class="arr" fill="none" marker-end="url(#aws-amplify-arrow)"/>
+<text class="ts" x="494" y="574" text-anchor="start" dominant-baseline="central">File</text>
+<path d="M250 602 L250 630" class="arr" fill="none" marker-end="url(#aws-amplify-arrow)"/>
+<g class="c-purple">
+<rect x="70" y="632" width="360" height="56" rx="8" stroke-width="0.5"/>
+<text class="th" x="250" y="652" text-anchor="middle" dominant-baseline="central">Your server</text>
+<text class="ts" x="250" y="671" text-anchor="middle" dominant-baseline="central">Same region as the middleware</text></g>
+<path d="M430 660 L486 660" class="arr" fill="none" marker-end="url(#aws-amplify-arrow)"/>
+<text class="ts" x="494" y="660" text-anchor="start" dominant-baseline="central">Server response</text>
+<text class="th" x="40" y="722" text-anchor="start" dominant-baseline="central">What happens to pages from the gateway</text>
+<g class="c-amber">
+<rect x="40" y="738" width="190" height="36" rx="8" stroke-width="0.5"/>
+<text class="ts" x="135" y="756" text-anchor="middle" dominant-baseline="central">Held back until complete</text></g>
+<g class="c-amber">
+<rect x="245" y="738" width="190" height="36" rx="8" stroke-width="0.5"/>
+<text class="ts" x="340" y="756" text-anchor="middle" dominant-baseline="central">Not compressed</text></g>
+<g class="c-amber">
+<rect x="450" y="738" width="190" height="36" rx="8" stroke-width="0.5"/>
+<text class="ts" x="545" y="756" text-anchor="middle" dominant-baseline="central">Failed at 11 MB</text></g></svg>
