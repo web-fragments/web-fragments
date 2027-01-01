@@ -102,7 +102,7 @@ CI: `pull-request.yml` runs build, Oxfmt, lint, types, cspell, and the docs' ESL
 
   ```ts
   gateway.registerFragment({
-  	fragmentId: 'cart',
+  	fragmentId: 'com.example.cart',
   	// ...
   	onEndpointFetchError: () => ({ response: new Response('<p>The cart is unavailable.</p>') }),
   });

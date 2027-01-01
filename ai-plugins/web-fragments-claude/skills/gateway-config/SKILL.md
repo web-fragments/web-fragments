@@ -23,8 +23,8 @@ For each registered fragment, check and flag:
 
 **Required fields:**
 
-- [ ] `fragmentId` is present and unique across all registrations
-- [ ] `routePatterns` is non-empty and uses valid URL Pattern syntax (e.g. `/path/:param`, `/path/:_*` for catch-all). At most one parameter per path segment can match any text (`/:from([^\\/\\-]+)-:to`, not `/:from-:to`), and only one part can match several path segments, see https://web-fragments.dev/documentation/gateway#route-patterns
+- [ ] `fragmentId` is present, unique across all registrations, and starts with a domain in reverse order, such as `com.example.cart`, or with `test.` in demos and tests. An id without a dot, such as `cart`, logs a warning and will be an error in 1.0, see https://web-fragments.dev/documentation/naming-fragments
+- [ ] `routePatterns` covers the fragment's pages. It can be empty if the fragment only needs its own directory, `/__wf/<fragmentId>/`, for example for an old id that stays registered during a rename. It uses valid URL Pattern syntax (e.g. `/path/:param`, `/path/:_*` for catch-all). At most one parameter per path segment can match any text (`/:from([^\\/\\-]+)-:to`, not `/:from-:to`), and only one part can match several path segments, see https://web-fragments.dev/documentation/gateway#route-patterns
 - [ ] `endpoint` is set (not the deprecated `upstream`)
 
 **Deprecated fields (warn and suggest migration):**

@@ -8,7 +8,8 @@ Scaffold a new web-fragment end-to-end. Work through the following steps:
 
 1. Ask the user (or infer from $ARGUMENTS) for:
 
-   - `fragmentId` — a short kebab-case identifier, e.g. `user-profile`
+   - `fragmentId` — a domain the user controls in reverse order, plus the fragment's name, e.g. `com.example.user-profile`. Derive it from the ids of fragments that the gateway already has, or ask for the domain. Without a domain, use `test.<name>`, e.g. `test.user-profile`, and tell the user to rename it before other teams use the fragment. Only lowercase letters, digits, `-` and `.`. See https://web-fragments.dev/documentation/naming-fragments
+   - `name` — the last part of the id, e.g. `user-profile`
    - `routePatterns` — one or more URL Pattern route patterns, e.g. `/profile/:userId`, `/profile/:_*`
    - Deployment target: `cloudflare` (Cloudflare Workers / Pages) or `node` (Express / Connect)
    - Whether SSR piercing should be enabled (default: yes)
@@ -38,9 +39,9 @@ gateway.registerFragment({
 	routePatterns: ['<routePattern>'],
 	endpoint: '<endpoint>',
 	piercing: true,
-	piercingClassNames: ['<fragmentId>'],
+	piercingClassNames: ['<name>'],
 	onEndpointFetchError: () => ({
-		response: new Response('<p><fragmentId> is unavailable.</p>', {
+		response: new Response('<p><name> is unavailable.</p>', {
 			headers: { 'content-type': 'text/html' },
 		}),
 	}),
@@ -70,7 +71,7 @@ gateway.registerFragment({
 	endpoint: '<endpoint>',
 	piercing: true,
 	onEndpointFetchError: () => ({
-		response: new Response('<p><fragmentId> is unavailable.</p>', {
+		response: new Response('<p><name> is unavailable.</p>', {
 			headers: { 'content-type': 'text/html' },
 		}),
 	}),
@@ -102,13 +103,13 @@ initializeWebFragments();
 <html>
 	<head>
 		<meta charset="UTF-8" />
-		<title><fragmentId> fragment</title>
+		<title><name> fragment</title>
 	</head>
 	<body>
 		<div id="app">
 			<!-- <fragmentId> renders here -->
 		</div>
-		<script type="module" src="/entry.js"></script>
+		<script type="module" src="/__wf/<fragmentId>/entry.js"></script>
 	</body>
 </html>
 ```
@@ -116,6 +117,7 @@ initializeWebFragments();
 5. Remind the user of key caveats:
    - The gateway middleware must be placed **before** static file serving in the middleware chain.
    - The host app's origin must not send `X-Frame-Options: DENY` or `frame-ancestors 'none'` for the fragment's routes — reframed loads a same-origin hidden iframe there as the fragment's isolated JS execution context.
+   - The gateway routes everything under `/__wf/<fragmentId>/` to the fragment without a route pattern, with the path unchanged. Serve the fragment's scripts, styles and APIs there.
    - Route patterns use the URL Pattern syntax (`URLPattern`), matched case-insensitively and with an optional trailing slash. Use `/:_*` to match all sub-paths.
    - `endpoint` can also be a function that gets the `Request` and returns an origin string (the gateway adds the path and query), a `Request` to send (for example with another path), or a `Response`. If the origin depends on the request, pick it from a known list.
 
