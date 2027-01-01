@@ -472,7 +472,7 @@ Nothing to do. The browser decodes what the gateway fetches, and nothing is comp
 
 On a Node.js server, use `getNodeMiddleware()` from `web-fragments/gateway/node`. `getWebMiddleware()` works on Node.js too, for platforms that need a function with the signature of the fetch API, such as Vercel Routing Middleware. But `fetch()` on Node.js decodes every compressed response, so everything leaves `getWebMiddleware()` uncompressed, as on Netlify Edge Functions. Bun isn't supported.
 
-`getNodeMiddleware()` calls `fetch()` in a way that keeps it from decoding. The gateway decodes only the html that it rewrites:
+`getNodeMiddleware()` doesn't use `fetch()`. It decodes only the html that it rewrites:
 
 - It asks the app shell and the fragment endpoint only for encodings it can decode: `gzip`, `deflate`, `br`, and `zstd` on Node.js 22.15 and later. The client's preferences are kept, minus the encodings the gateway can't decode. For example, a client's `br, dcb;q=0.9, gzip;q=0.5` becomes `br, gzip;q=0.5`.
 - A client that sends no `Accept-Encoding` gets uncompressed html, so the gateway sends the app shell and the fragment endpoint no `Accept-Encoding` either.
@@ -524,15 +524,13 @@ async function cartEndpoint(request, init) {
 
 #### Proxies, certificates and timeouts on Node.js
 
-The gateway sends the requests to fragments with `fetch()`, so they work like all others of your server:
+The gateway sends the requests to fragments with the same HTTP client that Node.js `fetch()` is based on, so the settings of your server apply to them too:
 
 - They honor the `HTTP_PROXY`, `HTTPS_PROXY` and `NO_PROXY` environment variables when Node.js is started with `NODE_USE_ENV_PROXY=1`.
 - They trust a private certificate authority when Node.js is started with `NODE_EXTRA_CA_CERTS=/path/to/ca.pem`.
 - They time out after 10 seconds without a connection, or 5 minutes without data.
-- Tests can mock `fetch()`.
-- They can't use the [ports that `fetch()` blocks](https://fetch.spec.whatwg.org/#port-blocking), such as 6000 or 10080.
 
-To change these settings in code, use `setGlobalDispatcher()` of the [`undici`](https://undici.nodejs.org) package, which Node.js `fetch()` is based on:
+To change these settings in code, use `setGlobalDispatcher()` of the [`undici`](https://undici.nodejs.org) package, which is that HTTP client:
 
 ```js
 import tls from 'node:tls';
@@ -546,7 +544,21 @@ setGlobalDispatcher(
 );
 ```
 
-Use undici 7 or newer. Node.js 26 ignores the dispatcher of undici 6.
+Use undici 7 or newer, so that the settings apply to your own `fetch()` calls too. On Node.js 26, `fetch()` ignores the dispatcher of undici 6.
+
+The gateway doesn't call the global `fetch()` function. So if your tests mock `fetch()`, themselves or with [MSW](https://mswjs.io), the requests to fragments aren't mocked. Use undici's [`MockAgent`](https://undici.nodejs.org/api/MockAgent) for them:
+
+```js
+import { MockAgent, setGlobalDispatcher } from 'undici';
+
+const mockAgent = new MockAgent();
+setGlobalDispatcher(mockAgent);
+
+mockAgent
+	.get('https://cart.internal')
+	.intercept({ path: '/cart/items', method: 'GET' })
+	.reply(200, '<p>2 items</p>', { headers: { 'content-type': 'text/html' } });
+```
 
 ### Iframes
 

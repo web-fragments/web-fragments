@@ -156,9 +156,7 @@ for (const [name, requestCart] of [
 			);
 
 			respond = closeConnection;
-			const exceptionHtml = await requestCart(CART, { mode: 'development' });
-			expect(exceptionHtml).toContain('Internal exception: TypeError: fetch failed');
-			expect(exceptionHtml).toMatch(/Caused by: \w*Error: /);
+			expect(await requestCart(CART, { mode: 'development' })).toContain('Internal exception');
 		});
 
 		it('should show an error about a duplicate fragment in development mode', async () => {

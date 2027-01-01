@@ -167,13 +167,12 @@ describe('fetchUndecoded()', () => {
 		let requests = 0;
 		const origin = await listen((_req, res) => {
 			requests++;
-			res.writeHead(status, 'As sent', { 'web-fragments-status': '200' }).end('details');
+			res.writeHead(status, 'As sent').end('details');
 		});
 
 		const response = await fetchUndecoded(new Request(`${origin}/`, { method: 'DELETE' }));
 
 		expect([response.status, response.statusText, await response.text()]).toEqual([status, 'As sent', 'details']);
-		expect(response.headers.has('web-fragments-status')).toBe(false);
 		expect(requests).toBe(1);
 	});
 
@@ -330,7 +329,7 @@ describe('fetchUndecoded()', () => {
 
 		const response = fetchUndecoded(new Request(`${origin}/`, { method: 'POST', body, duplex: 'half' } as RequestInit));
 
-		await expect(response).rejects.toThrow('fetch failed');
+		await expect(response).rejects.toThrow('ECONNREFUSED');
 		expect(cancelled).toBe(true);
 	});
 
@@ -405,7 +404,7 @@ describe('fetchUndecoded()', () => {
 					duplex: 'half',
 				} as RequestInit),
 			),
-		).rejects.toThrow(`doesn't match its Content-Length of ${length}`);
+		).rejects.toThrow('Request body length does not match content-length header');
 	});
 
 	test.each([
@@ -445,7 +444,7 @@ describe('fetchUndecoded()', () => {
 	test('does not repeat a GET request once a part of its response arrived', async () => {
 		const { origin, received } = await listenRaw('HTTP/1.1 200 OK\r\nx-a', { end: true });
 
-		await expect(fetchUndecoded(new Request(`${origin}/`))).rejects.toThrow('fetch failed');
+		await expect(fetchUndecoded(new Request(`${origin}/`))).rejects.toThrow('other side closed');
 		expect(received.length).toBe(1);
 	});
 
@@ -466,8 +465,7 @@ describe('fetchUndecoded()', () => {
 		const origin = await listen((req) => req.socket.destroy());
 
 		await expect(fetchUndecoded(new Request(`${origin}/`))).rejects.toMatchObject({
-			message: 'fetch failed',
-			cause: { message: 'other side closed' },
+			message: 'other side closed',
 		});
 	});
 
@@ -532,7 +530,7 @@ describe('fetchUndecoded()', () => {
 		await setIdleTimeout(50);
 
 		await expect(fetchUndecoded(new Request(`${origin}/`))).rejects.toMatchObject({
-			cause: { code: 'UND_ERR_HEADERS_TIMEOUT' },
+			code: 'UND_ERR_HEADERS_TIMEOUT',
 		});
 	});
 
@@ -592,7 +590,7 @@ describe('fetchUndecoded()', () => {
 		expect((await first.text()).endsWith('the end')).toBe(true);
 
 		await expect(fetchUndecoded(new Request(`${origin}/`))).rejects.toMatchObject({
-			cause: { code: 'UND_ERR_HEADERS_TIMEOUT' },
+			code: 'UND_ERR_HEADERS_TIMEOUT',
 		});
 	});
 
@@ -712,6 +710,19 @@ describe('fetchUndecoded()', () => {
 			expect(response.headers.get('content-encoding')).toBe('gzip');
 		});
 
+		test('can hide that the response started, and a body that breaks off is still an error', async () => {
+			const { origin, received } = await listenRaw('HTTP/1.1 200 OK\r\nContent-Length: 9\r\n\r\npart', { end: true });
+			await interceptGlobalDispatcher((dispatch) => (options, handler) => {
+				Object.assign(handler, { onResponseStarted() {} });
+				return dispatch(options, handler);
+			});
+
+			const response = await fetchUndecoded(new Request(`${origin}/`));
+
+			await expect(response.text()).rejects.toThrow('other side closed');
+			expect(received.length).toBe(1);
+		});
+
 		test('can be missing, and then the response says that fetch() decoded it', async () => {
 			const origin = await listen(serveGzip);
 			await fetch('data:,');
@@ -727,102 +738,6 @@ describe('fetchUndecoded()', () => {
 			expect(bodyState).toBe('decoded');
 			expect(await response.text()).toBe('hello');
 		});
-	});
-
-	describe('a function that replaced fetch()', () => {
-		const gzipped = zlib.gzipSync('hello');
-		const realFetch = globalThis.fetch;
-
-		function replaceFetch(replacement: typeof fetch) {
-			globalThis.fetch = replacement;
-			onTestFinished(() => void (globalThis.fetch = realFetch));
-		}
-
-		test('can cache and share responses', async () => {
-			let requests = 0;
-			const origin = await listen((_req, res) => {
-				requests++;
-				res.writeHead(200, { 'content-encoding': 'gzip' }).end(gzipped);
-			});
-			let cached: Promise<Response> | undefined;
-			replaceFetch(async (...args) => {
-				cached ??= realFetch(...args);
-				return (await cached).clone();
-			});
-
-			for (let i = 0; i < 3; i++) {
-				const { response, bodyState } = await fetchUndecodedWithState(new Request(`${origin}/`));
-				expect(bodyState).toBe('encoded');
-				expect([...response.headers.keys()].filter((name) => name.startsWith('web-fragments'))).toEqual([]);
-				expect(response.headers.get('content-encoding')).toBe('gzip');
-				expect(Buffer.from(await response.arrayBuffer()).equals(gzipped)).toBe(true);
-			}
-			expect(requests).toBe(1);
-		});
-
-		test('can change the request headers', async () => {
-			let received!: http.IncomingHttpHeaders;
-			const origin = await listen((req, res) => {
-				received = req.headers;
-				res.end();
-			});
-			replaceFetch((input, init) => {
-				const headers = new Headers(init?.headers);
-				headers.set('authorization', 'Bearer service');
-				headers.set('traceparent', '00-new');
-				headers.delete('cookie');
-				return realFetch(input, { ...init, headers });
-			});
-
-			await fetchUndecoded(new Request(`${origin}/`, { headers: { cookie: 'a=1', traceparent: '00-client' } }));
-
-			expect(received).toEqual({
-				host: new URL(origin).host,
-				connection: 'keep-alive',
-				authorization: 'Bearer service',
-				traceparent: '00-new',
-			});
-		});
-	});
-
-	test('sends the headers that a replaced fetch() sets, also if fetch() would add the same', async () => {
-		let received!: http.IncomingHttpHeaders;
-		const origin = await listen((req, res) => {
-			received = req.headers;
-			res.end();
-		});
-		const realFetch = globalThis.fetch;
-		onTestFinished(() => void (globalThis.fetch = realFetch));
-		globalThis.fetch = (input, init) => {
-			const headers = new Headers(init?.headers);
-			headers.set('accept-encoding', 'identity');
-			headers.set('cache-control', 'no-cache');
-			headers.delete('user-agent');
-			return realFetch(input, { ...init, headers });
-		};
-
-		await fetchUndecoded(
-			new Request(`${origin}/`, {
-				headers: { 'accept-encoding': 'gzip', 'cache-control': 'max-age=0', 'user-agent': 'client' },
-			}),
-		);
-
-		expect(received).toMatchObject({ 'accept-encoding': 'identity', 'cache-control': 'no-cache' });
-		expect(received['user-agent']).not.toBe('client');
-	});
-
-	test('goes through a mock of fetch()', async () => {
-		const mock = vi
-			.spyOn(globalThis, 'fetch')
-			.mockResolvedValue(new Response('mocked', { headers: { 'x-mock': '1' } }));
-		onTestFinished(() => void vi.restoreAllMocks());
-
-		const { response, bodyState } = await fetchUndecodedWithState(new Request('http://cart.test/page'));
-
-		expect(mock.mock.calls[0][0]).toBe('http://cart.test/page');
-		expect(bodyState).toBe('unknown');
-		expect(response.headers.get('x-mock')).toBe('1');
-		expect(await response.text()).toBe('mocked');
 	});
 
 	test('holds on to nothing once the response has ended', async () => {

@@ -306,25 +306,6 @@ for (const environment of environments) {
 			return `http://127.0.0.1:${(originServer.address() as { port: number }).port}`;
 		}
 
-		if (!isWebMiddleware) {
-			// The node middleware calls fetch() too. Its requests to the origin servers are real ones, and only what these
-			// servers ask for is mocked. Not stubbed with vi.stubGlobal(), since some tests call vi.unstubAllGlobals().
-			const mockedFetch = globalThis.fetch;
-			beforeAll(() => {
-				const fetchFromOriginServer = (input: RequestInfo | URL, init?: RequestInit) => {
-					const url = input instanceof Request ? input.url : String(input);
-					const isOriginServer = originServers.some(
-						(originServer) => new URL(url).port === String((originServer.address() as { port: number } | null)?.port),
-					);
-					return (isOriginServer ? fetchMock.unpatchedFetch : mockedFetch)(input, init);
-				};
-				globalThis.fetch = Object.assign(fetchFromOriginServer, { unpatchedFetch: fetchMock.unpatchedFetch });
-			});
-			afterAll(() => {
-				globalThis.fetch = mockedFetch;
-			});
-		}
-
 		if (environment === 'service-worker') {
 			// Node.js has no ServiceWorkerGlobalScope: pretend that globalThis is one, so the web middleware behaves as it
 			// does in a Service Worker. Not stubbed with vi.stubGlobal(), since some tests call vi.unstubAllGlobals().
@@ -886,7 +867,7 @@ for (const environment of environments) {
 								'WF Gateway: the response of fragment "test.fragment-foo" failed, aborted the page',
 								isWebMiddleware
 									? new Error('fragment connection reset')
-									: expect.objectContaining({ message: 'terminated' }),
+									: expect.objectContaining({ code: 'UND_ERR_SOCKET' }),
 							],
 						]);
 					} finally {
@@ -3017,7 +2998,7 @@ for (const environment of environments) {
 						expect(response.status).toBe(503);
 						expect(await response.text()).toBe('endpoint function fallback');
 						expect((endpointFunctionError as Error).message).toBe(
-							isWebMiddleware ? 'the app is unavailable' : 'fetch failed',
+							isWebMiddleware ? 'the app is unavailable' : 'other side closed',
 						);
 					});
 
