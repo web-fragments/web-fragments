@@ -25,6 +25,30 @@ We update in small steps, so that a failure is easy to trace to its cause. Secur
 - **Very new releases:** pnpm doesn't install a version until 24 hours after it was published, which protects us from compromised releases. Take the previous version, or wait a day, rather than adding an exemption.
 - **Old versions on purpose:** some samples show that fragments can run older frameworks, such as Angular 20 and 21 or Qwik 1. The catalogs in `pnpm-workspace.yaml` say why. Give those patch updates, but don't move them to a new major version.
 
+## Who opens the pull requests
+
+[Renovate](https://docs.renovatebot.com/) does, so that nobody has to remember the schedule. We review and merge them. Its config, [`.github/renovate.json5`](./.github/renovate.json5), implements the policy on this page, so change the two together.
+
+Renovate also opens a pull request right away when GitHub reports a vulnerability in a package that we list ourselves. Indirect dependencies get their fixes from a monthly refresh of the lockfile.
+
+Some updates need our judgment or more than a new version number, so we still do them by hand: web-platform-tests, compatibility dates, minimum browser versions, and dropping a Node.js version.
+
+### Why Renovate and not Dependabot
+
+Dependabot is built into GitHub, so it would be the simpler choice. In December 2026 we chose Renovate, because we need three things that Dependabot can't do:
+
+| We need                                               | Dependabot                                                                                                                                                    | Renovate                                 |
+| ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------- |
+| Update pnpm itself, in the `packageManager` field     | No, [it's a feature request](https://github.com/dependabot/dependabot-core/issues/4830)                                                                       | Yes                                      |
+| Update the newest Node.js version in `ci.yml`         | No, it only knows fixed file formats                                                                                                                          | Yes, with a pattern we write             |
+| Playwright right away, and other npm packages monthly | No, [all npm packages in a directory share a schedule](https://docs.github.com/en/code-security/reference/supply-chain-security/dependabot-options-reference) | Yes, each rule can have its own schedule |
+
+Both can group updates, run monthly, and wait before they use a new release, so that didn't decide it.
+
+The price is a third-party app with write access to this repo, where it creates `renovate/*` branches. Running Renovate ourselves would avoid that app, but then we'd have to maintain a bot account and its token. If Dependabot closes these gaps, we should reconsider.
+
+Dependabot alerts stay on, because Renovate reads them. Dependabot's own pull requests stay off, and there is no `dependabot.yml`, so that we don't get every update twice.
+
 ## Browsers
 
 We test in the browser versions that Playwright ships. Chrome and Firefox have both released a new version about every two weeks since September 2026, while Playwright has a minor release every four to six weeks. So our tests run a few weeks behind the newest browsers, which is a good trade for reproducible results. If a new browser version breaks Web Fragments, we don't wait for Playwright to fix it.
@@ -46,7 +70,7 @@ The dates come from the [Node.js release schedule](https://github.com/nodejs/Rel
 
 ### When a new version is released
 
-Move the `stable-v…` entries in `.github/workflows/ci.yml` to it, within about two weeks. If a dependency doesn't support it yet, open an issue and try again at the next monthly update.
+Move the `stable-v…` entries in `.github/workflows/ci.yml` to it, within about two weeks. Renovate opens the pull request. If a dependency doesn't support it yet, open an issue and try again at the next monthly update.
 
 ### When a version reaches end of life
 

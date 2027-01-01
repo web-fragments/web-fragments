@@ -1,0 +1,127 @@
+// Renovate opens the pull requests for our regular updates. It merges nothing.
+// MAINTENANCE.md documents the update policy that this config implements, what Renovate leaves to us, and why we use it
+// instead of Dependabot. Change the two together.
+// All options: https://docs.renovatebot.com/configuration-options/
+{
+	$schema: 'https://docs.renovatebot.com/renovate-schema.json',
+	extends: ['config:recommended'],
+
+	// The preset ignores directories named `test`, `tests` and `examples`, but ours have dependencies to update too.
+	ignorePaths: ['**/node_modules/**', 'third_party/**'],
+
+	// Once a month. Security fixes ignore the schedule.
+	timezone: 'America/Los_Angeles',
+	schedule: ['* * 1 * *'],
+	prHourlyLimit: 0,
+	prConcurrentLimit: 10,
+
+	// The same 24 hours that pnpm waits before it installs a new version, which protects us from compromised releases.
+	minimumReleaseAge: '1 day',
+
+	// Updates the indirect dependencies too, which only the lockfile lists. Security fixes for them come this way.
+	lockFileMaintenance: { enabled: true, schedule: ['* * 1 * *'] },
+
+	// Our commit messages use `build` instead of the default `chore`, and say why.
+	semanticCommits: 'enabled',
+	semanticCommitType: 'build',
+	commitBody: 'We update regularly and in small steps, so that a failure is easy to trace to its cause.',
+
+	customManagers: [
+		{
+			// The newest Node.js version that CI tests on. The oldest one (`lts-v`) only changes when we drop a version.
+			customType: 'regex',
+			managerFilePatterns: ['/^\\.github/workflows/ci\\.yml$/'],
+			matchStrings: ["'node: stable-v(?<currentValue>\\d+)'"],
+			depNameTemplate: 'newest Node.js in CI',
+			packageNameTemplate: 'node',
+			datasourceTemplate: 'node-version',
+			extractVersionTemplate: '^v?(?<version>\\d+)\\.\\d+\\.\\d+$',
+			versioningTemplate: 'docker',
+		},
+	],
+
+	// When several rules match a dependency, the last one wins.
+	packageRules: [
+		{
+			description: 'Put minor and patch updates into one pull request. Major versions get their own.',
+			matchManagers: ['npm'],
+			matchUpdateTypes: ['minor', 'patch'],
+			groupName: 'minor and patch updates',
+			groupSlug: 'minor-and-patch',
+		},
+		{
+			description: 'Update the Cloudflare tools together, because wrangler and the Vite plugin need the same miniflare.',
+			matchPackageNames: ['wrangler', 'miniflare', '@cloudflare/vite-plugin'],
+			groupName: 'Cloudflare tools',
+			groupSlug: 'cloudflare-tools',
+		},
+		{
+			description: 'Playwright brings new browsers, so update it alone, and as soon as there is a new version.',
+			matchPackageNames: ['@playwright/test', 'playwright', 'playwright-core'],
+			groupName: 'Playwright',
+			groupSlug: 'playwright',
+			schedule: ['at any time'],
+			prBodyNotes: [
+				'New browsers can change the web-platform-tests results. If the `wpt` jobs fail, their summary has the commands that update the known failures.',
+			],
+		},
+		{
+			description: 'Test on a new Node.js version soon after its release, as MAINTENANCE.md says.',
+			matchDepNames: ['newest Node.js in CI'],
+			schedule: ['at any time'],
+		},
+		{
+			description: 'Update pnpm alone.',
+			matchDepTypes: ['packageManager'],
+			groupName: 'pnpm',
+			groupSlug: 'pnpm',
+		},
+		{
+			description: 'Update what we ship to users alone, with a changeset.',
+			matchPackageNames: ['@web-fragments/html-rewriter', 'writable-dom'],
+			groupName: null,
+			prBodyNotes: ['This changes the published package. Add a changeset before merging: `pnpm changeset`.'],
+		},
+		{
+			matchManagers: ['github-actions'],
+			semanticCommitType: 'ci',
+		},
+
+		// Versions that we change on purpose, not because there is a newer one.
+		{
+			description: 'The Node.js and pnpm versions that we support, and the oldest Node.js that CI runs on.',
+			matchDepTypes: ['engines', 'peerDependencies'],
+			enabled: false,
+		},
+		{
+			matchManagers: ['github-actions'],
+			matchDepNames: ['node'],
+			enabled: false,
+		},
+		{
+			description: 'The types must match the oldest Node.js version that we support.',
+			matchPackageNames: ['@types/node'],
+			matchUpdateTypes: ['major'],
+			enabled: false,
+		},
+		{
+			description: 'These catalogs hold back old versions on purpose. pnpm-workspace.yaml says why.',
+			matchDepTypes: ['pnpm.catalog.qwik1', 'pnpm.catalog.angular20', 'pnpm.catalog.angular21', 'pnpm.catalog.ts6'],
+			matchUpdateTypes: ['major'],
+			enabled: false,
+		},
+		{
+			description: 'A test compares our route matching with version 6.',
+			matchPackageNames: ['path-to-regexp'],
+			matchUpdateTypes: ['major'],
+			enabled: false,
+		},
+		{
+			description: 'Angular 20 and 21 only work with these minor versions.',
+			matchDepTypes: ['pnpm.catalog.angular20', 'pnpm.catalog.angular21'],
+			matchPackageNames: ['typescript', 'zone.js'],
+			matchUpdateTypes: ['minor'],
+			enabled: false,
+		},
+	],
+}
