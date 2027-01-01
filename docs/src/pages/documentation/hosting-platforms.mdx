@@ -390,7 +390,7 @@ Run your Node.js server with the gateway in [Azure Container Apps](https://learn
    az containerapp update --name my-app --resource-group my-app --min-replicas 1
    ```
 
-   Without the second command, Container Apps [stops your server after about 5 minutes without visitors](https://learn.microsoft.com/azure/container-apps/scale-app). In our test, the next visitor then waited more than 20 seconds. Keeping one copy running costs money around the clock, at a [lower rate while it's idle](https://learn.microsoft.com/azure/container-apps/billing).
+   Without the second command, Container Apps [stops your server after about 5 minutes without visitors](https://learn.microsoft.com/azure/container-apps/scale-app). We measured this twice, and the next visitor then waited 24 and 45 seconds. Keeping one copy running costs money around the clock, at a [lower rate while it's idle](https://learn.microsoft.com/azure/container-apps/billing).
 
 In our test, pages streamed, compressed or not, and forms and uploads of 30 MB worked. When a visitor left, the gateway noticed within seconds and cancelled its request to the fragment.
 
