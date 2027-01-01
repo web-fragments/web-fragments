@@ -344,7 +344,7 @@ Scripts, styles and images are safe to cache if their names change when their co
   });
   ```
 
-- **A fragment can be on GitHub Pages too, but only on the same address as the app,** for example both on `https://<user>.github.io`. From another address, the browser first asks for permission with a [preflight request](/documentation/service-worker#fragment-endpoints), which GitHub Pages rejects.
+- **Host your fragments on a server that allows CORS.** The Service Worker fetches them from the browser, which first asks that server for permission with a [preflight request](/documentation/service-worker#fragment-endpoints). GitHub Pages rejects these requests, so a fragment can only be on GitHub Pages if it has the same address as the app, for example both on `https://<user>.github.io`. Then the browser doesn't ask.
 
 ## Azure
 
