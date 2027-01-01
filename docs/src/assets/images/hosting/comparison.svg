@@ -94,15 +94,11 @@
 <g class="c-coral">
 <rect x="260" y="396" width="116" height="36" rx="8" stroke-width="0.5"/>
 <text class="ts" x="318" y="414" text-anchor="middle" dominant-baseline="central">Your server</text></g>
-<text class="th" x="40" y="462" text-anchor="start" dominant-baseline="central">Azure*</text>
-<g class="c-gray">
-<rect x="128" y="444" width="116" height="36" rx="8" stroke-width="0.5"/>
-<text class="ts" x="186" y="462" text-anchor="middle" dominant-baseline="central">Redirects</text></g>
-<path d="M244 462 L258 462" class="arr" fill="none" marker-end="url(#comparison-arrow)"/>
+<text class="th" x="40" y="462" text-anchor="start" dominant-baseline="central">Azure</text>
 <g class="c-teal">
-<rect x="260" y="444" width="116" height="36" rx="8" stroke-width="0.5"/>
-<text class="ts" x="318" y="462" text-anchor="middle" dominant-baseline="central">Cache, opt-in</text></g>
-<path d="M376 462 L390 462" class="arr" fill="none" marker-end="url(#comparison-arrow)"/>
+<rect x="128" y="444" width="116" height="36" rx="8" stroke-width="0.5"/>
+<text class="ts" x="186" y="462" text-anchor="middle" dominant-baseline="central">Front Door</text></g>
+<path d="M244 462 L258 462" class="arr" fill="none" marker-end="url(#comparison-arrow)"/>
 <g class="c-coral">
-<rect x="392" y="444" width="116" height="36" rx="8" stroke-width="0.5"/>
-<text class="ts" x="450" y="462" text-anchor="middle" dominant-baseline="central">Container Apps</text></g></svg>
+<rect x="260" y="444" width="116" height="36" rx="8" stroke-width="0.5"/>
+<text class="ts" x="318" y="462" text-anchor="middle" dominant-baseline="central">Container Apps</text></g></svg>

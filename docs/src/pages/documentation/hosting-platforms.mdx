@@ -7,6 +7,7 @@ updateDate: 2027-01-01
 import Diagram from '~/components/common/Diagram.astro';
 import AwsAmplify from '~/assets/images/hosting/aws-amplify.svg';
 import AwsLambda from '~/assets/images/hosting/aws-lambda.svg';
+import Azure from '~/assets/images/hosting/azure.svg';
 import Cloudflare from '~/assets/images/hosting/cloudflare.svg';
 import Comparison from '~/assets/images/hosting/comparison.svg';
 import Firebase from '~/assets/images/hosting/firebase.svg';
@@ -27,6 +28,8 @@ We measured all of this with small test apps in January 2027, from one place in 
 - **You have a Node.js server, or want one:** [Fly.io](#flyio) can run it in several regions, and visitors reach the nearest one. [Railway](#railway) works well too, if you keep HTML out of its CDN.
 - **You are on Google Cloud or Firebase:** [Firebase App Hosting](#firebase). Firebase Hosting doesn't stream.
 - **You are on AWS:** run your Node.js server as a [Lambda Web Function behind CloudFront](#aws). The gateway also works in the middleware of [AWS Amplify](#aws-amplify), but its pages don't stream there.
+- **You are on Azure:** run your Node.js server in [Azure Container Apps](#azure), and keep Azure Front Door's cache away from your pages.
+- **You can only publish static files,** for example on [GitHub Pages](#github-pages): run the gateway in a Service Worker.
 
 ## Comparison
 
@@ -34,7 +37,7 @@ We measured all of this with small test apps in January 2027, from one place in 
 	<Comparison />
 </Diagram>
 
-Firebase means App Hosting here, and AWS means the [setup that we recommend](#aws). \* Azure is from its docs. We haven't tested it.
+Firebase means App Hosting here, and AWS means the [setup that we recommend](#aws).
 
 | Platform             | Gateway runs                 | Middleware            | Pages stream                                                                | Pages leave compressed                              |
 | -------------------- | ---------------------------- | --------------------- | --------------------------------------------------------------------------- | --------------------------------------------------- |
@@ -45,13 +48,15 @@ Firebase means App Hosting here, and AWS means the [setup that we recommend](#aw
 | Firebase Hosting     | In one region                | `getNodeMiddleware()` | **No**                                                                      | Only if your server compresses them                 |
 | AWS Lambda           | In one region                | `getNodeMiddleware()` | Yes                                                                         | Only if your server compresses them                 |
 | AWS Amplify          | In one region                | `getWebMiddleware()`  | **No**                                                                      | **No**                                              |
+| Azure Container Apps | In one region                | `getNodeMiddleware()` | Yes                                                                         | Only if your server compresses them                 |
 | Railway              | In one region, more with Pro | `getNodeMiddleware()` | Yes                                                                         | Yes                                                 |
 | Fly.io               | In the regions you choose    | `getNodeMiddleware()` | Yes                                                                         | Yes                                                 |
+| GitHub Pages         | In the visitor's browser     | `getWebMiddleware()`  | [Not tested](#github-pages)                                                 | Not needed                                          |
 
 Two notes on this table:
 
 - **Use a recent version.** Outside Cloudflare Workers, a page with a fragment streams only with a `web-fragments` version newer than 0.8.2. Older versions wait for the whole fragment. On Firebase App Hosting we tested streaming with a plain response, not with a fragment.
-- **Firebase and AWS Lambda don't compress** the pages that your server sends. Put [compression middleware](/documentation/gateway#nodejs) in front of the gateway there.
+- **Firebase, AWS Lambda and Azure don't compress** the pages that your server sends. Put [compression middleware](/documentation/gateway#nodejs) in front of the gateway there.
 
 What the platform's own cache keeps:
 
@@ -63,6 +68,7 @@ What the platform's own cache keeps:
 | Firebase App Hosting | If its headers allow it            | On the same server                             | Not tested                   |
 | AWS Lambda           | Never, [with our setup](#aws)      | On the same server                             | No                           |
 | AWS Amplify          | Never                              | If it's a static file, or its headers allow it | Not tested                   |
+| Azure Container Apps | Never, [with our setup](#azure)    | On the same server                             | No                           |
 | Railway              | Turn it off, [see below](#railway) | On the same server                             | No                           |
 | Fly.io               | Never                              | On the same server                             | No                           |
 
@@ -73,7 +79,7 @@ What the platform's own cache keeps:
 - **Before the cache** (Vercel, AWS Amplify, and Netlify by default), the gateway runs for every request that you route to it, even if the page is cached. The platform's cache can still answer the gateway's request for the app shell, if the app shell is a static file or its headers allow caching.
 - **After the cache** (Firebase, Cloudflare with Workers Cache, Netlify with `cache: 'manual'`, a Vercel Function, any CDN in front of a server), a cached page is served without running the gateway. That's fast, but everyone gets the same page, so cache only pages that are the same for every visitor.
 
-Send `Cache-Control: private` with every personal page. Cloudflare, Firebase and Railway don't cache a page with a `Set-Cookie` header by default, but a page for a signed-in visitor often has no such header.
+Send `Cache-Control: private` with every personal page. Cloudflare, Firebase and Railway don't cache a page with a `Set-Cookie` header by default (Azure Front Door does), but a page for a signed-in visitor often has no such header.
 
 ### The cache must respect `Vary`
 
@@ -303,11 +309,127 @@ Scripts, styles and images are safe to cache if their names change when their co
   auto_stop_machines = 'off'
 ```
 
+## GitHub Pages
+
+[GitHub Pages](https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages) only serves static files, so the gateway can't run in front of them. Run it in the visitor's browser instead, as a [Service Worker](/documentation/service-worker). We tested this on GitHub Pages in Chromium, Firefox and WebKit.
+
+- **The first visit isn't pierced,** and search engines don't see your fragments. If that matters, put your site behind a proxy that can run the gateway, such as a [Cloudflare Worker](#cloudflare-workers), or choose another host.
+- **A project site is in a folder,** `/<repository>/` on `<user>.github.io`. Start the routes of your fragments with that folder, and serve `sw.js` from it. A site with its own domain doesn't need this.
+- **Links into your app need a `404.html`.** GitHub Pages has no rewrites, so a path such as `/cart/42` has no file. Copy your `index.html` to `404.html`, so that the first visit loads your app anyway, with status 404. After that, let the Service Worker serve your app shell for these paths:
+
+  ```js
+  // sw.js
+  const base = '/my-repository/';
+
+  const gateway = new FragmentGateway();
+  gateway.registerFragment({
+  	fragmentId: 'cart',
+  	routePatterns: [`${base}cart/:_*`, `${base}_fragment/cart/:_*`],
+  	endpoint: 'https://cart.example.com',
+  });
+  const middleware = getWebMiddleware(gateway);
+
+  async function appShell(request) {
+  	const response = await fetch(request);
+  	return response.status === 404 && request.mode === 'navigate' ? fetch(base) : response;
+  }
+
+  self.addEventListener('fetch', (event) => {
+  	event.respondWith(middleware(event.request, (shellRequest = event.request) => appShell(shellRequest)));
+  });
+  ```
+
+- **A fragment can be on GitHub Pages too, but only on the same address as the app,** for example both on `https://<user>.github.io`. From another address, the browser first asks for permission with a [preflight request](/documentation/service-worker#fragment-endpoints), which GitHub Pages rejects.
+
 ## Azure
 
-We haven't tested Azure. From its docs, this should work: your Node.js server in Azure Container Apps or App Service, with [Azure Front Door](https://learn.microsoft.com/azure/frontdoor/front-door-overview) in front if you want a CDN. [Azure Static Web Apps](https://learn.microsoft.com/azure/static-web-apps/apis-overview) can't run the gateway, because its functions only serve `/api` routes.
+Run your Node.js server with the gateway in [Azure Container Apps](https://learn.microsoft.com/azure/container-apps/overview). If you want a CDN for your static files, or an edge location near your visitors, put [Azure Front Door](https://learn.microsoft.com/azure/frontdoor/front-door-overview) in front of it.
 
-Front Door caches only on the routes where you turn caching on. Keep it off for html and for the routes of your fragments: its docs don't say that it respects `Vary`, and it [keeps responses without a `Cache-Control` header for one to three days](https://learn.microsoft.com/azure/frontdoor/front-door-caching). Front Door also [doesn't support server-sent events](https://learn.microsoft.com/azure/frontdoor/standard-premium/websocket), and we don't know if it streams pages.
+<Diagram>
+	<Azure />
+</Diagram>
+
+### Container Apps
+
+1. **Let your server listen on all addresses,** and compress its pages, because Container Apps doesn't:
+
+   ```js
+   import { constants } from 'node:zlib';
+   import compression from 'compression';
+   import express from 'express';
+   import { getNodeMiddleware } from 'web-fragments/gateway/node';
+
+   const app = express();
+
+   // only needed behind Front Door, see below
+   app.use((req, res, next) => {
+   	const { FRONT_DOOR_ID, PUBLIC_HOST } = process.env;
+   	if (FRONT_DOOR_ID && req.headers['x-azure-fdid'] !== FRONT_DOOR_ID) return res.sendStatus(403);
+   	if (PUBLIC_HOST) req.headers.host = PUBLIC_HOST;
+   	next();
+   });
+
+   // the flush options let compressed pages stream
+   app.use(
+   	compression({
+   		flush: constants.Z_SYNC_FLUSH,
+   		brotli: { flush: constants.BROTLI_OPERATION_FLUSH },
+   	}),
+   );
+   app.use(getNodeMiddleware(gateway));
+   // ... your app shell
+
+   app.listen(8080, '0.0.0.0');
+   ```
+
+2. **Deploy it** from the folder that contains your server and its `Dockerfile`, and keep one copy of it running:
+
+   ```bash
+   az containerapp up --name my-app --resource-group my-app --location eastus2 \
+     --source . --ingress external --target-port 8080
+   az containerapp update --name my-app --resource-group my-app --min-replicas 1
+   ```
+
+   Without the second command, Container Apps [stops your server after about 5 minutes without visitors](https://learn.microsoft.com/azure/container-apps/scale-app). In our test, the next visitor then waited more than 20 seconds. Keeping one copy running costs money around the clock, at a [lower rate while it's idle](https://learn.microsoft.com/azure/container-apps/billing).
+
+In our test, pages streamed, compressed or not, and forms and uploads of 30 MB worked. When a visitor left, the gateway noticed within seconds and cancelled its request to the fragment.
+
+### Front Door
+
+Front Door has a [monthly base fee](https://azure.microsoft.com/pricing/details/frontdoor/), so add it only if you need it. **Keep its caching off for pages and fragments.** With caching on, two things went wrong in our test:
+
+- **It ignores `Vary`.** Visitors got a bare fragment instead of the page, and `<web-fragment>` got a whole page instead of its fragment.
+- **It holds back every response until it is complete,** even one that it may not cache. That includes server-sent events.
+
+It also keeps responses without a `Cache-Control` header [for one to three days](https://learn.microsoft.com/azure/frontdoor/front-door-caching). And it caches pages that set a cookie, if their headers allow caching.
+
+So use two routes:
+
+| Route                                                       | Caching |
+| ----------------------------------------------------------- | ------- |
+| `/*`                                                        | Off     |
+| The static files of your app shell, for example `/assets/*` | On      |
+
+Use a path that only the app shell has, and no fragment, and file names that change when their content changes.
+
+Then tell your server about Front Door:
+
+```bash
+az containerapp update --name my-app --resource-group my-app \
+  --set-env-vars PUBLIC_HOST=www.example.com FRONT_DOOR_ID=<the Front Door ID>
+```
+
+- **`PUBLIC_HOST`** is the name of your site. Front Door sends the name of your container app instead, so without this setting a fragment's redirect leads visitors to that address.
+- **`FRONT_DOOR_ID`** is on the overview page of your Front Door. With it, the example above [refuses visitors who don't come through Front Door](https://learn.microsoft.com/azure/frontdoor/origin-security).
+
+With these settings, pages and server-sent events streamed through Front Door in our test. Changes to its settings took up to half an hour to apply.
+
+**A stream must not pause for longer than Front Door's response timeout.** It was 30 seconds in our test, and you can [raise it to 240 seconds](https://learn.microsoft.com/azure/frontdoor/front-door-faq).
+
+### Other Azure services
+
+- **Azure App Service** also runs Node.js servers. We haven't tested it.
+- **[Azure Static Web Apps](https://learn.microsoft.com/azure/static-web-apps/apis-overview)** can't run the gateway, because its functions only serve `/api` routes.
 
 ## Missing your platform?
 
