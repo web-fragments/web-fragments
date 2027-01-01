@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 500" role="img" aria-labelledby="comparison-title comparison-desc">
 <title id="comparison-title">Eight platforms compared</title>
-<desc id="comparison-desc">Order of steps on Vercel, Netlify, Cloudflare, Firebase App Hosting, AWS Amplify, Railway, Fly.io and Azure. The gateway runs near the visitor on Vercel, Netlify and Cloudflare, in one region on Firebase and AWS, and in one or more regions that you choose on Railway, Fly.io and Azure.</desc>
+<desc id="comparison-desc">Order of steps on Vercel, Netlify, Cloudflare, Firebase App Hosting, AWS Lambda, Railway, Fly.io and Azure. The gateway runs near the visitor on Vercel, Netlify and Cloudflare, in one region on Firebase and AWS, and in one or more regions that you choose on Railway, Fly.io and Azure.</desc>
 <defs><marker id="comparison-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
 <path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.5" stroke-linecap="round"/></marker></defs>
 <rect class="c-purple" x="40" y="40" width="16" height="16" rx="4" stroke-width="0.5"/>
@@ -67,21 +67,13 @@
 <rect x="260" y="252" width="116" height="36" rx="8" stroke-width="0.5"/>
 <text class="ts" x="318" y="270" text-anchor="middle" dominant-baseline="central">Cloud Run</text></g>
 <text class="th" x="40" y="318" text-anchor="start" dominant-baseline="central">AWS</text>
-<g class="c-gray">
+<g class="c-teal">
 <rect x="128" y="300" width="116" height="36" rx="8" stroke-width="0.5"/>
-<text class="ts" x="186" y="318" text-anchor="middle" dominant-baseline="central">Redirects</text></g>
+<text class="ts" x="186" y="318" text-anchor="middle" dominant-baseline="central">CloudFront</text></g>
 <path d="M244 318 L258 318" class="arr" fill="none" marker-end="url(#comparison-arrow)"/>
 <g class="c-coral">
 <rect x="260" y="300" width="116" height="36" rx="8" stroke-width="0.5"/>
-<text class="ts" x="318" y="318" text-anchor="middle" dominant-baseline="central">Middleware</text></g>
-<path d="M376 318 L390 318" class="arr" fill="none" marker-end="url(#comparison-arrow)"/>
-<g class="c-teal">
-<rect x="392" y="300" width="116" height="36" rx="8" stroke-width="0.5"/>
-<text class="ts" x="450" y="318" text-anchor="middle" dominant-baseline="central">Edge cache</text></g>
-<path d="M508 318 L522 318" class="arr" fill="none" marker-end="url(#comparison-arrow)"/>
-<g class="c-gray">
-<rect x="524" y="300" width="116" height="36" rx="8" stroke-width="0.5"/>
-<text class="ts" x="582" y="318" text-anchor="middle" dominant-baseline="central">Files, server</text></g>
+<text class="ts" x="318" y="318" text-anchor="middle" dominant-baseline="central">Web Function</text></g>
 <text class="th" x="40" y="366" text-anchor="start" dominant-baseline="central">Railway</text>
 <g class="c-gray">
 <rect x="128" y="348" width="116" height="36" rx="8" stroke-width="0.5"/>

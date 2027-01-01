@@ -113,7 +113,7 @@ const middleware = getWebMiddleware(myGateway);
 //
 // Now follow a platform / router specific guide:
 //
-// - Cloudflare Pages: https://developers.cloudflare.com/pages/functions/middleware/
+// - Cloudflare Workers: see the example below
 // - Netlify and Vercel: see below
 // - Hono: https://hono.dev/docs/guides/middleware
 ```

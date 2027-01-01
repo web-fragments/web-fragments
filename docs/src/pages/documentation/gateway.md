@@ -489,19 +489,25 @@ On a Node.js server, use `getNodeMiddleware()` from `web-fragments/gateway/node`
 
 If the app shell answers a page that the gateway pierces in an encoding it wasn't asked for and the gateway can't decode, the gateway logs an error and responds with `502 Bad Gateway`. A fragment endpoint that does so is treated as an endpoint that failed, see `onEndpointFetchError`.
 
-The gateway never compresses a response that arrived uncompressed. To compress those, mount compression middleware in front of the gateway, or leave it to a reverse proxy or CDN. Such a layer doesn't compress a response that has a `Content-Encoding` already, so it works side by side with the gateway. Make sure it streams the response instead of buffering it, or pierced pages lose their streaming.
+The gateway never compresses a response that arrived uncompressed. To compress those, mount compression middleware in front of the gateway, or leave it to a reverse proxy or CDN. Such a layer doesn't compress a response that has a `Content-Encoding` already, so it works side by side with the gateway. Make sure it streams the response instead of buffering it, or pierced pages lose their streaming. The `compression` package needs these options for that:
 
 ```js
+import { constants } from 'node:zlib';
 import compression from 'compression';
 
-app.use(compression());
+app.use(
+	compression({
+		flush: constants.Z_SYNC_FLUSH,
+		brotli: { flush: constants.BROTLI_OPERATION_FLUSH },
+	}),
+);
 app.use(getNodeMiddleware(gateway));
 ```
 
 If that layer does a better job than the gateway, for example with a higher compression level, stop the gateway from compressing rewritten html again with `recompressHtml: false`. Rewritten html then leaves the gateway uncompressed, for the layer in front to compress:
 
 ```js
-app.use(compression());
+app.use(compression({ flush: constants.Z_SYNC_FLUSH /* ... */ }));
 app.use(getNodeMiddleware(gateway, { recompressHtml: false }));
 ```
 

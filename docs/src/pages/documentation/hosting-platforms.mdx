@@ -6,6 +6,7 @@ updateDate: 2027-01-01
 
 import Diagram from '~/components/common/Diagram.astro';
 import AwsAmplify from '~/assets/images/hosting/aws-amplify.svg';
+import AwsLambda from '~/assets/images/hosting/aws-lambda.svg';
 import Cloudflare from '~/assets/images/hosting/cloudflare.svg';
 import Comparison from '~/assets/images/hosting/comparison.svg';
 import Firebase from '~/assets/images/hosting/firebase.svg';
@@ -25,7 +26,7 @@ We measured all of this with small test apps in January 2027, from one place in 
 - **You want the gateway close to every visitor:** [Cloudflare](#cloudflare-workers), [Netlify](#netlify) or [Vercel](#vercel). The gateway runs near the visitor there. Pages stream on all three, but on Cloudflare a fragment in a page arrives only when it is complete.
 - **You have a Node.js server, or want one:** [Fly.io](#flyio) can run it in several regions, and visitors reach the nearest one. [Railway](#railway) works well too, if you keep HTML out of its CDN.
 - **You are on Google Cloud or Firebase:** [Firebase App Hosting](#firebase). Firebase Hosting doesn't stream.
-- **You are on AWS:** run a Node.js server with `getNodeMiddleware()`. The gateway also works in the middleware of [AWS Amplify](#aws-amplify), but its pages don't stream there.
+- **You are on AWS:** run your Node.js server as a [Lambda Web Function behind CloudFront](#aws). The gateway also works in the middleware of [AWS Amplify](#aws-amplify), but its pages don't stream there.
 
 ## Comparison
 
@@ -33,7 +34,7 @@ We measured all of this with small test apps in January 2027, from one place in 
 	<Comparison />
 </Diagram>
 
-Firebase means App Hosting here, and AWS means AWS Amplify (Gen 3). \* Azure is from its docs. We haven't tested it.
+Firebase means App Hosting here, and AWS means the [setup that we recommend](#aws). \* Azure is from its docs. We haven't tested it.
 
 | Platform             | Gateway runs                 | Middleware            | Pages stream                                                                | Pages leave compressed                              |
 | -------------------- | ---------------------------- | --------------------- | --------------------------------------------------------------------------- | --------------------------------------------------- |
@@ -42,6 +43,7 @@ Firebase means App Hosting here, and AWS means AWS Amplify (Gen 3). \* Azure is 
 | Vercel               | Near the visitor             | `getWebMiddleware()`  | Yes                                                                         | Yes                                                 |
 | Firebase App Hosting | In one region                | `getNodeMiddleware()` | Yes                                                                         | Only if your server compresses them                 |
 | Firebase Hosting     | In one region                | `getNodeMiddleware()` | **No**                                                                      | Only if your server compresses them                 |
+| AWS Lambda           | In one region                | `getNodeMiddleware()` | Yes                                                                         | Only if your server compresses them                 |
 | AWS Amplify          | In one region                | `getWebMiddleware()`  | **No**                                                                      | **No**                                              |
 | Railway              | In one region, more with Pro | `getNodeMiddleware()` | Yes                                                                         | Yes                                                 |
 | Fly.io               | In the regions you choose    | `getNodeMiddleware()` | Yes                                                                         | Yes                                                 |
@@ -49,7 +51,7 @@ Firebase means App Hosting here, and AWS means AWS Amplify (Gen 3). \* Azure is 
 Two notes on this table:
 
 - **Use a recent version.** Outside Cloudflare Workers, a page with a fragment streams only with a `web-fragments` version newer than 0.8.2. Older versions wait for the whole fragment. On Firebase App Hosting we tested streaming with a plain response, not with a fragment.
-- **Firebase doesn't compress** the pages that your server sends. Put [compression middleware](/documentation/gateway#nodejs) in front of the gateway there.
+- **Firebase and AWS Lambda don't compress** the pages that your server sends. Put [compression middleware](/documentation/gateway#nodejs) in front of the gateway there.
 
 What the platform's own cache keeps:
 
@@ -59,6 +61,7 @@ What the platform's own cache keeps:
 | Netlify              | If you turn on the cache           | If it's a static file, or its headers allow it | No                           |
 | Vercel               | Never                              | If it's a static file, or its headers allow it | No                           |
 | Firebase App Hosting | If its headers allow it            | On the same server                             | Not tested                   |
+| AWS Lambda           | Never, [with our setup](#aws)      | On the same server                             | No                           |
 | AWS Amplify          | Never                              | If it's a static file, or its headers allow it | Not tested                   |
 | Railway              | Turn it off, [see below](#railway) | On the same server                             | No                           |
 | Fly.io               | Never                              | On the same server                             | No                           |
@@ -107,6 +110,8 @@ A fragment should also start its response early. Until its response headers arri
 <Diagram>
 	<Cloudflare />
 </Diagram>
+
+We tested the gateway in a Worker with [static assets](https://developers.cloudflare.com/workers/static-assets/), not on Cloudflare Pages. Use Workers for a new project: Cloudflare [recommends them over Pages](https://developers.cloudflare.com/workers/best-practices/workers-best-practices/), and adds new features there. If your site is on Pages, Cloudflare has a [migration guide](https://developers.cloudflare.com/workers/static-assets/migration-guides/migrate-from-pages/).
 
 - **Static files are served before your Worker** by default, so a page that is a static file never reaches the gateway. Set [`run_worker_first`](https://developers.cloudflare.com/workers/static-assets/routing/worker-script/) for your pages.
 - **A fragment in a page arrives only when it is complete,** because of [a bug in Cloudflare's runtime](https://github.com/cloudflare/workerd/issues/9138). The app shell still streams.
@@ -160,7 +165,88 @@ Firebase has two hosting products, and both run on Google Cloud. Use App Hosting
 
 Running server code needs Firebase's pay-as-you-go plan (Blaze).
 
-## AWS Amplify
+## AWS
+
+AWS has many ways to run a server. We recommend this one: your Node.js server with the gateway as a [Lambda Web Function](https://docs.aws.amazon.com/lambda/latest/dg/web-functions.html), behind CloudFront. Pages stream, there is no container or load balancer to maintain, and it costs next to nothing while nobody visits.
+
+<Diagram>
+	<AwsLambda />
+</Diagram>
+
+Most tutorials describe the older way to run a server on Lambda, with a function URL and the Lambda Web Adapter. Web Functions, new since October 2026, don't need the adapter. They are [available in some regions only](https://aws.amazon.com/about-aws/whats-new/2026/10/aws-lambda-web-functions/).
+
+### Set it up
+
+1. **Let your server listen where Lambda tells it to,** and compress its pages. Lambda and CloudFront don't compress a page that streams.
+
+   ```js
+   import { constants } from 'node:zlib';
+   import compression from 'compression';
+   import express from 'express';
+   import { getNodeMiddleware } from 'web-fragments/gateway/node';
+
+   const app = express();
+
+   // CloudFront doesn't pass the name of your site on
+   app.use((req, res, next) => {
+   	if (process.env.PUBLIC_HOST) req.headers.host = process.env.PUBLIC_HOST;
+   	next();
+   });
+
+   // the flush options let compressed pages stream
+   app.use(
+   	compression({
+   		flush: constants.Z_SYNC_FLUSH,
+   		brotli: { flush: constants.BROTLI_OPERATION_FLUSH },
+   	}),
+   );
+   app.use(getNodeMiddleware(gateway));
+   // ... your app shell
+
+   const [host, port] = (process.env.AWS_LAMBDA_HTTP_ENDPOINT ?? '127.0.0.1:3000').split(':');
+   app.listen(Number(port), host);
+   ```
+
+   Without `PUBLIC_HOST`, your server and your fragments see the address of the Web Function instead of your domain. In our test, a fragment's redirect then led visitors to that address, which refuses them.
+
+2. **Deploy it** with a recent AWS CLI, from a folder that contains your server and its production `node_modules`. This also creates a storage bucket and a role for it.
+
+   ```bash
+   aws lambda-web deploy --name my-app --code . --create \
+     --endpoint-name prod --auth-type IamAuth \
+     --env PUBLIC_HOST=www.example.com
+   ```
+
+   `IamAuth` makes sure that visitors can only come through CloudFront. Without it, the address of your Web Function is public.
+
+3. **Create a CloudFront distribution** with the address that the command prints as its origin, and let [only CloudFront call your Web Function](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/private-content-restricting-access-to-lambda-web.html). Use these settings for the default behavior:
+
+   - **Allowed HTTP methods:** all, because fragments can send forms and uploads.
+   - **Cache policy:** `CachingDisabled`. CloudFront doesn't choose cached responses by `Vary`, so it must not keep any.
+   - **Origin request policy:** `AllViewerExceptHostHeader`, because the gateway needs the browser's headers.
+
+4. **Cache your static files,** if their names change when their content changes. Add a behavior with the `CachingOptimized` policy for their path, for example `/assets/*`. Use a path that only the app shell has, and no fragment.
+
+### What we measured
+
+- **Pages stream,** compressed or not, and the right response arrives for a page and for a fragment.
+- **Forms and uploads work,** also an upload of 30 MB.
+- **When a visitor leaves,** the gateway notices within seconds and cancels its request to the fragment.
+- **The first visitor after a quiet time waits** about half a second longer, while Lambda starts your server. [Nothing keeps one running](https://docs.aws.amazon.com/lambda/latest/dg/web-functions-scaling.html) without visitors.
+- **A stream must not pause for more than 30 seconds,** or CloudFront cuts it off. You can raise this [response timeout](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/DownloadDistValuesOrigin.html) to 120 seconds. Lambda also ends a response after [30 seconds in total](https://docs.aws.amazon.com/lambda/latest/dg/web-functions-configuration.html), unless you deploy with a higher `--timeout-seconds`.
+
+### When to choose something else
+
+Choose [Amazon ECS Express Mode](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/express-service-overview.html) if you already ship containers, if no visitor should ever wait for your server to start, or if you need WebSockets, which [Web Functions don't support](https://docs.aws.amazon.com/lambda/latest/dg/web-functions-networking.html). It runs the same Node.js server in a container behind a load balancer, which you pay for around the clock. Use the same CloudFront settings in front of it. We haven't tested this.
+
+We don't recommend these for the gateway:
+
+- **AWS App Runner** is [closed to new customers](https://docs.aws.amazon.com/apprunner/latest/dg/apprunner-availability-change.html).
+- **A load balancer in front of Lambda** [limits a response to 1 MB](https://docs.aws.amazon.com/elasticloadbalancing/latest/application/lambda-functions.html).
+- **CloudFront Functions and Lambda@Edge** can't [rewrite the pages](/documentation/deployment) of your app shell.
+- **AWS Amplify** works, but pages don't stream from its middleware, see below.
+
+### AWS Amplify
 
 This is the new [AWS Amplify (Gen 3)](https://docs.aws.amazon.com/amplify/latest/userguide/welcome.html), not the older Amplify Hosting, which can't run middleware in front of its cache.
 
@@ -180,8 +266,6 @@ This is the new [AWS Amplify (Gen 3)](https://docs.aws.amazon.com/amplify/latest
 - **Middleware can run for [10 seconds at most](https://docs.aws.amazon.com/amplify/latest/userguide/quotas-chapter.html).** Because the page is held back, the app shell and all its fragments must be complete by then.
 - **Large pages fail.** A page of 10 MB worked, and one of 11 MB failed.
 - **Middleware runs in your app's region,** for every request that its matcher allows, even if the page it needs is cached.
-
-For a page that streams on AWS, run the gateway in a Node.js server, for example on [Amazon ECS Express Mode](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/express-service-overview.html). We haven't tested this.
 
 ## Railway
 
