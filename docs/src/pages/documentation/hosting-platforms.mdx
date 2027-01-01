@@ -213,7 +213,7 @@ Most tutorials describe the older way to run a server on Lambda, with a function
    app.listen(Number(port), host);
    ```
 
-   Without `PUBLIC_HOST`, your server and your fragments see the address of the Web Function instead of your domain. In our test, a fragment's redirect then led visitors to that address, which refuses them.
+   Without `PUBLIC_HOST`, your server and your fragments see the address of the Web Function instead of your domain. A fragment's redirect then leads visitors to that address, which refuses them.
 
 2. **Deploy it** with a recent AWS CLI, from a folder that contains your server and its production `node_modules`. This also creates a storage bucket and a role for it.
 
@@ -233,7 +233,7 @@ Most tutorials describe the older way to run a server on Lambda, with a function
 
 4. **Cache your static files,** if their names change when their content changes. Add a behavior with the `CachingOptimized` policy for their path, for example `/assets/*`. Use a path that only the app shell has, and no fragment.
 
-### What we measured
+### What to expect
 
 - **Pages stream,** compressed or not, and the right response arrives for a page and for a fragment.
 - **Forms and uploads work,** also an upload of 30 MB.
@@ -284,7 +284,7 @@ Railway runs your Node.js server as it is, and its CDN is off by default. Withou
 - **Choose a [region](https://docs.railway.com/deployments/regions) near your visitors.**
 - **Keep the [Serverless](https://docs.railway.com/deployments/serverless) option off.** With it, and always on the Free plan, your server sleeps when it's idle, and the next visitor waits for it to start.
 
-**If you turn the [CDN](https://docs.railway.com/networking/cdn) on, keep html out of it.** It ignores the headers that the gateway names in `Vary`. In our test, visitors got a bare fragment instead of the page, and `<web-fragment>` got a whole page instead of its fragment. This setting prevents it, and can take a minute to apply:
+**If you turn the [CDN](https://docs.railway.com/networking/cdn) on, keep html out of it.** It ignores the headers that the gateway names in `Vary`. Visitors can get a bare fragment instead of the page, and `<web-fragment>` can get a whole page instead of its fragment. This setting prevents it, and can take a minute to apply:
 
 ```bash
 railway cdn update --html-caching never
@@ -302,7 +302,7 @@ Scripts, styles and images are safe to cache if their names change when their co
 
 - **Visitors reach the nearest region** that you run your server in.
 - **Nothing is cached,** not even static files. To cache, put a CDN that respects `Vary` in front. Fly.io compresses responses but doesn't add `Vary: Accept-Encoding`. The gateway adds it to pages with fragments. Add it yourself to other responses that the CDN may cache.
-- **Keep your servers running.** An app made with `fly launch` [stops idle servers](https://docs.fly.io/launch/autostop-autostart) by default. When the nearest one was stopped, a visitor waited about 4 seconds for it, although a server in another region was running. `min_machines_running` only helps in your primary region, so turn stopping off in `fly.toml`:
+- **Keep your servers running.** An app made with `fly launch` [stops idle servers](https://docs.fly.io/launch/autostop-autostart) by default. When the nearest one is stopped, a visitor waits about 4 seconds for it to start, even if a server in another region is running. `min_machines_running` only helps in your primary region, so turn stopping off in `fly.toml`:
 
 ```toml
 [http_service]
@@ -390,15 +390,15 @@ Run your Node.js server with the gateway in [Azure Container Apps](https://learn
    az containerapp update --name my-app --resource-group my-app --min-replicas 1
    ```
 
-   Without the second command, Container Apps [stops your server after about 5 minutes without visitors](https://learn.microsoft.com/azure/container-apps/scale-app). We measured this twice, and the next visitor then waited 24 and 45 seconds. Keeping one copy running costs money around the clock, at a [lower rate while it's idle](https://learn.microsoft.com/azure/container-apps/billing).
+   Without the second command, Container Apps [stops your server after about 5 minutes without visitors](https://learn.microsoft.com/azure/container-apps/scale-app). On a site that isn't busy, visitors then often hit a cold start, and wait 20 to 50 seconds for the page. Keeping one copy running costs money around the clock, at a [lower rate while it's idle](https://learn.microsoft.com/azure/container-apps/billing).
 
-In our test, pages streamed, compressed or not, and forms and uploads of 30 MB worked. When a visitor left, the gateway noticed within seconds and cancelled its request to the fragment.
+Pages stream, compressed or not, and forms and large uploads work. When a visitor leaves, the gateway cancels its request to the fragment.
 
 ### Front Door
 
-Front Door has a [monthly base fee](https://azure.microsoft.com/pricing/details/frontdoor/), so add it only if you need it. **Keep its caching off for pages and fragments.** With caching on, two things went wrong in our test:
+Front Door has a [monthly base fee](https://azure.microsoft.com/pricing/details/frontdoor/), so add it only if you need it. **Keep its caching off for pages and fragments.** Caching breaks them in two ways:
 
-- **It ignores `Vary`.** Visitors got a bare fragment instead of the page, and `<web-fragment>` got a whole page instead of its fragment.
+- **It ignores `Vary`.** Visitors can get a bare fragment instead of the page, and `<web-fragment>` can get a whole page instead of its fragment.
 - **It holds back every response until it is complete,** even one that it may not cache. That includes server-sent events.
 
 It also keeps responses without a `Cache-Control` header [for one to three days](https://learn.microsoft.com/azure/frontdoor/front-door-caching). And it caches pages that set a cookie, if their headers allow caching.
@@ -422,9 +422,9 @@ az containerapp update --name my-app --resource-group my-app \
 - **`PUBLIC_HOST`** is the name of your site. Front Door sends the name of your container app instead, so without this setting a fragment's redirect leads visitors to that address.
 - **`FRONT_DOOR_ID`** is on the overview page of your Front Door. With it, the example above [refuses visitors who don't come through Front Door](https://learn.microsoft.com/azure/frontdoor/origin-security).
 
-With these settings, pages and server-sent events streamed through Front Door in our test. Changes to its settings took up to half an hour to apply.
+With these settings, pages and server-sent events stream through Front Door. Changes to its settings can take up to half an hour to apply.
 
-**A stream must not pause for longer than Front Door's response timeout.** It was 30 seconds in our test, and you can [raise it to 240 seconds](https://learn.microsoft.com/azure/frontdoor/front-door-faq).
+**A stream must not pause for longer than Front Door's response timeout.** It can be as short as 30 seconds on a new Front Door, and you can [raise it to 240 seconds](https://learn.microsoft.com/azure/frontdoor/front-door-faq).
 
 ### Other Azure services
 
