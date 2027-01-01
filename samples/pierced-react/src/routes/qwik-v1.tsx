@@ -32,7 +32,7 @@ function App() {
 				<section className="fragment-showcase">
 					<div className="fragment-container pierced">
 						<h2>Pierced fragment</h2>
-						<web-fragment fragment-id="qwik-v1" />
+						<web-fragment fragment-id="dev.web-fragments.samples.qwik-v1" />
 					</div>
 					<div className="fragment-container">
 						<div style={{ width: '100%' }}>
@@ -48,7 +48,7 @@ function App() {
 								Toggle host
 							</button>
 						</div>
-						{showHost && <web-fragment fragment-id="qwik-v1-no-piercing" />}
+						{showHost && <web-fragment fragment-id="dev.web-fragments.samples.qwik-v1-no-piercing" />}
 					</div>
 				</section>
 			</div>

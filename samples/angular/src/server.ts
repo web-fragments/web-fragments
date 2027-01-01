@@ -34,7 +34,11 @@ const angularV21 = {
 	onEndpointFetchError: showUnavailable('Angular 21'),
 };
 gateway.registerFragment({ fragmentId: 'dev.web-fragments.samples.angular-v21', ...angularV21 });
-gateway.registerFragment({ fragmentId: 'angular-v21-no-piercing', ...angularV21, piercing: false });
+gateway.registerFragment({
+	fragmentId: 'dev.web-fragments.samples.angular-v21-no-piercing',
+	...angularV21,
+	piercing: false,
+});
 
 // Angular 20: Zone.js, rendered in the browser
 const angularV20 = {
@@ -43,7 +47,11 @@ const angularV20 = {
 	onEndpointFetchError: showUnavailable('Angular 20'),
 };
 gateway.registerFragment({ fragmentId: 'dev.web-fragments.samples.angular-v20', ...angularV20 });
-gateway.registerFragment({ fragmentId: 'angular-v20-no-piercing', ...angularV20, piercing: false });
+gateway.registerFragment({
+	fragmentId: 'dev.web-fragments.samples.angular-v20-no-piercing',
+	...angularV20,
+	piercing: false,
+});
 
 const app = express();
 const angularApp = new AngularNodeAppEngine();

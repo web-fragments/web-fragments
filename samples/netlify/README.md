@@ -2,7 +2,7 @@
 
 The [gateway](./gateway.ts) pierces the [React Router fragment](../pierced-react/fragments/react-router/) into
 [a static app shell](./index.html). [Netlify](./netlify.toml) rewrites navigations under `/rr-page` to that shell.
-The gateway also handles the fragment's scripts and styles under `/_fragment/react-router/`.
+The gateway also handles the fragment's scripts and styles under `/__wf/dev.web-fragments.samples.react-router/`.
 
 ## Development
 

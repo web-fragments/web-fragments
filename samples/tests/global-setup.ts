@@ -1,9 +1,12 @@
+import { globSync, readFileSync } from 'node:fs';
+import { FragmentGateway } from '../../packages/web-fragments/src/gateway/fragment-gateway';
 import { fragmentServers } from './fragment-servers';
 
 /**
  * Checks that the fragments' servers work, and prints where the hosts run, so you can open them while the tests run.
  */
 export default async function globalSetup() {
+	checkFragmentIds();
 	await Promise.all(fragmentServers.map(checkFragmentServer));
 
 	for (const variable of [
@@ -16,6 +19,28 @@ export default async function globalSetup() {
 		'ANGULAR_URL',
 	]) {
 		console.log(`${variable}: ${process.env[variable]}`);
+	}
+}
+
+/**
+ * Throws if a sample uses a fragment id that the gateway warns about, such as one without a domain. The hosts only log
+ * the warning, some of them in another process, so the tests wouldn't notice it.
+ */
+function checkFragmentIds() {
+	const { warn } = console;
+	const files = globSync('../*/{*.ts,{app,src,worker}/**/*.ts}', { cwd: import.meta.dirname });
+	for (const file of files.filter((file) => !file.startsWith('../tests/'))) {
+		const source = readFileSync(new URL(file, import.meta.url), 'utf-8');
+		for (const [, fragmentId] of source.matchAll(/fragmentId: '([^']*)'/g)) {
+			console.warn = (message: string) => {
+				throw new Error(`samples/${file.replace('../', '')}: ${message}`);
+			};
+			try {
+				new FragmentGateway().registerFragment({ fragmentId, routePatterns: [], endpoint: 'https://example.com' });
+			} finally {
+				console.warn = warn;
+			}
+		}
 	}
 }
 

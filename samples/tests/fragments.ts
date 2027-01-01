@@ -29,8 +29,8 @@ export type Fragment = {
 };
 
 export const reactRouter: Fragment = {
-	id: 'react-router',
-	fetchedId: 'react-router-no-piercing',
+	id: 'dev.web-fragments.samples.react-router',
+	fetchedId: 'dev.web-fragments.samples.react-router-no-piercing',
 	path: '/rr-page',
 	detailsPath: '/rr-page/details',
 	detailsLink: /Go to \/rr-page\/details/,
@@ -43,8 +43,8 @@ export const reactRouter: Fragment = {
 };
 
 export const qwikV1: Fragment = {
-	id: 'qwik-v1',
-	fetchedId: 'qwik-v1-no-piercing',
+	id: 'dev.web-fragments.samples.qwik-v1',
+	fetchedId: 'dev.web-fragments.samples.qwik-v1-no-piercing',
 	path: '/qwik-v1-page',
 	detailsPath: '/qwik-v1-page/details',
 	detailsLink: /Go to details/,
@@ -58,8 +58,8 @@ export const qwikV1: Fragment = {
 
 export const qwikV2: Fragment = {
 	...qwikV1,
-	id: 'qwik-v2',
-	fetchedId: 'qwik-v2-no-piercing',
+	id: 'dev.web-fragments.samples.qwik-v2',
+	fetchedId: 'dev.web-fragments.samples.qwik-v2-no-piercing',
 	path: '/qwik-v2-page',
 	detailsPath: '/qwik-v2-page/details',
 	expectMainPage: (fragment) => expect(fragment.getByText('Qwik 2 Counter', { exact: true })).toBeVisible(),
@@ -67,7 +67,7 @@ export const qwikV2: Fragment = {
 
 export const angularV21: Fragment = {
 	id: 'dev.web-fragments.samples.angular-v21',
-	fetchedId: 'angular-v21-no-piercing',
+	fetchedId: 'dev.web-fragments.samples.angular-v21-no-piercing',
 	path: '/angular-v21-page',
 	detailsPath: '/angular-v21-page/details',
 	detailsLink: /Go to details/,
@@ -81,7 +81,7 @@ export const angularV21: Fragment = {
 export const angularV20: Fragment = {
 	...angularV21,
 	id: 'dev.web-fragments.samples.angular-v20',
-	fetchedId: 'angular-v20-no-piercing',
+	fetchedId: 'dev.web-fragments.samples.angular-v20-no-piercing',
 	path: '/angular-v20-page',
 	detailsPath: '/angular-v20-page/details',
 	expectMainPage: (fragment) => expect(fragment.getByText('Angular 20 Counter', { exact: true })).toBeVisible(),

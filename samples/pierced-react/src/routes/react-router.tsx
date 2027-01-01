@@ -84,7 +84,7 @@ function App() {
 				<section className="fragment-showcase">
 					<div className="fragment-container pierced">
 						<h2>Pierced fragment</h2>
-						<web-fragment fragment-id="react-router" />
+						<web-fragment fragment-id="dev.web-fragments.samples.react-router" />
 					</div>
 					<div className="fragment-container">
 						<div style={{ width: '100%' }}>
@@ -100,7 +100,7 @@ function App() {
 								Toggle host
 							</button>
 						</div>
-						{showHost && <web-fragment fragment-id="react-router-no-piercing" />}
+						{showHost && <web-fragment fragment-id="dev.web-fragments.samples.react-router-no-piercing" />}
 					</div>
 				</section>
 			</div>

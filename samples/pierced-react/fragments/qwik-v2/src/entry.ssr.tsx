@@ -31,7 +31,7 @@ export default createRenderer((opts) => {
 		jsx: <Root />,
 		options: {
 			...opts,
-			base: '/_fragment/qwik-v2/assets/build/',
+			base: '/__wf/dev.web-fragments.samples.qwik-v2/assets/build/',
 			// Use container attributes to set attributes on the html tag.
 			containerAttributes: {
 				lang: 'en-us',

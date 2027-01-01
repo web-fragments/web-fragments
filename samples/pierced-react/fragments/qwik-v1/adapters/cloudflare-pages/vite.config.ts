@@ -13,7 +13,7 @@ export default extendConfig(baseConfig, () => {
 		// Qwik's SSR prefixes the preloader's bundle graph URL with Vite's base, `/`, which ignores the
 		// client.outDir set in ../../vite.config.ts. Point it at where the client build really is.
 		define: {
-			'import.meta.env.BASE_URL': JSON.stringify('/_fragment/qwik-v1/assets/'),
+			'import.meta.env.BASE_URL': JSON.stringify('/__wf/dev.web-fragments.samples.qwik-v1/assets/'),
 		},
 		plugins: [cloudflarePagesAdapter()],
 	};

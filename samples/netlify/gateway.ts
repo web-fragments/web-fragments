@@ -3,8 +3,8 @@ import { FragmentGateway, getWebMiddleware } from 'web-fragments/gateway';
 
 const gateway = new FragmentGateway();
 gateway.registerFragment({
-	fragmentId: 'react-router',
-	routePatterns: ['/rr-page/:_*', '/_fragment/react-router/:_*'],
+	fragmentId: 'dev.web-fragments.samples.react-router',
+	routePatterns: ['/rr-page/:_*'],
 	endpoint: import.meta.env.REACT_ROUTER_ENDPOINT,
 });
 

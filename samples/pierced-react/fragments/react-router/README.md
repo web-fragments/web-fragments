@@ -30,5 +30,5 @@ pnpm deploy         # builds and deploys the Worker with `cf deploy`
 ## Notes for fragments
 
 - The root layout always renders a whole document (`<html>`, `<head>`, `<body>`). When the gateway embeds the fragment, it turns those into `<wf-html>`, `<wf-head>` and `<wf-body>`, and React hydrates them as the document's html, head and body.
-- The client and server assets are served under `/_fragment/react-router/`, a path the gateways route to this fragment.
+- The client and server assets are served under `/__wf/dev.web-fragments.samples.react-router/`, a path the gateways route to this fragment.
 - `routeDiscovery: { mode: 'initial' }` in `react-router.config.ts` turns off lazy route discovery, whose `/__manifest` requests would go to the host's origin.
