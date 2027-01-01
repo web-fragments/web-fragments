@@ -86,7 +86,8 @@ export function redactCredentials(endpoint: string): string {
 const FRAGMENT_ID_LABEL = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?$/;
 
 /**
- * Checks the syntax of a fragment's id, which is also the name of the fragment's directory under `/__wf/`.
+ * Checks a fragment's id, which is also the name of the fragment's directory under `/__wf/`. Logs at most one warning.
+ * `specs/fragment-urls.md` has the rules and their reasons.
  *
  * @throws if the id doesn't start with a letter or digit, because directories such as `/__wf/_/` are reserved
  */
@@ -106,6 +107,12 @@ function checkFragmentId(fragmentId: string) {
 			`\x1b[33m Web Fragments gateway warning: the fragment id ${quote(fragmentId)} is not valid. Use lowercase` +
 				' letters, digits, "-" and ".", like in a domain name: each part between dots starts and ends with a letter or' +
 				' digit and has at most 63 characters, and the whole id has at most 253. This will be an error in 1.0. \x1b[0m',
+		);
+	} else if (labels.length === 1) {
+		console.warn(
+			`\x1b[33m Web Fragments gateway warning: the fragment id ${quote(fragmentId)} needs a domain, such as` +
+				` "com.example.${fragmentId}". This will be an error in 1.0.` +
+				' See https://web-fragments.dev/documentation/naming-fragments \x1b[0m',
 		);
 	}
 }
@@ -168,10 +175,9 @@ export class FragmentGateway {
 
 		if (this.fragmentConfigs.has(fragmentConfig.fragmentId)) {
 			console.warn(
-				"\x1b[31m Warning: you're trying to register a fragment with id" +
-					` "${fragmentConfig.fragmentId}", but a fragment with the same fragmentId` +
-					` has already been registered, thus this` +
-					' duplicate registration will be ignored. \x1b[0m',
+				`\x1b[33m Web Fragments gateway warning: a fragment with the id ${quote(fragmentConfig.fragmentId)} is already` +
+					' registered, so this registration is ignored. Give each fragment an id of its own. This will be an error in' +
+					' 1.0. \x1b[0m',
 			);
 			return;
 		}
@@ -364,7 +370,8 @@ export interface FragmentConfig {
 	 *
 	 * It has lowercase letters, digits, `-` and `.`, like a domain name: each part between dots starts and ends with a
 	 * letter or digit and has at most 63 characters, and the whole id has at most 253. To keep it unique, start it with a
-	 * domain that you control, in reverse order.
+	 * domain that you control, in reverse order, or with `test.` in demos and tests. An id that breaks these rules logs a
+	 * warning, or throws an error if it doesn't start with a letter or digit. In 1.0, it will always throw.
 	 *
 	 * @example 'com.example.cart'
 	 */
@@ -481,7 +488,7 @@ export interface FragmentConfig {
 	 * @example
 	 * ```ts
 	 * gateway.registerFragment({
-	 * 	fragmentId: 'cart',
+	 * 	fragmentId: 'com.example.cart',
 	 * 	// ...
 	 * 	forwardFragmentHeaders: ['set-cookie', 'server-timing'],
 	 * });
@@ -505,7 +512,7 @@ export interface FragmentConfig {
 	 * @example
 	 * ```ts
 	 * gateway.registerFragment({
-	 * 	fragmentId: 'checkout',
+	 * 	fragmentId: 'com.example.checkout',
 	 * 	// ...
 	 * 	exportNamedIframes: true, // the checkout uses Stripe.js
 	 * });
@@ -541,7 +548,7 @@ export interface FragmentConfig {
 	 * @example
 	 * ```ts
 	 * gateway.registerFragment({
-	 * 	fragmentId: 'cart',
+	 * 	fragmentId: 'com.example.cart',
 	 * 	// ...
 	 * 	onEndpointFetchError: () => ({
 	 * 		response: new Response('<p>The cart is unavailable.</p>', { headers: { 'content-type': 'text/html' } }),
