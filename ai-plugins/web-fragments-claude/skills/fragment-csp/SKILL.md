@@ -55,7 +55,7 @@ For the **iframe stub**, if an app-wide policy is stricter, relax it only for fr
 
 ```ts
 gateway.registerFragment({
-	fragmentId: 'products',
+	fragmentId: 'com.example.products',
 	routePatterns: ['/products/:_*'],
 	endpoint: 'https://products.example.com',
 	iframeHeaders: {
