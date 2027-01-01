@@ -139,20 +139,20 @@ What `fetch()` doesn't do for us:
 > [!WARNING]
 > This is the only undocumented API of Node.js that the gateway relies on.
 
-The `dispatcher` option of `fetch()` [is documented](https://nodejs.org/api/globals.html#custom-dispatcher), but how to get the global dispatcher without the `undici` package isn't. It's in one function, `getGlobalDispatcher()` in `node-fetch.ts`, and its two names start with `UNDOCUMENTED_`:
+The `dispatcher` option of `fetch()` [is documented](https://nodejs.org/api/globals.html#custom-dispatcher), but how to get the global dispatcher without the `undici` package isn't. It's in one function, `getGlobalDispatchers()` in `node-fetch.ts`, and its two names start with `UNDOCUMENTED_`:
 
 ```ts
 globalThis[Symbol.for('undici.globalDispatcher.1')]; // used by fetch() in Node.js 22 and 24 (undici 6 and 7)
 globalThis[Symbol.for('undici.globalDispatcher.2')]; // used by fetch() in Node.js 26 (undici 8)
 ```
 
-- **Two names:** undici 8 changed the methods of a handler, so it has a new name for dispatchers that take the new ones. Under the old name it keeps a wrapper that takes the old ones. `getGlobalDispatcher(handler)` picks the one that fits the handler.
+- **Two names:** `fetch()` passes a _handler_ with each request, whose methods the dispatcher calls when the response arrives. undici 8 renamed these methods, for example `onHeaders()` to `onResponseStart()`. So it keeps its dispatcher under a new name, and under the old one a wrapper that still calls the old methods. Our dispatcher looks at the handler it gets, and passes the request on to the global dispatcher that knows its methods.
 - **When it exists:** undici sets it when it loads, and the first `Request` loads it, so it's always there when the gateway sends a request.
 - **Who uses it:** `send()` checks that the global dispatcher exists before it passes ours to `fetch()`. Our dispatcher, from `#createDispatcher()`, then hands each request on to it.
 - **Why we trust it:** every copy of undici finds the shared dispatcher this way, so `setGlobalDispatcher()` of the `undici` package depends on it too. The [README of undici 8](https://github.com/nodejs/undici#undicisetglobaldispatcherdispatcher) names both symbols. The docs of undici 6 and 7 and of Node.js don't.
 - **If it moves:** nothing breaks. The response then arrives decoded, `fetchUndecoded()` says so in `bodyState`, and the stale headers are dropped. Only compression is lost.
 - **How we'd notice:** the tests fail on that version of Node.js. One test hides the symbols, to check that pages keep working: "can be missing, and then the response says that fetch() decoded it" in `node-fetch.spec.ts`.
-- **What to do then:** add the new place to `getGlobalDispatcher()`, or go back to `node:http`, see the [design log](#2027-01-requests-to-fragments-go-through-fetch-again-on-nodejs).
+- **What to do then:** add the new place to `getGlobalDispatchers()`, or go back to `node:http`, see the [design log](#2027-01-requests-to-fragments-go-through-fetch-again-on-nodejs).
 
 ### Node.js: receive, and know if a body is encoded
 

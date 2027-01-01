@@ -10,7 +10,7 @@
  * nothing to decode, and the statuses that `fetch()` handles itself.
  *
  * UNDOCUMENTED: this module depends on one thing that the Node.js docs don't describe, where Node.js keeps the global
- * dispatcher. Only `getGlobalDispatcher()` uses it, see there.
+ * dispatcher. Only `getGlobalDispatchers()` uses it, see there.
  */
 
 import { getFetchedBodyState, type BodyState } from './node-encoding';
@@ -129,10 +129,33 @@ function isConnectionLost(error: unknown): boolean {
 	return cause?.code === 'ECONNRESET' || cause?.code === 'EPIPE';
 }
 
-/** The parts of undici's dispatcher API that this module relies on. */
+/** The parts of undici's dispatcher API that this module relies on. https://undici.nodejs.org/api/Dispatcher */
 interface Dispatcher {
-	dispatch(options: { headers?: unknown }, handler: object): boolean;
+	/** Sends a request, and reports its response by calling the methods of the handler. */
+	dispatch(options: { headers?: unknown }, handler: ResponseHandler): boolean;
 	isMockActive?: boolean;
+}
+
+/**
+ * The callbacks that `fetch()` passes to a dispatcher with each request, to receive the response. undici 8 renamed them,
+ * so there are two versions, and a dispatcher only calls the ones that it knows.
+ */
+type ResponseHandler = ResponseHandlerV1 | ResponseHandlerV2;
+
+/** What `fetch()` passes in Node.js 22 and 24 (undici 6 and 7). */
+interface ResponseHandlerV1 {
+	onConnect?(abort: (reason: unknown) => void): void;
+	onHeaders(status: number, headers: RawHeaders, resume: () => void, statusText: string): boolean;
+	onComplete?(trailers: RawHeaders): void;
+	onError?(error: Error): void;
+}
+
+/** What `fetch()` passes in Node.js 26 (undici 8). */
+interface ResponseHandlerV2 {
+	onRequestStart?(controller: { abort(reason: unknown): void }): void;
+	onResponseStart(controller: object, status: number, headers: Record<string, unknown>, statusText: string): void;
+	onResponseEnd?(controller: object, trailers: Record<string, unknown>): void;
+	onResponseError?(controller: object, error: Error): void;
 }
 
 /**
@@ -148,19 +171,23 @@ interface Dispatcher {
  * The documented way is `getGlobalDispatcher()` of the undici package, which would be a new dependency. It reads the same
  * symbols. Only the README of undici 8 mentions them: https://github.com/nodejs/undici#undicisetglobaldispatcherdispatcher
  *
- * If a version of Node.js moves the dispatcher, `getGlobalDispatcher()` returns undefined, and `send()` calls `fetch()`
+ * If a version of Node.js moves the dispatcher, `getGlobalDispatchers()` finds none, and `send()` calls `fetch()`
  * without our dispatcher. Responses then arrive decoded and say so (see `BodyState`), so pages keep working, but leave
  * the gateway uncompressed unless it compresses them. The tests fail on that version.
  */
 const UNDOCUMENTED_GLOBAL_DISPATCHER_V1 = 'undici.globalDispatcher.1';
 const UNDOCUMENTED_GLOBAL_DISPATCHER_V2 = 'undici.globalDispatcher.2';
 
-/** The dispatcher that `fetch()` uses by default, or the one that takes the given handler. */
-function getGlobalDispatcher(handler?: object): Dispatcher | undefined {
+/**
+ * The dispatchers that `fetch()` uses by default. `v1` calls the methods of a `ResponseHandlerV1`, `v2` those of a
+ * `ResponseHandlerV2`. Which of them exist depends on the version of Node.js, see above.
+ */
+function getGlobalDispatchers(): { v1?: Dispatcher; v2?: Dispatcher } {
 	const globals = globalThis as unknown as Record<symbol, Dispatcher | undefined>;
-	const legacy = globals[Symbol.for(UNDOCUMENTED_GLOBAL_DISPATCHER_V1)];
-	const current = globals[Symbol.for(UNDOCUMENTED_GLOBAL_DISPATCHER_V2)];
-	return handler && 'onHeaders' in handler ? legacy : (current ?? legacy);
+	return {
+		v1: globals[Symbol.for(UNDOCUMENTED_GLOBAL_DISPATCHER_V1)],
+		v2: globals[Symbol.for(UNDOCUMENTED_GLOBAL_DISPATCHER_V2)],
+	};
 }
 
 /** One request to the origin and its response. */
@@ -214,8 +241,9 @@ class Exchange {
 
 	async send(): Promise<Response> {
 		const { method, url, body } = this.#request;
-		// undefined if Node.js moved it, see UNDOCUMENTED_GLOBAL_DISPATCHER_V1. Then fetch() still works, but decodes.
-		const dispatcher = getGlobalDispatcher() && this.#createDispatcher();
+		// none if Node.js moved them, see UNDOCUMENTED_GLOBAL_DISPATCHER_V1. Then fetch() still works, but decodes.
+		const { v1, v2 } = getGlobalDispatchers();
+		const dispatcher = (v1 || v2) && this.#createDispatcher();
 		const avoidCopy = Boolean(body && dispatcher && fetchCopiesUploads);
 		if (avoidCopy) this.#statusesToHide = [...STATUSES_HANDLED_BY_FETCH, ...REDIRECT_STATUSES];
 		try {
@@ -278,14 +306,19 @@ class Exchange {
 
 	#createDispatcher(): Dispatcher {
 		return {
-			dispatch: (options, handler) =>
-				getGlobalDispatcher(handler)!.dispatch(
+			dispatch: (options, handler) => {
+				const { v1, v2 } = getGlobalDispatchers();
+				// onHeaders() only exists in the handlers of undici 6 and 7
+				const globalDispatcher = 'onHeaders' in handler ? v1 : (v2 ?? v1);
+				return globalDispatcher!.dispatch(
 					{ ...options, headers: this.#withoutAddedHeaders(options.headers as Record<string, string>) },
-					this.#wrapHandler(handler as Record<string, unknown>),
-				),
+					this.#wrapHandler(handler),
+				);
+			},
 			// fetch() passes the request body to undici's MockAgent in another form
 			get isMockActive() {
-				return getGlobalDispatcher()?.isMockActive || getGlobalDispatcher({ onHeaders: true })?.isMockActive;
+				const { v1, v2 } = getGlobalDispatchers();
+				return v1?.isMockActive || v2?.isMockActive;
 			},
 		};
 	}
@@ -309,9 +342,9 @@ class Exchange {
 	}
 
 	/** Wraps the handler that `fetch()` receives the response with. */
-	#wrapHandler(handler: Record<string, unknown>): object {
+	#wrapHandler(handler: ResponseHandler): ResponseHandler {
 		const wrap = (name: string, before: (args: any[]) => void) => {
-			const listener = handler[name];
+			const listener = (handler as unknown as Record<string, unknown>)[name];
 			if (typeof listener !== 'function') return;
 			wrappers[name] = (...args: unknown[]) => {
 				before(args);
@@ -321,7 +354,7 @@ class Exchange {
 		const wrappers: Record<string, unknown> = {};
 
 		wrap('onResponseStarted', () => (this.responseStarted = true));
-		// undici 6 and 7
+		// ResponseHandlerV1
 		wrap('onConnect', ([abort]) => this.#onDispatched(abort));
 		wrap('onHeaders', (args) => {
 			args[1] = this.#hideFromFetch(args[0], args[1]);
@@ -329,7 +362,7 @@ class Exchange {
 		});
 		wrap('onComplete', this.#settle);
 		wrap('onError', this.#settle);
-		// undici 8
+		// ResponseHandlerV2
 		wrap('onRequestStart', ([controller]) => this.#onDispatched((reason) => controller.abort(reason)));
 		wrap('onResponseStart', (args) => {
 			const [controller, status, headers] = args;
