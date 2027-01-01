@@ -44,8 +44,10 @@ const nodeRuntime: GatewayRuntime = {
 		if (acceptEncoding !== null) request.headers.set('accept-encoding', acceptEncoding);
 	},
 	// fetchUndecoded() never follows redirects, which is what the gateway asks for on Node.js
-	sendRequest: async (request, { wfDecompress, clientSignal }) =>
-		receiveResponse(await fetchUndecoded(request, { signal: clientSignal }), wfDecompress, 'encoded'),
+	sendRequest: async (request, { wfDecompress, clientSignal }) => {
+		const { response, bodyState } = await fetchUndecoded(request, { signal: clientSignal });
+		return receiveResponse(response, wfDecompress, bodyState);
+	},
 	// The app may return a body that is still encoded (an app in this process with compression middleware), or one that
 	// fetch() already decoded and that still has the headers of the encoded payload.
 	receiveAppResponse: async (response, { wfDecompress, clientSignal }) =>

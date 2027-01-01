@@ -472,7 +472,7 @@ Nothing to do. The browser decodes what the gateway fetches, and nothing is comp
 
 On a Node.js server, use `getNodeMiddleware()` from `web-fragments/gateway/node`. `getWebMiddleware()` works on Node.js too, for platforms that need a function with the signature of the fetch API, such as Vercel Routing Middleware. But `fetch()` on Node.js decodes every compressed response, so everything leaves `getWebMiddleware()` uncompressed, as on Netlify Edge Functions. Bun isn't supported.
 
-`getNodeMiddleware()` doesn't use `fetch()`. It decodes only the html that it rewrites:
+`getNodeMiddleware()` calls `fetch()` in a way that keeps it from decoding. The gateway decodes only the html that it rewrites:
 
 - It asks the app shell and the fragment endpoint only for encodings it can decode: `gzip`, `deflate`, `br`, and `zstd` on Node.js 22.15 and later. The client's preferences are kept, minus the encodings the gateway can't decode. For example, a client's `br, dcb;q=0.9, gzip;q=0.5` becomes `br, gzip;q=0.5`.
 - A client that sends no `Accept-Encoding` gets uncompressed html, so the gateway sends the app shell and the fragment endpoint no `Accept-Encoding` either.
@@ -505,7 +505,7 @@ A function that returns a string or a `Request` is all you need in most cases. T
 endpoint: (request) => lookUpAppOrigin(request),
 ```
 
-A function that calls `fetch()` and returns its `Response` is less efficient. `fetch()` on Node.js decodes every compressed response, so assets and data reach the client uncompressed, unless something in front of the gateway compresses them again. The html that the gateway rewrites is still compressed. Call `fetch()` only if the function has to change the response, or if you need [a setting of `fetch()`](#proxies-certificates-and-timeouts-on-nodejs).
+A function that calls `fetch()` and returns its `Response` is less efficient. `fetch()` on Node.js decodes every compressed response, so assets and data reach the client uncompressed, unless something in front of the gateway compresses them again. The html that the gateway rewrites is still compressed. Call `fetch()` only if the function has to change the response, or if one fragment needs other options of `fetch()` than the rest.
 
 `fetch()` also keeps the `Content-Encoding` and `Content-Length` headers of the compressed payload on the response it decoded. The gateway drops them when the function returns the response of `fetch()` itself, and when the body doesn't start with the signature of its `gzip`, `deflate` or `zstd` encoding. One case is left: a function that builds a new response from a `br` response, since nothing tells whether a `br` body is still encoded. Drop the headers yourself there:
 
@@ -524,30 +524,29 @@ async function cartEndpoint(request, init) {
 
 #### Proxies, certificates and timeouts on Node.js
 
-The gateway sends the requests to fragments with `node:http` and `node:https`, unless an `endpoint` function answers them itself. They honor the `HTTP_PROXY`, `HTTPS_PROXY` and `NO_PROXY` environment variables when Node.js is started with `NODE_USE_ENV_PROXY=1`, as `fetch()` does. They time out after 10 seconds without a connection, or 5 minutes without data, as `fetch()` does.
+The gateway sends the requests to fragments with `fetch()`, so they work like all others of your server:
 
-Settings that apply to `fetch()` only, such as undici's `setGlobalDispatcher()`, don't apply to them. If your fragments use a private certificate authority, start Node.js with `NODE_EXTRA_CA_CERTS=/path/to/ca.pem`, or set it in code:
+- They honor the `HTTP_PROXY`, `HTTPS_PROXY` and `NO_PROXY` environment variables when Node.js is started with `NODE_USE_ENV_PROXY=1`.
+- They trust a private certificate authority when Node.js is started with `NODE_EXTRA_CA_CERTS=/path/to/ca.pem`.
+- They time out after 10 seconds without a connection, or 5 minutes without data.
+- Tests can mock `fetch()`.
+- They can't use the [ports that `fetch()` blocks](https://fetch.spec.whatwg.org/#port-blocking), such as 6000 or 10080.
+
+To change these settings in code, use `setGlobalDispatcher()` of the [`undici`](https://undici.nodejs.org) package, which Node.js `fetch()` is based on:
 
 ```js
-import https from 'node:https';
 import tls from 'node:tls';
+import { Agent, setGlobalDispatcher } from 'undici';
 
-https.globalAgent.options.ca = [...tls.rootCertificates, myCompanyCa];
+setGlobalDispatcher(
+	new Agent({
+		connect: { ca: [...tls.rootCertificates, myCompanyCa], timeout: 2_000 },
+		headersTimeout: 30_000, // how long to wait for a response
+	}),
+);
 ```
 
-For anything else, such as other timeouts or a mocked `fetch()` in tests, use an [`endpoint` function](#endpoint-functions) that calls `fetch()`:
-
-```js
-gateway.registerFragment({
-	fragmentId: 'com.example.cart',
-	routes: { navigations: ['/cart/:_*'] },
-	endpoint: (request, init) => {
-		const { pathname, search } = new URL(request.url);
-		// init tells fetch() not to follow redirects, so that they reach the browser
-		return fetch(new Request(new URL(pathname + search, 'https://mycart.example.com'), request), init);
-	},
-});
-```
+Use undici 7 or newer. Node.js 26 ignores the dispatcher of undici 6.
 
 ### Iframes
 

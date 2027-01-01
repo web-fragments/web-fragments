@@ -116,6 +116,15 @@ export type BodyState =
 	/** nobody knows yet: the body has to be looked at */
 	| 'unknown';
 
+/** What is known about the body of a response that may come straight from `fetch()`, which decodes. */
+export function getFetchedBodyState(response: Response): BodyState {
+	// only responses of fetch() have a url
+	if (!response.url) return 'unknown';
+	return getContentEncodings(response.headers).every((encoding) => FETCH_DECODED_ENCODINGS.includes(encoding))
+		? 'decoded'
+		: 'unknown';
+}
+
 /**
  * Receives a response on behalf of the gateway, which follows one rule: a body it asked to rewrite (`wfDecompress`)
  * arrives decoded.
@@ -142,7 +151,7 @@ export async function receiveResponse(
 	bodyState: BodyState,
 	clientSignal?: AbortSignal,
 ): Promise<Response> {
-	const fetchedFrom = response.url;
+	if (bodyState === 'unknown') bodyState = getFetchedBodyState(response);
 	// an upstream doesn't get to set the internal header, and the headers have to be mutable
 	response = new Response(response.body, response);
 	response.headers.delete(DECODED_ENCODING_HEADER);
@@ -165,10 +174,7 @@ export async function receiveResponse(
 	const outermost = encodings.at(-1)!;
 
 	if (bodyState === 'unknown') {
-		if (fetchedFrom && encodings.every((encoding) => FETCH_DECODED_ENCODINGS.includes(encoding))) {
-			// it came straight from fetch(), which decoded it
-			bodyState = 'decoded';
-		} else if (outermost in SIGNATURES) {
+		if (outermost in SIGNATURES) {
 			// Text never starts with these bytes. This also settles zstd, which fetch() decodes from Node.js 24 on.
 			const peeked = await peek(body, 4, clientSignal);
 			body = peeked.body;

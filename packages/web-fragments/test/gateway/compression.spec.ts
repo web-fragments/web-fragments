@@ -29,8 +29,6 @@ import { getWebMiddleware } from '../../src/gateway/middleware/web';
 const zstdAvailable = typeof zlib.zstdCompressSync === 'function';
 // Node.js fetch() decodes zstd since undici 7 (Node.js 24)
 const fetchDecodesZstd = Number(process.versions.undici?.split('.')[0]) >= 7;
-// Before that, cancelling the body of a fetched response leaves its connection open.
-const cancelEndsFetch = fetchDecodesZstd;
 
 /** The encodings the gateway can decode on this version of Node.js. */
 const ENCODINGS = ['gzip', 'deflate', 'br', ...(zstdAvailable ? ['zstd'] : [])];
@@ -1030,12 +1028,6 @@ for (const environment of ['connect', 'express'] as const) {
 						process.off('uncaughtException', onUncaught);
 					});
 
-					/** The number of connections that the fragment's server has open. */
-					const openConnections = (server: http.Server) =>
-						new Promise<number>((resolve, reject) =>
-							server.getConnections((error, count) => (error ? reject(error) : resolve(count))),
-						);
-
 					for (const failure of ['refuses the connection', 'answers with html that cannot be decoded']) {
 						it(`should survive a fragment that ${failure} while the app shell is still busy`, async () => {
 							if (failure === 'refuses the connection') {
@@ -1077,13 +1069,13 @@ for (const environment of ['connect', 'express'] as const) {
 
 					for (const endpointKind of ENDPOINT_KINDS) {
 						if (endpointKind.startsWith('in-process')) continue;
-						// the response of a function's own fetch() can only be cancelled
-						if (!cancelEndsFetch && /wraps|rebuilds/.test(endpointKind)) continue;
 						it(`should release the connection to a fragment with a ${endpointKind} when the client leaves before the app shell answers`, async () => {
-							const originServer = servers[0];
+							let connectionClosed = false;
 							let fragmentAnswered!: () => void;
 							const fragmentAnswering = new Promise<void>((resolve) => (fragmentAnswered = resolve));
-							originOverride = (_req, res) => {
+							originOverride = (req, res) => {
+								// not the number of open connections: undici 6 (Node.js 22) replaces an aborted one with a spare
+								req.socket.on('close', () => (connectionClosed = true));
 								// more than the buffers along the way hold, so an unread response keeps its connection busy
 								res.writeHead(200, { 'content-type': 'text/html' }).end('x'.repeat(4 * 1024 * 1024));
 								fragmentAnswered();
@@ -1101,12 +1093,15 @@ for (const environment of ['connect', 'express'] as const) {
 							});
 							request.on('error', () => {});
 							await fragmentAnswering;
-							expect(await openConnections(originServer)).toBe(1);
+							expect(connectionClosed).toBe(false);
 							await collectGarbage();
+							// undici cancels the body of its own response once that is garbage collected, which the gateway prevents
+							// for the responses it fetches
+							if (!endpointKind.includes('rebuilds')) expect(connectionClosed).toBe(false);
 
 							request.destroy();
 
-							await vi.waitFor(async () => expect(await openConnections(originServer)).toBe(0), { timeout: 2000 });
+							await vi.waitFor(() => expect(connectionClosed).toBe(true), { timeout: 2000 });
 							// a client that leaves is routine: nothing is logged, and a late app shell does no harm
 							answerFromAppShell();
 							await new Promise((resolve) => setTimeout(resolve, 50));
@@ -1353,12 +1348,11 @@ for (const environment of ['connect', 'express'] as const) {
 					});
 
 					it(`should release the connection to a fragment whose error page nobody reads`, async () => {
-						const originServer = servers[0];
 						for (const server of servers.splice(1)) server.close();
 						await startGateway({ mode: 'production' });
-						let closed = false;
-						originOverride = (_req, res) => {
-							res.on('close', () => (closed = true));
+						let connectionClosed = false;
+						originOverride = (req, res) => {
+							req.socket.on('close', () => (connectionClosed = true));
 							res.writeHead(500, { 'content-type': 'text/html' }).end('x'.repeat(4 * 1024 * 1024));
 							return true;
 						};
@@ -1366,8 +1360,7 @@ for (const environment of ['connect', 'express'] as const) {
 						const response = await sendTo('URL endpoint', 'pierced navigation');
 
 						expect(response.text).toContain('Sorry, something went wrong');
-						await vi.waitFor(() => expect(closed).toBe(true), { timeout: 2000 });
-						expect(await openConnections(originServer)).toBe(0);
+						await vi.waitFor(() => expect(connectionClosed).toBe(true), { timeout: 2000 });
 					});
 				});
 

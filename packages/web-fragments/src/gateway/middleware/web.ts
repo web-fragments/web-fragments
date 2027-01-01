@@ -650,6 +650,9 @@ export function createGatewayMiddleware(
 
 			if (!(fragmentResponseOrError instanceof Response)) {
 				details.push(`Internal exception: ${fragmentResponseOrError}`);
+				// fetch() only says that it failed, and has the reason in the cause
+				const cause = (fragmentResponseOrError as Error | undefined)?.cause;
+				if (cause instanceof Error) details.push(`Caused by: ${cause}`);
 				const stack = (fragmentResponseOrError as Error | undefined)?.stack;
 				return `<p>${details.map(escapeHtml).join('<br>')}</p>${stack ? `<pre>${escapeHtml(stack)}</pre>` : ''}`;
 			}
