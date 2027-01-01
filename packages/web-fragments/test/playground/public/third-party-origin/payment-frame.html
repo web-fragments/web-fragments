@@ -42,7 +42,13 @@
 						return;
 					}
 					status.textContent = 'Card number';
-					send({ type: 'mounted', height: document.documentElement.scrollHeight });
+					// Firefox can run this before it gives the iframe a size, and then everything is 0 pixels high. The observer
+					// first calls back once the page has a size.
+					const sizeObserver = new ResizeObserver(() => {
+						sizeObserver.disconnect();
+						send({ type: 'mounted', height: document.documentElement.scrollHeight });
+					});
+					sizeObserver.observe(document.documentElement);
 				});
 				send({ type: 'ready' });
 			}
