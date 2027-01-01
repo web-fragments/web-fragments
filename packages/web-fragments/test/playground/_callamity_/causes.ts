@@ -33,6 +33,11 @@ export const causes = {
 		status: 'false-alarm',
 		reason: 'The script runs in both, but only the recording with Web Fragments has it.',
 	},
+	'inserted-srcdoc': {
+		title: "Callamity doesn't record the scripts of a srcdoc iframe that's parsed before it's inserted",
+		status: 'false-alarm',
+		reason: 'The scripts run in both. <web-fragment> inserts the iframes of a fetched fragment this way.',
+	},
 } satisfies Record<string, Cause>;
 
 export type CauseId = keyof typeof causes;

@@ -9,6 +9,12 @@
 // Compare them with `PIERCING=false pnpm compare-executions`. Generated with `--update`, which also writes this
 // comment. By hand, only change a cause. How it works: packages/web-fragments/test/playground/_callamity_/README.md
 {
+	"pierced-nested-iframe-order": {
+		"inserted-srcdoc": [
+			"missing (top level)",
+			"missing (top level)"
+		]
+	},
 	"range-script-insertion": {
 		"late-script-text": [
 			"extra (top level)"

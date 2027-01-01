@@ -10,5 +10,6 @@
 	"reframed-deferred-scripts-errors": "Its scripts have syntax errors on purpose, so they can't be recorded.",
 	"reframed-removed-stylesheets": "It has no scripts.",
 	"service-worker-composition": "It runs the gateway in a Service Worker.",
-	"service-worker-gateway": "It runs the gateway in a Service Worker."
+	"service-worker-gateway": "It runs the gateway in a Service Worker.",
+	"streamed-nested-iframe": "The rest of its page streams in only when its test asks for it."
 }
