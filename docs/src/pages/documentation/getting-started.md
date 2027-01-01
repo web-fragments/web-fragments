@@ -166,8 +166,20 @@ export const config = { matcher: '/((?!assets/).*)' };
 
 If you return `next()` for the app shell too, the page is served without its fragment, and nothing reports an error.
 
-Vercel doesn't tell Routing Middleware when a visitor leaves, so a fragment server keeps sending its response until it's done.
-If your fragments stream for a long time, run `getNodeMiddleware()` in a [Vercel Function](https://vercel.com/docs/functions) instead, and turn on [`supportsCancellation`](https://vercel.com/docs/functions/functions-api-reference#cancel-requests) for it in `vercel.json`.
+##### Routing Middleware or a Vercel Function?
+
+Vercel can run the gateway in two places. Use Routing Middleware unless your fragments keep responses open for a long time.
+
+|                                | Routing Middleware                                                            | Vercel Function                                                                                                                                                               |
+| ------------------------------ | ----------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Gateway middleware             | `getWebMiddleware()`                                                          | `getNodeMiddleware()`                                                                                                                                                         |
+| Where it runs                  | Near the visitor: Vercel deploys it to all regions (fewer on the Hobby plan)  | In one region, unless you [configure more](https://vercel.com/docs/functions/configuring-functions/region)                                                                    |
+| Vercel's CDN cache             | Runs before the cache, so it runs for every request that its `matcher` allows | Runs after the cache, so a cached response doesn't reach it                                                                                                                   |
+| When a visitor leaves mid-page | The fragment server keeps sending until its response is done                  | The gateway can stop the fragment server, if you turn on [`supportsCancellation`](https://vercel.com/docs/functions/functions-api-reference#cancel-requests) in `vercel.json` |
+
+Both stream equally well. The last row matters when a fragment keeps a response open for long, for example for server-sent events or an AI answer: a Function can stop that work when nobody is reading it anymore.
+
+Vercel describes the whole path of a request in [How requests flow through Vercel](https://vercel.com/docs/fundamentals/infrastructure) and [Routing](https://vercel.com/docs/routing#routing-order).
 
 #### Node.js
 
