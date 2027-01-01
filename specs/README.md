@@ -2,9 +2,10 @@
 
 Each file here describes how a significant part of Web Fragments works today, and mainly why it works that way. They are for maintainers, contributors and AI coding agents. Users of Web Fragments read the [docs](https://web-fragments.dev/documentation/) instead.
 
-| Spec                                          | Describes                                              |
-| --------------------------------------------- | ------------------------------------------------------ |
-| [Gateway compression](gateway-compression.md) | How the gateway treats `Content-Encoding`, per runtime |
+| Spec                                          | Describes                                                      |
+| --------------------------------------------- | -------------------------------------------------------------- |
+| [Fragment ids and urls](fragment-urls.md)     | How fragments are named, and who owns which url under `/__wf/` |
+| [Gateway compression](gateway-compression.md) | How the gateway treats `Content-Encoding`, per runtime         |
 
 - **Read the spec before you change what it covers.** It lists the rules that have to stay true, and solutions that were tried and didn't work.
 - **Update the spec in the same pull request as the code**, so that it always describes the code next to it. If the two disagree, that's a bug.
