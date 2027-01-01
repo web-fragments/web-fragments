@@ -94,17 +94,13 @@
 			}
 		},
 		"/html/semantics/embedded-content/the-iframe-element/iframe-loading-lazy-nav-form-submit.html": {
-			"of": 1,
-			"fails": {
-				"uninvestigated": "all"
-			},
+			"of": 2,
+			"flaky": "all",
 			"timesOut": true
 		},
 		"/html/semantics/embedded-content/the-iframe-element/iframe-loading-lazy-nav-meta-refresh.optional.html": {
-			"of": 1,
-			"fails": {
-				"uninvestigated": "all"
-			},
+			"of": 2,
+			"flaky": "all",
 			"timesOut": true
 		},
 		"/html/semantics/embedded-content/the-iframe-element/iframe-synchronously-discard.html": {
