@@ -21,4 +21,4 @@ Qwik doesn't support the Cloudflare Vite plugin, so the fragment uses Qwik Route
 build and [wrangler](https://developers.cloudflare.com/workers/wrangler/) to run it as a Worker:
 `worker/index.js` re-exports the server build, and `dist/` holds the static assets.
 
-The client build lives under `/_fragment/qwik-v2/assets/`, so the gateway can route the fragment's asset requests to it.
+The client build lives under `/__wf/dev.web-fragments.samples.qwik-v2/assets/`, so the gateway can route the fragment's asset requests to it.

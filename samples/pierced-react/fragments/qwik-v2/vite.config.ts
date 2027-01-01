@@ -29,9 +29,9 @@ export default defineConfig((): UserConfig => {
 				trailingSlash: false,
 			}),
 			qwikVite({
-				// Emit the client build under /_fragment/qwik-v2/assets/build/, which the gateway routes to this
-				// fragment and entry.ssr.tsx uses as the base. Qwik 2 ignores Vite's build.assetsDir.
-				client: { outDir: 'dist/_fragment/qwik-v2/assets' },
+				// Emit the client build under /__wf/dev.web-fragments.samples.qwik-v2/assets/build/, which the gateway
+				// routes to this fragment and entry.ssr.tsx uses as the base. Qwik 2 ignores Vite's build.assetsDir.
+				client: { outDir: 'dist/__wf/dev.web-fragments.samples.qwik-v2/assets' },
 			}),
 		],
 		// This tells Vite which dependencies to pre-build in dev mode.

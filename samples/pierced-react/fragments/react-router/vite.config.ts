@@ -7,8 +7,8 @@ export default defineConfig({
 	preview: { host: '127.0.0.1' },
 	build: {
 		minify: false,
-		// the gateway routes /_fragment/react-router/* to this fragment, so its assets must live there
-		assetsDir: '_fragment/react-router/assets',
+		// the gateway routes /__wf/<fragmentId>/ to the fragment with that id, so the assets must live there
+		assetsDir: '__wf/dev.web-fragments.samples.react-router/assets',
 	},
 	// The Cloudflare plugin runs the React Router server build in workerd, as the Worker in cloudflare.config.ts
 	plugins: [cloudflare({ viteEnvironment: { name: 'ssr' }, inspectorPort: 0 }), reactRouter()],

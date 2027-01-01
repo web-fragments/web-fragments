@@ -48,24 +48,25 @@ const showNotFound = (name: string) => (request: Request, failure: Response | Er
 // Each fragment is registered twice with the same config, to compare the two ways to load it: the gateway pierces the
 // first one into the page, and the browser fetches the second one when "Toggle host" is clicked. The pierced one has to
 // be registered first: the request for a page doesn't name a fragment, so the gateway takes the first one that matches.
+// Its id is the name of the directory with the scripts and styles, /__wf/<fragmentId>/, which both of them load.
 const reactRouter = {
     piercingClassNames: ['react-router'],
-    routePatterns: ['/rr-page/:_*', '/_fragment/react-router/:_*'],
+    routePatterns: ['/rr-page/:_*'],
     endpoint: process.env.REACT_ROUTER_ENDPOINT!,
     onEndpointFetchError: showNotFound('React Router'),
 };
-gateway.registerFragment({ fragmentId: 'react-router', ...reactRouter });
-gateway.registerFragment({ fragmentId: 'react-router-no-piercing', ...reactRouter, piercing: false });
+gateway.registerFragment({ fragmentId: 'dev.web-fragments.samples.react-router', ...reactRouter });
+gateway.registerFragment({ fragmentId: 'dev.web-fragments.samples.react-router-no-piercing', ...reactRouter, piercing: false });
 
 const qwikV1 = {
     piercingClassNames: ['qwik-v1'],
-    routePatterns: ['/qwik-v1-page/:_*', '/_fragment/qwik-v1/:_*'],
+    routePatterns: ['/qwik-v1-page/:_*'],
     endpoint: process.env.QWIK_V1_ENDPOINT!,
     forwardFragmentHeaders: ['x-fragment-name'],
     onEndpointFetchError: showNotFound('Qwik'),
 };
-gateway.registerFragment({ fragmentId: 'qwik-v1', ...qwikV1 });
-gateway.registerFragment({ fragmentId: 'qwik-v1-no-piercing', ...qwikV1, piercing: false });
+gateway.registerFragment({ fragmentId: 'dev.web-fragments.samples.qwik-v1', ...qwikV1 });
+gateway.registerFragment({ fragmentId: 'dev.web-fragments.samples.qwik-v1-no-piercing', ...qwikV1, piercing: false });
 
 // A tiny fragment deployed on its own origin, embedded on the home page via <web-fragment src>.
 // PARTY_BUTTON_ENDPOINT can point it to another server, as the samples' tests do.

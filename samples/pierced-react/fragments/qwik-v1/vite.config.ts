@@ -29,10 +29,10 @@ export default defineConfig((): UserConfig => {
 				trailingSlash: false,
 			}),
 			qwikVite({
-				// Emit the client build under /_fragment/qwik-v1/assets/build/, which the gateway routes to this
-				// fragment and entry.ssr.tsx uses as the base. Vite's build.assetsDir would do the same, but
+				// Emit the client build under /__wf/dev.web-fragments.samples.qwik-v1/assets/build/, which the gateway
+				// routes to this fragment and entry.ssr.tsx uses as the base. Vite's build.assetsDir would do the same, but
 				// Qwik 1 then writes wrong preload paths into its bundle graph.
-				client: { outDir: 'dist/_fragment/qwik-v1/assets' },
+				client: { outDir: 'dist/__wf/dev.web-fragments.samples.qwik-v1/assets' },
 			}),
 		],
 		// This tells Vite which dependencies to pre-build in dev mode.
