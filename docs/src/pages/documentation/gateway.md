@@ -195,7 +195,7 @@ A typical fragment has two kinds of url patterns which you need to configure in 
 
 ### A fragment's own directory
 
-Everything under `/__wf/<fragmentId>/` belongs to the fragment with that id: assets, `fetch()` and `XMLHttpRequest` calls, and on Cloudflare Workers also WebSockets. The gateway routes it there without a route pattern:
+Everything under `/__wf/<fragmentId>/` belongs to the fragment with that id: assets, `fetch()` and `XMLHttpRequest` calls, and [WebSockets](#websockets-eventsource-and-beacons). The gateway routes it there without a route pattern:
 
 ```js
 gateway.registerFragment({
@@ -344,7 +344,7 @@ If apps need fragment forms that work without JavaScript, the gateway could supp
 
 ### Requests that a fragment makes with `fetch()`
 
-Requests that a fragment's JavaScript makes with `fetch()`, `XMLHttpRequest` or `EventSource` are data requests. The gateway sends them to the fragment whose [directory](#a-fragments-own-directory) they're in, or whose `routePatterns` match, and passes the response body back unchanged, whatever its `Content-Type`: JSON, a stream of Server-Sent Events, or html. Their headers are handled like those of the fragment's assets.
+Requests that a fragment's JavaScript makes with `fetch()`, `XMLHttpRequest` or `EventSource` are data requests. The gateway sends them to the fragment whose [directory](#a-fragments-own-directory) they're in, or whose `routePatterns` match, and passes the response body back unchanged, whatever its `Content-Type`: JSON, a stream of Server-Sent Events, or html. Their headers are handled like those of the fragment's assets. `EventSource` requests, WebSockets and beacons [name their fragment in the url](#websockets-eventsource-and-beacons), so they reach it on any path.
 
 ```js
 // in the fragment, with '/_fragment/products/:_*' in the fragment's routePatterns
@@ -353,6 +353,135 @@ const products = await response.json(); // the body that the fragment endpoint s
 ```
 
 Only the soft navigations of `<web-fragment>`, which send the `X-Fragment-Mode: embedded` header, get the `<html>`, `<head>` and `<body>` tags of their html rewritten into `<wf-html>`, `<wf-head>` and `<wf-body>`. A data request and a soft navigation to the same URL can get different responses, and several fragments can match the same URL, so the gateway adds `Vary: Sec-Fetch-Dest, X-Fragment-Mode, X-Web-Fragment-Id` to both.
+
+### WebSockets, `EventSource` and beacons
+
+A fragment often connects to its own server with a path, such as `/updates`:
+
+```js
+// in the cart fragment
+const socket = new WebSocket('/updates');
+navigator.sendBeacon('/log', 'left the page');
+```
+
+These requests always reach the fragment's own `endpoint`, whatever their path, even if the host or another fragment uses the same path. That covers `WebSocket`, `EventSource` and `navigator.sendBeacon()`. They can't carry the `X-Web-Fragment-Id` header, so `<web-fragment>` adds the fragment's id to the URL that the browser requests, and the gateway removes it. The fragment's code and its server don't see it: `socket.url` ends with `/updates`, and that's also what the server gets.
+
+You only need to configure something on [Node.js](#websockets-on-nodejs), or if the default URL doesn't suit your app. The `requestTagging` option says where the id goes:
+
+```js
+gateway.registerFragment({
+	fragmentId: 'cart',
+	routePatterns: ['/_fragment/cart/:_*', '/shop/:_*'],
+	endpoint: 'https://mycart.example.com',
+	requestTagging: 'query', // the default is 'path'
+});
+```
+
+| `requestTagging`   | The browser requests             | Good to know                                                        |
+| ------------------ | -------------------------------- | ------------------------------------------------------------------- |
+| `'path'` (default) | `/__wf/_/request/cart/updates`   | A proxy or CDN needs only one rule for the sockets of all fragments |
+| `'query'`          | `/updates?__wf-fragment-id=cart` | Keeps cookies with a `Path`, but sockets can be at any path         |
+
+With `'path'`, the browser doesn't send cookies that are limited to another path, such as `Set-Cookie: room=1; Path=/updates`. Cookies with `Path=/` work with both. So if a WebSocket of the fragment needs such a cookie, widen the cookie's path or use `'query'`.
+
+Only requests to the page's own origin get the id. Those to other origins stay as they are, and so do those under `/__wf/`, such as `new WebSocket('/__wf/com.example.cart/updates')`, which already name their fragment. A request that names a fragment that isn't registered gets a `404`.
+
+#### A fragment can't use the host's sockets
+
+`new WebSocket('/updates')` in a fragment never connects to the host's `/updates`. A fragment that needs it couldn't run on its own. If a fragment needs live data from the host, let the fragment's own server provide it, or pass it on in the browser, for example with a [`BroadcastChannel`](https://developer.mozilla.org/en-US/docs/Web/API/BroadcastChannel):
+
+```js
+// in the host
+const channel = new BroadcastChannel('prices');
+const socket = new WebSocket('/prices');
+socket.addEventListener('message', ({ data }) => channel.postMessage(data));
+
+// in the fragment
+new BroadcastChannel('prices').addEventListener('message', ({ data }) => showPrice(data));
+```
+
+A complete example, for Node.js and Cloudflare Workers, is in the [live chat sample](https://github.com/web-fragments/web-fragments/tree/main/samples/live-chat).
+
+#### WebSockets on Node.js
+
+Node.js doesn't pass WebSocket handshakes to middleware. Call the gateway middleware's `upgrade()` method in the server's `'upgrade'` listener:
+
+```js
+const webFragments = getNodeMiddleware(gateway);
+const app = express();
+app.use(webFragments);
+
+const server = http.createServer(
+	// needs Node.js 22.21 or 24.9, older versions ignore it
+	{ shouldUpgradeCallback: (request) => request.headers.upgrade?.toLowerCase() === 'websocket' },
+	app,
+);
+
+// optional: your app's own WebSockets, here with the ws package
+const appSockets = new WebSocketServer({ noServer: true, path: '/ws' });
+
+server.on('upgrade', (request, socket, head) => {
+	if (webFragments.upgrade(request, socket, head)) return; // a fragment's WebSocket
+
+	if (appSockets.shouldHandle(request)) {
+		appSockets.handleUpgrade(request, socket, head, (ws) => appSockets.emit('connection', ws, request));
+		return;
+	}
+	socket.destroy(); // nobody wants it
+});
+server.listen(3000);
+```
+
+- `upgrade()` returns `true` if the gateway handles the handshake: those with a fragment's id in the URL, including all those in a [fragment's directory](#a-fragments-own-directory). An unknown id gets a `404`. Your app has to handle or close all others, otherwise the browser keeps waiting.
+- Handle all of the server's WebSockets in this one listener. Node.js calls every `'upgrade'` listener for every handshake, so `new WebSocketServer({ server })` would interfere with the fragments' sockets.
+- With an `'upgrade'` listener, Node.js also passes it requests that merely offer another protocol, such as `Upgrade: h2c`. `shouldUpgradeCallback` keeps those as normal requests.
+- If the fragment refuses the handshake, the browser gets its answer. If the fragment's server can't be reached, it gets a `502`, and if that server doesn't answer within 5 minutes, a `504`.
+- If the fragment's `endpoint` is a function, the gateway calls it with the handshake, which has an `Upgrade: websocket` header, and connects the socket to the origin or `Request` that it returns. A function that returns a `Response` can't connect a WebSocket, because `fetch()` in Node.js doesn't support them, so the browser gets a `501`. To support both, return the origin for handshakes:
+
+  ```js
+  gateway.registerFragment({
+  	fragmentId: 'cart',
+  	routePatterns: ['/_fragment/cart/:_*', '/shop/:_*'],
+  	endpoint: (request, init) => {
+  		if (request.headers.get('upgrade') === 'websocket') return 'https://mycart.example.com';
+  		return fetchCart(request, init); // returns a Response
+  	},
+  });
+  ```
+
+#### WebSockets on Cloudflare Workers
+
+The web middleware connects WebSockets without extra code, also when the `endpoint` is a function. If the fragment is a Worker too, use a service binding to it. The fragment then decides itself where its sockets live, usually in a [Durable Object](https://developers.cloudflare.com/durable-objects/best-practices/websockets/):
+
+```js
+import { env } from 'cloudflare:workers';
+
+gateway.registerFragment({
+	fragmentId: 'chat',
+	routePatterns: ['/chat/:_*'],
+	endpoint: (request, init) => env.CHAT.fetch(new Request(request, init)),
+});
+```
+
+A handshake without an id in its URL goes to the fragment whose `routePatterns` match its path. On Node.js, `upgrade()` leaves those to your app.
+
+#### WebSockets with a Service Worker gateway
+
+WebSocket handshakes never reach a Service Worker. A fragment's WebSockets therefore connect to its server directly, and its beacons go there directly too, see [Service Worker gateway](/documentation/service-worker#websockets-and-beacons).
+
+#### Security
+
+- A client can reach every path of the fragment's `endpoint` through the gateway, not only the `routePatterns`. Treat all paths of a fragment's server as public, and protect the ones that aren't.
+- The id in the URL says where a request goes, not who sent it. Anyone can send such a request, so the fragment's server has to authenticate it.
+- Browsers let any website open a WebSocket to your host, with the user's cookies. The fragment's server should check that the `Origin` header is the host's origin.
+- On Node.js, handshakes skip your app's middleware, including authentication and rate limits.
+- The `connect-src` of the host page's Content Security Policy doesn't apply to a fragment's sockets. The policy in the fragment's `iframeHeaders` does.
+
+#### Limits
+
+- `fetch()` and `XMLHttpRequest` calls are still routed by path. Libraries that start with HTTP requests and then switch to a WebSocket, such as Socket.IO, also need a matching route pattern.
+- WebSockets opened in a Web Worker don't get the fragment's id, so their path decides where they go ([issue #447](https://github.com/web-fragments/web-fragments/issues/447)).
+- A fragment's `navigator` is a proxy of the page's. `navigator.language` and `navigator.share()` work as usual, but calling a native function on it, such as `Navigator.prototype.javaEnabled.call(navigator)`, throws a `TypeError`.
 
 ### Caching and revalidation of pierced pages
 

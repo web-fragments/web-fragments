@@ -27,6 +27,7 @@ export function failOnBrowserErrors({ page }: { page: Page }) {
 			case 'WF Playground: fragment-x-frame-options-deny':
 			case 'WF Playground: fragment-csp':
 			case 'WF Playground: reframed-deferred-scripts-errors':
+			case 'WF Playground: request-tagging-path': // WebKit reports the WebSocket constructor's errors, which the test catches
 				return;
 		}
 
@@ -39,6 +40,19 @@ export function failOnBrowserErrors({ page }: { page: Page }) {
 
 	// Abort a test if an network request fails (e.g. aborted requests)
 	page.on('requestfailed', async (request: Request) => {
+		// Browsers report an EventSource that the page closes as a failed request. A test can end right after that, when the
+		// page's title can't be read anymore, so this goes by the page's url.
+		if (
+			/\/(service-worker-request-tagging|request-tagging-path)\//.test(page.url()) &&
+			/\/events(-moved)?$/.test(new URL(request.url()).pathname)
+		) {
+			return;
+		}
+
+		// WebKit reports a beacon that is sent while the user leaves the page as canceled ('Load request cancelled' on Linux,
+		// 'cancelled' on macOS). The tests that send beacons to /log check that they reach the server.
+		if (/\bcancelled$/.test(request.failure()?.errorText ?? '') && new URL(request.url()).pathname === '/log') return;
+
 		// When the endpoint of a bound fragment redirects outside of the fragment, the host navigates to the redirect target
 		// right away. If the fragment's iframe is still loading then, the browser cancels its request, like it does for any
 		// iframe when its page navigates away. Check this before asking for the title, which can be empty during navigation.

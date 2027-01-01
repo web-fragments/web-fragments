@@ -15,6 +15,9 @@ samples/
 │   └── fragments/
 │       ├── angular-v21/      Angular 21 fragment
 │       └── angular-v20/      Angular 20 fragment
+├── live-chat/                a host app and a fragment with WebSockets, on Cloudflare Workers and on Express
+│   └── fragments/
+│       └── chat/             chat fragment, a Cloudflare Worker with a Durable Object
 ├── netlify/                  a static app shell with its gateway in a Netlify Edge Function
 └── tests/                    Playwright tests for every host
 ```
@@ -24,6 +27,7 @@ samples/
 | [pierced-react](./pierced-react/) | A React single-page app whose gateway runs in a Cloudflare Worker and pierces fragments into the page        |
 | [node-servers](./node-servers/)   | A multi-page host app whose gateway runs as Node.js middleware, in Express and in Connect                    |
 | [angular](./angular/)             | An Angular host app with two fragments that run older Angular versions, and its gateway in an Express server |
+| [live-chat](./live-chat/)         | A chat fragment whose WebSockets reach its own server, in a Cloudflare Worker and in an Express server       |
 | [netlify](./netlify/)             | A static app shell whose gateway runs in a Netlify Edge Function                                             |
 | [tests](./tests/)                 | End-to-end tests of every host, with its fragments, in Chromium, Firefox and WebKit                          |
 
@@ -41,6 +45,7 @@ pnpm --filter pierced-react dev         # http://127.0.0.1:5173
 pnpm --filter node-servers dev          # Express on http://127.0.0.1:3005
 pnpm --filter node-servers dev:connect  # Connect on http://127.0.0.1:3006
 pnpm --filter angular dev               # http://127.0.0.1:4200
+pnpm --filter live-chat dev:worker      # http://127.0.0.1:8787, once it's built
 ```
 
 Each command also builds and starts the fragments that the host embeds, on free ports. The Netlify host needs its fragment

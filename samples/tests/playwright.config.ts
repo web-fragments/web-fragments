@@ -63,6 +63,19 @@ const hosts: { name: string; spec: string; urlVariable: string; command: string;
 		urlVariable: 'ANGULAR_URL',
 		command: 'pnpm -C ../angular start',
 	},
+	{
+		name: 'live-chat-worker',
+		spec: 'live-chat',
+		urlVariable: 'LIVE_CHAT_WORKER_URL',
+		// also runs the chat fragment, which this host reaches through a service binding
+		command: 'pnpm -C ../live-chat dev:worker --port 0 --inspector-port 0',
+	},
+	{
+		name: 'live-chat-node',
+		spec: 'live-chat',
+		urlVariable: 'LIVE_CHAT_NODE_URL',
+		command: 'pnpm -C ../live-chat dev:node',
+	},
 ];
 
 // Matches the line in which a server prints its URL, and stores the URL in the variable. Netlify Dev can't be told which

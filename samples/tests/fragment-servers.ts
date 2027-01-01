@@ -39,4 +39,11 @@ export const fragmentServers = [
 		// this fragment renders in the browser only
 		text: 'angular-v20',
 	},
+	{
+		filter: 'live-chat___chat-fragment',
+		command: 'serve',
+		urlVariable: 'CHAT_ENDPOINT',
+		page: '/',
+		text: 'Your message',
+	},
 ];

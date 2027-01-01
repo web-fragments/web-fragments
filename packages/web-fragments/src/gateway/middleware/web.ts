@@ -22,6 +22,7 @@ import {
 } from '../request-type';
 import { isBoundFragment } from '../../is-bound-fragment';
 import { fragmentIdOfDirectory, isInFragmentDirectory } from '../../fragment-directory';
+import { getDirectEndpoint, routeTaggedRequest, tagRedirect } from '../tagged-requests';
 import { urlPatternLoader } from '../url-pattern';
 import { SIGNATURES, peek } from './body-encoding';
 
@@ -170,6 +171,25 @@ function unknownFragmentResponse(fragmentId: string | null): Response {
 	});
 }
 
+/** Statuses of responses that can't have a body, see https://fetch.spec.whatwg.org/#null-body-status. */
+const NULL_BODY_STATUSES = [101, 204, 205, 304];
+
+function isWebSocketHandshake(request: Request): boolean {
+	return request.headers.get('upgrade')?.toLowerCase() === 'websocket';
+}
+
+/**
+ * Whether a request can be one that reframed tagged in its url. Browsers send EventSource requests and beacons with
+ * `Sec-Fetch-Dest: empty`, or without the header on a page that isn't a secure context. Pages and frames don't have the
+ * header there either, but they ask for html first.
+ */
+function canCarryRequestTag(request: Request, requestType: FragmentRequestType): boolean {
+	if (requestType === 'data' || isWebSocketHandshake(request)) return true;
+	// a Service Worker knows the destination of every request
+	if (requestType !== 'asset' || isServiceWorker() || request.headers.has('sec-fetch-dest')) return false;
+	return !request.headers.get('accept')?.trimStart().toLowerCase().startsWith('text/html');
+}
+
 /**
  * Creates middleware for handling web-based fragment rendering, for runtimes with the fetch API: Cloudflare Workers,
  * Netlify Edge Functions and Service Workers.
@@ -237,12 +257,39 @@ export function createGatewayMiddleware(
 	urlPatternLoader.preload();
 
 	return async (request, next) => {
-		const { origin, pathname, search } = new URL(request.url);
+		const requestUrl = new URL(request.url);
+		const { origin, pathname, search } = requestUrl;
 
 		// A Service Worker also intercepts requests to other origins, such as a CDN or a fragment endpoint. Fragment
 		// routes only apply to the app's own origin, so pass the others on untouched.
 		if (inServiceWorker && origin !== (globalThis as { location?: { origin: string } }).location?.origin) {
 			return next();
+		}
+
+		let requestType = identifyRequestType(request);
+
+		/**
+		 * Handle requests that name their fragment in their url
+		 * -----------------------------------------------------
+		 *
+		 * WebSocket handshakes, EventSource requests and beacons can't carry the X-Web-Fragment-Id header. See request-tag.ts.
+		 */
+		const route = routeTaggedRequest(gateway, requestUrl, canCarryRequestTag(request, requestType));
+		if (route?.type === 'unknown') return unknownFragmentResponse(route.fragmentId);
+		// the fragment gets the url that its own code asked for
+		if (route?.tag) {
+			// in a browser, a Request can't be copied to another url together with its body
+			const untaggedRequest = new Request(
+				route.url,
+				inServiceWorker ? await serviceWorkerFragmentRequestInit(request) : request,
+			);
+			// It takes the place of the client's request, so it must learn too when the client leaves, see requestsInUse.
+			const inUse = requestsInUse.get(request);
+			if (inUse) {
+				inUse.push(untaggedRequest);
+				requestsInUse.set(untaggedRequest, inUse);
+			}
+			request = untaggedRequest;
 		}
 
 		// On Node.js 22, wait for the URLPattern polyfill that route patterns are matched with.
@@ -252,10 +299,9 @@ export function createGatewayMiddleware(
 
 		const requestFragmentId = request.headers.get('x-web-fragment-id') ?? undefined;
 		// reframed marks the url of its own iframe (see isReframedIframeRequest), but routes don't know about the marker
-		const matchedFragment = gateway.matchRequestToFragment(
-			`${pathname}${removeReframedIframeMarker(search)}`,
-			requestFragmentId,
-		);
+		const matchedFragment =
+			route?.fragment ??
+			gateway.matchRequestToFragment(`${pathname}${removeReframedIframeMarker(search)}`, requestFragmentId);
 		// the app shell often answers every request with its html, which would hide the mistake
 		if (!matchedFragment && isInFragmentDirectory(pathname)) {
 			return unknownFragmentResponse(fragmentIdOfDirectory(pathname));
@@ -276,7 +322,6 @@ export function createGatewayMiddleware(
 			return appShellResponse;
 		}
 
-		let requestType = identifyRequestType(request);
 		// Only the fragment knows what's in its directory, and it isn't always html. So don't pierce it into the app shell,
 		// which has no page for this url either.
 		if (requestType === 'navigation' && isInFragmentDirectory(pathname)) requestType = 'fragment-page';
@@ -313,11 +358,24 @@ export function createGatewayMiddleware(
 		const fragmentIntent: DecompressIntent =
 			requestType === 'navigation' || requestType === 'soft-navigation' ? { wfDecompress: true } : {};
 
+		// the server of a fragment whose endpoint function names one, known once the function has returned
+		let serverOrigin: string | undefined;
+
 		// Forward the request to the fragment endpoint
 		const fragmentResponsePromise =
 			// but only if we are about to pierce, or are proxying the request to the fragment endpoint
 			matchedFragment.piercing || requestType !== 'navigation'
-				? fetchFragment(request, requestType, matchedFragment, fragmentIntent, additionalHeaders)
+				? fetchFragment(
+						request,
+						requestType,
+						matchedFragment,
+						fragmentIntent,
+						additionalHeaders,
+						!!route?.tag,
+						(origin) => {
+							serverOrigin = origin;
+						},
+					)
 				: undefined; //Promise.reject('Unexpected fragment request');
 		// The fragment can fail while the gateway still waits for the app shell. The failure is handled once it's needed,
 		// so don't let it become an unhandled rejection until then, which can terminate the process.
@@ -412,6 +470,7 @@ export function createGatewayMiddleware(
 						pathname,
 						gateway: gateway,
 						clientSignal: request.signal,
+						directEndpoint: inServiceWorker ? getDirectEndpoint(matchedFragment, serverOrigin) : null,
 					}),
 				)
 				.then((combinedResponse) => {
@@ -468,6 +527,12 @@ export function createGatewayMiddleware(
 					String(matchedFragment.exportNamedIframes),
 				);
 			}
+			// the same for the fragment's requestTagging config
+			fragmentSoftNavResponse.headers.set('x-web-fragment-request-tagging', matchedFragment.requestTagging!);
+			const directEndpoint = inServiceWorker ? getDirectEndpoint(matchedFragment, serverOrigin) : null;
+			if (directEndpoint !== null) {
+				fragmentSoftNavResponse.headers.set('x-web-fragment-direct-endpoint', directEndpoint);
+			}
 
 			return prefixHtmlHeadBody(fragmentSoftNavResponse);
 		}
@@ -480,8 +545,16 @@ export function createGatewayMiddleware(
 		 * Server-Sent Events stream or html that the fragment fetches itself, isn't rewritten, whatever its type.
 		 * See https://github.com/web-fragments/web-fragments/issues/405
 		 */
-		const fragmentAssetResponse = new Response(fragmentResponse.body, fragmentResponse);
+		// In a Service Worker, a 204 comes with an empty body instead of null, which the Response constructor rejects.
+		const hasNullBody = NULL_BODY_STATUSES.includes(fragmentResponse.status);
+		const fragmentAssetResponse = new Response(hasNullBody ? null : fragmentResponse.body, fragmentResponse);
 		fragmentAssetResponse.headers.append('x-web-fragment-id', matchedFragment.fragmentId);
+		const redirectLocation = fragmentAssetResponse.headers.get('location');
+		if (route?.tag && redirectLocation) {
+			const forwardedHost = request.headers.get('x-forwarded-host');
+			const taggedLocation = tagRedirect(redirectLocation, route.tag, requestUrl, forwardedHost);
+			fragmentAssetResponse.headers.set('location', taggedLocation);
+		}
 		if (requestType === 'data') {
 			// Keep the browser from reusing a data response for a navigation or a soft navigation to the same url, or
 			// for a request to the same url that names another fragment in its X-Web-Fragment-Id header.
@@ -646,6 +719,9 @@ export function createGatewayMiddleware(
 	 * @param {FragmentRequestType} requestType - The type of the original request.
 	 * @param {FragmentConfig} fragmentConfig - Configuration containing the fragment endpoint.
 	 * @param {Record<string, string>} additionalHeaders - Additional headers to include in the request.
+	 * @param {boolean} isTagged - Whether the request named the fragment in its url, see request-tag.ts.
+	 * @param {Function} onServerKnown - Gets the origin that the gateway sends the request to. Not called if an endpoint
+	 * function answers the request itself, or changes its path or query.
 	 * @returns {Promise<Response>} - The fetched fragment response.
 	 */
 	async function fetchFragment(
@@ -654,6 +730,8 @@ export function createGatewayMiddleware(
 		fragmentConfig: FragmentConfig,
 		intent: DecompressIntent,
 		additionalHeaders: HeadersInit = {},
+		isTagged: boolean = false,
+		onServerKnown?: (origin: string) => void,
 	): Promise<Response> {
 		const { endpoint } = fragmentConfig;
 		const requestUrl = new URL(originalRequest.url);
@@ -742,11 +820,15 @@ export function createGatewayMiddleware(
 		const endpointResult = typeof endpoint === 'function' ? await endpoint(fragmentReq, { redirect }) : fragmentReq;
 		const requestOrResponse =
 			typeof endpoint === 'function'
-				? await resolveEndpointResult(endpointResult, fragmentReq, fragmentConfig.fragmentId)
+				? await resolveEndpointResult(endpointResult, fragmentReq, fragmentConfig.fragmentId, additionalHeaders)
 				: fragmentReq;
 		requestsInUse.get(originalRequest)?.push(endpointResult, requestOrResponse);
 		const requestToSend = requestOrResponse instanceof Request ? requestOrResponse : undefined;
 		if (requestToSend) {
+			const { origin, pathname, search } = new URL(requestToSend.url);
+			// If a function also changed the path or query, the browser can't know which url another request should go to.
+			if (pathname === fragmentReqUrl.pathname && search === fragmentReqUrl.search) onServerKnown?.(origin);
+
 			// The response goes to the client in the encoding it arrives in, or the gateway decodes it. So what the function
 			// asks for doesn't apply: only what the client accepts, or what the gateway can decode.
 			if (acceptEncoding === null) requestToSend.headers.delete('accept-encoding');
@@ -758,8 +840,10 @@ export function createGatewayMiddleware(
 				? await runtime.sendRequest(requestOrResponse, { ...intent, redirect, clientSignal: originalRequest.signal })
 				: await runtime.receiveAppResponse(requestOrResponse, intent);
 
-		if (inServiceWorker && fetchedResponse.redirected) {
-			const sentUrl = requestToSend ? new URL(requestToSend.url) : requestUrl;
+		const sentUrl = requestToSend ? new URL(requestToSend.url) : requestUrl;
+		// A request that names its fragment in its url stays with that fragment, so it doesn't have to be routed again.
+		const staysWithFragment = isTagged && new URL(fetchedResponse.url || sentUrl).origin === sentUrl.origin;
+		if (inServiceWorker && fetchedResponse.redirected && !staysWithFragment) {
 			return redirectThroughServiceWorker(fetchedResponse, sentUrl, requestUrl);
 		}
 
@@ -769,69 +853,6 @@ export function createGatewayMiddleware(
 		// return fetch(fragmentReq, { signal: abortController.signal }).finally(
 		// 	() => timeoutTimer && clearTimeout(timeoutTimer),
 		// );
-	}
-
-	/**
-	 * Turns what an endpoint function returned into the request that the gateway should send, or the function's response.
-	 *
-	 * @param result what the function returned, which may be anything if the app isn't type-checked
-	 * @param receivedReq the request that the function was called with
-	 * @returns a new Request with mutable headers, or the Response as it is
-	 */
-	async function resolveEndpointResult(
-		result: unknown,
-		receivedReq: Request,
-		fragmentId: string,
-	): Promise<Request | Response> {
-		if (typeof result === 'string') {
-			if (!isHttpOrigin(result)) {
-				// The value may come from the request, and the error is shown as html in development, so escape `<`
-				const actual = quote(redactCredentials(result)).replaceAll('<', '\\u003c');
-				throw new Error(
-					`Web Fragments: the endpoint function of fragment "${fragmentId}" returned the string ${actual}, but a string ` +
-						'must be an http: or https: origin, such as "https://shop.example.com". The gateway adds the path and query ' +
-						'of the request itself. To change the path, return a Request.',
-				);
-			}
-			const { pathname, search } = new URL(receivedReq.url);
-			const url = new URL(result);
-			url.pathname = pathname;
-			url.search = search;
-			return new Request(url, inServiceWorker ? await serviceWorkerFragmentRequestInit(receivedReq) : receivedReq);
-		}
-
-		if (result instanceof Request) {
-			// Unlike 'follow', which is the default, 'error' is always a choice, so don't ignore it silently.
-			if (result.redirect === 'error' && !inServiceWorker) {
-				throw new Error(
-					`Web Fragments: the endpoint function of fragment "${fragmentId}" returned a Request with redirect: 'error', ` +
-						'but the gateway always passes redirects on to the browser. Remove the redirect option.',
-				);
-			}
-			// copy it, because its headers may be immutable
-			const request = new Request(result);
-			// Add the gateway's own headers that it doesn't have, for example because the function built it from scratch.
-			// Never add the visitor's, such as cookies: the function may have left them out on purpose.
-			const gatewayHeaderNames = ['x-forwarded-proto', 'x-forwarded-host', 'sec-fetch-dest', 'x-fragment-mode'];
-			for (const name of [...gatewayHeaderNames, ...Object.keys(additionalHeaders)]) {
-				const value = receivedReq.headers.get(name);
-				if (value !== null && !request.headers.has(name)) request.headers.set(name, value);
-			}
-			return request;
-		}
-
-		// not instanceof, because the Response may come from another implementation, such as the undici package
-		if (typeof result === 'object' && result !== null && 'status' in result && 'headers' in result) {
-			return result as Response;
-		}
-
-		const actual =
-			result === null ? 'null' : typeof result === 'object' ? (result.constructor?.name ?? 'an object') : typeof result;
-		throw new Error(
-			`Web Fragments: the endpoint function of fragment "${fragmentId}" must return a string (the origin to send the ` +
-				'request to), a Request (an instance of the global Request class) or a Response, or a promise of one of them, ' +
-				`but it returned ${actual}.`,
-		);
 	}
 
 	/**
@@ -847,6 +868,7 @@ export function createGatewayMiddleware(
 		gateway,
 		pathname,
 		clientSignal,
+		directEndpoint,
 	}: {
 		appShellResponse: Response;
 		fragmentResponse: Response;
@@ -855,11 +877,16 @@ export function createGatewayMiddleware(
 		pathname: string;
 		/** aborted once the client leaves */
 		clientSignal: AbortSignal;
+		/** where the browser sends the fragment's WebSockets and beacons directly, see getDirectEndpoint() */
+		directEndpoint: string | null;
 	}) {
-		const { fragmentId, piercingClassNames = [], exportNamedIframes } = fragmentConfig;
+		const { fragmentId, piercingClassNames = [], exportNamedIframes, requestTagging } = fragmentConfig;
 		// tells <web-fragment-host> the fragment's exportNamedIframes config, see FragmentConfig
 		const exportNamedIframesAttr =
 			exportNamedIframes === undefined ? '' : ` export-named-iframes="${exportNamedIframes}"`;
+		// and its requestTagging config
+		const requestTaggingAttr =
+			` request-tagging="${requestTagging}"` + (directEndpoint === null ? '' : ` direct-endpoint="${directEndpoint}"`);
 
 		// HTMLRewriter takes the fragment's body as a stream, and writes it into the app shell as it arrives. The page
 		// starts with the app shell's first bytes, and the gateway never holds a whole response in memory.
@@ -874,7 +901,7 @@ export function createGatewayMiddleware(
 		const fragmentHost = streamOf.bind(
 			null,
 			logFragmentError,
-		)`<web-fragment-host class="${piercingClassNames.join(' ')}" fragment-id="${fragmentId}"${exportNamedIframesAttr} data-piercing="true"><template shadowrootmode="open"><style>${WF_DOCUMENT_STYLES}</style><wf-document>${fragmentResponse.body ?? ''}</wf-document></template></web-fragment-host>`;
+		)`<web-fragment-host class="${piercingClassNames.join(' ')}" fragment-id="${fragmentId}"${exportNamedIframesAttr}${requestTaggingAttr} data-piercing="true"><template shadowrootmode="open"><style>${WF_DOCUMENT_STYLES}</style><wf-document>${fragmentResponse.body ?? ''}</wf-document></template></web-fragment-host>`;
 		let fragmentPierced = false;
 
 		/**
@@ -961,6 +988,80 @@ export function createGatewayMiddleware(
 }
 
 /**
+ * Turns what an endpoint function returned into the request that the gateway should send, or the function's response.
+ *
+ * @param result what the function returned, which may be anything if the app isn't type-checked
+ * @param receivedReq the request that the function was called with
+ * @param additionalHeaders the middleware's `additionalHeaders`
+ * @returns a new Request with mutable headers, or the Response as it is
+ */
+export async function resolveEndpointResult(
+	result: unknown,
+	receivedReq: Request,
+	fragmentId: string,
+	additionalHeaders: HeadersInit = {},
+): Promise<Request | Response> {
+	const inServiceWorker = isServiceWorker();
+	if (typeof result === 'string') {
+		if (!isHttpOrigin(result)) {
+			// The value may come from the request, and the error is shown as html in development, so escape `<`
+			const actual = quote(redactCredentials(result)).replaceAll('<', '\\u003c');
+			throw new Error(
+				`Web Fragments: the endpoint function of fragment "${fragmentId}" returned the string ${actual}, but a string ` +
+					'must be an http: or https: origin, such as "https://shop.example.com". The gateway adds the path and query ' +
+					'of the request itself. To change the path, return a Request.',
+			);
+		}
+		const { pathname, search } = new URL(receivedReq.url);
+		const url = new URL(result);
+		url.pathname = pathname;
+		url.search = search;
+		return new Request(url, inServiceWorker ? await serviceWorkerFragmentRequestInit(receivedReq) : receivedReq);
+	}
+
+	if (result instanceof Request) {
+		// Unlike 'follow', which is the default, 'error' is always a choice, so don't ignore it silently.
+		if (result.redirect === 'error' && !inServiceWorker) {
+			throw new Error(
+				`Web Fragments: the endpoint function of fragment "${fragmentId}" returned a Request with redirect: 'error', ` +
+					'but the gateway always passes redirects on to the browser. Remove the redirect option.',
+			);
+		}
+		// copy it, because its headers may be immutable
+		const request = new Request(result);
+		// Add the gateway's own headers that it doesn't have, for example because the function built it from scratch.
+		// Never add the visitor's, such as cookies: the function may have left them out on purpose.
+		const gatewayHeaderNames = ['x-forwarded-proto', 'x-forwarded-host', 'sec-fetch-dest', 'x-fragment-mode'];
+		for (const name of [...gatewayHeaderNames, ...Object.keys(additionalHeaders)]) {
+			const value = receivedReq.headers.get(name);
+			if (value !== null && !request.headers.has(name)) request.headers.set(name, value);
+		}
+		// A WebSocket handshake needs these, and they have to be the browser's, which checks the answer against them.
+		if (isWebSocketHandshake(receivedReq)) {
+			for (const [name, value] of receivedReq.headers) {
+				if (name.startsWith('sec-websocket-') || name === 'connection' || name === 'upgrade') {
+					request.headers.set(name, value);
+				}
+			}
+		}
+		return request;
+	}
+
+	// not instanceof, because the Response may come from another implementation, such as the undici package
+	if (typeof result === 'object' && result !== null && 'status' in result && 'headers' in result) {
+		return result as Response;
+	}
+
+	const actual =
+		result === null ? 'null' : typeof result === 'object' ? (result.constructor?.name ?? 'an object') : typeof result;
+	throw new Error(
+		`Web Fragments: the endpoint function of fragment "${fragmentId}" must return a string (the origin to send the ` +
+			'request to), a Request (an instance of the global Request class) or a Response, or a promise of one of them, ' +
+			`but it returned ${actual}.`,
+	);
+}
+
+/**
  * The error for an app shell that contains more than one bound <web-fragment> element for a fragment.
  */
 function duplicateFragmentMessage(fragmentId: string, pathname: string): string {
@@ -1025,6 +1126,9 @@ async function serviceWorkerFragmentRequestInit(request: Request): Promise<Reque
 		body: isBodilessMethod(request.method) ? null : await request.blob(),
 		mode: 'cors',
 		credentials: 'same-origin',
+		// An EventSource uses 'no-store'. Without it, Firefox makes a second one with the same url wait for the first to end.
+		// 'only-if-cached' isn't allowed for CORS requests.
+		cache: request.cache === 'only-if-cached' ? 'default' : request.cache,
 		signal: request.signal,
 	};
 }

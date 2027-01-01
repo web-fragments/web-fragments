@@ -7,9 +7,14 @@ import type { AddressInfo } from 'node:net';
 import path from 'node:path';
 import { FragmentGateway } from '../../src/gateway';
 import { getNodeMiddleware } from '../../src/gateway/middleware/node';
+import { handleRequest, handleUpgrade, startFragmentServer } from './request-tagging-path/server';
 
 // These scenarios run the gateway in a Service Worker, so the server doesn't run one for them.
-const SERVICE_WORKER_SCENARIOS = ['service-worker-gateway', 'service-worker-composition'];
+const SERVICE_WORKER_SCENARIOS = [
+	'service-worker-gateway',
+	'service-worker-composition',
+	'service-worker-request-tagging',
+];
 const SERVICE_WORKER_ENTRIES = SERVICE_WORKER_SCENARIOS.map((scenario) => `${scenario}/sw`);
 
 export default defineConfig({
@@ -195,11 +200,41 @@ async function configureGatewayMiddleware(server: ViteDevServer | PreviewServer)
 	};
 
 	// Construct the middleware and configure it with Vite.
-	const fragmentGatewayMiddleware = await getFragmentGatewayMiddleware(getServerUrl);
+	// The fragments of the request-tagging-path scenario have servers of their own.
+	const requestTaggingServers: Record<string, string> = {
+		'request-tagging-path': await startFragmentServer('request-tagging-path', server.httpServer!),
+		'request-tagging-query': await startFragmentServer('request-tagging-query', server.httpServer!),
+	};
+	const serviceWorkerFragmentServer = await startFragmentServer('service-worker-request-tagging', server.httpServer!);
+	server.middlewares.use((req, res, next) => {
+		if (req.url === '/request-tagging-query-server') return res.end(requestTaggingServers['request-tagging-query']);
+		if (req.url === '/service-worker-request-tagging-server') return res.end(serviceWorkerFragmentServer);
+		if (req.url?.startsWith('/service-worker-request-tagging/sw.')) {
+			// this Service Worker's gateway fetches from the fragment's own origin, which `connect-src 'self'` doesn't allow
+			const setHeader = res.setHeader.bind(res);
+			res.setHeader = (name, value) => (/^content-security-policy$/i.test(name) ? res : setHeader(name, value));
+		}
+		if (!isTagged(req) && handleRequest('host', req, res)) return;
+		next();
+	});
+
+	const { fragmentGatewayMiddleware, upgrade } = await getFragmentGatewayMiddleware(
+		getServerUrl,
+		requestTaggingServers,
+	);
 	server.middlewares.use((req, res, next) => void fragmentGatewayMiddleware(req, res, next));
+	server.httpServer!.on('upgrade', (req, socket, head) => {
+		// The gateway in the Service Worker sends these to the host if it can't tell the browser where they should go.
+		if (req.url!.startsWith('/__wf/_/request/service-worker-request-tagging/')) {
+			return handleUpgrade('forwarded by the host', req, socket, head);
+		}
+		if (!upgrade(req, socket, head)) handleUpgrade('host', req, socket, head);
+	});
 }
 
-async function getFragmentGatewayMiddleware(getServerUrl: () => string) {
+const isTagged = (req: http.IncomingMessage) => req.url!.includes('__wf-fragment-id=');
+
+async function getFragmentGatewayMiddleware(getServerUrl: () => string, requestTaggingServers: Record<string, string>) {
 	const fragmentGateway = new FragmentGateway();
 	(await glob('**/', { ignore: ['dist/**', 'public/**', 'node_modules/**'] })).forEach((appDir) => {
 		// ignore current dir
@@ -217,7 +252,7 @@ async function getFragmentGatewayMiddleware(getServerUrl: () => string) {
 			piercing: process.env.PIERCING === 'false' ? false : true,
 			routePatterns: [`/${fragmentId}/:_*`],
 			get endpoint() {
-				return getServerUrl();
+				return requestTaggingServers[fragmentId] ?? getServerUrl();
 			},
 		};
 
@@ -233,6 +268,9 @@ async function getFragmentGatewayMiddleware(getServerUrl: () => string) {
 			case 'nested-iframes':
 			case 'nested-iframes-portaled':
 				fragmentConfig.exportNamedIframes = true;
+				break;
+			case 'request-tagging-query':
+				fragmentConfig.requestTagging = 'query';
 				break;
 			case 'fragment-csp':
 				fragmentConfig.iframeHeaders = {
@@ -255,7 +293,7 @@ async function getFragmentGatewayMiddleware(getServerUrl: () => string) {
 	/**
 	 * Middleware to handle requests for fragments in Vite.
 	 */
-	return function fragmentViteMiddleware(req: http.IncomingMessage, res: http.ServerResponse, next: () => void) {
+	function fragmentViteMiddleware(req: http.IncomingMessage, res: http.ServerResponse, next: () => void) {
 		// fragment-load-events: a response to the fragment's own fetch that the server cuts off midway, as when the
 		// connection is lost
 		if (req.url === '/fragment-load-events/fragment?widget=cut-off' && !req.headers['x-forwarded-host']) {
@@ -338,5 +376,7 @@ async function getFragmentGatewayMiddleware(getServerUrl: () => string) {
 
 		// If the request is coming straight from the browser, then service it via the gateway.
 		return fragmentGatewayMiddleware(req, res, next);
-	};
+	}
+
+	return { fragmentGatewayMiddleware: fragmentViteMiddleware, upgrade: fragmentGatewayMiddleware.upgrade };
 }

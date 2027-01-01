@@ -1,3 +1,4 @@
+import { isRequestTagging, type RequestTagging } from '../request-tag';
 import {
 	fragmentIdOfDirectory,
 	isInFragmentDirectory,
@@ -208,6 +209,14 @@ export class FragmentGateway {
 		}
 
 		// TODO: defensively deep clone the config object, but preserve any functions or property getters
+
+		if (fragmentConfig.requestTagging === undefined) fragmentConfig.requestTagging = 'path';
+		if (!isRequestTagging(fragmentConfig.requestTagging)) {
+			throw new Error(
+				`The \`requestTagging\` property of the fragment with id "${fragmentConfig.fragmentId}" must be 'path' or 'query',` +
+					` but is ${JSON.stringify(fragmentConfig.requestTagging)}.`,
+			);
+		}
 
 		// default to true
 		fragmentConfig.piercing ??= true;
@@ -512,6 +521,38 @@ export interface FragmentConfig {
 	 * ```
 	 */
 	exportNamedIframes?: boolean;
+
+	/**
+	 * Where `<web-fragment>` puts the fragment's id in the url of the fragment's `WebSocket`, `EventSource` and
+	 * `navigator.sendBeacon()` requests. Defaults to `'path'`.
+	 *
+	 * These requests always reach the fragment's `endpoint`, whatever their path. They can't carry the `X-Web-Fragment-Id`
+	 * header, so `<web-fragment>` adds the id to the url of those to the page's own origin, and the gateway removes it. For
+	 * a fragment `cart` that calls `new WebSocket('/updates')`, the browser requests:
+	 *
+	 * - `'path'`: `/__wf/_/request/cart/updates`. A proxy or CDN needs only one rule for all sockets, but the browser
+	 *   doesn't send cookies whose `Path` is limited to, for example, `/updates`.
+	 * - `'query'`: `/updates?__wf-fragment-id=cart`. Keeps those cookies, but the requests can be at any path.
+	 *
+	 * The fragment's server gets a request for `/updates` with both. So a client can reach every path of the fragment's
+	 * `endpoint` through the gateway, and not only the `routePatterns`.
+	 *
+	 * On Node.js, WebSockets also need the middleware's `upgrade()` method. If the gateway runs in a Service Worker, which
+	 * never sees WebSocket handshakes, WebSockets and beacons go to the `endpoint` directly.
+	 *
+	 * If the `endpoint` is a function, it has to return an origin or a `Request` for that. With a `Response`, WebSockets
+	 * work only on Cloudflare Workers. With a Service Worker, a `Request` must keep the path and query.
+	 *
+	 * @example
+	 * ```ts
+	 * gateway.registerFragment({
+	 * 	fragmentId: 'cart',
+	 * 	// ...
+	 * 	requestTagging: 'query', // its WebSockets need a cookie with Path=/updates
+	 * });
+	 * ```
+	 */
+	requestTagging?: RequestTagging;
 
 	/**
 	 * An optional list of headers to append to the iframe response when initializing the reframed iframe.
