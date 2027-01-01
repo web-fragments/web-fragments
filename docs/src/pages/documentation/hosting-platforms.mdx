@@ -12,6 +12,7 @@ import Cloudflare from '~/assets/images/hosting/cloudflare.svg';
 import Comparison from '~/assets/images/hosting/comparison.svg';
 import Firebase from '~/assets/images/hosting/firebase.svg';
 import FlyIo from '~/assets/images/hosting/fly-io.svg';
+import GithubPages from '~/assets/images/hosting/github-pages.svg';
 import Netlify from '~/assets/images/hosting/netlify.svg';
 import Railway from '~/assets/images/hosting/railway.svg';
 import Vercel from '~/assets/images/hosting/vercel.svg';
@@ -312,6 +313,10 @@ Scripts, styles and images are safe to cache if their names change when their co
 ## GitHub Pages
 
 [GitHub Pages](https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages) only serves static files, so the gateway can't run in front of them. Run it in the visitor's browser instead, as a [Service Worker](/documentation/service-worker). We tested this on GitHub Pages in Chromium, Firefox and WebKit.
+
+<Diagram>
+	<GithubPages />
+</Diagram>
 
 - **The first visit isn't pierced,** and search engines don't see your fragments. If that matters, put your site behind a proxy that can run the gateway, such as a [Cloudflare Worker](#cloudflare-workers), or choose another host.
 - **A project site is in a folder,** `/<repository>/` on `<user>.github.io`. Start the routes of your fragments with that folder, and serve `sw.js` from it. A site with its own domain doesn't need this.
