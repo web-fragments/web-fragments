@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="UTF-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>Teapot shop</title>
+		<style>
+			body {
+				font-family: system-ui, sans-serif;
+				max-width: 40rem;
+				margin: 2rem auto;
+				padding: 0 1rem;
+			}
+			web-fragment {
+				border: 1px solid #bbb;
+				border-radius: 0.5rem;
+				padding: 1rem;
+			}
+		</style>
+	</head>
+	<body>
+		<h1>Teapot shop</h1>
+		<p>Order within <output id="countdown">…</output> for delivery tomorrow.</p>
+
+		<h2>Questions? Ask us!</h2>
+		<web-fragment fragment-id="chat"></web-fragment>
+
+		<script type="module" src="/src/main.ts"></script>
+	</body>
+</html>

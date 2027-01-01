@@ -21,7 +21,7 @@ pnpm workspace monorepo.
   - `test/wpt/` — runs web-platform-tests as fragments, our compatibility benchmark (see its [README](./packages/web-fragments/test/wpt/README.md))
   - unit tests live next to the source as `*.spec.ts`
 - `docs/` — the web-fragments.dev site (Astro), deployed to Cloudflare Workers
-- `samples/` — sample apps: `pierced-react` (Cloudflare), `node-servers` (Express/Connect), `angular` (Angular SSR host and fragments on several Angular versions); `samples/tests/` tests them end to end with Playwright
+- `samples/` — sample apps: `pierced-react` (Cloudflare), `node-servers` (Express/Connect), `angular` (Angular SSR host and fragments on several Angular versions), `live-chat` (WebSockets on Cloudflare and Express); `samples/tests/` tests them end to end with Playwright
 - `third_party/wpt/` — web-platform-tests, a git submodule that stays empty until `pnpm wpt setup`. Never change its files
 - `specs/` — living specs: how a part of the code works, and why. Read the one for the code you are going to change, and update it in the same PR (see `specs/README.md`)
 - `.changeset/` — pending release notes (changesets)
