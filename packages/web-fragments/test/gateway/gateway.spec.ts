@@ -31,6 +31,60 @@ describe('default styles', () => {
 	});
 });
 
+describe('request paths with repeated slashes', () => {
+	const paths = ['//assets/app.js?v=1', '/assets//app.js?v=1', '///assets/app.js'];
+
+	function createGateway(endpoint: string) {
+		const gateway = new FragmentGateway();
+		gateway.registerFragment({ fragmentId: 'fragmentFoo', routePatterns: ['/:_(.*)'], endpoint });
+		return gateway;
+	}
+
+	it.each(paths)('should request %s from the fragment endpoint with the web middleware', async (path) => {
+		fetchMock.doMock('fragment');
+		try {
+			const middleware = getWebMiddleware(createGateway('http://foo.test:1234'));
+			const response = await middleware(new Request(`http://localhost${path}`), async () => {
+				throw new Error('the app shell should not be called');
+			});
+
+			expect(await response.text()).toBe('fragment');
+			expect(fetchMock.mock.calls.map(([request]) => (request as Request).url)).toEqual([
+				`http://foo.test:1234${path}`,
+			]);
+		} finally {
+			fetchMock.resetMocks();
+		}
+	});
+
+	it.each(paths)('should request %s from the fragment endpoint with the Node.js middleware', async (path) => {
+		const servers: http.Server[] = [];
+		const listen = async (listener: http.RequestListener) => {
+			const server = http.createServer(listener);
+			servers.push(server);
+			await new Promise<void>((resolve) => server.listen(0, resolve));
+			return (server.address() as AddressInfo).port;
+		};
+		try {
+			const endpointPort = await listen((request, response) => response.end(`fragment ${request.url}`));
+			const gateway = createGateway(`http://localhost:${endpointPort}`);
+			const port = await listen(express().use(getNodeMiddleware(gateway)));
+
+			// http.get() sends the path as is
+			const response = await new Promise<http.IncomingMessage>((resolve, reject) => {
+				http.get({ port, path, agent: false }, resolve).on('error', reject);
+			});
+
+			expect(await streamConsumers.text(response)).toBe(`fragment ${path}`);
+		} finally {
+			for (const server of servers) {
+				server.close();
+				server.closeAllConnections();
+			}
+		}
+	});
+});
+
 describe('deprecated onSsrFetchError', () => {
 	let warn: MockInstance<typeof console.warn>;
 
@@ -313,22 +367,25 @@ for (const environment of environments) {
 					expect(response).toBe(cdnResponse);
 				});
 
-				it('should turn a fragment redirect that it followed into a redirect on the app origin', async () => {
-					// a Service Worker follows fragment redirects, and the client must still see the redirect (see reframed)
-					const redirectTarget = new Response('<p>redirect target</p>', { headers: { 'content-type': 'text/html' } });
-					Object.defineProperty(redirectTarget, 'redirected', { value: true });
-					Object.defineProperty(redirectTarget, 'url', { value: 'http://foo.test:1234/foo/target?x=1' });
-					mockFragmentFooResponse('/foo/start', redirectTarget);
+				it.each(['/foo/target?x=1', '//foo/target?x=1'])(
+					'should turn a fragment redirect to %s that it followed into a redirect on the app origin',
+					async (path) => {
+						// a Service Worker follows fragment redirects, and the client must still see the redirect (see reframed)
+						const redirectTarget = new Response('<p>redirect target</p>', { headers: { 'content-type': 'text/html' } });
+						Object.defineProperty(redirectTarget, 'redirected', { value: true });
+						Object.defineProperty(redirectTarget, 'url', { value: `http://foo.test:1234${path}` });
+						mockFragmentFooResponse('/foo/start', redirectTarget);
 
-					const response = await testRequest(
-						new Request('http://localhost/foo/start', {
-							headers: { 'sec-fetch-dest': 'empty', 'x-fragment-mode': 'embedded' },
-						}),
-					);
+						const response = await testRequest(
+							new Request('http://localhost/foo/start', {
+								headers: { 'sec-fetch-dest': 'empty', 'x-fragment-mode': 'embedded' },
+							}),
+						);
 
-					expect(response.status).toBe(302);
-					expect(response.headers.get('location')).toBe('http://localhost/foo/target?x=1');
-				});
+						expect(response.status).toBe(302);
+						expect(response.headers.get('location')).toBe(`http://localhost${path}`);
+					},
+				);
 
 				it('should pass an opaque redirect from the app shell on as is', async () => {
 					// a Service Worker gets an opaque redirect when it fetches a redirected navigation; it can't be copied

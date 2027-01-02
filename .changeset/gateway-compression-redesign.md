@@ -29,7 +29,7 @@ Other changes you may notice on Node.js:
   // before: assets and data reach the client uncompressed
   endpoint: (request, init) => {
   	const { pathname, search } = new URL(request.url);
-  	return fetch(new Request(new URL(pathname + search, lookUpAppOrigin(request)), request), init);
+  	return fetch(new Request(`${lookUpAppOrigin(request)}${pathname}${search}`, request), init);
   },
 
   // after: they reach the client as the fragment's server compressed them
@@ -50,7 +50,7 @@ Other changes you may notice on Node.js:
   	fragmentId: 'cart',
   	endpoint: (request, init) => {
   		const { pathname, search } = new URL(request.url);
-  		return fetch(new Request(new URL(pathname + search, 'https://cart.internal'), request), init);
+  		return fetch(new Request(`https://cart.internal${pathname}${search}`, request), init);
   	},
   	// ...
   });

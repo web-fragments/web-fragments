@@ -451,7 +451,7 @@ A function that calls `fetch()` and returns its `Response` is less efficient. `f
 ```js
 async function cartEndpoint(request, init) {
 	const { pathname, search } = new URL(request.url);
-	const response = await fetch(new Request(new URL(pathname + search, 'https://mycart.example.com'), request), init);
+	const response = await fetch(new Request(`https://mycart.example.com${pathname}${search}`, request), init);
 	// a response rebuilt from the one fetch() decoded: say that its body isn't encoded anymore
 	const html = (await response.text()).replaceAll('http://localhost', 'https://example.com');
 	const headers = new Headers(response.headers);
@@ -483,7 +483,7 @@ gateway.registerFragment({
 	endpoint: (request, init) => {
 		const { pathname, search } = new URL(request.url);
 		// init tells fetch() not to follow redirects, so that they reach the browser
-		return fetch(new Request(new URL(pathname + search, 'https://mycart.example.com'), request), init);
+		return fetch(new Request(`https://mycart.example.com${pathname}${search}`, request), init);
 	},
 });
 ```
