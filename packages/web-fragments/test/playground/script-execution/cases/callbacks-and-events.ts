@@ -933,7 +933,7 @@ export const callbacksAndEvents: CaseGroup = {
 
 			// allocates memory until the browser collects garbage
 			(function allocate(round) {
-				if (collected || round === 200) return;
+				if (collected || round === 1000) return;
 				for (let i = 0; i < 20; i++) new Array(100_000).fill({});
 				setTimeout(() => allocate(round + 1), 5);
 			})(0);
@@ -941,7 +941,8 @@ export const callbacksAndEvents: CaseGroup = {
 	</body>
 </html>`,
 			expected: ['collected object'],
-			settle: 2000,
+			// Firefox takes up to 4 seconds to collect garbage
+			maxDelay: 10_000,
 		},
 		{
 			id: 'atomics-waitasync',

@@ -63,6 +63,8 @@ export type ScriptCase = {
 	native?: Partial<Record<Platform, ExpectedLog | 'unsupported'>>;
 	/** how long the log must stay unchanged after the page loaded before it's compared, in ms */
 	settle?: number;
+	/** How long an expected log entry may take after everything else, in ms. Only a run that still misses one waits so long. */
+	maxDelay?: number;
 };
 
 /** A way of loading or running a script that the matrix can't test, listed so that the documentation covers it. */
