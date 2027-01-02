@@ -96,7 +96,7 @@ Vary: sec-fetch-dest, x-fragment-mode, x-web-fragment-id
 
 On Node.js, the gateway also adds `Accept-Encoding` for html that it rewrites.
 
-A cache that ignores `Vary` can send a visitor the bare fragment instead of the page. Before you put a CDN in front of the gateway, check that it respects `Vary`, or keep it from caching html and data on the routes of your fragments:
+A cache that ignores `Vary` can send a visitor the bare fragment instead of the page. Before you put a CDN in front of the gateway, check that it respects `Vary`, or keep it from caching the pages that show your fragments, and data. Your app and a fragment can both call `/api/items`, and each gets the answer of [its own server](/documentation/gateway#routes). This header does it:
 
 ```http
 Cache-Control: private
@@ -328,8 +328,8 @@ Scripts, styles and images are safe to cache if their names change when their co
 
   const gateway = new FragmentGateway();
   gateway.registerFragment({
-  	fragmentId: 'cart',
-  	routePatterns: [`${base}cart/:_*`, `${base}_fragment/cart/:_*`],
+  	fragmentId: 'com.example.cart',
+  	routes: { navigations: [`${base}cart/:_*`] },
   	endpoint: 'https://cart.example.com',
   });
   const middleware = getWebMiddleware(gateway);
