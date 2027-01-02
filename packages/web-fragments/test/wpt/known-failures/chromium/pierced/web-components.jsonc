@@ -982,47 +982,11 @@
 				]
 			}
 		},
-		"/custom-elements/throw-on-dynamic-markup-insertion-counter-construct.html": {
-			"of": 12,
-			"fails": {
-				"nested-iframe-stub": [
-					"document.open(URL) must NOT throw an InvalidStateError when synchronously constructing a custom element",
-					"document.close() must throw an InvalidStateError when synchronously constructing a custom element",
-					"document.write must throw an InvalidStateError when synchronously constructing a custom element",
-					"document.writeln must throw an InvalidStateError when synchronously constructing a custom element",
-					"document.open() of another document must not throw an InvalidStateError when synchronously constructing a custom element",
-					"document.open(\"text/html\") of another document must not throw an InvalidStateError when synchronously constructing a custom element",
-					"document.close() of another document must not throw an InvalidStateError when synchronously constructing a custom element",
-					"document.write of another document must not throw an InvalidStateError when synchronously constructing a custom element",
-					"document.writeln of another document must not throw an InvalidStateError when synchronously constructing a custom element",
-					"The page finishes without a timeout or an error"
-				]
-			},
-			"timesOut": true
-		},
 		"/custom-elements/throw-on-dynamic-markup-insertion-counter-cross-document.html": {
 			"of": 16,
 			"fails": {
 				"nested-iframe-parent": "all"
 			}
-		},
-		"/custom-elements/throw-on-dynamic-markup-insertion-counter-reactions.html": {
-			"of": 12,
-			"fails": {
-				"nested-iframe-stub": [
-					"document.open(URL) must NOT throw an InvalidStateError when processing custom element reactions for a synchronous constructed custom element",
-					"document.close() must throw an InvalidStateError when processing custom element reactions for a synchronous constructed custom element",
-					"document.write must throw an InvalidStateError when processing custom element reactions for a synchronous constructed custom element",
-					"document.writeln must throw an InvalidStateError when processing custom element reactions for a synchronous constructed custom element",
-					"document.open() of another document must not throw an InvalidStateError when processing custom element reactions for a synchronous constructed custom element",
-					"document.open(\"text/html\") of another document must not throw an InvalidStateError when processing custom element reactions for a synchronous constructed custom element",
-					"document.close() of another document must not throw an InvalidStateError when processing custom element reactions for a synchronous constructed custom element",
-					"document.write of another document must not throw an InvalidStateError when processing custom element reactions for a synchronous constructed custom element",
-					"document.writeln of another document must not throw an InvalidStateError when processing custom element reactions for a synchronous constructed custom element",
-					"The page finishes without a timeout or an error"
-				]
-			},
-			"timesOut": true
 		},
 		"/custom-elements/upgrading.html": {
 			"of": 28,

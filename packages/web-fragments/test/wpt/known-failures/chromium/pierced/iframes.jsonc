@@ -148,27 +148,6 @@
 			},
 			"timesOut": true
 		},
-		"/html/semantics/embedded-content/the-iframe-element/iframe_sandbox_navigate_ancestor-1.html": {
-			"of": 1,
-			"fails": {
-				"nested-iframe-stub": "all"
-			},
-			"timesOut": true
-		},
-		"/html/semantics/embedded-content/the-iframe-element/iframe_sandbox_navigate_ancestor-2.html": {
-			"of": 1,
-			"fails": {
-				"nested-iframe-stub": "all"
-			},
-			"timesOut": true
-		},
-		"/html/semantics/embedded-content/the-iframe-element/iframe_sandbox_navigate_descendants.html": {
-			"of": 1,
-			"fails": {
-				"nested-iframe-stub": "all"
-			},
-			"timesOut": true
-		},
 		"/html/semantics/embedded-content/the-iframe-element/iframe_sandbox_navigate_history_go_back-2.html": {
 			"of": 1,
 			"fails": {
@@ -192,13 +171,6 @@
 			"fails": {
 				"inline-event-handlers": "all"
 			}
-		},
-		"/html/semantics/embedded-content/the-iframe-element/iframe_sandbox_navigate_itself.html": {
-			"of": 1,
-			"fails": {
-				"nested-iframe-stub": "all"
-			},
-			"timesOut": true
 		},
 		"/html/semantics/embedded-content/the-iframe-element/iframe_sandbox_popups_escaping-1.html": {
 			"of": 1,

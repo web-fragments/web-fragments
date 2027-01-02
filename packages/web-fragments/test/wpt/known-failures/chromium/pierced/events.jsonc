@@ -31,31 +31,6 @@
 {
 	"tests": 130,
 	"failures": {
-		"/dom/events/Body-FrameSet-Event-Handlers.html": {
-			"of": 48,
-			"fails": {
-				"window-event-handler-properties": [
-					"Forward HTMLBodyElement.onblur to Window",
-					"Set HTMLFrameSetElement.onblur",
-					"Forward HTMLFrameSetElement.onblur to Window",
-					"Forward HTMLBodyElement.onerror to Window",
-					"Set HTMLFrameSetElement.onerror",
-					"Forward HTMLFrameSetElement.onerror to Window",
-					"Forward HTMLBodyElement.onfocus to Window",
-					"Set HTMLFrameSetElement.onfocus",
-					"Forward HTMLFrameSetElement.onfocus to Window",
-					"Forward HTMLBodyElement.onload to Window",
-					"Set HTMLFrameSetElement.onload",
-					"Forward HTMLFrameSetElement.onload to Window",
-					"Forward HTMLBodyElement.onscroll to Window",
-					"Set HTMLFrameSetElement.onscroll",
-					"Forward HTMLFrameSetElement.onscroll to Window",
-					"Forward HTMLBodyElement.onresize to Window",
-					"Set HTMLFrameSetElement.onresize",
-					"Forward HTMLFrameSetElement.onresize to Window"
-				]
-			}
-		},
 		"/dom/events/CustomEvent.html": {
 			"of": 3,
 			"fails": {
@@ -265,7 +240,7 @@
 		"/dom/events/event-global.html": {
 			"of": 8,
 			"fails": {
-				"window-event-handler-properties": [
+				"events-in-shadow-tree": [
 					"window.event is undefined inside window.onerror if the target is in a shadow tree (ErrorEvent dispatched inside shadow tree)"
 				]
 			}
@@ -408,70 +383,6 @@
 			"of": 2,
 			"fails": {
 				"named-access": "all"
-			},
-			"timesOut": true
-		},
-		"/dom/events/webkit-animation-end-event.html": {
-			"of": 14,
-			"fails": {
-				"window-event-handler-properties": [
-					"onwebkitanimationend event handler should not trigger if an unprefixed listener also exists",
-					"event types for prefixed and unprefixed animationend event handlers should be named appropriately",
-					"webkitAnimationEnd event listener should trigger for an animation",
-					"webkitAnimationEnd event listener should not trigger if an unprefixed listener also exists",
-					"webkitAnimationEnd event listener should not trigger if an unprefixed event handler also exists",
-					"event types for prefixed and unprefixed animationend event listeners should be named appropriately",
-					"webkitAnimationEnd event listener is case sensitive",
-					"The page finishes without a timeout or an error"
-				]
-			},
-			"timesOut": true
-		},
-		"/dom/events/webkit-animation-iteration-event.html": {
-			"of": 14,
-			"fails": {
-				"window-event-handler-properties": [
-					"onwebkitanimationiteration event handler should not trigger if an unprefixed listener also exists",
-					"event types for prefixed and unprefixed animationiteration event handlers should be named appropriately",
-					"webkitAnimationIteration event listener should trigger for an animation",
-					"webkitAnimationIteration event listener should not trigger if an unprefixed listener also exists",
-					"webkitAnimationIteration event listener should not trigger if an unprefixed event handler also exists",
-					"event types for prefixed and unprefixed animationiteration event listeners should be named appropriately",
-					"webkitAnimationIteration event listener is case sensitive",
-					"The page finishes without a timeout or an error"
-				]
-			},
-			"timesOut": true
-		},
-		"/dom/events/webkit-animation-start-event.html": {
-			"of": 14,
-			"fails": {
-				"window-event-handler-properties": [
-					"onwebkitanimationstart event handler should not trigger if an unprefixed listener also exists",
-					"event types for prefixed and unprefixed animationstart event handlers should be named appropriately",
-					"webkitAnimationStart event listener should trigger for an animation",
-					"webkitAnimationStart event listener should not trigger if an unprefixed listener also exists",
-					"webkitAnimationStart event listener should not trigger if an unprefixed event handler also exists",
-					"event types for prefixed and unprefixed animationstart event listeners should be named appropriately",
-					"webkitAnimationStart event listener is case sensitive",
-					"The page finishes without a timeout or an error"
-				]
-			},
-			"timesOut": true
-		},
-		"/dom/events/webkit-transition-end-event.html": {
-			"of": 14,
-			"fails": {
-				"window-event-handler-properties": [
-					"onwebkittransitionend event handler should not trigger if an unprefixed listener also exists",
-					"event types for prefixed and unprefixed transitionend event handlers should be named appropriately",
-					"webkitTransitionEnd event listener should trigger for an animation",
-					"webkitTransitionEnd event listener should not trigger if an unprefixed listener also exists",
-					"webkitTransitionEnd event listener should not trigger if an unprefixed event handler also exists",
-					"event types for prefixed and unprefixed transitionend event listeners should be named appropriately",
-					"webkitTransitionEnd event listener is case sensitive",
-					"The page finishes without a timeout or an error"
-				]
 			},
 			"timesOut": true
 		},

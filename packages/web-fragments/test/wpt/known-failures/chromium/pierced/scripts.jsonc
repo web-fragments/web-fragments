@@ -895,13 +895,6 @@
 			},
 			"timesOut": true
 		},
-		"/html/semantics/scripting-1/the-script-element/module/dynamic-import/string-compilation-other-document.html": {
-			"of": 4,
-			"fails": {
-				"window-event-handler-properties": "all"
-			},
-			"timesOut": true
-		},
 		"/html/semantics/scripting-1/the-script-element/module/error-type-1.html": {
 			"of": 1,
 			"fails": {
@@ -1950,7 +1943,7 @@
 		"/html/webappapis/dynamic-markup-insertion/opening-the-input-stream/history.window.html": {
 			"of": 1,
 			"fails": {
-				"window-event-handler-properties": "all"
+				"window-open": "all"
 			},
 			"timesOut": true
 		},
@@ -2006,12 +1999,6 @@
 			},
 			"timesOut": true
 		},
-		"/html/webappapis/scripting/events/body-onload.html": {
-			"of": 1,
-			"fails": {
-				"window-event-handler-properties": "all"
-			}
-		},
 		"/html/webappapis/scripting/events/compile-event-handler-lexical-scopes-form-owner.html": {
 			"of": 4,
 			"fails": {
@@ -2029,7 +2016,6 @@
 			"fails": {
 				"nested-iframe-stub": [
 					"The entry settings object while executing the compiled callback via Web IDL's invoke must be that of the node document",
-					"The incumbent settings object while executing the compiled callback via Web IDL's invoke must be that of the node document",
 					"The page finishes without a timeout or an error"
 				]
 			},
@@ -2047,60 +2033,10 @@
 				"inline-event-handlers": 148
 			}
 		},
-		"/html/webappapis/scripting/events/event-handler-attributes-body-alt.html": {
-			"of": 110,
-			"fails": {
-				"window-event-handler-properties": [
-					"shadowed blur (document.createElement(\"body\"))",
-					"shadowed error (document.createElement(\"body\"))",
-					"shadowed focus (document.createElement(\"body\"))",
-					"shadowed load (document.createElement(\"body\"))",
-					"shadowed resize (document.createElement(\"body\"))",
-					"shadowed scroll (document.createElement(\"body\"))",
-					"shadowed afterprint (document.createElement(\"body\"))",
-					"shadowed beforeprint (document.createElement(\"body\"))",
-					"shadowed beforeunload (document.createElement(\"body\"))",
-					"shadowed hashchange (document.createElement(\"body\"))",
-					"shadowed languagechange (document.createElement(\"body\"))",
-					"shadowed message (document.createElement(\"body\"))",
-					"shadowed messageerror (document.createElement(\"body\"))",
-					"shadowed offline (document.createElement(\"body\"))",
-					"shadowed online (document.createElement(\"body\"))",
-					"shadowed pagehide (document.createElement(\"body\"))",
-					"shadowed pageshow (document.createElement(\"body\"))",
-					"shadowed popstate (document.createElement(\"body\"))",
-					"shadowed rejectionhandled (document.createElement(\"body\"))",
-					"shadowed storage (document.createElement(\"body\"))",
-					"shadowed unhandledrejection (document.createElement(\"body\"))",
-					"shadowed afterprint removal (document.createElement(\"body\"))",
-					"shadowed beforeprint removal (document.createElement(\"body\"))",
-					"shadowed beforeunload removal (document.createElement(\"body\"))",
-					"shadowed hashchange removal (document.createElement(\"body\"))",
-					"shadowed languagechange removal (document.createElement(\"body\"))",
-					"shadowed message removal (document.createElement(\"body\"))",
-					"shadowed messageerror removal (document.createElement(\"body\"))",
-					"shadowed offline removal (document.createElement(\"body\"))",
-					"shadowed online removal (document.createElement(\"body\"))",
-					"shadowed pagehide removal (document.createElement(\"body\"))",
-					"shadowed pageshow removal (document.createElement(\"body\"))",
-					"shadowed popstate removal (document.createElement(\"body\"))",
-					"shadowed rejectionhandled removal (document.createElement(\"body\"))",
-					"shadowed storage removal (document.createElement(\"body\"))",
-					"shadowed unhandledrejection removal (document.createElement(\"body\"))",
-					"shadowed unload removal (document.createElement(\"body\"))"
-				]
-			}
-		},
-		"/html/webappapis/scripting/events/event-handler-attributes-body-window.html": {
-			"of": 128,
-			"fails": {
-				"window-event-handler-properties": 55
-			}
-		},
 		"/html/webappapis/scripting/events/event-handler-attributes-frameset-alt.html": {
 			"of": 110,
 			"fails": {
-				"window-event-handler-properties": [
+				"shadow-root-limits": [
 					"shadowed blur (document.createElement(\"frameset\"))",
 					"shadowed error (document.createElement(\"frameset\"))",
 					"shadowed focus (document.createElement(\"frameset\"))",
@@ -2150,51 +2086,7 @@
 		"/html/webappapis/scripting/events/event-handler-attributes-window-frameset.html": {
 			"of": 113,
 			"fails": {
-				"window-event-handler-properties": [
-					"shadowed blur (window)",
-					"shadowed error (window)",
-					"shadowed focus (window)",
-					"shadowed load (window)",
-					"shadowed resize (window)",
-					"shadowed scroll (window)",
-					"shadowed afterprint (window)",
-					"shadowed beforeprint (window)",
-					"shadowed beforeunload (window)",
-					"shadowed hashchange (window)",
-					"shadowed languagechange (window)",
-					"shadowed message (window)",
-					"shadowed messageerror (window)",
-					"shadowed offline (window)",
-					"shadowed online (window)",
-					"shadowed pagehide (window)",
-					"shadowed pageshow (window)",
-					"shadowed popstate (window)",
-					"shadowed rejectionhandled (window)",
-					"shadowed storage (window)",
-					"shadowed unhandledrejection (window)",
-					"shadowed afterprint removal (window)",
-					"shadowed beforeprint removal (window)",
-					"shadowed beforeunload removal (window)",
-					"shadowed hashchange removal (window)",
-					"shadowed languagechange removal (window)",
-					"shadowed message removal (window)",
-					"shadowed messageerror removal (window)",
-					"shadowed offline removal (window)",
-					"shadowed online removal (window)",
-					"shadowed pagehide removal (window)",
-					"shadowed pageshow removal (window)",
-					"shadowed popstate removal (window)",
-					"shadowed rejectionhandled removal (window)",
-					"shadowed storage removal (window)",
-					"shadowed unhandledrejection removal (window)",
-					"shadowed unload removal (window)"
-				]
-			}
-		},
-		"/html/webappapis/scripting/events/event-handler-attributes-window.html": {
-			"of": 113,
-			"fails": {
-				"window-event-handler-properties": [
+				"shadow-root-limits": [
 					"shadowed blur (window)",
 					"shadowed error (window)",
 					"shadowed focus (window)",
@@ -2241,28 +2133,10 @@
 				"window-frames": "all"
 			}
 		},
-		"/html/webappapis/scripting/events/event-handler-javascript.html": {
-			"of": 1,
-			"fails": {
-				"window-event-handler-properties": "all"
-			},
-			"timesOut": true
-		},
-		"/html/webappapis/scripting/events/event-handler-onresize.html": {
-			"of": 4,
-			"fails": {
-				"window-event-handler-properties": [
-					"body.onresize should set the window.onresize handler",
-					"document.onresize should set the document.onresize handler",
-					"The page finishes without a timeout or an error"
-				]
-			},
-			"timesOut": true
-		},
 		"/html/webappapis/scripting/events/event-handler-processing-algorithm-error/body-element-synthetic-errorevent.html": {
 			"of": 2,
 			"fails": {
-				"window-event-handler-properties": "all"
+				"implied-html-head-body": "all"
 			}
 		},
 		"/html/webappapis/scripting/events/event-handler-processing-algorithm-error/frameset-element-synthetic-errorevent.html": {
@@ -2294,28 +2168,12 @@
 			},
 			"timesOut": true
 		},
-		"/html/webappapis/scripting/events/event-handler-processing-algorithm-error/window-synthetic-errorevent.html": {
-			"of": 2,
-			"fails": {
-				"window-event-handler-properties": [
-					"error event is weird (return true cancels; many args) on Window, with a synthetic ErrorEvent"
-				]
-			}
-		},
 		"/html/webappapis/scripting/events/event-handler-removal.window.html": {
 			"of": 6,
 			"fails": {
 				"inline-event-handlers": [
 					"Event handler set through content attribute should be re-activated even if content is the same.",
 					"The page finishes without a timeout or an error"
-				]
-			}
-		},
-		"/html/webappapis/scripting/events/event-handler-sourcetext.html": {
-			"of": 5,
-			"fails": {
-				"window-event-handler-properties": [
-					"error event handler on connected body, reflected to Window"
 				]
 			}
 		},
@@ -2362,26 +2220,10 @@
 				"window-events": "all"
 			}
 		},
-		"/html/webappapis/scripting/processing-model-2/body-onerror-compile-error-data-url.html": {
-			"of": 2,
-			"fails": {
-				"window-event-handler-properties": [
-					"<body onerror> - compile error in <script src=data:...>"
-				]
-			}
-		},
-		"/html/webappapis/scripting/processing-model-2/body-onerror-compile-error.html": {
-			"of": 2,
-			"fails": {
-				"window-event-handler-properties": [
-					"<body onerror> - compile error in <script>"
-				]
-			}
-		},
 		"/html/webappapis/scripting/processing-model-2/body-onerror-runtime-error.html": {
 			"of": 2,
 			"fails": {
-				"window-event-handler-properties": [
+				"script-copies": [
 					"<body onerror> - runtime error in <script>"
 				]
 			}
@@ -2408,12 +2250,6 @@
 			"of": 2,
 			"fails": {
 				"inline-event-handlers": "all"
-			}
-		},
-		"/html/webappapis/scripting/processing-model-2/compile-error-in-body-onerror.html": {
-			"of": 1,
-			"fails": {
-				"window-event-handler-properties": "all"
 			}
 		},
 		"/html/webappapis/scripting/processing-model-2/integration-with-the-javascript-job-queue/promise-job-entry-different-function-realm.html": {
@@ -2459,12 +2295,6 @@
 			"of": 2,
 			"fails": {
 				"inline-event-handlers": "all"
-			}
-		},
-		"/html/webappapis/scripting/processing-model-2/runtime-error-in-body-onerror.html": {
-			"of": 1,
-			"fails": {
-				"window-event-handler-properties": "all"
 			}
 		},
 		"/html/webappapis/scripting/processing-model-2/runtime-error.html": {

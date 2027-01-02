@@ -173,20 +173,6 @@
 			},
 			"timesOut": true
 		},
-		"/html/browsers/browsing-the-web/navigating-across-documents/003.html": {
-			"of": 1,
-			"fails": {
-				"nested-iframe-stub": "all"
-			},
-			"timesOut": true
-		},
-		"/html/browsers/browsing-the-web/navigating-across-documents/004.html": {
-			"of": 1,
-			"fails": {
-				"nested-iframe-stub": "all"
-			},
-			"timesOut": true
-		},
 		"/html/browsers/browsing-the-web/navigating-across-documents/005.html": {
 			"of": 1,
 			"fails": {
@@ -200,15 +186,19 @@
 			}
 		},
 		"/html/browsers/browsing-the-web/navigating-across-documents/007.html": {
-			"of": 1,
+			"of": 2,
 			"fails": {
-				"inline-event-handlers": "all"
+				"inline-event-handlers": [
+					"The page finishes without a timeout or an error"
+				]
 			}
 		},
 		"/html/browsers/browsing-the-web/navigating-across-documents/008.html": {
-			"of": 1,
+			"of": 2,
 			"fails": {
-				"inline-event-handlers": "all"
+				"inline-event-handlers": [
+					"The page finishes without a timeout or an error"
+				]
 			}
 		},
 		"/html/browsers/browsing-the-web/navigating-across-documents/011.html": {
@@ -237,9 +227,11 @@
 			}
 		},
 		"/html/browsers/browsing-the-web/navigating-across-documents/anchor-fragment-form-submit-longfragment.html": {
-			"of": 1,
+			"of": 2,
 			"fails": {
-				"inline-event-handlers": "all"
+				"inline-event-handlers": [
+					"The page finishes without a timeout or an error"
+				]
 			}
 		},
 		"/html/browsers/browsing-the-web/navigating-across-documents/anchor-fragment-form-submit-withpath.html": {
@@ -249,9 +241,11 @@
 			}
 		},
 		"/html/browsers/browsing-the-web/navigating-across-documents/anchor-fragment-form-submit.html": {
-			"of": 1,
+			"of": 2,
 			"fails": {
-				"inline-event-handlers": "all"
+				"inline-event-handlers": [
+					"The page finishes without a timeout or an error"
+				]
 			}
 		},
 		"/html/browsers/browsing-the-web/navigating-across-documents/anchor-jsurl-form-submit.html": {
@@ -644,13 +638,6 @@
 			},
 			"timesOut": true
 		},
-		"/html/browsers/browsing-the-web/unloading-documents/beforeunload-sticky-activation-iframe.html": {
-			"of": 1,
-			"fails": {
-				"nested-iframe-stub": "all"
-			},
-			"timesOut": true
-		},
 		"/html/browsers/browsing-the-web/unloading-documents/beforeunload-sticky-activation-popup.html": {
 			"of": 1,
 			"fails": {
@@ -708,14 +695,6 @@
 			"fails": {
 				"navigation-api": [
 					".go commands should be queued until the thread has ended"
-				]
-			}
-		},
-		"/html/browsers/history/the-history-interface/005.html": {
-			"of": 3,
-			"fails": {
-				"window-event-handler-properties": [
-					"<body onpopstate=\"...\"> should register a listener for the popstate event"
 				]
 			}
 		},
@@ -806,13 +785,6 @@
 			"fails": {
 				"host-realm-objects": "all"
 			}
-		},
-		"/html/browsers/history/the-history-interface/history_pushstate_url.html": {
-			"of": 1,
-			"fails": {
-				"window-events": "all"
-			},
-			"timesOut": true
 		},
 		"/html/browsers/history/the-history-interface/history_replacestate_err.html": {
 			"of": 1,
@@ -943,7 +915,7 @@
 		"/html/browsers/history/the-location-interface/location_reload.html": {
 			"of": 1,
 			"fails": {
-				"window-event-handler-properties": "all"
+				"nested-iframe-parent": "all"
 			},
 			"timesOut": true
 		},
@@ -984,9 +956,8 @@
 		"/html/browsers/history/the-session-history-of-browsing-contexts/navigation-in-onload.html": {
 			"of": 1,
 			"fails": {
-				"window-event-handler-properties": "all"
-			},
-			"timesOut": true
+				"uninvestigated": "all"
+			}
 		},
 		"/html/browsers/origin/origin-keyed-agent-clusters/getter-special-cases/data-to-javascript-no.https.html": {
 			"of": 1,
@@ -1090,13 +1061,6 @@
 			"fails": {
 				"inline-event-handlers": "all"
 			}
-		},
-		"/html/browsers/the-window-object/accessing-other-browsing-contexts/indexed-browsing-contexts-02.html": {
-			"of": 1,
-			"fails": {
-				"window-event-handler-properties": "all"
-			},
-			"timesOut": true
 		},
 		"/html/browsers/the-window-object/accessing-other-browsing-contexts/window_length.html": {
 			"of": 7,
@@ -1501,7 +1465,7 @@
 		"/html/browsers/windows/auxiliary-browsing-contexts/opener-closed.html": {
 			"of": 1,
 			"fails": {
-				"window-event-handler-properties": "all"
+				"window-open": "all"
 			},
 			"timesOut": true
 		},
@@ -1512,24 +1476,10 @@
 			},
 			"timesOut": true
 		},
-		"/html/browsers/windows/auxiliary-browsing-contexts/opener-noopener.html": {
-			"of": 1,
-			"fails": {
-				"window-event-handler-properties": "all"
-			},
-			"timesOut": true
-		},
-		"/html/browsers/windows/auxiliary-browsing-contexts/opener-noreferrer.html": {
-			"of": 1,
-			"fails": {
-				"window-event-handler-properties": "all"
-			},
-			"timesOut": true
-		},
 		"/html/browsers/windows/auxiliary-browsing-contexts/opener-setter.html": {
 			"of": 2,
 			"fails": {
-				"window-event-handler-properties": "all"
+				"window-open": "all"
 			},
 			"timesOut": true
 		},

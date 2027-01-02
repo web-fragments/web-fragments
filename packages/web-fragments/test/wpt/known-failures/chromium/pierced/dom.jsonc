@@ -245,13 +245,6 @@
 				]
 			}
 		},
-		"/dom/nodes/Document-contentType/contentType/contenttype_datauri_02.html": {
-			"of": 1,
-			"fails": {
-				"window-event-handler-properties": "all"
-			},
-			"timesOut": true
-		},
 		"/dom/nodes/Document-createCDATASection.html": {
 			"of": 1,
 			"fails": {

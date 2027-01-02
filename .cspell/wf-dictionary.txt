@@ -129,3 +129,6 @@ repr
 backpressure
 undecoded
 vercel
+pagereveal
+pageswap
+beforeunload
