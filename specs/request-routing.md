@@ -134,14 +134,14 @@ A fragment's call into a sibling's directory breaks the encapsulation that lets 
 
 One url can now have a different answer for each fragment, and for the app shell. Rule 5 covers caches that honor `Vary`, which includes every browser:
 
-| Response                                | `Vary`                                                            |
-| --------------------------------------- | ----------------------------------------------------------------- |
-| A fragment's `fetch()` or XHR (`data`)  | `sec-fetch-dest`, `x-fragment-mode`, `x-web-fragment-id`          |
-| The app shell's answer to a `fetch()`   | `x-web-fragment-id`, added to the app's own `Vary`                |
-| A pierced page, and the fragment's html | `sec-fetch-dest`                                                  |
-| An asset                                | `sec-fetch-dest`, since a page load of its url gets the app shell |
+| Response                                | `Vary`                                                               |
+| --------------------------------------- | -------------------------------------------------------------------- |
+| A fragment's `fetch()` or XHR (`data`)  | `sec-fetch-dest`, `x-fragment-mode`, `x-web-fragment-id`             |
+| The app shell's answer to a `fetch()`   | `sec-fetch-dest`, `x-web-fragment-id`, added to the app's own `Vary` |
+| A pierced page, and the fragment's html | `sec-fetch-dest`                                                     |
+| An asset                                | `sec-fetch-dest`, since a page load of its url gets the app shell    |
 
-The app shell's answer needs it too: without it, a browser that cached the app shell's `/api/items` serves it to a fragment's `fetch('/api/items')`. On Node.js the app writes its response itself, after `next()`, so `getNodeMiddleware()` adds the name when the head is written, and merges it into a `Vary` that the app passes to `writeHead()`. The gateway never adds `Cache-Control: private`: what the app chose stays, as #559 asks.
+The app shell's answer needs both: without `x-web-fragment-id`, a browser that cached the app shell's `/api/items` serves it to a fragment's `fetch('/api/items')`, and without `sec-fetch-dest`, Chromium and Firefox serve the app's cached `fetch('/shop/x')` to a later page load of `/shop/x`, which then has no fragment. @anfibiacreativa found the second case in the review of #567; `test/playground/app-shell-cache/` reproduces it. On Node.js the app writes its response itself, after `next()`, so `getNodeMiddleware()` adds the names when the head is written, and merges them into a `Vary` that the app passes to `writeHead()`. The gateway never adds `Cache-Control: private`: what the app chose stays, as #559 asks.
 
 Many CDNs ignore `Vary` beyond `Accept-Encoding`, as [@Jefftopia](https://github.com/Jefftopia) and [@anfibiacreativa](https://github.com/anfibiacreativa) pointed out in the RFC. On such a CDN, a fragment's call and the app shell's call to the same url can get each other's cached answer. The docs tell users to keep such urls out of a shared cache, or to serve the fragment's calls from its directory, which is one url per fragment. A config option for `Vary`, with presets per platform, is [#559](https://github.com/web-fragments/web-fragments/issues/559). A missing `Sec-Fetch-Dest` makes `Accept` part of the decision for page loads. `Accept` isn't in `Vary`, because it would split every cached page by browser. This matters only on a plain `http:` origin, which no production CDN should serve.
 
@@ -154,6 +154,7 @@ Anyone can send `X-Web-Fragment-Id`, so **every path of a fragment's server that
 - **The first registered fragment wins** when several fragments' patterns match. Pattern specificity is a `TODO` in `#findFragment()`, as it was before `routes`.
 - **Nested iframes can't be told from page loads without `Sec-Fetch-Dest`.** Only the reframed iframe marks its url. On a plain `http:` origin, a nested iframe counts as a page load, and gets the pierced app shell if its url is in `navigations`. Use `https:`, or `localhost`, where browsers send the header, or give the nested iframe a url in the fragment's directory.
 - **Redirects between fragments.** A same-origin redirect keeps `X-Web-Fragment-Id`, so a redirected call still reaches the fragment that made it, and a redirected html request is matched with `navigations` as before. Requests tagged in the url instead lose the tag on a redirect; that's [#504](https://github.com/web-fragments/web-fragments/pull/504)'s to handle.
+- **A fragment's `fetch()` of a url that the app serves as a file can get the app's cached file.** After the app's `<img src="/logo.svg">`, Chromium and Firefox answer a fragment's `fetch('/logo.svg')` from the cache, though the gateway would send it to the fragment. `Vary: Sec-Fetch-Dest` on every answer of the app shell would fix it, but we chose not to: it puts `Vary` on the app's own pages and files, and some shared caches, such as Firebase App Hosting, may then stop caching them, while Railway and Azure Front Door ignore `Vary` anyway ([#559](https://github.com/web-fragments/web-fragments/issues/559)). The docs tell fragments to serve their calls from their directory instead.
 - **`routePatterns` and `routes` can't be combined** in one config. The gateway throws, because the two route tagged calls differently.
 
 ## Code map
@@ -168,6 +169,7 @@ Anyone can send `X-Web-Fragment-Id`, so **every path of a fragment's server that
 | `test/gateway/routes.spec.ts`               | the rules above, on Node.js and with `getWebMiddleware()`                                           |
 | `src/gateway/request-type.spec.ts`          | the type of each request, also without `Sec-Fetch-Dest`                                             |
 | `test/playground/fragment-request-tagging/` | a fragment's call to a path outside its routes reaches it, in every browser                         |
+| `test/playground/app-shell-cache/`          | a page load doesn't get the app shell's cached answer to a `fetch()` of the same url                |
 
 ## Changing it
 
@@ -184,6 +186,12 @@ Anyone can send `X-Web-Fragment-Id`, so **every path of a fragment's server that
 ## Design log
 
 The newest entry comes first. Add one when the design changes.
+
+### 2027-01: `sec-fetch-dest` in the `Vary` of the app shell's answers to calls
+
+The app shell's answer to a `fetch()` or XHR varied only on `x-web-fragment-id`. Chromium and Firefox then served the app's cached `fetch('/shop/x')` to a later page load of `/shop/x`, which needs the pierced page. The answer now varies on `sec-fetch-dest` too. Found by @anfibiacreativa in the review of #567. Tried and dropped:
+
+- **`sec-fetch-dest` in the `Vary` of every answer of the app shell**, also its pages and files. It would also keep a fragment's `fetch()` from getting the app's cached image at the same url, but some shared caches may stop caching the app's files with it. That case is a known limit instead.
 
 ### 2027-01: `routes`, and the fragment owns its calls ([RFC 367](https://github.com/web-fragments/web-fragments/discussions/367))
 

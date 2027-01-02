@@ -229,6 +229,10 @@ async function getFragmentGatewayMiddleware(getServerUrl: () => string) {
 			case 'fragment-x-frame-options-deny':
 				fragmentConfig.fragmentRealmHeaders = { 'X-Frame-Options': 'deny' };
 				break;
+			case 'app-shell-cache':
+				// only the fragment's pages, so that the app shell answers the app's own calls to them
+				fragmentConfig.routes = { navigations: ['/app-shell-cache/shop/:_*'] };
+				break;
 			case 'fragment-redirects':
 				// only the fragment's "app" is a fragment route, so that /fragment-redirects/ is served by the app shell
 				fragmentConfig.routes = {
@@ -384,6 +388,11 @@ async function getFragmentGatewayMiddleware(getServerUrl: () => string) {
 				return;
 			}
 
+			// app-shell-cache: the fragment's pages
+			if (req.url?.startsWith('/app-shell-cache/shop/')) {
+				req.url = '/app-shell-cache/fragment.html';
+			}
+
 			if (req.url?.endsWith('/')) {
 				req.url = req.url + 'fragment.html';
 			}
@@ -402,6 +411,19 @@ async function getFragmentGatewayMiddleware(getServerUrl: () => string) {
 		}
 
 		// If the request is coming straight from the browser, then service it via the gateway.
-		return fragmentGatewayMiddleware(req, res, next);
+		return fragmentGatewayMiddleware(req, res, () => {
+			// app-shell-cache: the app shell's own answers, which the browser may cache, and its page, which the fragment is
+			// pierced into
+			if (req.url?.startsWith('/app-shell-cache/shop/') && req.headers['sec-fetch-dest'] === 'document') {
+				req.url = '/app-shell-cache/';
+				return next();
+			}
+			if (req.url?.startsWith('/app-shell-cache/shop/')) {
+				res.writeHead(200, { 'content-type': 'text/plain', 'cache-control': 'max-age=60' });
+				res.end('app shell data');
+				return;
+			}
+			next();
+		});
 	};
 }

@@ -1,7 +1,7 @@
 import http from 'node:http';
 
 import { FragmentGateway, FragmentMiddlewareOptions } from 'web-fragments/gateway';
-import { createGatewayMiddleware, type GatewayRuntime } from './web';
+import { createGatewayMiddleware, mergeVary, type GatewayRuntime } from './web';
 import { identifyRequestTypeFromHeaders, removeReframedIframeMarker, type FragmentRequestType } from '../request-type';
 import { isInFragmentDirectory } from '../../fragment-directory';
 import { urlPatternLoader } from '../url-pattern';
@@ -91,9 +91,9 @@ export function getNodeMiddleware(gateway: FragmentGateway, options: NodeMiddlew
 
 		if (!matchesFragment) {
 			nodeResponse.setHeader('x-web-fragment-id', '<app-shell>');
-			// A fragment's fetch() of the same url goes to the fragment, so a cache must not answer it with this response.
-			// See specs/request-routing.md#caching
-			if (requestType === 'data') appendVaryWhenHeadIsWritten(nodeResponse, 'x-web-fragment-id');
+			// A fragment's fetch() of the same url goes to the fragment, and a page load of it may get a pierced page, so a
+			// cache must not answer them with this response. See specs/request-routing.md#caching
+			if (requestType === 'data') appendVaryWhenHeadIsWritten(nodeResponse, ['sec-fetch-dest', 'x-web-fragment-id']);
 			return nodeNext();
 		}
 
@@ -129,20 +129,16 @@ function matchNodeRequestToFragment(gateway: FragmentGateway, nodeRequest: http.
 }
 
 /**
- * Adds a header name to the `Vary` header of a response that the app writes, also when the app replaces `Vary` with
+ * Adds header names to the `Vary` header of a response that the app writes, also when the app replaces `Vary` with
  * setHeader() or passes it to writeHead(). Node.js writes every head with writeHead(), also an implicit one.
  */
-function appendVaryWhenHeadIsWritten(nodeResponse: http.ServerResponse, name: string) {
-	const merge = (vary: unknown) => {
-		const value = Array.isArray(vary)
-			? vary.join(', ')
-			: typeof vary === 'string' || typeof vary === 'number'
-				? String(vary)
-				: '';
-		const names = value.split(',').map((part) => part.trim().toLowerCase());
-		if (names.includes(name) || names.includes('*')) return value;
-		return value.trim() ? `${value}, ${name}` : name;
-	};
+function appendVaryWhenHeadIsWritten(nodeResponse: http.ServerResponse, namesToAdd: string[]) {
+	// Node.js allows a Vary header as a string, a number or a list of strings
+	const merge = (vary: unknown) =>
+		mergeVary(
+			Array.isArray(vary) ? vary.join(', ') : typeof vary === 'string' || typeof vary === 'number' ? String(vary) : '',
+			namesToAdd,
+		);
 	const writeHead = nodeResponse.writeHead.bind(nodeResponse) as (...args: unknown[]) => http.ServerResponse;
 	nodeResponse.writeHead = function (this: http.ServerResponse, ...args: unknown[]) {
 		const headersIndex = args.findIndex((arg) => typeof arg === 'object' && arg !== null);

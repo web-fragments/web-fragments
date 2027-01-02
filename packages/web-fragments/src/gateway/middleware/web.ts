@@ -298,9 +298,11 @@ export function createGatewayMiddleware(
 			if (isOpaqueResponse(originalNextResponse)) return originalNextResponse;
 			const appShellResponse = new Response(originalNextResponse.body, originalNextResponse);
 			appShellResponse.headers.append('x-web-fragment-id', '<app-shell>');
-			// A fragment's fetch() of the same url goes to the fragment, so a cache must not answer it with this response.
-			// See specs/request-routing.md#caching
-			if (requestType === 'data') appendVary(appShellResponse.headers, 'x-web-fragment-id');
+			// A fragment's fetch() of the same url goes to the fragment, and a page load of it may get a pierced page, so a
+			// cache must not answer them with this response. See specs/request-routing.md#caching
+			if (requestType === 'data') {
+				appendVary(appShellResponse.headers, ['sec-fetch-dest', 'x-web-fragment-id']);
+			}
 			return appShellResponse;
 		}
 
@@ -1388,9 +1390,21 @@ function onSettled(source: ReadableStream<Uint8Array>, callback: () => void): Re
 	});
 }
 
-/** Adds a header name to `Vary`, unless it's there already or `Vary` is `*`. */
-function appendVary(headers: Headers, name: string) {
-	const vary = headers.get('vary');
-	const names = vary?.split(',').map((value) => value.trim().toLowerCase()) ?? [];
-	if (!names.includes(name) && !names.includes('*')) headers.append('vary', name);
+/** Adds header names to `Vary` in one go, except those that are there already, or none if `Vary` is `*`. */
+function appendVary(headers: Headers, names: string[]) {
+	const vary = headers.get('vary') ?? '';
+	const merged = mergeVary(vary, names);
+	if (merged !== vary) headers.set('vary', merged);
+}
+
+/**
+ * Merges header names into the value of a `Vary` header: adds those that it doesn't list yet, or none if it's `*`.
+ * Used by both middlewares, so that they agree on the value.
+ */
+export function mergeVary(vary: string, namesToAdd: string[]): string {
+	const names = vary.split(',').map((name) => name.trim().toLowerCase());
+	if (names.includes('*')) return vary;
+	const missing = namesToAdd.filter((name) => !names.includes(name));
+	if (missing.length === 0) return vary;
+	return [...(vary.trim() ? [vary] : []), ...missing].join(', ');
 }
