@@ -69,7 +69,7 @@ flowchart TB
   core["<b>Core (web.ts): no compression code</b><br>A body it asked to rewrite arrives decoded"]
   native["<b>Cloudflare Workers, Service Workers</b><br>getWebMiddleware()<br>Nothing to do: the runtime<br>decodes what is read"]
   decoding["<b>Deno, Node.js with fetch()</b><br>getWebMiddleware()<br>fetch() has decoded the body:<br>drop the stale headers"]
-  raw["<b>Node.js with node:http and node:zlib</b><br>getNodeMiddleware()<br>Pass bytes through. Decode html to<br>rewrite, compress it again on the way out"]
+  raw["<b>Node.js with undici's dispatcher and node:zlib</b><br>getNodeMiddleware()<br>Pass bytes through. Decode html to<br>rewrite, compress it again on the way out"]
   web --> core
   node --> core
   core -- "wfDecompress" --> native
@@ -104,12 +104,46 @@ workerd decodes a body when `HTMLRewriter` reads it, and passes on the original 
 
 ### Node.js: request without decoding
 
-`fetch()` on Node.js decodes every compressed response, keeps the `Content-Encoding` and `Content-Length` of the encoded body, and has no option to turn that off. So `node-fetch.ts` sends requests with `node:http(s)`. It has to do what `fetch()` did before:
+`fetch()` on Node.js decodes every compressed response, keeps the `Content-Encoding` and `Content-Length` of the encoded body, and has no option to turn that off. So `node-fetch.ts` goes one level deeper.
 
-- **Framing:** exactly one of `Content-Length` and `Transfer-Encoding` for a body, none without a body, and a failure if the length doesn't match. Otherwise the origin could take a part of this request for the next one on the connection, which can be another visitor's.
-- **Settling:** every request resolves or rejects. An error never becomes an uncaught exception, which would end the process.
-- **Limits:** 10 seconds to connect and 5 minutes without data, like `fetch()`. A response that waits for a slow client doesn't time out.
-- **Retry:** once, for a `GET` or `HEAD` without a body, if the origin closed the idle connection it was sent on.
+`fetch()` comes from [undici](https://undici.nodejs.org), which is built into Node.js. It hands every request to a _dispatcher_, which sends it and reports the response to a handler. Only then does `fetch()` decode the body. The gateway hands its requests to the same dispatcher, and builds the `Response` itself:
+
+```text
+fetch(url) ───────────► global dispatcher ──► origin ──► fetch() decodes ──► Response
+fetchUndecoded(request) ► global dispatcher ──► origin ─────────────────────► Response
+                          connections, certificates,
+                          proxies, caches, mocks
+```
+
+**Why the global dispatcher, and not our own?** Apps and platforms replace it: with `setGlobalDispatcher()` for private certificates or timeouts, with a mock in tests, and [Watt](https://platformatic.dev) for the addresses of its apps (`http://cart.plt.local`) and its cache. All of that then applies to the gateway too. How we find it isn't documented by Node.js, see [below](#undocumented-where-nodejs-keeps-the-global-dispatcher).
+
+**What about a replaced `fetch()`?** The gateway doesn't call it, so a function that an app puts in its place isn't used for requests that the gateway sends. An `endpoint` function can call it. Supporting it took almost twice as much code, see the [design log](#2027-01-requests-to-fragments-go-through-the-global-dispatcher-on-nodejs).
+
+The dispatcher connects, reuses connections, frames the messages, checks the length of the request body, and times out. This is left for `node-fetch.ts`:
+
+- **Headers of one connection**, such as `Connection` and `Transfer-Encoding`, aren't passed on, in either direction. A request without a body loses its `Content-Length`. Otherwise the origin would take a part of the next request on the connection for the body, and that can be another visitor's.
+- **Backpressure:** the response pauses while nobody reads it. After a pause, undici reports a chunk without data. Pausing for that one as well never ends, and fills the memory.
+- **Unread request bodies:** the client sends its whole upload before its next request on the same connection, so somebody has to read or cancel it. When a request fails, its body is cancelled, and the adapter then skips the rest.
+- **Responses without a body:** a `304` may have the `Content-Length` of the full response. undici 6 waits for that body, and keeps the connection for 5 minutes. So the request is ended once the headers are there.
+- **Retry:** once, for a `GET` or `HEAD` without a body, if the connection broke before the response started. The origin can close an idle connection at the moment it is reused. undici doesn't say if a connection that was reset had been used before, so a request can reach an origin twice if it resets a new connection.
+
+### Undocumented: where Node.js keeps the global dispatcher
+
+> [!WARNING]
+> This is the only undocumented API of Node.js that the gateway relies on.
+
+How to get the global dispatcher without the `undici` package isn't documented by Node.js. It's used in one place, `fetchUndecoded()` in `node-fetch.ts`, through the constant `UNDOCUMENTED_GLOBAL_DISPATCHER`:
+
+```ts
+globalThis[Symbol.for('undici.globalDispatcher.1')];
+```
+
+- **Two names:** undici 8 (Node.js 26) renamed the methods of the handler, for example `onHeaders()` to `onResponseStart()`. Its own `fetch()` uses a dispatcher under a new name, `undici.globalDispatcher.2`. Under the old name, it keeps a wrapper of that dispatcher that still calls the old methods. We use the old name, because it works the same in Node.js 22, 24 and 26.
+- **When it exists:** undici sets it when it loads, and the first `Request` loads it, so it's always there when the gateway sends a request.
+- **Why we trust it:** every copy of undici finds the shared dispatcher this way, so `setGlobalDispatcher()` of the `undici` package depends on it too. The [README of undici 8](https://github.com/nodejs/undici#undicisetglobaldispatcherdispatcher) names both symbols. The docs of undici 6 and 7 and of Node.js don't.
+- **If a version of Node.js drops it:** pages keep working. `fetchUndecoded()` then calls `fetch()`, the response arrives decoded, `bodyState` says so, and the stale headers are dropped. Assets leave the gateway uncompressed.
+- **How we'd notice:** the tests fail on that version of Node.js. One test hides the symbol, to check that pages keep working: "can be missing, and then the response says that fetch() decoded it" in `node-fetch.spec.ts`.
+- **What to do then:** use the new name with the new methods of the handler, or go back to `node:http`, see the [design log](#2027-01-requests-to-fragments-go-through-the-global-dispatcher-on-nodejs).
 
 ### Node.js: receive, and know if a body is encoded
 
@@ -117,7 +151,7 @@ workerd decodes a body when `HTMLRewriter` reads it, and passes on the original 
 
 | Response                                                 | Encoded as its headers say?                                                                                     |
 | -------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| The app shell's, or one that `fetchUndecoded()` received | Yes                                                                                                             |
+| The app shell's, or one that `fetchUndecoded()` received | Yes, unless Node.js has no global dispatcher where we look for it. Then `fetch()` has decoded it.               |
 | Made by the app, with a `url`                            | No. Only `fetch()` sets `url`, and it has decoded the body. The headers are stale.                              |
 | Made by the app, without a `url`                         | The first bytes tell for `gzip`, `deflate` and `zstd`. `br` has no signature, so its headers are taken as true. |
 
@@ -165,10 +199,15 @@ A `Request` made from another one follows its signal through a weak reference. I
 ## Known limits
 
 - **A function that calls `fetch()`** gets decoded responses, so its assets and data leave uncompressed. Returning an origin or a `Request` avoids that. A function that builds a new response from a fetched `br` response has to drop the stale headers itself.
-- **On Node.js 22**, cancelling the response of `fetch()` doesn't close its connection. A function that calls `fetch()` itself can hold one open after a visitor left. Node.js 24 closes it.
+- **On Node.js 22**, undici replaces the connection of an aborted or cancelled request with a spare one, which stays idle. So a test can't count connections to find out if a request was aborted.
 - **A function that returns a `206` from its own `fetch()`** passes on stale headers if the range is encoded. Return an origin or a `Request` if ranges matter.
 - **Bun** isn't supported, and nobody has checked what its `fetch()` does.
-- **`setGlobalDispatcher()`** and a mocked `fetch()` don't apply to requests that the gateway sends on Node.js.
+- **On Node.js, undici's `MockAgent`** can't match the body of a request that the gateway sends, because it is a stream. Match the method and the path.
+- **On Node.js, a replaced or mocked `fetch()`** isn't used for requests that the gateway sends. That includes mocks of MSW, which replaces `fetch()`. Use undici's `MockAgent`, or an `endpoint` function that calls `fetch()`.
+- **`setGlobalDispatcher()` of undici 6** applies to the gateway on Node.js 26, but not to `fetch()`.
+- **An origin that sends `100 Continue` without being asked** fails on Node.js, because undici treats it as an error.
+- **A fragment that answers an upload before it has read it** doesn't get the rest over HTTP/1.1 on Node.js, because undici closes the connection once the response is complete. So a fragment has to read the whole upload before it ends its response.
+- **A `HEAD` request** closes its connection to the fragment on Node.js. undici does that on purpose, because some origins send a body that they shouldn't.
 
 ## Code map
 
@@ -178,7 +217,7 @@ All in `packages/web-fragments/src/gateway/middleware/`:
 | ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------- |
 | `web.ts`                 | The core: `DecompressIntent`, `GatewayRuntime`, `getStaleEncodings()`, `fetchFragment()`, `requestsInUse`, `ORIGINAL_BODY_HEADERS` |
 | `node.ts`                | `getNodeMiddleware()`, the `recompressHtml` option, `nodeRuntime`                                                                  |
-| `node-fetch.ts`          | `fetchUndecoded()`, the http client                                                                                                |
+| `node-fetch.ts`          | `fetchUndecoded()`: sends requests through undici's global dispatcher                                                              |
 | `node-encoding.ts`       | `narrowAcceptEncoding()`, `receiveResponse()`, `createEncoder()`: everything about encodings on Node.js                            |
 | `web-to-node-adapter.ts` | Runs the core as Express/Connect middleware: requests and decodes the app shell, compresses rewritten html again                   |
 
@@ -217,6 +256,15 @@ client ◄── Content-Encoding: br ◄── adapter compresses again ◄─�
 
 The newest entry comes first. Add one when the design changes.
 
+### 2027-01: Requests to fragments go through the global dispatcher on Node.js
+
+The first version of this design sent them with `node:http`. That kept the bytes, but it bypassed `setGlobalDispatcher()`, undici's mocks, and Watt, where a fragment with the endpoint `http://cart.plt.local` couldn't be reached at all. Handing the requests to the global dispatcher keeps both, without a dependency. The price is that we rely on [where Node.js keeps it](#undocumented-where-nodejs-keeps-the-global-dispatcher), which is undocumented. If that ever stops working for good, `node:http` is the way back: its version of `node-fetch.ts` is in the history.
+
+Tried on the way, and dropped:
+
+- **Calling `fetch()` with a dispatcher that hides the `Content-Encoding`.** It worked, also with a replaced `fetch()`, and took almost twice as much code, mostly to undo what `fetch()` does besides decoding. It adds request headers, answers a `407` with an error, sends the request again after a `421`, keeps uploads in memory as a whole on Node.js 22 and 24, and leaks about 17 KB for each request if its signal has a listener that leads back to the request.
+- **`request()` of the dispatcher, instead of `dispatch()`.** It returns a Node.js stream, which would have to be converted into a web stream.
+
 ### 2026-12: One design for all runtimes ([RFC 435](https://github.com/web-fragments/web-fragments/discussions/435), [#434](https://github.com/web-fragments/web-fragments/pull/434))
 
 Moved all encoding code out of the core, into the Node.js middleware, and stopped decoding what isn't rewritten. Tried on the way, and dropped:
@@ -230,7 +278,7 @@ Moved all encoding code out of the core, into the Node.js middleware, and stoppe
 - **Flushing the encoder after every chunk**, and then with the default, full flush. Both made pages bigger, see above.
 - **Asking for every encoding when the client sent no `Accept-Encoding`.** RFC 9110 allows it, but simple clients then got compressed html that they can't read.
 - **Keeping `Content-Encoding` on rewritten html on Workers.** Our first test of a deployed Worker seemed to show that this streams. A closer test, with html sent in parts half a second apart, showed that it arrives at the end.
-- **The `undici` package instead of `node:http`.** It would keep `setGlobalDispatcher()` working, but it is a 2.2 MB dependency with frequent security advisories, mostly for features that the gateway wouldn't use.
+- **The `undici` package for the requests to fragments.** It would keep `setGlobalDispatcher()` working, but it is a 2.2 MB dependency with frequent security advisories, mostly for features that the gateway wouldn't use.
 - **Detecting `br` by decoding the first chunk.** Of 4,306 text files, 3.3% decoded as `br` without an error.
 - **Workarounds for `wrangler dev`**, which handled `zstd` and `identity` wrongly. We fixed those bugs in Cloudflare's tools instead.
 

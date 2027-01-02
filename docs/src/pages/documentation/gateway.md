@@ -505,7 +505,7 @@ A function that returns a string or a `Request` is all you need in most cases. T
 endpoint: (request) => lookUpAppOrigin(request),
 ```
 
-A function that calls `fetch()` and returns its `Response` is less efficient. `fetch()` on Node.js decodes every compressed response, so assets and data reach the client uncompressed, unless something in front of the gateway compresses them again. The html that the gateway rewrites is still compressed. Call `fetch()` only if the function has to change the response, or if you need [a setting of `fetch()`](#proxies-certificates-and-timeouts-on-nodejs).
+A function that calls `fetch()` and returns its `Response` is less efficient. `fetch()` on Node.js decodes every compressed response, so assets and data reach the client uncompressed, unless something in front of the gateway compresses them again. The html that the gateway rewrites is still compressed. Call `fetch()` only if the function has to change the response, or if one fragment needs other options of `fetch()` than the rest.
 
 `fetch()` also keeps the `Content-Encoding` and `Content-Length` headers of the compressed payload on the response it decoded. The gateway drops them when the function returns the response of `fetch()` itself, and when the body doesn't start with the signature of its `gzip`, `deflate` or `zstd` encoding. One case is left: a function that builds a new response from a `br` response, since nothing tells whether a `br` body is still encoded. Drop the headers yourself there:
 
@@ -524,29 +524,40 @@ async function cartEndpoint(request, init) {
 
 #### Proxies, certificates and timeouts on Node.js
 
-The gateway sends the requests to fragments with `node:http` and `node:https`, unless an `endpoint` function answers them itself. They honor the `HTTP_PROXY`, `HTTPS_PROXY` and `NO_PROXY` environment variables when Node.js is started with `NODE_USE_ENV_PROXY=1`, as `fetch()` does. They time out after 10 seconds without a connection, or 5 minutes without data, as `fetch()` does.
+The gateway sends the requests to fragments with the same HTTP client that Node.js `fetch()` is based on, so the settings of your server apply to them too:
 
-Settings that apply to `fetch()` only, such as undici's `setGlobalDispatcher()`, don't apply to them. If your fragments use a private certificate authority, start Node.js with `NODE_EXTRA_CA_CERTS=/path/to/ca.pem`, or set it in code:
+- They honor the `HTTP_PROXY`, `HTTPS_PROXY` and `NO_PROXY` environment variables when Node.js is started with `NODE_USE_ENV_PROXY=1`.
+- They trust a private certificate authority when Node.js is started with `NODE_EXTRA_CA_CERTS=/path/to/ca.pem`.
+- They time out after 10 seconds without a connection, or 5 minutes without data.
+
+To change these settings in code, use `setGlobalDispatcher()` of the [`undici`](https://undici.nodejs.org) package, which is that HTTP client:
 
 ```js
-import https from 'node:https';
 import tls from 'node:tls';
+import { Agent, setGlobalDispatcher } from 'undici';
 
-https.globalAgent.options.ca = [...tls.rootCertificates, myCompanyCa];
+setGlobalDispatcher(
+	new Agent({
+		connect: { ca: [...tls.rootCertificates, myCompanyCa], timeout: 2_000 },
+		headersTimeout: 30_000, // how long to wait for a response
+	}),
+);
 ```
 
-For anything else, such as other timeouts or a mocked `fetch()` in tests, use an [`endpoint` function](#endpoint-functions) that calls `fetch()`:
+Use undici 7 or newer, so that the settings apply to your own `fetch()` calls too. On Node.js 26, `fetch()` ignores the dispatcher of undici 6.
+
+The gateway doesn't call the global `fetch()` function. So if your tests mock `fetch()`, themselves or with [MSW](https://mswjs.io), the requests to fragments aren't mocked. Use undici's [`MockAgent`](https://undici.nodejs.org/api/MockAgent) for them:
 
 ```js
-gateway.registerFragment({
-	fragmentId: 'com.example.cart',
-	routes: { navigations: ['/cart/:_*'] },
-	endpoint: (request, init) => {
-		const { pathname, search } = new URL(request.url);
-		// init tells fetch() not to follow redirects, so that they reach the browser
-		return fetch(new Request(new URL(pathname + search, 'https://mycart.example.com'), request), init);
-	},
-});
+import { MockAgent, setGlobalDispatcher } from 'undici';
+
+const mockAgent = new MockAgent();
+setGlobalDispatcher(mockAgent);
+
+mockAgent
+	.get('https://cart.internal')
+	.intercept({ path: '/cart/items', method: 'GET' })
+	.reply(200, '<p>2 items</p>', { headers: { 'content-type': 'text/html' } });
 ```
 
 ### Iframes

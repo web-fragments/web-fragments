@@ -268,7 +268,11 @@ export class WebFragment extends HTMLElement {
 			this.#fragmentHost = piercedWebFragmentHost;
 			WebFragment.#arrived.add(fragmentId);
 			WebFragment.#waiting.set(piercedWebFragmentHost, this);
-			const portaled = piercedWebFragmentHost.portalHost(this.shadowRoot!);
+			// <web-fragment> is defined before <web-fragment-host>, so if this element was in the page before
+			// initializeWebFragments(), the host isn't upgraded yet and has no portalHost().
+			const portaled = customElements
+				.whenDefined('web-fragment-host')
+				.then(() => piercedWebFragmentHost.portalHost(this.shadowRoot!));
 			void this.#dispatchLoadEvents(piercedWebFragmentHost, portaled);
 		} else {
 			// There is no <web-fragment-host> element in the document that could be adopted into this <web-fragment>.

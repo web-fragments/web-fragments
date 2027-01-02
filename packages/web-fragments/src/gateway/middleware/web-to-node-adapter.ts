@@ -228,6 +228,18 @@ interface RequestInitWithDuplex extends RequestInit {
 function lazyWebBody(nodeReq: http.IncomingMessage): ReadableStream<Uint8Array> {
 	let reader: ReadableStreamDefaultReader<Uint8Array> | undefined;
 
+	/**
+	 * The client still sends the rest, in front of its next request on this connection. Node.js skips it by itself only if
+	 * nobody has started to read the body.
+	 */
+	async function skipRest() {
+		try {
+			while (reader && !(await reader.read()).done);
+		} catch {
+			// the client left
+		}
+	}
+
 	return new ReadableStream<Uint8Array>(
 		{
 			async pull(controller) {
@@ -239,8 +251,8 @@ function lazyWebBody(nodeReq: http.IncomingMessage): ReadableStream<Uint8Array> 
 					controller.enqueue(value);
 				}
 			},
-			cancel(reason) {
-				return reader ? reader.cancel(reason) : undefined;
+			cancel() {
+				void skipRest();
 			},
 		},
 		// don't pull before the body is read

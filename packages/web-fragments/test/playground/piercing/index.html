@@ -15,6 +15,15 @@
 
 		<script type="module">
 			import { initializeWebFragments, WebFragment } from 'web-fragments';
+
+			if (location.hash === '#insert-before-initialize') {
+				// an app can render its elements before it initializes web fragments
+				const earlyFragment = document.createElement('web-fragment');
+				earlyFragment.setAttribute('fragment-id', 'test.piercing');
+				earlyFragment.addEventListener('load', () => (window.earlyFragmentLoaded = true));
+				document.body.appendChild(earlyFragment);
+			}
+
 			initializeWebFragments();
 
 			window.fragmentContext = () => document.querySelector('iframe').contentWindow;

@@ -332,3 +332,18 @@ async function getLiBeforeContent(index: number) {
 		.locator(`li:nth-child(${index})`)
 		.evaluate((el) => window.getComputedStyle(el, '::before').content.replaceAll('"', ''));
 }
+
+// eslint-disable-next-line @typescript-eslint/no-unused-expressions
+process.env.PIERCING !== 'false' &&
+	test('should portal a pierced fragment into a <web-fragment> that was inserted before initializeWebFragments()', async ({
+		page,
+	}) => {
+		await page.goto('/piercing/#insert-before-initialize');
+
+		// the locator goes through the shadow root of <web-fragment>, so it finds the host only once it's portaled
+		const portaledHost = page.locator('web-fragment web-fragment-host');
+		await expect(portaledHost.locator('h2')).toHaveText('Piercing style tests!');
+		await expect(portaledHost).not.toHaveAttribute('data-piercing');
+		await expect(page.locator('web-fragment-host')).toHaveCount(1);
+		await expect.poll(() => page.evaluate('window.earlyFragmentLoaded')).toBe(true);
+	});

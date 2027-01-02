@@ -867,7 +867,7 @@ for (const environment of environments) {
 								'WF Gateway: the response of fragment "test.fragment-foo" failed, aborted the page',
 								isWebMiddleware
 									? new Error('fragment connection reset')
-									: expect.objectContaining({ code: 'ECONNRESET' }),
+									: expect.objectContaining({ code: 'UND_ERR_SOCKET' }),
 							],
 						]);
 					} finally {
@@ -2998,7 +2998,7 @@ for (const environment of environments) {
 						expect(response.status).toBe(503);
 						expect(await response.text()).toBe('endpoint function fallback');
 						expect((endpointFunctionError as Error).message).toBe(
-							isWebMiddleware ? 'the app is unavailable' : 'socket hang up',
+							isWebMiddleware ? 'the app is unavailable' : 'other side closed',
 						);
 					});
 

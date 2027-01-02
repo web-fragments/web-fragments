@@ -2,7 +2,7 @@ import http from 'node:http';
 import stream from 'node:stream';
 import zlib from 'node:zlib';
 import type { AddressInfo } from 'node:net';
-import { afterEach, describe, expect, test, vi } from 'vitest';
+import { afterEach, describe, expect, onTestFinished, test, vi } from 'vitest';
 import { webToNodeMiddleware } from './web-to-node-adapter';
 
 describe('webToNodeMiddleware()', () => {
@@ -114,6 +114,30 @@ describe('webToNodeMiddleware()', () => {
 		} as RequestInit);
 
 		expect(bodies).toEqual([null, null, 'with a length', 'chunked']);
+	});
+
+	test('answers the next request on the connection when the body of the previous one was cancelled', async () => {
+		const base = await listen(
+			webToNodeMiddleware(async (request) => {
+				if (!request.body) return new Response('next');
+				const reader = request.body.getReader();
+				await reader.read();
+				await reader.cancel();
+				return new Response('too large', { status: 413 });
+			}),
+		);
+		const agent = new http.Agent({ keepAlive: true, maxSockets: 1 });
+		onTestFinished(() => agent.destroy());
+		const send = (method: string, body?: Buffer) =>
+			new Promise<string>((resolve, reject) => {
+				const request = http.request(base, { method, agent }, (response) => {
+					stream.promises.finished(response.resume()).then(() => resolve(`${response.statusCode}`), reject);
+				});
+				request.on('error', reject).end(body);
+			});
+
+		expect(await send('POST', Buffer.alloc(20_000_000))).toBe('413');
+		expect(await send('GET')).toBe('200');
 	});
 
 	describe('an origin response that the web middleware passes on', () => {
