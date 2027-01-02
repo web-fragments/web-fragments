@@ -116,13 +116,15 @@ describe.each(Object.entries(environments))('routes (%s)', (_, request) => {
 		it('should send an untagged call to the app shell', async () => {
 			const response = await request('/api/items', { headers: { 'sec-fetch-dest': 'empty' } });
 			expect(await response.text()).toBe('host');
-			// a fragment's call to the same url gets another answer, so a cache must keep them apart
-			expect(response.headers.get('vary')).toBe('x-web-fragment-id');
+			// a fragment's call to the same url, and a page load of it, can get another answer, so a cache must keep them apart
+			expect(response.headers.get('vary')?.replaceAll(' ', '')).toBe('sec-fetch-dest,x-web-fragment-id');
 		});
 
-		it("should add X-Web-Fragment-Id to the app shell's own Vary", async () => {
+		it("should add Sec-Fetch-Dest and X-Web-Fragment-Id to the app shell's own Vary", async () => {
 			const response = await request('/own-vary', { headers: { 'sec-fetch-dest': 'empty' } });
-			expect(response.headers.get('vary')?.toLowerCase().replaceAll(' ', '')).toBe('accept,x-web-fragment-id');
+			expect(response.headers.get('vary')?.toLowerCase().replaceAll(' ', '')).toBe(
+				'accept,sec-fetch-dest,x-web-fragment-id',
+			);
 		});
 
 		it("should not add Vary to the app shell's files", async () => {
@@ -522,7 +524,7 @@ describe("the app's headers on Node.js", () => {
 		try {
 			const { port } = ownServer.address() as AddressInfo;
 			const response = await fetch(`http://127.0.0.1:${port}/app`, { headers: { 'sec-fetch-dest': 'empty' } });
-			expect(response.headers.get('vary')).toBe('Accept, x-web-fragment-id');
+			expect(response.headers.get('vary')).toBe('Accept, sec-fetch-dest, x-web-fragment-id');
 		} finally {
 			ownServer.close();
 		}
