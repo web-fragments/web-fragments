@@ -61,7 +61,7 @@ Other changes you may notice on Node.js:
 
   ```js
   gateway.registerFragment({
-  	fragmentId: 'cart',
+  	fragmentId: 'com.example.cart',
   	endpoint: (request, init) => {
   		const { pathname, search } = new URL(request.url);
   		return fetch(new Request(new URL(pathname + search, 'https://cart.internal'), request), init);
