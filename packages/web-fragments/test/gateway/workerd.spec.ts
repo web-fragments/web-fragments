@@ -216,4 +216,93 @@ describe('web middleware on workerd: content encoding', () => {
 			expect(text).toBe('first;second;');
 		}, 3000);
 	}
+
+	// workerd's HTMLRewriter holds an inserted stream back until it ends, see
+	// https://github.com/web-fragments/web-fragments/issues/547
+	describe('pierced fragments', () => {
+		const APP_SHELLS = {
+			'into <web-fragment>':
+				'<html><head></head><body><web-fragment fragment-id="test.url"></web-fragment><i>tail</i></body></html>',
+			'at the end of <body>': '<html><head></head><body><i>tail</i></body></html>',
+		};
+
+		/** Answers the app shell request, and lets the test write the fragment's html. */
+		function serve(appShell: string) {
+			return new Promise<http.ServerResponse>((resolve) => {
+				originOverride = (req, res) => {
+					res.writeHead(200, { 'content-type': 'text/html' });
+					if (req.url === '/app-shell') res.end(appShell);
+					else resolve(res);
+					return true;
+				};
+			});
+		}
+
+		for (const [place, appShell] of Object.entries(APP_SHELLS)) {
+			it(`should stream a fragment that is pierced ${place}`, async () => {
+				const fragment = serve(appShell);
+				const responsePromise = request('/url/page', NAVIGATION);
+				(await fragment).write('<p>first</p>');
+				const response = await responsePromise;
+
+				let text = '';
+				let secondSent = false;
+				for await (const chunk of response) {
+					text += chunk;
+					if (!secondSent && text.includes('<p>first</p>')) {
+						secondSent = true;
+						(await fragment).end('<p>second</p>');
+					}
+				}
+				expect(text).toContain('<wf-document><p>first</p><p>second</p></wf-document>');
+				expect(text.indexOf('<wf-document>') < text.indexOf('<i>tail</i>')).toBe(place === 'into <web-fragment>');
+				expect(text).toMatch(/<i>tail<\/i>.*<\/body><\/html>$/s);
+				expect(text).not.toContain('<!--');
+			}, 3000);
+		}
+
+		it('should abort the page if the fragment fails midway', async () => {
+			const fragment = serve(APP_SHELLS['into <web-fragment>']);
+			const responsePromise = request('/url/page', NAVIGATION);
+			(await fragment).write('<p>first</p><div class="cut');
+			const response = await responsePromise;
+
+			let text = '';
+			await expect(
+				(async () => {
+					for await (const chunk of response) {
+						text += chunk;
+						if (text.includes('<p>first</p>')) (await fragment).destroy();
+					}
+				})(),
+			).rejects.toThrow('aborted');
+			expect(text).not.toContain('tail');
+		}, 3000);
+
+		it('should read the fragment only as fast as the client reads the page', async () => {
+			const fragment = serve(APP_SHELLS['into <web-fragment>']);
+			const responsePromise = request('/url/page', NAVIGATION);
+			const fragmentResponse = await fragment;
+			const paragraph = `<p>${'x'.repeat(64 * 1024)}</p>`;
+			const total = 1000;
+			let sent = 0;
+			const sendMore = () => {
+				while (sent < total && !fragmentResponse.destroyed) {
+					sent++;
+					if (!fragmentResponse.write(paragraph)) return void fragmentResponse.once('drain', sendMore);
+				}
+			};
+			sendMore();
+
+			// nobody reads the page, so the fragment has to stop once the buffers in between are full
+			const response = await responsePromise;
+			let previous = -1;
+			while (sent !== previous) {
+				previous = sent;
+				await new Promise((resolve) => setTimeout(resolve, 300));
+			}
+			expect(sent).toBeLessThan(total / 2);
+			response.destroy();
+		}, 10_000);
+	});
 });
