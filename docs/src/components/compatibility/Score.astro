@@ -1,0 +1,28 @@
+---
+import { total } from './compatibility';
+
+const missing = [
+	{ title: 'Gap', value: total.gap },
+	{ title: "Won't fix", value: total.wontFix },
+	{ title: 'Flaky', value: total.flaky },
+];
+---
+
+<div class="not-prose my-8">
+	<p class="text-6xl font-bold font-heading">{total.score.toFixed(1)}%</p>
+	<p class="mt-2 text-muted">
+		of the web-platform-tests that we run pass in a fragment: {total.passing.toLocaleString('en')} of {
+			total.tests.toLocaleString('en')
+		} tests completely, and others in part
+	</p>
+	<dl class="mt-6 flex gap-12">
+		{
+			missing.map(({ title, value }) => (
+				<div>
+					<dt class="text-sm text-muted">{title}</dt>
+					<dd class="text-xl font-semibold">{value.toFixed(1)}%</dd>
+				</div>
+			))
+		}
+	</dl>
+</div>

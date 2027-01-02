@@ -113,11 +113,6 @@ export const causes = {
 		status: 'gap',
 		issue: 481,
 	},
-	'customized-built-ins': {
-		title: 'createElement() ignores the is option',
-		status: 'gap',
-		issue: 482,
-	},
 	'document-properties': {
 		title: 'document.forms, images, links, scripts and dir describe the hidden iframe',
 		status: 'gap',

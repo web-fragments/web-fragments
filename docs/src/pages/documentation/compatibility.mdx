@@ -1,0 +1,49 @@
+---
+title: 'Web platform compatibility'
+layout: '~/layouts/MarkdownLayout.astro'
+---
+
+import Causes from '~/components/compatibility/Causes.astro';
+import Score from '~/components/compatibility/Score.astro';
+import ScoreByArea from '~/components/compatibility/ScoreByArea.astro';
+import { wptCommit } from '~/components/compatibility/compatibility';
+
+An app that runs as a fragment should behave like it does on a page of its own. To find out where it doesn't, we run a part of [web-platform-tests](https://web-platform-tests.org), the test suite that browser vendors share, as fragments. Every change to Web Fragments runs these tests again.
+
+<Score />
+
+If your app does something else as a fragment than on its own, look at [what's different in a fragment](#whats-different-in-a-fragment) first. If what you see isn't there, please [open an issue](https://github.com/web-fragments/web-fragments/issues).
+
+## By area
+
+<ScoreByArea />
+
+## What's different in a fragment
+
+These are the reasons why tests fail in a fragment, and how much of the score each of them costs. A **gap** is something that we want to fix. **Won't fix** is something that we decided to leave as it is, for example because the fix would make every fragment slower. Both count against the score.
+
+<Causes />
+
+## How we measure
+
+- Each test runs twice in the same version of Chromium: as a page of its own, and as a fragment that the gateway pierces into an app shell. Only the subtests that pass as a page of their own count, so what's missing is caused by Web Fragments and not by the browser.
+- A test counts for the part of its subtests that pass, and the score is the average of all tests. A test that times out in a fragment counts as failed.
+- The tests are those of <a href={`https://github.com/web-platform-tests/wpt/tree/${wptCommit}`}>web-platform-tests at commit {wptCommit.slice(0, 8)}</a>, unmodified, in the directories listed above. They're about what Web Fragments has a part in. Layout and media, for example, are left to the browser.
+- We leave out tests that our runner can't run yet: those that need several origins, HTTPS or the server of web-platform-tests, and those that need real clicks and key presses. We also leave out manual tests, tests that only run in a worker, XHTML and SVG documents, tests of features that aren't part of a standard yet, and tests that don't always pass in the browser itself.
+
+The score says how much of these tests pass in a fragment. It isn't a percentage of the web platform, and it doesn't say how likely your app is to work: many of these tests are about rare cases, and one common feature can matter more than a hundred of them.
+
+These are our own results. They aren't reviewed or endorsed by the web-platform-tests project, and they can't be compared with the results of browsers.
+
+## Run it yourself
+
+The runner and the list of every known failure are in [the repository](https://github.com/web-fragments/web-fragments/tree/main/packages/web-fragments/test/wpt).
+
+```bash
+git clone https://github.com/web-fragments/web-fragments
+cd web-fragments
+pnpm install
+pnpm -C packages/web-fragments/test/playground install-browsers
+pnpm wpt setup
+pnpm wpt dom/nodes --verbose
+```

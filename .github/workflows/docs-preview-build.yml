@@ -10,6 +10,9 @@ on:
     types: [opened, synchronize, reopened, labeled]
     paths:
       - 'docs/**'
+      # the page about compatibility shows these
+      - 'packages/web-fragments/test/wpt/known-failures/**'
+      - 'packages/web-fragments/test/wpt/causes.ts'
       - 'pnpm-lock.yaml'
       - 'pnpm-workspace.yaml'
       - '.github/workflows/docs-preview-*.yml'

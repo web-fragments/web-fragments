@@ -1,0 +1,39 @@
+---
+import { scoreByCause } from './compatibility';
+---
+
+<div class="overflow-x-auto">
+<table>
+	<thead>
+		<tr>
+			<th class="pl-3">What's different in a fragment</th>
+			<th class="text-right">Tests</th>
+			<th class="text-right">Costs</th>
+			<th>Status</th>
+		</tr>
+	</thead>
+	<tbody>
+		{
+			scoreByCause.map(({ title, status, issue, reason, tests, loss }) => (
+				<tr>
+					<td class="pl-3">
+						{title}
+						{reason && <div class="text-sm text-muted">{reason}</div>}
+					</td>
+					<td class="text-right tabular-nums">{tests.toLocaleString('en')}</td>
+					<td class="text-right tabular-nums">{loss < 0.05 ? '< 0.1' : loss.toFixed(1)}%</td>
+					<td class="whitespace-nowrap pr-3">
+						{status === 'wont-fix' ? "Won't fix" : 'Gap'}
+						{issue && (
+							<>
+								{' · '}
+								<a href={`https://github.com/web-fragments/web-fragments/issues/${issue}`}>#{issue}</a>
+							</>
+						)}
+					</td>
+				</tr>
+			))
+		}
+	</tbody>
+</table>
+</div>
