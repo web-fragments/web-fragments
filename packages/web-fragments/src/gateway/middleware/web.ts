@@ -24,6 +24,7 @@ import { isBoundFragment } from '../../is-bound-fragment';
 import { fragmentIdOfDirectory, isInFragmentDirectory } from '../../fragment-directory';
 import { urlPatternLoader } from '../url-pattern';
 import { SIGNATURES, peek } from './body-encoding';
+import { ServerTiming } from './server-timing';
 
 /**
  * What the gateway needs from whoever fetches a response for it. Internal, not public API.
@@ -216,7 +217,12 @@ export function createGatewayMiddleware(
 	runtime: GatewayRuntime,
 ): GatewayMiddleware {
 	const inServiceWorker = isServiceWorker();
-	const { additionalHeaders = {}, mode = 'production', stubAllIframes = false }: FragmentMiddlewareOptions = options;
+	const {
+		additionalHeaders = {},
+		mode = 'production',
+		serverTiming = mode === 'development',
+		stubAllIframes = false,
+	}: FragmentMiddlewareOptions = options;
 
 	if (stubAllIframes) {
 		console.warn(
@@ -313,12 +319,16 @@ export function createGatewayMiddleware(
 		const fragmentIntent: DecompressIntent =
 			requestType === 'navigation' || requestType === 'soft-navigation' ? { wfDecompress: true } : {};
 
+		const timing = serverTiming ? new ServerTiming() : undefined;
+
 		// Forward the request to the fragment endpoint
-		const fragmentResponsePromise =
-			// but only if we are about to pierce, or are proxying the request to the fragment endpoint
-			matchedFragment.piercing || requestType !== 'navigation'
-				? fetchFragment(request, requestType, matchedFragment, fragmentIntent, additionalHeaders)
-				: undefined; //Promise.reject('Unexpected fragment request');
+		// but only if we are about to pierce, or are proxying the request to the fragment endpoint
+		const needsFragment = matchedFragment.piercing || requestType !== 'navigation';
+		const endFragmentTiming = needsFragment ? timing?.start('wf-fragment', matchedFragment.fragmentId) : undefined;
+		const fragmentResponsePromise = needsFragment
+			? fetchFragment(request, requestType, matchedFragment, fragmentIntent, additionalHeaders, timing)
+			: undefined; //Promise.reject('Unexpected fragment request');
+		if (endFragmentTiming) fragmentResponsePromise?.then(endFragmentTiming, endFragmentTiming);
 		// The fragment can fail while the gateway still waits for the app shell. The failure is handled once it's needed,
 		// so don't let it become an unhandled rejection until then, which can terminate the process.
 		fragmentResponsePromise?.catch(() => {});
@@ -357,9 +367,11 @@ export function createGatewayMiddleware(
 
 			// Fetch the app shell response from the origin and clone it so we can modify it
 			let originalNextResponse: Response;
+			const endShellTiming = timing?.start('wf-shell');
 			try {
 				// the gateway rewrites the app shell's html when it pierces a fragment into it, so it has to arrive decoded
 				originalNextResponse = await next(appShellRequest, matchedFragment.piercing ? { wfDecompress: true } : {});
+				endShellTiming?.();
 			} catch (error) {
 				discardFragmentResponse();
 				throw error;
@@ -385,17 +397,20 @@ export function createGatewayMiddleware(
 				discardFragmentResponse();
 				appShellResponse.headers.append('vary', 'sec-fetch-dest');
 				appShellResponse.headers.append('x-web-fragment-id', '<app-shell>');
+				timing?.appendTo(appShellResponse.headers);
 				return appShellResponse;
 			}
 
 			// Combine the html responses from the fragment and app shell
 			let piercedFragmentHeaders: Headers;
+			const endWaitTiming = timing?.start('wf-wait', matchedFragment.fragmentId);
 			return fragmentResponsePromise!
 				.then(function rejectErrorResponses(response: Response) {
 					if (response.ok) return response;
 					throw response;
 				})
 				.catch(handleFetchErrors)
+				.finally(endWaitTiming)
 				.then((piercedResponse) => {
 					// the headers to forward come from the response that is pierced: the fragment's, or its onEndpointFetchError fallback
 					piercedFragmentHeaders = piercedResponse.headers;
@@ -424,9 +439,17 @@ export function createGatewayMiddleware(
 					// Append X-Web-Fragment-Id for debugging purposes
 					combinedResponse.headers.append('x-web-fragment-id', matchedFragment.fragmentId);
 					forwardFragmentHeaders(piercedFragmentHeaders, combinedResponse.headers, matchedFragment);
+					timing?.appendTo(combinedResponse.headers);
 					return combinedResponse;
 				})
-				.catch(renderErrorResponse);
+				.catch((error) => {
+					const errorResponse = renderErrorResponse(error);
+					if (!timing) return errorResponse;
+					// copy it, because the app may have built it from a fetch() response, whose headers are immutable
+					const timedResponse = new Response(errorResponse.body, errorResponse);
+					timing.appendTo(timedResponse.headers);
+					return timedResponse;
+				});
 		}
 
 		const fragmentResponse = await fragmentResponsePromise!
@@ -469,6 +492,8 @@ export function createGatewayMiddleware(
 				);
 			}
 
+			timing?.appendTo(fragmentSoftNavResponse.headers);
+
 			return prefixHtmlHeadBody(fragmentSoftNavResponse);
 		}
 
@@ -490,6 +515,7 @@ export function createGatewayMiddleware(
 			fragmentAssetResponse.headers.append('vary', 'x-fragment-mode');
 			fragmentAssetResponse.headers.append('vary', 'x-web-fragment-id');
 		}
+		timing?.appendTo(fragmentAssetResponse.headers);
 
 		return fragmentAssetResponse;
 
@@ -510,6 +536,7 @@ export function createGatewayMiddleware(
 			}
 
 			let onEndpointFetchErrorResponse;
+			const endFallbackTiming = timing?.start('wf-fallback', matchedFragment!.fragmentId);
 			try {
 				onEndpointFetchErrorResponse = await onEndpointFetchError(request, fragmentResponseOrError);
 			} catch (error) {
@@ -518,6 +545,7 @@ export function createGatewayMiddleware(
 				});
 				onEndpointFetchErrorResponse = await defaultOnEndpointFetchError(request, fragmentResponseOrError);
 			}
+			endFallbackTiming?.();
 			const { overrideResponse } = onEndpointFetchErrorResponse;
 
 			let response: Response;
@@ -644,6 +672,7 @@ export function createGatewayMiddleware(
 	 * @param {FragmentRequestType} requestType - The type of the original request.
 	 * @param {FragmentConfig} fragmentConfig - Configuration containing the fragment endpoint.
 	 * @param {Record<string, string>} additionalHeaders - Additional headers to include in the request.
+	 * @param {ServerTiming} [timing] - Measures the endpoint function, if there is one.
 	 * @returns {Promise<Response>} - The fetched fragment response.
 	 */
 	async function fetchFragment(
@@ -652,6 +681,7 @@ export function createGatewayMiddleware(
 		fragmentConfig: FragmentConfig,
 		intent: DecompressIntent,
 		additionalHeaders: HeadersInit = {},
+		timing?: ServerTiming,
 	): Promise<Response> {
 		const { endpoint } = fragmentConfig;
 		const requestUrl = new URL(originalRequest.url);
@@ -737,6 +767,8 @@ export function createGatewayMiddleware(
 
 		// an endpoint function either answers the request itself, or says which request the gateway should send
 		requestsInUse.get(originalRequest)?.push(fragmentReq);
+		const endEndpointTiming =
+			typeof endpoint === 'function' ? timing?.start('wf-endpoint', fragmentConfig.fragmentId) : undefined;
 		const endpointResult = typeof endpoint === 'function' ? await endpoint(fragmentReq, { redirect }) : fragmentReq;
 		const requestOrResponse =
 			typeof endpoint === 'function'
@@ -745,6 +777,8 @@ export function createGatewayMiddleware(
 		requestsInUse.get(originalRequest)?.push(endpointResult, requestOrResponse);
 		const requestToSend = requestOrResponse instanceof Request ? requestOrResponse : undefined;
 		if (requestToSend) {
+			// a function that returns a Response has sent the request itself, so its time is that of the fragment
+			endEndpointTiming?.();
 			// The response goes to the client in the encoding it arrives in, or the gateway decodes it. So what the function
 			// asks for doesn't apply: only what the client accepts, or what the gateway can decode.
 			if (acceptEncoding === null) requestToSend.headers.delete('accept-encoding');

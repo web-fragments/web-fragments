@@ -186,6 +186,45 @@ Development mode helps you find mistakes:
 
 Don't deploy an app in development mode, because every visitor can see these details.
 
+### Server-Timing
+
+When a page is slow, is it the app shell, the fragment, or an endpoint function? In [development mode](#development-mode) the gateway reports it in the standard [`Server-Timing`](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Server-Timing) response header, and your browser's devtools show it in the Network panel, in the timing details of the request:
+
+```http
+Server-Timing: wf-shell;dur=84, wf-fragment;dur=412;desc="com.example.cart", wf-wait;dur=328;desc="com.example.cart"
+```
+
+Here the app shell was ready after 84 ms, and the page then waited another 328 ms for the cart.
+
+| Metric        | Time in milliseconds                                                                                                  | Responses                                   |
+| ------------- | --------------------------------------------------------------------------------------------------------------------- | ------------------------------------------- |
+| `wf-shell`    | until the headers of the app shell arrived                                                                            | pages                                       |
+| `wf-fragment` | until the headers of the fragment arrived, or the request for it failed                                               | every response with content of the fragment |
+| `wf-endpoint` | that the [endpoint function](#endpoint-functions) took to choose an origin or a `Request`. It's part of `wf-fragment` | the same                                    |
+| `wf-fallback` | that `onEndpointFetchError`, or the gateway's default error message, took. It's only there if the fragment failed     | the same                                    |
+| `wf-wait`     | that the page waited for the fragment, or its fallback, after the app shell was ready                                 | pages with a pierced fragment               |
+
+The description of each metric about a fragment is the fragment's id. The gateway requests the app shell and the fragment at the same time, so don't add their times up: making a fragment faster helps a page by `wf-wait` at most.
+
+- **Headers only:** the header is sent before the html streams, so it can't say how long the rest of a response took.
+- **Other metrics are kept:** the ones of the app shell stay on a page. To add those of a pierced fragment, list `server-timing` in its `forwardFragmentHeaders`.
+- **Pages that match no fragment have no metrics**, because the gateway only passes them on.
+- **Caches** store the header with the response, so a cached response has the times of the request that filled the cache.
+
+To collect the times of real visitors, turn the header on in production too. Every visitor can then see these times and the ids of your fragments. Urls and error details are never in there:
+
+```js
+const middleware = getWebMiddleware(gateway, { serverTiming: true });
+```
+
+```js
+// in the browser
+const [page] = performance.getEntriesByType('navigation');
+for (const { name, duration, description } of page.serverTiming) {
+	console.log(name, duration, description);
+}
+```
+
 ## Requirements and conventions
 
 ### Serve the application over https
