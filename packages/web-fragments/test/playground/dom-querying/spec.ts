@@ -92,6 +92,8 @@ test('document.getElementsByTagName(), getElementsByName() and getElementById() 
 }) => {
 	await page.goto('/dom-querying/');
 	const fragmentContext = await getFragmentContext(page.locator('web-fragment'));
+	// the reframed iframe is there before the fragment's html
+	await fragmentContext.waitForFunction(() => document.readyState === 'complete');
 
 	await step('getElementsByTagName() returns a live collection', async () => {
 		const result = await fragmentContext.evaluate(() => {
