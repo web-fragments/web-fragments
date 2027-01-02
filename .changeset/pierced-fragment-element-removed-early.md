@@ -10,7 +10,7 @@ Now the fragment is destroyed when the element is removed, like a fragment that 
 
 ```js
 const fragment = document.createElement('web-fragment');
-fragment.setAttribute('fragment-id', 'cart');
+fragment.setAttribute('fragment-id', 'com.example.cart');
 document.body.append(fragment);
 // the pierced fragment isn't ready yet
 fragment.remove();

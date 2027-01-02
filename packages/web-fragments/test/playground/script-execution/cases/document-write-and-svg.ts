@@ -1138,7 +1138,7 @@ log(document.querySelector('p').innerText);`,
 	</body>
 </html>`,
 			headers: requireTrustedTypes,
-			iframeHeaders: requireTrustedTypes,
+			fragmentRealmHeaders: requireTrustedTypes,
 			expected: ['write TypeError', 'writeln TypeError', '0 2'],
 		},
 		{
@@ -1767,7 +1767,7 @@ export const svgAndXml: CaseGroup = {
 </html>`,
 			files: { 'string.js': `log('BAD: string');`, 'trusted.js': `log('trusted');` },
 			headers: requireTrustedTypes,
-			iframeHeaders: requireTrustedTypes,
+			fragmentRealmHeaders: requireTrustedTypes,
 			expected: ['TypeError', 'trusted'],
 		},
 		{
@@ -1787,7 +1787,7 @@ export const svgAndXml: CaseGroup = {
 	</body>
 </html>`,
 			headers: requireTrustedTypes,
-			iframeHeaders: requireTrustedTypes,
+			fragmentRealmHeaders: requireTrustedTypes,
 			expected: ['end'],
 		},
 		{

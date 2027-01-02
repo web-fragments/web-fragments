@@ -12,7 +12,7 @@ declare global {
 	}
 }
 
-const FRAGMENT_ID = 'streamed-pierced-scripts';
+const SCENARIO = 'streamed-pierced-scripts';
 
 /** A script that reports that it ran, and in which realm. */
 const report = (name: string) => `parent.runs.push('${name}' + (window === parent ? ' in the host realm' : ''));`;
@@ -24,7 +24,7 @@ const START = `<!doctype html><html><head><title>streamed</title></head><body><!
 async function openStreamedFragment(page: Page, appShell = '') {
 	const id = randomUUID();
 	const post = async (action: string, data = '') => {
-		const response = await page.request.post(`/${FRAGMENT_ID}/${action}?test=${id}`, { data });
+		const response = await page.request.post(`/${SCENARIO}/${action}?test=${id}`, { data });
 		expect(response.ok()).toBe(true);
 	};
 	// Web Fragments must start once the fragment has started to arrive, and before all of it is there.
@@ -33,7 +33,7 @@ async function openStreamedFragment(page: Page, appShell = '') {
 		await started.promise;
 		await route.continue();
 	});
-	await page.goto(`/${FRAGMENT_ID}/${appShell}?test=${id}`, { waitUntil: 'commit' });
+	await page.goto(`/${SCENARIO}/${appShell}?test=${id}`, { waitUntil: 'commit' });
 	const runs = () => page.evaluate(() => window.runs);
 	const fragment = {
 		element: page.locator('web-fragment'),
@@ -168,7 +168,7 @@ test('a fragment that is moved into a <web-fragment> while it arrives goes on ru
 		const element = document.createElement('web-fragment');
 		element.setAttribute('fragment-id', id);
 		document.body.prepend(element);
-	}, FRAGMENT_ID);
+	}, `test.${SCENARIO}`);
 	await fragment.send(`<script>${report('first')}</script>`);
 	await expect(fragment.element.getByRole('heading', { name: 'start' })).toBeVisible();
 	await fragment.send(`<p>second part</p><script>${report('second')}</script>`);
@@ -180,7 +180,7 @@ test('a fragment that is moved into a <web-fragment> while it arrives goes on ru
 
 test("a fragment is complete once its html is, even if the app shell's isn't", async ({ page }) => {
 	const heldBack = Promise.withResolvers<void>();
-	await page.route(`**/${FRAGMENT_ID}/held-back.js`, async (route) => {
+	await page.route(`**/${SCENARIO}/held-back.js`, async (route) => {
 		await heldBack.promise;
 		await route.fulfill({ contentType: 'text/javascript', body: '' });
 	});

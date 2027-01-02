@@ -931,7 +931,7 @@ describe('reframed: event registration', () => {
 			await page.evaluate(() => {
 				const copy = document.createElement('web-fragment');
 				copy.id = 'another-fragment';
-				copy.setAttribute('fragment-id', 'reframed-event-registration');
+				copy.setAttribute('fragment-id', 'test.reframed-event-registration');
 				copy.setAttribute('src', '/reframed-event-registration/');
 				document.body.append(copy);
 			});

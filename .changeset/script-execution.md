@@ -27,7 +27,7 @@ What works now:
 
   Two kinds still run in the host page: attributes that a script sets on an element that isn't in the document yet, and `onload` or `onerror` attributes in the HTML of a pierced fragment if the event fires before the library starts.
 
-- **Content Security Policies** in `iframeHeaders` with nonces, hashes and `'strict-dynamic'`, `integrity` attributes, and Trusted Types.
+- **Content Security Policies** in `fragmentRealmHeaders` with nonces, hashes and `'strict-dynamic'`, `integrity` attributes, and Trusted Types.
 - **`load` events** that wait for the fragment's scripts, stylesheets, images and same-origin iframes, and scripts that wait for the stylesheets before them.
 - `document.currentScript` in every script, `document.scripts`, `document.images` and `document.forms`, `window.event`, import maps after the first module, SVG scripts, and scripts in declarative shadow roots.
 - Scripts that come from `Range` methods, templates, or another document run in the fragment instead of the host page.
@@ -58,7 +58,7 @@ What works now:
 **Upgrading:** most apps have nothing to do. Check these:
 
 - The `load` event of `<web-fragment>`, and of the fragment's window, now also waits for the fragment's `async` scripts. To hide a placeholder earlier, listen for something that the fragment itself signals.
-- If the Content Security Policy in a fragment's `iframeHeaders` has a `trusted-types` directive, add the policy of the library to it:
+- If the Content Security Policy in a fragment's `fragmentRealmHeaders` has a `trusted-types` directive, add the policy of the library to it:
 
   ```diff
   -"Content-Security-Policy": "require-trusted-types-for 'script'; trusted-types my-app"

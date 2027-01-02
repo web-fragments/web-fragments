@@ -551,13 +551,13 @@ const workers: ScriptCase[] = [
 		expected: ['blob: same origin', 'data: null'],
 	},
 	...[
-		{ suffix: 'response-header', delivery: 'the response header of the page', iframeHeaders: undefined },
+		{ suffix: 'response-header', delivery: 'the response header of the page', fragmentRealmHeaders: undefined },
 		{
 			suffix: 'response-and-iframe-header',
-			delivery: 'the response header of the page and iframeHeaders',
-			iframeHeaders: { 'content-security-policy': "worker-src 'none'" },
+			delivery: 'the response header of the page and fragmentRealmHeaders',
+			fragmentRealmHeaders: { 'content-security-policy': "worker-src 'none'" },
 		},
-	].map(({ suffix, delivery, iframeHeaders }): ScriptCase => ({
+	].map(({ suffix, delivery, fragmentRealmHeaders }): ScriptCase => ({
 		id: `worker-csp-${suffix}`,
 		title: `The page's worker-src policy decides whether a worker can start (policy in ${delivery})`,
 		spec: 'https://www.w3.org/TR/CSP3/#directive-worker-src',
@@ -573,7 +573,7 @@ const workers: ScriptCase[] = [
 </html>`,
 		files: { 'worker.js': `postMessage('ran');` },
 		headers: { 'content-security-policy': "worker-src 'none'" },
-		iframeHeaders,
+		fragmentRealmHeaders,
 		expected: ['error'],
 	})),
 	{
@@ -597,7 +597,7 @@ const workers: ScriptCase[] = [
 </html>`,
 		files: { 'worker.js': `postMessage('ran');` },
 		headers: { 'content-security-policy': "require-trusted-types-for 'script'" },
-		iframeHeaders: { 'content-security-policy': "require-trusted-types-for 'script'" },
+		fragmentRealmHeaders: { 'content-security-policy': "require-trusted-types-for 'script'" },
 		expected: ['TypeError', 'TrustedScriptURL ran'],
 	},
 	{
@@ -629,7 +629,7 @@ const workers: ScriptCase[] = [
 			},
 		},
 		headers: crossOriginIsolation,
-		iframeHeaders: crossOriginIsolation,
+		fragmentRealmHeaders: crossOriginIsolation,
 		expected: ['true', '42'],
 	},
 	{
@@ -797,13 +797,13 @@ const webAssembly: ScriptCase[] = [
 		expected: ['called by wasm'],
 	},
 	...[
-		{ suffix: 'response-header', delivery: 'the response header of the page', iframeHeaders: undefined },
+		{ suffix: 'response-header', delivery: 'the response header of the page', fragmentRealmHeaders: undefined },
 		{
 			suffix: 'response-and-iframe-header',
-			delivery: 'the response header of the page and iframeHeaders',
-			iframeHeaders: { 'content-security-policy': "script-src 'self' 'unsafe-inline'" },
+			delivery: 'the response header of the page and fragmentRealmHeaders',
+			fragmentRealmHeaders: { 'content-security-policy': "script-src 'self' 'unsafe-inline'" },
 		},
-	].map(({ suffix, delivery, iframeHeaders }): ScriptCase => ({
+	].map(({ suffix, delivery, fragmentRealmHeaders }): ScriptCase => ({
 		id: `wasm-csp-${suffix}`,
 		title: `A script-src policy without 'wasm-unsafe-eval' blocks WebAssembly (policy in ${delivery})`,
 		spec: 'https://www.w3.org/TR/CSP3/#can-compile-wasm-bytes',
@@ -820,7 +820,7 @@ const webAssembly: ScriptCase[] = [
 	</body>
 </html>`,
 		headers: { 'content-security-policy': "script-src 'self' 'unsafe-inline'" },
-		iframeHeaders,
+		fragmentRealmHeaders,
 		expected: ['CompileError'],
 	})),
 	{
@@ -840,7 +840,7 @@ const webAssembly: ScriptCase[] = [
 	</body>
 </html>`,
 		headers: { 'content-security-policy': "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'" },
-		iframeHeaders: { 'content-security-policy': "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'" },
+		fragmentRealmHeaders: { 'content-security-policy': "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'" },
 		expected: ['compiled'],
 	},
 	{

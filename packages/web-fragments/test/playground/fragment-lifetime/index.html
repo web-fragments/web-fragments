@@ -52,7 +52,7 @@
 				create(name) {
 					const element = document.createElement('web-fragment');
 					element.id = name;
-					element.setAttribute('fragment-id', 'fragment-lifetime');
+					element.setAttribute('fragment-id', 'test.fragment-lifetime');
 					if (!name.startsWith('bound')) {
 						const src = name.startsWith('slow') ? `slow?id=${this.session}.${name}` : `fragment?id=${name}`;
 						element.setAttribute('src', `/fragment-lifetime/${src}`);
@@ -137,7 +137,7 @@
 							.filter((instance) => this.ticks[instance] > (ticksBefore[instance] ?? 0))
 							.sort(),
 						resized: [...this.resized].sort(),
-						iframes: document.querySelectorAll('iframe[name="wf:fragment-lifetime"]').length,
+						iframes: document.querySelectorAll('iframe[name="wf:test.fragment-lifetime"]').length,
 						// a pierced fragment that the gateway rendered, and that isn't in a <web-fragment>
 						piercedFragments: document.querySelectorAll('web-fragment-host').length,
 						hostRealm: this.log.filter((entry) => entry.includes('host realm')),

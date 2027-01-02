@@ -141,7 +141,7 @@ export class FragmentDocument {
 			this.#write('');
 		} catch (error) {
 			throw new WebFragmentError(
-				`The Content-Security-Policy in the fragment's iframeHeaders requires Trusted Types, but its trusted-types ` +
+				`The Content-Security-Policy in the fragment's fragmentRealmHeaders requires Trusted Types, but its trusted-types ` +
 					`directive doesn't allow the policy that Web Fragments needs. Add 'web-fragments' to the directive.`,
 				{ cause: error },
 			);

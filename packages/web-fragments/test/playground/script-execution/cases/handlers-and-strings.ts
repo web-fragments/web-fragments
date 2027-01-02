@@ -12,7 +12,7 @@ const TRUSTED_TYPES = 'https://w3c.github.io/trusted-types/dist/spec/';
 
 const policy = (csp: string) => ({
 	headers: { 'content-security-policy': csp },
-	iframeHeaders: { 'content-security-policy': csp },
+	fragmentRealmHeaders: { 'content-security-policy': csp },
 });
 
 export const handlersAndStrings: CaseGroup = {

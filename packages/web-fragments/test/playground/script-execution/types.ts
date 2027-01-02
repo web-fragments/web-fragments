@@ -52,10 +52,10 @@ export type ScriptCase = {
 	 * another origin that serves the same files.
 	 */
 	files?: Record<string, string | CaseFile | ((request: CaseRequest) => CaseFile)>;
-	/** headers of the page's response. Policies also need `iframeHeaders`. */
+	/** headers of the page's response. Policies also need `fragmentRealmHeaders`. */
 	headers?: Record<string, string>;
-	/** headers of the fragment realm's document (`iframeHeaders` in the gateway's fragment config) */
-	iframeHeaders?: Record<string, string>;
+	/** headers of the fragment realm's document (`fragmentRealmHeaders` in the gateway's fragment config) */
+	fragmentRealmHeaders?: Record<string, string>;
 	/** `nestedIframeLoadTimeout` in the gateway's fragment config, in ms */
 	nestedIframeLoadTimeout?: number;
 	expected: ExpectedLog;

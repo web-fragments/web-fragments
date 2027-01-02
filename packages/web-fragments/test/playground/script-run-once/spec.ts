@@ -92,7 +92,7 @@ test('moving the fragment in the host page runs none of its scripts again', asyn
 	await step(
 		'the moved fragment is alive: it has its iframe, its timers run, and it can run more scripts',
 		async () => {
-			await expect(page.locator('iframe[name="wf:script-run-once"]')).toHaveCount(1);
+			await expect(page.locator('iframe[name="wf:test.script-run-once"]')).toHaveCount(1);
 			expect(
 				await fragmentContext.evaluate(() => new Promise((resolve) => setTimeout(() => resolve('timer ran')))),
 			).toBe('timer ran');

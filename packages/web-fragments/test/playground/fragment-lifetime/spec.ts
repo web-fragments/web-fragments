@@ -150,7 +150,7 @@ async function expectAlive(page: Page, name: string, instance: string) {
  */
 const countIframes = (page: Page, name: string) =>
 	page.evaluate((name) => {
-		const iframes = [...document.querySelectorAll<HTMLIFrameElement>('iframe[name="wf:fragment-lifetime"]')];
+		const iframes = [...document.querySelectorAll<HTMLIFrameElement>('iframe[name="wf:test.fragment-lifetime"]')];
 		const getId = (iframe: HTMLIFrameElement) => new URL(iframe.src).searchParams.get('id') ?? 'bound';
 		return iframes.filter((iframe) => getId(iframe).split('.').pop() === name).length;
 	}, getFragmentName(name));

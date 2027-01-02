@@ -9,7 +9,7 @@ const TRUSTED_TYPES = 'https://w3c.github.io/trusted-types/dist/spec/';
 const SRI = 'https://w3c.github.io/webappsec-subresource-integrity/';
 
 /** Policy headers that both the page's response and the fragment realm's document have. */
-const policy = (headers: Record<string, string>) => ({ headers, iframeHeaders: headers });
+const policy = (headers: Record<string, string>) => ({ headers, fragmentRealmHeaders: headers });
 const csp = (value: string) => policy({ 'content-security-policy': value });
 
 const sha256 = (text: string) => `sha256-${createHash('sha256').update(text).digest('base64')}`;
@@ -2120,14 +2120,14 @@ export const policiesAndFetching: CaseGroup = {
 			spec: `${CSP}#security-nonces`,
 			reason: 'The headers of a case are fixed. csp-response-header covers the cause.',
 			prediction:
-				"Doesn't work: `iframeHeaders` are fixed when the fragment is registered. With a nonce policy there, no script runs; without one, the policy isn't enforced.",
+				"Doesn't work: `fragmentRealmHeaders` are fixed when the fragment is registered. With a nonce policy there, no script runs; without one, the policy isn't enforced.",
 		},
 		{
 			id: 'csp-upgrade-insecure-requests',
 			title: 'upgrade-insecure-requests loads http: scripts over https:',
 			spec: 'https://w3c.github.io/webappsec-upgrade-insecure-requests/#upgrade-request',
 			reason: 'It needs a server with https.',
-			prediction: 'Works if the directive is in `iframeHeaders`. It is ignored if only the page has it.',
+			prediction: 'Works if the directive is in `fragmentRealmHeaders`. It is ignored if only the page has it.',
 		},
 		{
 			id: 'mixed-content-script',
@@ -2158,7 +2158,7 @@ export const policiesAndFetching: CaseGroup = {
 			spec: `${HTML}browsers.html#check-a-navigation-response's-adherence-to-its-embedder-policy`,
 			reason: 'The pages of the matrix are the fragments. The app shell of the harness has no policy headers.',
 			prediction:
-				"Doesn't work, unless `iframeHeaders` has a compatible Cross-Origin-Embedder-Policy. Checked by hand in all three browsers.",
+				"Doesn't work, unless `fragmentRealmHeaders` has a compatible Cross-Origin-Embedder-Policy. Checked by hand in all three browsers.",
 		},
 		{
 			id: 'document-isolation-policy-of-app-shell',

@@ -54,7 +54,7 @@ Add it to the file in [cases](./cases) that fits its area:
 - Log one thing for each step whose order matters, and nothing else. Never rely on a script being fast: use `delay` to make the wrong order likely.
 - If the platform leaves the order of some entries open, put them into an inner array.
 - If browsers behave differently from each other, `expected` is what the specification says, and `native` has the browsers that differ.
-- Policies need both `headers`, for the page on its own, and `iframeHeaders`, for the fragment.
+- Policies need both `headers`, for the page on its own, and `fragmentRealmHeaders`, for the fragment.
 - To send the rest of the HTML late, put `<!--wait-for:name-->` into it. The server sends what follows once the page has fetched `name`, or after a second.
 - [types.ts](./types.ts) describes the other fields.
 
