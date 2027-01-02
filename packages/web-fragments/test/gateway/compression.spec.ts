@@ -1808,8 +1808,8 @@ describe('web middleware: content encoding', () => {
 					const origin = await listen(server);
 					const gateway = new FragmentGateway();
 					gateway.registerFragment({
-						fragmentId: 'fragment',
-						routePatterns: ['/fragment/:_*'],
+						fragmentId: 'test.fragment',
+						routes: { navigations: ['/fragment/:_*'] },
 						endpoint: createEndpoint(origin),
 					});
 
@@ -1842,7 +1842,7 @@ describe('web middleware: content encoding', () => {
 			servers.push(server);
 			const gateway = new FragmentGateway();
 			const endpoint = await listen(server);
-			gateway.registerFragment({ fragmentId: 'fragment', routePatterns: ['/fragment/:_*'], endpoint });
+			gateway.registerFragment({ fragmentId: 'test.fragment', routes: { assets: ['/fragment/:_*'] }, endpoint });
 
 			for (const method of ['GET', 'HEAD']) {
 				const { headers } = await getWebMiddleware(gateway)(
@@ -1870,7 +1870,7 @@ describe('web middleware: content encoding', () => {
 			servers.push(server);
 			const gateway = new FragmentGateway();
 			const endpoint = await listen(server);
-			gateway.registerFragment({ fragmentId: 'fragment', routePatterns: ['/fragment/:_*'], endpoint });
+			gateway.registerFragment({ fragmentId: 'test.fragment', routes: { assets: ['/fragment/:_*'] }, endpoint });
 
 			const response = await getWebMiddleware(gateway)(
 				new Request('http://localhost/fragment/app.js', {
