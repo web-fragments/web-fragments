@@ -673,7 +673,9 @@ for (const seed of SEEDS) {
 			steps.push(`${number}. ${description}`);
 			annotation.description = steps.join('; ');
 			await perform(page);
-			await expect.poll(() => observeForModel(page), { message: replay() }).toEqual(model.expected());
+			// Chromium can keep the connection of an aborted request open for 5 seconds, also without Web Fragments, and the
+			// server holds its response until then.
+			await expect.poll(() => observeForModel(page), { message: replay(), timeout: 10_000 }).toEqual(model.expected());
 		}
 
 		// what a step causes late, such as a second load event, would have happened by now
