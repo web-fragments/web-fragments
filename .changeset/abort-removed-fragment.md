@@ -10,7 +10,7 @@ Now the request is aborted when the element is removed, like the request of an `
 
 ```js
 const fragment = document.createElement('web-fragment');
-fragment.setAttribute('fragment-id', 'recommendations');
+fragment.setAttribute('fragment-id', 'com.example.recommendations');
 fragment.addEventListener('error', showFallback);
 slot.append(fragment);
 

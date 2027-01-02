@@ -2,8 +2,9 @@ import http from 'node:http';
 import { once } from 'node:events';
 import type { AddressInfo } from 'node:net';
 import { build } from 'vite';
-import { FragmentGateway } from '../../../src/gateway';
+import { FragmentGateway, type FragmentConfig } from '../../../src/gateway';
 import { getNodeMiddleware } from '../../../src/gateway/middleware/node';
+import { throwOnWarnings } from '../gateway.utils';
 import type { CaseFile, CaseGroup, Origins, ScriptCase } from './types';
 
 const BASE_PATH = '/script-execution/';
@@ -39,15 +40,16 @@ export async function startScriptExecutionServers(groups: CaseGroup[]): Promise<
 
 	const startHost = async (piercing: boolean) => {
 		const gateway = new FragmentGateway();
-		for (const { id, iframeHeaders, nestedIframeLoadTimeout } of cases.values()) {
-			gateway.registerFragment({
-				fragmentId: id,
+		for (const { id, fragmentRealmHeaders, nestedIframeLoadTimeout } of cases.values()) {
+			const fragment: FragmentConfig = {
+				fragmentId: `test.${id}`,
 				piercing,
-				routePatterns: [`${BASE_PATH}${id}/:_*`],
+				routes: { navigations: [`${BASE_PATH}${id}/:_*`], assets: [`${BASE_PATH}${id}/:_*`] },
 				endpoint: standalone.origin,
-				iframeHeaders,
+				fragmentRealmHeaders,
 				nestedIframeLoadTimeout,
-			});
+			};
+			throwOnWarnings(() => gateway.registerFragment(fragment));
 		}
 		const gatewayMiddleware = getNodeMiddleware(gateway);
 
@@ -62,7 +64,7 @@ export async function startScriptExecutionServers(groups: CaseGroup[]): Promise<
 			void gatewayMiddleware(req, res, () => {
 				const id = pathname.slice(BASE_PATH.length, -1);
 				if (!cases.has(id)) return void res.writeHead(404).end();
-				res.writeHead(200, { 'content-type': contentTypes.html }).end(appShell(id));
+				res.writeHead(200, { 'content-type': contentTypes.html }).end(appShell(`test.${id}`));
 			});
 		});
 	};

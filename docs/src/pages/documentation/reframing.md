@@ -63,8 +63,8 @@ The `load` event of a fragment, pierced or not, waits for its nested iframes, ex
 
 ```ts
 gateway.registerFragment({
-	fragmentId: 'reports',
-	routePatterns: ['/reports/:_*'],
+	fragmentId: 'com.example.reports',
+	routes: { navigations: ['/reports/:_*'] },
 	endpoint: 'https://reports.example.com',
 	nestedIframeLoadTimeout: 30_000, // the embedded reports are slow to load
 });

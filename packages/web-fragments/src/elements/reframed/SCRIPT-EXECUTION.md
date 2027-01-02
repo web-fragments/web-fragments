@@ -241,7 +241,7 @@ A script can read styles, so the parser doesn't run it until the stylesheets bef
 
 ## Policies
 
-**Content Security Policy.** The policy of the fragment is the one of the iframe's document, `iframeHeaders` in the gateway's config, or a `<meta>` element in the fragment's HTML, which is copied. The scripts of the HTML are inserted by the parser and have their nonce, so hashes, nonces and `'strict-dynamic'` work. The policy of the app shell doesn't apply to a fragment's scripts, but it has to allow the iframe (`frame-src`).
+**Content Security Policy.** The policy of the fragment is the one of the iframe's document, `fragmentRealmHeaders` in the gateway's config, or a `<meta>` element in the fragment's HTML, which is copied. The scripts of the HTML are inserted by the parser and have their nonce, so hashes, nonces and `'strict-dynamic'` work. The policy of the app shell doesn't apply to a fragment's scripts, but it has to allow the iframe (`frame-src`).
 
 **Trusted Types.** The library writes HTML and script text that comes from the fragment's own page. It uses a policy with the name `web-fragments` in the realm of the fragment. If the fragment's Content Security Policy has a `trusted-types` directive, then the directive has to include the name. What the fragment's own code passes to `document.write()` is checked by its own policies.
 

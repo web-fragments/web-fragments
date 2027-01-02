@@ -12,7 +12,7 @@ for (const element of ['img', 'form', 'iframe', 'embed', 'object']) {
 		const fragment = page.locator('web-fragment');
 
 		await expect(fragment.getByText('added by the fragment')).toBeVisible();
-		await expect(fragment.locator('h2')).toHaveAttribute('data-script-ran-in', 'wf:host-named-elements');
+		await expect(fragment.locator('h2')).toHaveAttribute('data-script-ran-in', 'wf:test.host-named-elements');
 
 		await page.locator('#add').click();
 		await expect(page.locator('#added')).toHaveText('added by the app shell');

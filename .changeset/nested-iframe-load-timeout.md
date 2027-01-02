@@ -8,7 +8,7 @@ The `load` event of a fragment waits up to 10 seconds for each nested iframe (an
 
 ```ts
 gateway.registerFragment({
-	fragmentId: 'reports',
+	fragmentId: 'com.example.reports',
 	// ...
 	nestedIframeLoadTimeout: 30_000, // the embedded reports are slow to load
 });

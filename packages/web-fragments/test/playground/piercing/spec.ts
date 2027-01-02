@@ -64,7 +64,7 @@ process.env.PIERCING !== 'false' &&
 			test(`should destroy the fragment if its <web-fragment> is removed ${removal}, before the fragment is ready`, async ({
 				page,
 			}) => {
-				const iframes = page.locator('iframe[name="wf:piercing"]');
+				const iframes = page.locator('iframe[name="wf:test.piercing"]');
 				const fetches = countFetchesOfTheFragment(page);
 				const releaseFragment = await openWithFragmentOnHold(page);
 
@@ -104,7 +104,7 @@ process.env.PIERCING !== 'false' &&
 		test('should destroy the fragment if its <web-fragment> is moved into another document before the fragment is ready', async ({
 			page,
 		}) => {
-			const iframes = page.locator('iframe[name="wf:piercing"]');
+			const iframes = page.locator('iframe[name="wf:test.piercing"]');
 			const fetches = countFetchesOfTheFragment(page);
 			const releaseFragment = await openWithFragmentOnHold(page);
 			await insertWebFragment(page);
@@ -119,7 +119,7 @@ process.env.PIERCING !== 'false' &&
 					await Promise.resolve();
 					return {
 						fragments: document.querySelectorAll('web-fragment-host').length,
-						iframes: document.querySelectorAll('iframe[name="wf:piercing"]').length,
+						iframes: document.querySelectorAll('iframe[name="wf:test.piercing"]').length,
 					};
 				});
 				expect(left).toEqual({ fragments: 0, iframes: 0 });
@@ -160,7 +160,7 @@ process.env.PIERCING !== 'false' &&
 				await expect.poll(() => getWebFragmentEvents(page)).toEqual(['load']);
 				expect(await eventsOfTheFirst.jsonValue()).toEqual([]);
 				await expect(page.locator('web-fragment')).toHaveCount(1);
-				await expect(page.locator('iframe[name="wf:piercing"]')).toHaveCount(1);
+				await expect(page.locator('iframe[name="wf:test.piercing"]')).toHaveCount(1);
 				// the fragment is the one that the gateway pierced into the page
 				expect(fetches()).toBe(0);
 			});
@@ -188,7 +188,7 @@ process.env.PIERCING !== 'false' &&
 			// a second load event would have followed by now
 			await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 100)));
 			expect(await getWebFragmentEvents(page)).toEqual(['load']);
-			await expect(page.locator('iframe[name="wf:piercing"]')).toHaveCount(1);
+			await expect(page.locator('iframe[name="wf:test.piercing"]')).toHaveCount(1);
 			expect(fetches()).toBe(0);
 		});
 
@@ -206,7 +206,7 @@ process.env.PIERCING !== 'false' &&
 			// a second load event would follow in a task of its own
 			await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 50)));
 			expect(await getWebFragmentEvents(page)).toEqual(['load']);
-			await expect(page.locator('iframe[name="wf:piercing"]')).toHaveCount(1);
+			await expect(page.locator('iframe[name="wf:test.piercing"]')).toHaveCount(1);
 		});
 
 		test('should preserve styles throughout portaling', async ({ page }) => {
@@ -305,7 +305,7 @@ function insertWebFragment(
 		const replaced = window.__webFragment;
 		if (replace === 'remove the old element first') replaced.remove();
 		const webFragment = document.createElement('web-fragment');
-		webFragment.setAttribute('fragment-id', 'piercing');
+		webFragment.setAttribute('fragment-id', 'test.piercing');
 		const events: string[] = (window.__webFragmentEvents = []);
 		for (const type of ['load', 'error']) webFragment.addEventListener(type, () => events.push(type));
 		document.body.appendChild(webFragment);

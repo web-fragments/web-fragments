@@ -815,7 +815,7 @@ export interface FragmentConfig {
 	 * @example
 	 * ```ts
 	 * gateway.registerFragment({
-	 * 	fragmentId: 'reports',
+	 * 	fragmentId: 'com.example.reports',
 	 * 	// ...
 	 * 	nestedIframeLoadTimeout: 30_000, // the embedded reports are slow to load
 	 * });
@@ -824,7 +824,24 @@ export interface FragmentConfig {
 	nestedIframeLoadTimeout?: number;
 
 	/**
-	 * An optional list of headers to append to the iframe response when initializing the reframed iframe.
+	 * Headers for the fragment realm, the JavaScript realm that the fragment's scripts run in. For example, a
+	 * `Content-Security-Policy` here applies to these scripts. The headers are added to the gateway's response for the
+	 * document that the realm belongs to, and replace the gateway's own headers of the same name.
+	 *
+	 * They don't apply to the fragment's own responses, or to iframes in its content. To pass headers of the fragment's
+	 * response on to the page, use `forwardFragmentHeaders`.
+	 *
+	 * That document is loaded in a hidden same-origin iframe, so an `X-Frame-Options` header here must allow it:
+	 * `SAMEORIGIN` works, and `DENY` doesn't.
+	 *
+	 * @example
+	 * ```ts
+	 * gateway.registerFragment({
+	 * 	fragmentId: 'com.example.cart',
+	 * 	// ...
+	 * 	fragmentRealmHeaders: { 'Content-Security-Policy': "script-src 'self'" }, // applies to the fragment's scripts
+	 * });
+	 * ```
 	 */
 	fragmentRealmHeaders?: Record<string, string>;
 

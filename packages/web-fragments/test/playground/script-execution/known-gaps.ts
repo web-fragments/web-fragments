@@ -319,7 +319,7 @@ export const knownGaps: KnownGap[] = [
 	{
 		id: 'response-headers',
 		title: "The headers of the page's response don't apply to the fragment",
-		why: `The browser never gets them: a pierced fragment is a part of the app shell's response, and a fetched one is the response to a \`fetch()\`. The document of the fragment's realm has the headers in \`iframeHeaders\` of the gateway's config, which are fixed, so a CSP with a new nonce for each response isn't possible.`,
+		why: `The browser never gets them: a pierced fragment is a part of the app shell's response, and a fetched one is the response to a \`fetch()\`. The document of the fragment's realm has the headers in \`fragmentRealmHeaders\` of the gateway's config, which are fixed, so a CSP with a new nonce for each response isn't possible.`,
 		options: `The gateway could forward the policy headers of the fragment's response to that document. It's cached separately, so the policy and the HTML can be of different deployments. This needs a design of its own.`,
 		cases: {
 			'csp-response-header': '',
@@ -339,7 +339,7 @@ export const knownGaps: KnownGap[] = [
 	},
 	{
 		id: 'framing-headers',
-		title: "Fragments don't load if iframeHeaders forbid framing or isolate the document",
+		title: "Fragments don't load if fragmentRealmHeaders forbid framing or isolate the document",
 		why: `The fragment's realm is an iframe, and the library needs access to it.`,
 		options: `None. The gateway could warn when such headers are configured.`,
 		cases: { 'csp-frame-ancestors': '', 'x-frame-options-deny': '', 'document-isolation-policy': 'chromium' },
@@ -392,7 +392,7 @@ export const knownGaps: KnownGap[] = [
 	{
 		id: 'trusted-types-and-csp-of-elements',
 		title: "The fragment's Trusted Types and CSP don't apply to what it does with its elements",
-		why: `The elements belong to the main document, so assigning \`innerHTML\`, \`script.src\` and handler attributes follows the policies of the app shell. The scripts themselves run under the fragment's. If the CSP in \`iframeHeaders\` has a \`trusted-types\` directive, it must allow the policy \`web-fragments\`.`,
+		why: `The elements belong to the main document, so assigning \`innerHTML\`, \`script.src\` and handler attributes follows the policies of the app shell. The scripts themselves run under the fragment's. If the CSP in \`fragmentRealmHeaders\` has a \`trusted-types\` directive, it must allow the policy \`web-fragments\`.`,
 		options: `None in the library. The app shell can require Trusted Types for the whole page.`,
 		cases: {
 			'trusted-types-created-script-text': '',

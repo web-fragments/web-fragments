@@ -21,7 +21,7 @@ function insertFragment(page: Page, id: string, src: string) {
 		([id, src]) => {
 			const fragment = document.createElement('web-fragment');
 			fragment.id = id;
-			fragment.setAttribute('fragment-id', 'fragment-destruction');
+			fragment.setAttribute('fragment-id', 'test.fragment-destruction');
 			fragment.setAttribute('src', src);
 			const events: string[] = ((window.__wfEvents ??= {})[id] = []);
 			for (const type of ['load', 'error']) fragment.addEventListener(type, () => events.push(type));
@@ -126,7 +126,7 @@ describe('fragment destruction', () => {
 		await page.locator('button#remove').click();
 		await page.evaluate(() => {
 			const fragment = document.createElement('web-fragment');
-			fragment.setAttribute('fragment-id', 'fragment-destruction');
+			fragment.setAttribute('fragment-id', 'test.fragment-destruction');
 			document.body.append(fragment);
 		});
 		// The request has to be on its way when the fragment is removed: one that wasn't made yet is never made, and then
@@ -330,7 +330,7 @@ describe('fragment destruction', () => {
 				clearInterval(timer);
 			};
 			const fragment = document.createElement('web-fragment');
-			fragment.setAttribute('fragment-id', 'fragment-destruction');
+			fragment.setAttribute('fragment-id', 'test.fragment-destruction');
 			document.body.append(fragment);
 		});
 		await expect(fragments.getByText('loading')).toBeVisible();

@@ -21,7 +21,8 @@ declare global {
 	}
 }
 
-const FRAGMENT_ID = 'destroyed-fragment-scripts';
+const SCENARIO = 'destroyed-fragment-scripts';
+const FRAGMENT_ID = `test.${SCENARIO}`;
 
 /** The ways in which insertScripts() inserts a script into the DOM of a fragment. */
 const DOM_WAYS = [
@@ -50,16 +51,16 @@ const NOT_IN_HOST_REALM = expect.not.arrayContaining([expect.stringContaining('h
 async function open(page: Page) {
 	// the external script that insertScripts() inserts
 	await page.route(
-		({ pathname }) => pathname === `/${FRAGMENT_ID}/inserted.js`,
+		({ pathname }) => pathname === `/${SCENARIO}/inserted.js`,
 		(route) => {
 			const label = new URL(route.request().url()).searchParams.get('label');
 			const body = `parent.__runs.push('${label} external: ' + (window === parent ? 'host realm' : 'fragment realm'))`;
 			return route.fulfill({ contentType: 'text/javascript', body });
 		},
 	);
-	await page.goto(`/${FRAGMENT_ID}/`);
-	await expect(page).toHaveTitle(`WF Playground: ${FRAGMENT_ID}`);
-	await expect(page.locator('web-fragment').getByRole('heading')).toHaveText(`${FRAGMENT_ID} fragment`);
+	await page.goto(`/${SCENARIO}/`);
+	await expect(page).toHaveTitle(`WF Playground: ${SCENARIO}`);
+	await expect(page.locator('web-fragment').getByRole('heading')).toHaveText(`${SCENARIO} fragment`);
 	await expect.poll(() => getRuns(page)).toEqual(['fragment: fragment realm', 'fragment loaded']);
 	await page.evaluate(() => {
 		window.__fragment = document.querySelector('web-fragment')!;
@@ -78,7 +79,7 @@ const getRuns = (page: Page) => page.evaluate(() => window.__runs);
  */
 function insertScripts(page: Page, label: string, ways = WAYS) {
 	return page.evaluate(
-		async ([label, id, ways]) => {
+		async ([label, scenario, ways]) => {
 			const code = (way: string) =>
 				`parent.__runs.push('${label} ${way}: ' + (window === parent ? 'host realm' : 'fragment realm'))`;
 			const script = (way: string) => Object.assign(document.createElement('script'), { textContent: code(way) });
@@ -105,7 +106,7 @@ function insertScripts(page: Page, label: string, ways = WAYS) {
 			target.appendChild(document.createElement('script')).append(code('text'));
 
 			const external = document.createElement('script');
-			external.src = `/${id}/inserted.js?label=${encodeURIComponent(label)}`;
+			external.src = `/${scenario}/inserted.js?label=${encodeURIComponent(label)}`;
 			if (ways.includes('onload attribute of a script')) {
 				external.setAttribute('onload', code('onload attribute of a script'));
 			}
@@ -139,7 +140,7 @@ function insertScripts(page: Page, label: string, ways = WAYS) {
 				}
 			}
 		},
-		[label, FRAGMENT_ID, ways] as const,
+		[label, SCENARIO, ways] as const,
 	);
 }
 
@@ -147,12 +148,12 @@ function insertScripts(page: Page, label: string, ways = WAYS) {
 async function getRunsOf(page: Page, label: string) {
 	// Scripts that the app shell inserts into its own DOM after those of the test run in the host realm.
 	await page.evaluate(
-		([label, id]) => {
+		([label, scenario]) => {
 			const external = document.createElement('script');
-			external.src = `/${id}/inserted.js?label=${encodeURIComponent(label + ' done:')}`;
+			external.src = `/${scenario}/inserted.js?label=${encodeURIComponent(label + ' done:')}`;
 			document.body.append(external);
 		},
-		[label, FRAGMENT_ID],
+		[label, SCENARIO],
 	);
 	const runsOfLabel = async () => (await getRuns(page)).filter((run) => run.startsWith(`${label} `));
 	await expect.poll(runsOfLabel).toContain(`${label} done: external: host realm`);
@@ -237,7 +238,7 @@ test('a script that is inserted after the app shell removed the iframe of the fr
 	await insertScripts(page, 'without iframe');
 	expect(await getRunsOf(page, 'without iframe')).toEqual([]);
 	// the DOM of the fragment is still there
-	await expect(page.locator('web-fragment').getByRole('heading')).toHaveText(`${FRAGMENT_ID} fragment`);
+	await expect(page.locator('web-fragment').getByRole('heading')).toHaveText(`${SCENARIO} fragment`);
 });
 
 test('a script that is inserted into a fragment that was removed before it was ready never runs in the host realm', async ({
@@ -245,15 +246,19 @@ test('a script that is inserted into a fragment that was removed before it was r
 }) => {
 	await open(page);
 
-	const iframeDocument = await holdIframeDocument(page, `/${FRAGMENT_ID}/fragment?early`);
-	await page.evaluate((id) => {
-		const fragment = document.createElement('web-fragment');
-		fragment.setAttribute('fragment-id', id);
-		fragment.setAttribute('src', `/${id}/fragment?early`);
-		document.body.append(fragment);
-		window.__fragment = fragment;
-		window.__fragmentDom = fragment.shadowRoot!.querySelector('web-fragment-host')!;
-	}, FRAGMENT_ID);
+	const src = `/${SCENARIO}/fragment?early`;
+	const iframeDocument = await holdIframeDocument(page, src);
+	await page.evaluate(
+		([id, src]) => {
+			const fragment = document.createElement('web-fragment');
+			fragment.setAttribute('fragment-id', id);
+			fragment.setAttribute('src', src);
+			document.body.append(fragment);
+			window.__fragment = fragment;
+			window.__fragmentDom = fragment.shadowRoot!.querySelector('web-fragment-host')!;
+		},
+		[FRAGMENT_ID, src],
+	);
 	await iframeDocument.requested;
 	await page.evaluate(() => window.__fragment.remove());
 	iframeDocument.release();
@@ -269,25 +274,25 @@ test('the rest of the html that arrives after the element was moved runs in the 
 	await open(page);
 
 	// the script in the first half of the html, see serveSlowFragment() in vite.config.ts
-	await page.route(`**/${FRAGMENT_ID}/blocking.js`, (route) =>
+	await page.route(`**/${SCENARIO}/blocking.js`, (route) =>
 		route.fulfill({ contentType: 'text/javascript', body: '' }),
 	);
 	// the same test runs in another browser at the same time, and holds responses with the same ids
 	const run = randomUUID();
 	const slowFragment = async (id: string) => {
 		await page.evaluate(
-			([id, fragmentId, run]) => {
+			([id, fragmentId, scenario, run]) => {
 				const fragment = document.createElement('web-fragment');
 				fragment.id = id;
 				fragment.setAttribute('fragment-id', fragmentId);
-				fragment.setAttribute('src', `/${fragmentId}/slow?id=${id}&run=${run}`);
+				fragment.setAttribute('src', `/${scenario}/slow?id=${id}&run=${run}`);
 				document.querySelector('#first-container')!.append(fragment);
 			},
-			[id, FRAGMENT_ID, run],
+			[id, FRAGMENT_ID, SCENARIO, run],
 		);
 		const fragment = page.locator(`web-fragment#${id}`);
 		await expect(fragment.getByText('after the script')).toBeVisible();
-		return { fragment, release: () => page.request.get(`/${FRAGMENT_ID}/slow-release?id=${id}&run=${run}`) };
+		return { fragment, release: () => page.request.get(`/${SCENARIO}/slow-release?id=${id}&run=${run}`) };
 	};
 
 	const moved = await slowFragment('moved');

@@ -41,7 +41,8 @@ export const EXPORT_NAMED_IFRAMES_HEADER = 'x-web-fragment-export-named-iframes'
 const NESTED_IFRAME_LOAD_TIMEOUT_HEADER = 'x-web-fragment-nested-iframe-load-timeout';
 
 /**
- * Creates a new reframed context for a fragment that virtualizes the DOM and browser APIs using a monkey-patched hidden iframe.
+ * Creates a new reframed context for a fragment that virtualizes the DOM and browser APIs using a monkey-patched
+ * hidden iframe, the reframed iframe.
  *
  * The fragment will be initialized by fetching the initial html from `reframedSrc` unless `options.pierced` is set to true in which case `option.shadowRoot` will be used to initialize the fragment.
  *

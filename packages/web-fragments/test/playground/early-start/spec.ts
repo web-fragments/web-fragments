@@ -36,7 +36,7 @@ async function startEarly(page: Page, appShell = '') {
 		addElement: () =>
 			page.evaluate(() => {
 				const element = document.createElement('web-fragment');
-				element.setAttribute('fragment-id', 'early-start');
+				element.setAttribute('fragment-id', 'test.early-start');
 				document.querySelector('main')!.append(element);
 			}),
 		/** The fragment is in its element, and was requested and run as often as expected. */
