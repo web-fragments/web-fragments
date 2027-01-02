@@ -2,7 +2,7 @@ import http from 'node:http';
 
 import { FragmentGateway, FragmentMiddlewareOptions } from 'web-fragments/gateway';
 import { createGatewayMiddleware, type GatewayRuntime } from './web';
-import { removeReframedIframeMarker } from '../request-type';
+import { identifyRequestTypeFromHeaders, removeReframedIframeMarker, type FragmentRequestType } from '../request-type';
 import { isInFragmentDirectory } from '../../fragment-directory';
 import { urlPatternLoader } from '../url-pattern';
 import { webToNodeMiddleware, nodeRequestToUrl } from './web-to-node-adapter';
@@ -70,12 +70,19 @@ export function getNodeMiddleware(gateway: FragmentGateway, options: NodeMiddlew
 		nodeNext: (error?: unknown) => void,
 	) => {
 		let matchesFragment: boolean;
+		let requestType: FragmentRequestType | undefined;
 		try {
 			// On Node.js 22, wait for the URLPattern polyfill that route patterns are matched with.
 			const urlPatternLoading = urlPatternLoader.load();
 			if (urlPatternLoading) await urlPatternLoading;
 
-			matchesFragment = Boolean(nodeRequest.url && matchNodeRequestToFragment(gateway, nodeRequest));
+			if (nodeRequest.url) {
+				const match = matchNodeRequestToFragment(gateway, nodeRequest);
+				matchesFragment = match.matches;
+				requestType = match.requestType;
+			} else {
+				matchesFragment = false;
+			}
 		} catch (error) {
 			// The polyfill isn't installed, or a route pattern is invalid. Express 4 and connect don't handle rejected
 			// promises, so a rejection would terminate the process instead of failing the request.
@@ -84,6 +91,9 @@ export function getNodeMiddleware(gateway: FragmentGateway, options: NodeMiddlew
 
 		if (!matchesFragment) {
 			nodeResponse.setHeader('x-web-fragment-id', '<app-shell>');
+			// A fragment's fetch() of the same url goes to the fragment, so a cache must not answer it with this response.
+			// See specs/request-routing.md#caching
+			if (requestType === 'data') appendVaryWhenHeadIsWritten(nodeResponse, 'x-web-fragment-id');
 			return nodeNext();
 		}
 
@@ -100,6 +110,55 @@ function matchNodeRequestToFragment(gateway: FragmentGateway, nodeRequest: http.
 	const requestFragmentId = Array.isArray(fragmentIdHeader) ? fragmentIdHeader[0] : fragmentIdHeader;
 
 	// the web middleware answers requests for unknown ids with a 404
-	if (isInFragmentDirectory(pathname)) return true;
-	return gateway.matchRequestToFragment(`${pathname}${removeReframedIframeMarker(search)}`, requestFragmentId);
+	if (isInFragmentDirectory(pathname)) return { matches: true, requestType: undefined };
+	const headers = {
+		get: (name: string) => {
+			const value = nodeRequest.headers[name];
+			return value === undefined ? null : Array.isArray(value) ? value.join(', ') : value;
+		},
+	};
+	const requestType = identifyRequestTypeFromHeaders(headers, nodeRequest.method ?? 'GET', undefined, search);
+	const fragment = gateway.matchRequestToFragment(
+		`${pathname}${removeReframedIframeMarker(search)}`,
+		requestFragmentId,
+		requestType,
+	);
+	// the web middleware answers a request that names an unknown fragment with a 404
+	const unknown = fragment === null && gateway.isUnknownFragmentRequest(pathname, requestFragmentId, requestType);
+	return { matches: fragment !== null || unknown, requestType };
+}
+
+/**
+ * Adds a header name to the `Vary` header of a response that the app writes, also when the app replaces `Vary` with
+ * setHeader() or passes it to writeHead(). Node.js writes every head with writeHead(), also an implicit one.
+ */
+function appendVaryWhenHeadIsWritten(nodeResponse: http.ServerResponse, name: string) {
+	const merge = (vary: unknown) => {
+		const value = Array.isArray(vary)
+			? vary.join(', ')
+			: typeof vary === 'string' || typeof vary === 'number'
+				? String(vary)
+				: '';
+		const names = value.split(',').map((part) => part.trim().toLowerCase());
+		if (names.includes(name) || names.includes('*')) return value;
+		return value.trim() ? `${value}, ${name}` : name;
+	};
+	const writeHead = nodeResponse.writeHead.bind(nodeResponse) as (...args: unknown[]) => http.ServerResponse;
+	nodeResponse.writeHead = function (this: http.ServerResponse, ...args: unknown[]) {
+		const headers = args.find((arg) => typeof arg === 'object' && arg !== null);
+		if (Array.isArray(headers)) {
+			// a flat list of names and values
+			const index = headers.findIndex((value, i) => i % 2 === 0 && String(value).toLowerCase() === 'vary');
+			if (index === -1) this.setHeader('vary', merge(this.getHeader('vary')));
+			else headers[index + 1] = merge(headers[index + 1]);
+		} else if (headers) {
+			const record = headers as Record<string, unknown>;
+			const key = Object.keys(record).find((k) => k.toLowerCase() === 'vary');
+			if (key === undefined) this.setHeader('vary', merge(this.getHeader('vary')));
+			else record[key] = merge(record[key]);
+		} else {
+			this.setHeader('vary', merge(this.getHeader('vary')));
+		}
+		return writeHead(...args);
+	} as typeof nodeResponse.writeHead;
 }

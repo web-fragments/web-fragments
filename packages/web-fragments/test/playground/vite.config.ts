@@ -206,7 +206,8 @@ async function getFragmentGatewayMiddleware(getServerUrl: () => string) {
 		// ignore current dir
 		if (appDir === '.') return;
 
-		// don't register fragment for a special test that validates we don't infinitely recurse when a fragment is not registered
+		// registered below without pages, for a test that validates we don't infinitely recurse when the gateway doesn't
+		// serve a fragment's page
 		if (appDir === 'fragment-infinite-recursion-breaker') return;
 		if (SERVICE_WORKER_SCENARIOS.includes(appDir)) return;
 
@@ -217,7 +218,7 @@ async function getFragmentGatewayMiddleware(getServerUrl: () => string) {
 		const fragmentConfig: FragmentConfig = {
 			fragmentId,
 			piercing: process.env.PIERCING === 'false' ? false : true,
-			routePatterns: [`/${name}/:_*`],
+			routes: { navigations: [`/${name}/:_*`], assets: [`/${name}/:_*`] },
 			get endpoint() {
 				return getServerUrl();
 			},
@@ -230,7 +231,10 @@ async function getFragmentGatewayMiddleware(getServerUrl: () => string) {
 				break;
 			case 'fragment-redirects':
 				// only the fragment's "app" is a fragment route, so that /fragment-redirects/ is served by the app shell
-				fragmentConfig.routePatterns = ['/fragment-redirects/app/:_*'];
+				fragmentConfig.routes = {
+					navigations: ['/fragment-redirects/app/:_*'],
+					assets: ['/fragment-redirects/app/:_*'],
+				};
 				break;
 			case 'nested-iframes':
 			case 'nested-iframes-portaled':
@@ -252,6 +256,40 @@ async function getFragmentGatewayMiddleware(getServerUrl: () => string) {
 
 		throwOnWarnings(() => fragmentGateway.registerFragment(fragmentConfig));
 	});
+
+	// Pages that show a fragment a second time, under another fragment-id. Every fragment-id of a page has to be
+	// registered (specs/request-routing.md, rule 9), so these register the same app again, after the first one, which
+	// keeps the page loads.
+	const secondIds: Record<string, string> = {
+		'test.script-isolation2': 'script-isolation',
+		'test.script-isolation3': 'script-isolation',
+		'test.web-components2': 'web-components',
+		'test.unbound': 'location-and-history',
+		'test.recommendations': 'fragment-load-events',
+	};
+	for (let i = 2; i <= 9; i++) secondIds[`test.fragment-creation${i}`] = 'fragment-creation';
+	// the "add fragment" button of fragment-destruction creates test.fragment-destruction1, 2 and so on; its test adds 10
+	for (let i = 1; i <= 10; i++) secondIds[`test.fragment-destruction${i}`] = 'fragment-destruction';
+	// The fragment is registered, but serves no pages, so its soft navigation and its reframed iframe get the app shell's page,
+	// which reframed has to detect
+	fragmentGateway.registerFragment({
+		fragmentId: 'test.fragment-infinite-recursion-breaker',
+		routes: {},
+		get endpoint() {
+			return getServerUrl();
+		},
+	});
+
+	for (const [fragmentId, appDir] of Object.entries(secondIds)) {
+		fragmentGateway.registerFragment({
+			fragmentId,
+			piercing: process.env.PIERCING === 'false' ? false : true,
+			routes: { navigations: [`/${appDir}/:_*`], assets: [`/${appDir}/:_*`] },
+			get endpoint() {
+				return getServerUrl();
+			},
+		});
+	}
 
 	const fragmentGatewayMiddleware = getNodeMiddleware(fragmentGateway, { mode: 'development' });
 
@@ -338,7 +376,9 @@ async function getFragmentGatewayMiddleware(getServerUrl: () => string) {
 			}
 
 			// the fragment-request-tagging fragment's api echoes the request headers that reached the fragment endpoint
-			if (req.url === '/fragment-request-tagging/echo') {
+			// /api/echo is outside the fragment's routes, like an api that the fragment calls with a path of its own server;
+			// only the fragment's own calls reach it, see specs/request-routing.md
+			if (req.url === '/fragment-request-tagging/echo' || req.url === '/api/echo') {
 				res.writeHead(200, { 'Content-Type': 'application/json' });
 				res.end(JSON.stringify(req.headers));
 				return;

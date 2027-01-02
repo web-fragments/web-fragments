@@ -193,7 +193,7 @@ export function reframed(
 				`Fragment realm init error!\n` +
 					`Loading fragment "${options.name}" failed. The reframed iframe loaded unexpected content for ${new URL(reframedSrc, location.href).href}!\n` +
 					`Expected document title to be "Web Fragments: reframed" but was "${iframe.contentDocument?.title}"\n` +
-					`Ensure that the Web Fragment gateway contains a fragment registration with "routePatterns" matching path: ${new URL(reframedSrc, location.href).pathname}` +
+					`Ensure that the Web Fragment gateway contains a fragment registration with "routes.navigations" matching path: ${new URL(reframedSrc, location.href).pathname}` +
 					(!iframe.contentDocument
 						? '\nAdditionally, ensure that the response for the reframed iframe is not delivered with the "X-Frame-Options" response header set to "deny".'
 						: ''),

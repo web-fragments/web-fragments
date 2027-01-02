@@ -10,6 +10,8 @@
  *   (`Sec-Fetch-Dest: empty` and `X-Fragment-Mode: embedded`)
  * - `data`: any other `fetch()` or `XMLHttpRequest` call (`Sec-Fetch-Dest: empty`)
  * - `asset`: everything else, such as scripts, styles, images and fonts, and requests that don't say what they are
+ *
+ * The rules for routing each type are in specs/request-routing.md.
  */
 export type FragmentRequestType = 'navigation' | 'fragment-page' | 'iframe' | 'soft-navigation' | 'data' | 'asset';
 
@@ -18,15 +20,41 @@ export type FragmentRequestType = 'navigation' | 'fragment-page' | 'iframe' | 's
  *
  * Browsers describe a request in its `Sec-Fetch-Dest` header. A Service Worker doesn't see that header, so there the
  * request's `destination` property, which carries the same information, is used instead. Server runtimes report an
- * empty `destination` for every request, so they only go by the header: a request without it is an asset.
+ * empty `destination` for every request, so they only go by the header.
+ *
+ * Browsers leave the header out on origins that aren't secure, such as a staging server on plain `http:`, and older
+ * browsers don't send it (Safari before 16.4). A request without it whose url has reframed's marker (`__wf=reframed`)
+ * is the reframed iframe, which must get the stub. A `GET` or `HEAD` request without it that accepts html is a
+ * navigation, so that such a page load still gets the pierced app shell. Any other request without it is an asset.
  *
  * @param request the incoming request
  * @returns the type of the request
  */
 export function identifyRequestType(request: Request): FragmentRequestType {
-	const secFetchDest =
-		request.headers.get('sec-fetch-dest') ??
-		(isServiceWorker() ? destinationToSecFetchDest(request.destination) : null);
+	return identifyRequestTypeFromHeaders(
+		request.headers,
+		request.method,
+		isServiceWorker() ? request.destination : undefined,
+		new URL(request.url).search,
+	);
+}
+
+/**
+ * Identifies the type of a request from its headers, for callers that have no `Request`, such as the Node.js
+ * middleware. See {@link identifyRequestType}.
+ *
+ * @param headers the request's headers
+ * @param method the request's method
+ * @param destination the request's `destination`, only in a Service Worker
+ * @param search the query of the request url, such as `?a=1`
+ */
+export function identifyRequestTypeFromHeaders(
+	headers: { get(name: string): string | null },
+	method: string,
+	destination?: RequestDestination,
+	search = '',
+): FragmentRequestType {
+	const secFetchDest = headers.get('sec-fetch-dest') ?? destinationToSecFetchDest(destination);
 
 	switch (secFetchDest) {
 		case 'document':
@@ -34,10 +62,23 @@ export function identifyRequestType(request: Request): FragmentRequestType {
 		case 'iframe':
 			return 'iframe';
 		case 'empty':
-			return request.headers.get('x-fragment-mode') === 'embedded' ? 'soft-navigation' : 'data';
+			return headers.get('x-fragment-mode') === 'embedded' ? 'soft-navigation' : 'data';
+		case null:
+			if (headers.get('x-fragment-mode') === 'embedded') return 'soft-navigation';
+			if (headers.get('x-web-fragment-id') !== null) return 'data';
+			// an iframe can't send headers, so reframed marks the url of the reframed iframe. Nested iframes can't be
+			// told from page loads without Sec-Fetch-Dest, see specs/request-routing.md#known-limits
+			if (splitSearch(search).includes(REFRAMED_IFRAME_MARKER)) return 'iframe';
+			return isHtmlPageLoad(headers, method) ? 'navigation' : 'asset';
 		default:
 			return 'asset';
 	}
+}
+
+/** Whether a request without `Sec-Fetch-Dest` looks like a page load: a `GET` or `HEAD` that accepts html. */
+function isHtmlPageLoad(headers: { get(name: string): string | null }, method: string): boolean {
+	if (method !== 'GET' && method !== 'HEAD') return false;
+	return /(^|,)\s*text\/html\s*(;|,|$)/i.test(headers.get('accept') ?? '');
 }
 
 /**

@@ -41,7 +41,12 @@ afterAll(() => {
 
 function createGateway(onEndpointFetchError?: FragmentConfig['onEndpointFetchError']) {
 	const gateway = new FragmentGateway();
-	gateway.registerFragment({ fragmentId: 'test.cart', routePatterns: ['/cart'], endpoint, onEndpointFetchError });
+	gateway.registerFragment({
+		fragmentId: 'test.cart',
+		routes: { navigations: ['/cart'], assets: ['/cart'] },
+		endpoint,
+		onEndpointFetchError,
+	});
 	return gateway;
 }
 

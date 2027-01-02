@@ -24,7 +24,11 @@ describe('getNodeMiddleware()', () => {
 		});
 
 		const gateway = new FragmentGateway();
-		gateway.registerFragment({ fragmentId: 'test.f', routePatterns: ['/foo/:_*'], endpoint: 'https://f.example' });
+		gateway.registerFragment({
+			fragmentId: 'test.f',
+			routes: { navigations: ['/foo/:_*'], assets: ['/foo/:_*'] },
+			endpoint: 'https://f.example',
+		});
 		const middleware = getNodeMiddleware(gateway);
 
 		const request = { url: '/bar', headers: {}, socket: {} } as unknown as http.IncomingMessage;

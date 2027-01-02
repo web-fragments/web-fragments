@@ -25,6 +25,17 @@ describe('fragment request tagging', () => {
 		expect(headers['x-web-fragment-id']).toBe('test.fragment-request-tagging');
 	});
 
+	// specs/request-routing.md: a request belongs to the fragment that made it, whatever its path
+	// the app shell's requests for the same url aren't the fragment's: test/gateway/routes.spec.ts
+	test("sends the fragment's calls to a path outside its routes to the fragment", async () => {
+		const fromFragment = await fragmentContext.evaluate(async () => {
+			const response = await fetch('/api/echo', { method: 'POST', body: 'item' });
+			return { status: response.status, headers: await response.json() };
+		});
+		expect(fromFragment.status).toBe(200);
+		expect(fromFragment.headers['x-web-fragment-id']).toBe('test.fragment-request-tagging');
+	});
+
 	test('keeps the headers of a Request object and of the init object', async () => {
 		const headers = await fragmentContext.evaluate(async (path) => {
 			const request = new Request(path, { headers: { 'X-From-Request': 'request' } });

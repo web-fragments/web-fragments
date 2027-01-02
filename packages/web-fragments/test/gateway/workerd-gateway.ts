@@ -4,10 +4,14 @@ import { FragmentGateway, getWebMiddleware } from '../../src/gateway';
 export default {
 	fetch(request: Request, env: { ORIGIN: string }) {
 		const gateway = new FragmentGateway();
-		gateway.registerFragment({ fragmentId: 'test.url', routePatterns: ['/url/:_*'], endpoint: env.ORIGIN });
+		gateway.registerFragment({
+			fragmentId: 'test.url',
+			routes: { navigations: ['/url/:_*'], assets: ['/url/:_*'] },
+			endpoint: env.ORIGIN,
+		});
 		gateway.registerFragment({
 			fragmentId: 'test.function',
-			routePatterns: ['/function/:_*'],
+			routes: { navigations: ['/function/:_*'], assets: ['/function/:_*'] },
 			endpoint: ((request: Request) => fetch(env.ORIGIN + new URL(request.url).pathname, request)) as typeof fetch,
 		});
 

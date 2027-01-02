@@ -26,6 +26,34 @@ describe('identifyRequestType()', () => {
 		expect(identifyRequestType(request(headers))).toBe(expectedType);
 	});
 
+	describe('without Sec-Fetch-Dest, as on a plain http: origin or in Safari before 16.4', () => {
+		const html = 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8';
+		test.each([
+			['GET', { accept: html }, 'navigation'],
+			['HEAD', { accept: 'TEXT/HTML' }, 'navigation'],
+			['GET', { accept: 'text/html; charset=utf-8' }, 'navigation'],
+			['POST', { accept: html }, 'asset'],
+			['GET', { accept: 'application/json' }, 'asset'],
+			['GET', { accept: 'application/xhtml+xml' }, 'asset'],
+			['GET', { accept: '*/*' }, 'asset'],
+			['GET', {}, 'asset'],
+			['GET', { accept: html, 'x-fragment-mode': 'embedded' }, 'soft-navigation'],
+			['GET', { accept: html, 'x-web-fragment-id': 'com.example.cart' }, 'data'],
+			['POST', { 'x-web-fragment-id': 'com.example.cart' }, 'data'],
+		] as const)('should identify a %s request with headers %o as %s', (method, headers, expectedType) => {
+			expect(identifyRequestType(new Request('http://localhost/foo', { method, headers }))).toBe(expectedType);
+		});
+
+		test.each([
+			['/foo?__wf=reframed', 'iframe'],
+			['/foo?a=1&__wf=reframed', 'iframe'],
+			['/foo?__wf=other', 'navigation'],
+		])("should identify a page load of %s by reframed's marker as %s", (url, expectedType) => {
+			const request = new Request(`http://localhost${url}`, { headers: { accept: 'text/html' } });
+			expect(identifyRequestType(request)).toBe(expectedType);
+		});
+	});
+
 	test('should ignore the request destination outside of a Service Worker', () => {
 		expect(identifyRequestType(request({}, ''))).toBe('asset');
 		expect(identifyRequestType(request({}, 'document'))).toBe('asset');

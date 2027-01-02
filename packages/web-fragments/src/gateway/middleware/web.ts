@@ -171,6 +171,26 @@ function unknownFragmentResponse(fragmentId: string | null): Response {
 }
 
 /**
+ * The answer to a call or soft navigation whose X-Web-Fragment-Id header names a fragment that isn't registered. See
+ * specs/request-routing.md, rule 9.
+ */
+function unknownFragmentIdHeaderResponse(fragmentId: string): Response {
+	return new Response(
+		`No fragment is registered with the id ${quote(fragmentId)}, which the X-Web-Fragment-Id header of this request` +
+			' names. Register a fragment for every `fragment-id` that is used in a page.',
+		{
+			status: 404,
+			headers: {
+				'content-type': 'text/plain;charset=UTF-8',
+				'x-web-fragment-id': '<none>',
+				// the same url can be a fragment's call or the app shell's, so a cache must not reuse this answer for them
+				vary: 'sec-fetch-dest, x-fragment-mode, x-web-fragment-id',
+			},
+		},
+	);
+}
+
+/**
  * Creates middleware for handling web-based fragment rendering, for runtimes with the fetch API: Cloudflare Workers,
  * Netlify Edge Functions and Service Workers.
  *
@@ -251,14 +271,19 @@ export function createGatewayMiddleware(
 		if (urlPatternLoading) await urlPatternLoading;
 
 		const requestFragmentId = request.headers.get('x-web-fragment-id') ?? undefined;
+		let requestType = identifyRequestType(request);
 		// reframed marks the url of its own iframe (see isReframedIframeRequest), but routes don't know about the marker
 		const matchedFragment = gateway.matchRequestToFragment(
 			`${pathname}${removeReframedIframeMarker(search)}`,
 			requestFragmentId,
+			requestType,
 		);
 		// the app shell often answers every request with its html, which would hide the mistake
 		if (!matchedFragment && isInFragmentDirectory(pathname)) {
 			return unknownFragmentResponse(fragmentIdOfDirectory(pathname));
+		}
+		if (!matchedFragment && gateway.isUnknownFragmentRequest(pathname, requestFragmentId, requestType)) {
+			return unknownFragmentIdHeaderResponse(requestFragmentId!);
 		}
 
 		/**
@@ -273,10 +298,12 @@ export function createGatewayMiddleware(
 			if (isOpaqueResponse(originalNextResponse)) return originalNextResponse;
 			const appShellResponse = new Response(originalNextResponse.body, originalNextResponse);
 			appShellResponse.headers.append('x-web-fragment-id', '<app-shell>');
+			// A fragment's fetch() of the same url goes to the fragment, so a cache must not answer it with this response.
+			// See specs/request-routing.md#caching
+			if (requestType === 'data') appendVary(appShellResponse.headers, 'x-web-fragment-id');
 			return appShellResponse;
 		}
 
-		let requestType = identifyRequestType(request);
 		// Only the fragment knows what's in its directory, and it isn't always html. So don't pierce it into the app shell,
 		// which has no page for this url either.
 		if (requestType === 'navigation' && isInFragmentDirectory(pathname)) requestType = 'fragment-page';
@@ -1359,4 +1386,11 @@ function onSettled(source: ReadableStream<Uint8Array>, callback: () => void): Re
 			return reader.cancel(reason);
 		},
 	});
+}
+
+/** Adds a header name to `Vary`, unless it's there already or `Vary` is `*`. */
+function appendVary(headers: Headers, name: string) {
+	const vary = headers.get('vary');
+	const names = vary?.split(',').map((value) => value.trim().toLowerCase()) ?? [];
+	if (!names.includes(name) && !names.includes('*')) headers.append('vary', name);
 }

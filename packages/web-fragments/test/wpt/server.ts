@@ -195,6 +195,9 @@ export async function serveFragments(endpoint: string, { piercing }: { piercing:
 	rmSync(outDir, { recursive: true });
 
 	const gateway = new FragmentGateway();
+	// The fragment serves every file of the suite at its own path, so it needs an assets pattern that matches every path,
+	// which `routes` doesn't allow (specs/request-routing.md). The deprecated routePatterns still does, until 1.0, when
+	// the suite's files have to move to the fragment's directory.
 	gateway.registerFragment({ fragmentId: 'test.wpt', piercing, routePatterns: ['/:_*'], endpoint });
 	const middleware = getNodeMiddleware(gateway);
 	const appShell = `<!doctype html>

@@ -12,7 +12,7 @@ throwOnWarnings(() => {
 	gateway.registerFragment({
 		fragmentId: 'test.service-worker-composition',
 		piercing: new URL(self.location.href).searchParams.get('piercing') !== 'false',
-		routePatterns: ['/service-worker-composition/:_*'],
+		routes: { navigations: ['/service-worker-composition/:_*'], assets: ['/service-worker-composition/:_*'] },
 		// the vite server serves fragment.html to requests from a gateway, see vite.config.ts
 		endpoint: self.location.origin,
 	});

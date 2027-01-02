@@ -18,7 +18,11 @@ for (const framework of ['connect', 'express'] as const) {
 			process.on('unhandledRejection', onRejection);
 
 			const gateway = new FragmentGateway();
-			gateway.registerFragment({ fragmentId: 'test.f', routePatterns: ['/foo/:_*'], endpoint: 'https://f.example' });
+			gateway.registerFragment({
+				fragmentId: 'test.f',
+				routes: { navigations: ['/foo/:_*'], assets: ['/foo/:_*'] },
+				endpoint: 'https://f.example',
+			});
 			const app = framework === 'connect' ? connect() : express();
 			app.use(getNodeMiddleware(gateway));
 			app.use((_req: http.IncomingMessage, res: http.ServerResponse) => void res.end('app shell'));

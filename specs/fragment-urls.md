@@ -4,6 +4,7 @@ How a fragment gets its id and its own urls under `/__wf/`, how the gateway rout
 
 - **Users read:** [Naming fragments](https://web-fragments.dev/documentation/naming-fragments/) and [A fragment's own directory](https://web-fragments.dev/documentation/gateway/#a-fragments-own-directory) in the docs
 - **Discussed in:** [RFC 362](https://github.com/web-fragments/web-fragments/discussions/362)
+- **Related specs:** [Request routing](request-routing.md), for how the gateway routes everything outside the directories
 - **Code:** `packages/web-fragments/src/fragment-directory.ts` and `src/gateway/`, see the [code map](#code-map)
 
 ## Summary
@@ -31,13 +32,13 @@ These have to stay true.
 
 ## Who owns which url
 
-| Url                          | Owner         | Notes                                                                                  |
-| ---------------------------- | ------------- | -------------------------------------------------------------------------------------- |
-| `/__wf/<id>/…`               | the fragment  | assets, data, pages for its own iframes                                                |
-| `/__wf/<file>`               | Web Fragments | kept for later. Without a slash after the name, it's never a fragment's directory      |
-| `/__wf/_/…`                  | Web Fragments | all of its own urls                                                                    |
-| `/__wf/<other>/…`            | nobody yet    | names that don't start with a letter or digit, such as `/__wf/~x/`, are kept for later |
-| `/shop`, and all other paths | app shell     | pages. `routePatterns` say which fragments they show                                   |
+| Url                          | Owner         | Notes                                                                                    |
+| ---------------------------- | ------------- | ---------------------------------------------------------------------------------------- |
+| `/__wf/<id>/…`               | the fragment  | assets, data, pages for its nested iframes                                               |
+| `/__wf/<file>`               | Web Fragments | kept for later. Without a slash after the name, it's never a fragment's directory        |
+| `/__wf/_/…`                  | Web Fragments | all of its own urls                                                                      |
+| `/__wf/<other>/…`            | nobody yet    | names that don't start with a letter or digit, such as `/__wf/~x/`, are kept for later   |
+| `/shop`, and all other paths | app shell     | pages. `routes` say which fragments they show, see [Request routing](request-routing.md) |
 
 Three names under `/__wf/_/` have a purpose already, but **nothing serves them yet**, so they get a `404`:
 
@@ -55,21 +56,21 @@ flowchart TB
   directory -- yes --> known{"Is a fragment<br>registered with this id?"}
   known -- yes --> fragment["That fragment, with the same path"]
   known -- no --> notFound["404 that names the id"]
-  directory -- no --> patterns{"Do routePatterns<br>match?"}
+  directory -- no --> patterns{"Do the fragments'<br>routes match?"}
   patterns -- "one fragment" --> matched["That fragment"]
   patterns -- "several" --> header["The one in X-Web-Fragment-Id,<br>or else the first one registered"]
   patterns -- none --> shell["App shell"]
 ```
 
-The directory comes first. If patterns came first, a fragment with a broad pattern such as `/:_*` would take the files of all others.
+The directory comes first. [Request routing](request-routing.md) has the rest of the order, such as a fragment's own calls, which need no pattern. If patterns came first, a fragment with a broad pattern such as `/:_*` would take the files of all others.
 
-| Request                         | Result                                                                     |
-| ------------------------------- | -------------------------------------------------------------------------- |
-| `/__wf/com.example.cart/a.js`   | the fragment `com.example.cart`                                            |
-| `/__wf/%63om.example.cart/a.js` | the same: the id is decoded once before it's compared                      |
-| `/__wf/COM.example.cart/a.js`   | `404`: ids are case-sensitive, like paths, although route patterns aren't  |
-| `/__wf//a.js`, `/__wf/_/a.js`   | `404`: no fragment can have these ids                                      |
-| `/__wf/client-1234.js`          | by `routePatterns`, like any other path, see [Known limits](#known-limits) |
+| Request                         | Result                                                                    |
+| ------------------------------- | ------------------------------------------------------------------------- |
+| `/__wf/com.example.cart/a.js`   | the fragment `com.example.cart`                                           |
+| `/__wf/%63om.example.cart/a.js` | the same: the id is decoded once before it's compared                     |
+| `/__wf/COM.example.cart/a.js`   | `404`: ids are case-sensitive, like paths, although route patterns aren't |
+| `/__wf//a.js`, `/__wf/_/a.js`   | `404`: no fragment can have these ids                                     |
+| `/__wf/client-1234.js`          | by `routes`, like any other path, see [Known limits](#known-limits)       |
 
 ## Why it works this way
 
@@ -139,16 +140,16 @@ The `404` also means that a gateway doesn't pass on unknown ids to what's behind
 
 ## What `registerFragment()` checks
 
-| Config                                                                 | 0.9     | 1.0   |
-| ---------------------------------------------------------------------- | ------- | ----- |
-| The id doesn't start with a letter or digit                            | error   | error |
-| The id breaks another rule of the [syntax](#the-syntax-of-an-id)       | warning | error |
-| The id has no dot, so no domain                                        | warning | error |
-| The id is registered already. The second registration is ignored       | warning | error |
-| A route pattern in the directory of another id, where it has no effect | warning | error |
-| A route pattern for a file directly in `/__wf/`, or under `/__wf/_/`   | warning | error |
+| Config                                                                 | 0.9                        | 1.0   |
+| ---------------------------------------------------------------------- | -------------------------- | ----- |
+| The id doesn't start with a letter or digit                            | error                      | error |
+| The id breaks another rule of the [syntax](#the-syntax-of-an-id)       | warning                    | error |
+| The id has no dot, so no domain                                        | warning                    | error |
+| The id is registered already. The second registration is ignored       | warning                    | error |
+| A route pattern in the directory of another id, where it has no effect | warning, error in `routes` | error |
+| A route pattern for a file directly in `/__wf/`, or under `/__wf/_/`   | warning, error in `routes` | error |
 
-Normally a mistake is an error right away. These are warnings first, because most apps have ids such as `cart`, and renaming a fragment takes several deployments. The first row is the exception: an id such as `_` would take the urls of Web Fragments itself, so there's no time in which it could keep working.
+Normally a mistake is an error right away, as it is for a pattern in `routes`, which is new. These are warnings first, because most apps have ids such as `cart`, and renaming a fragment takes several deployments. The first row is the exception: an id such as `_` would take the urls of Web Fragments itself, so there's no time in which it could keep working.
 
 An id gets only one warning. `shoppingCart` breaks the syntax and has no domain, but the first message already leads to a new id.
 
@@ -157,7 +158,7 @@ Our own tests and samples turn these warnings into errors, so that an old id can
 ## Known limits
 
 - **A broad route pattern gets the files directly in `/__wf/`.** `registerFragment()` warns about a pattern that starts with `/__wf/`, but can't know what `/:_*` is meant for. So if the gateway ever serves such files itself, it has to do that before it looks at the patterns.
-- **The browser doesn't check ids.** An id in `<web-fragment>` that isn't registered works if the route patterns match, because that's how a page shows a fragment twice.
+- **The browser doesn't check ids.** The gateway does: a call or soft navigation that names an id that isn't registered gets a `404`, see [Request routing](request-routing.md). While a fragment of the gateway uses the deprecated `routePatterns`, such a request still goes by its path, because that's how pages showed a fragment twice.
 - **WebSockets in the directory work on Cloudflare Workers only.** [#504](https://github.com/web-fragments/web-fragments/pull/504) adds them on Node.js.
 - **Unique ids aren't a security boundary.** Nothing proves that the owner of a domain registered the id.
 

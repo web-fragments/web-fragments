@@ -10,12 +10,18 @@ describe('matchRequestToFragment()', () => {
 	const fragmentGateway = new FragmentGateway();
 	fragmentGateway.registerFragment({
 		fragmentId: 'test.fragment-1',
-		routePatterns: ['/foo/:_*', '/_fragments/foo/:_*', '/__shared?a=a&b=b', '/__shared?param=/:id/foo'],
+		routes: {
+			navigations: ['/foo/:_*', '/__shared?a=a&b=b', '/__shared?param=/:id/foo'],
+			assets: ['/foo/:_*', '/foo-static/:_*', '/__shared?a=a&b=b', '/__shared?param=/:id/foo'],
+		},
 		endpoint: 'https://example-fragment.com',
 	});
 	fragmentGateway.registerFragment({
 		fragmentId: 'test.fragment-2',
-		routePatterns: ['/bar/:_*', '/_fragments/bar/:_*', '/__shared?param=/:id/bar'],
+		routes: {
+			navigations: ['/bar/:_*', '/__shared?param=/:id/bar'],
+			assets: ['/bar/:_*', '/bar-static/:_*', '/__shared?param=/:id/bar'],
+		},
 		endpoint: 'https://example-fragment-bar.com',
 	});
 
@@ -25,8 +31,8 @@ describe('matchRequestToFragment()', () => {
 		expect(fragment?.fragmentId).toBe('test.fragment-1');
 	});
 
-	test('should match fragment-1: /_fragments/foo/app.js', () => {
-		const url = '/_fragments/foo/app.js';
+	test('should match fragment-1: /foo-static/app.js', () => {
+		const url = '/foo-static/app.js';
 		const fragment = fragmentGateway.matchRequestToFragment(url);
 		expect(fragment?.fragmentId).toBe('test.fragment-1');
 	});
@@ -107,7 +113,7 @@ describe('matchRequestToFragment() route pattern syntax', () => {
 				const fragmentGateway = new FragmentGateway();
 				fragmentGateway.registerFragment({
 					fragmentId: 'test.f',
-					routePatterns: [routePattern],
+					routes: { navigations: [routePattern], assets: [routePattern] },
 					endpoint: 'https://f.example',
 				});
 				expect(fragmentGateway.matchRequestToFragment(path)?.fragmentId).toBe(matches ? 'test.f' : undefined);
@@ -121,7 +127,7 @@ describe('custom regular expressions in route patterns', () => {
 		const fragmentGateway = new FragmentGateway();
 		fragmentGateway.registerFragment({
 			fragmentId: 'test.f',
-			routePatterns: [routePattern],
+			routes: { navigations: [routePattern], assets: [routePattern] },
 			endpoint: 'https://f.example',
 		});
 		return fragmentGateway;
@@ -170,17 +176,17 @@ describe('matchRequestToFragment() with a fragment id', () => {
 		fragmentGateway = new FragmentGateway();
 		fragmentGateway.registerFragment({
 			fragmentId: 'test.fragment-a',
-			routePatterns: ['/shared/:_*', '/a/:_*'],
+			routes: { navigations: ['/shared/:_*', '/a/:_*'], assets: ['/shared/:_*', '/a/:_*'] },
 			endpoint: 'https://a.example.com',
 		});
 		fragmentGateway.registerFragment({
 			fragmentId: 'test.fragment-b',
-			routePatterns: ['/shared/:_*'],
+			routes: { navigations: ['/shared/:_*'], assets: ['/shared/:_*'] },
 			endpoint: 'https://b.example.com',
 		});
 		fragmentGateway.registerFragment({
 			fragmentId: 'test.fragment-c',
-			routePatterns: ['/c/:_*'],
+			routes: { navigations: ['/c/:_*'], assets: ['/c/:_*'] },
 			endpoint: 'https://c.example.com',
 		});
 	});
@@ -197,14 +203,22 @@ describe('matchRequestToFragment() with a fragment id', () => {
 	test('should match a repeated request once, until another fragment is registered', () => {
 		const testPattern = vi.spyOn(urlPatternLoader.get().prototype, 'test');
 		const gateway = new FragmentGateway();
-		gateway.registerFragment({ fragmentId: 'test.a', routePatterns: ['/x'], endpoint: 'https://a.example.com' });
+		gateway.registerFragment({
+			fragmentId: 'test.a',
+			routes: { navigations: ['/x'], assets: ['/x'] },
+			endpoint: 'https://a.example.com',
+		});
 
 		// the Node middleware matches a request, then the web middleware does too
 		expect(gateway.matchRequestToFragment('/x', 'test.b')?.fragmentId).toBe('test.a');
 		expect(gateway.matchRequestToFragment('/x', 'test.b')?.fragmentId).toBe('test.a');
 		expect(testPattern).toHaveBeenCalledTimes(1);
 
-		gateway.registerFragment({ fragmentId: 'test.b', routePatterns: ['/x'], endpoint: 'https://b.example.com' });
+		gateway.registerFragment({
+			fragmentId: 'test.b',
+			routes: { navigations: ['/x'], assets: ['/x'] },
+			endpoint: 'https://b.example.com',
+		});
 		expect(gateway.matchRequestToFragment('/x', 'test.b')?.fragmentId).toBe('test.b');
 		expect(gateway.matchRequestToFragment('/x')?.fragmentId).toBe('test.a');
 		expect(gateway.matchRequestToFragment('/y')).toBeNull();
@@ -246,8 +260,16 @@ describe('matchRequestToFragment() with a fragment id', () => {
 
 	test('should stop warning after 100 distinct warnings', () => {
 		const gateway = new FragmentGateway();
-		gateway.registerFragment({ fragmentId: 'test.a', routePatterns: ['/x'], endpoint: 'https://a.example.com' });
-		gateway.registerFragment({ fragmentId: 'test.b', routePatterns: ['/x'], endpoint: 'https://b.example.com' });
+		gateway.registerFragment({
+			fragmentId: 'test.a',
+			routes: { navigations: ['/x'], assets: ['/x'] },
+			endpoint: 'https://a.example.com',
+		});
+		gateway.registerFragment({
+			fragmentId: 'test.b',
+			routes: { navigations: ['/x'], assets: ['/x'] },
+			endpoint: 'https://b.example.com',
+		});
 		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
 
 		for (let i = 0; i < 150; i++) gateway.matchRequestToFragment('/x', `unknown-${i}`);
@@ -270,7 +292,7 @@ describe('route patterns before URLPattern is available', () => {
 		const fragmentGateway = new FragmentGateway();
 		fragmentGateway.registerFragment({
 			fragmentId: 'test.f',
-			routePatterns: ['/foo/:_*'],
+			routes: { navigations: ['/foo/:_*'], assets: ['/foo/:_*'] },
 			endpoint: 'https://f.example',
 		});
 		expect(get).not.toHaveBeenCalled();
@@ -287,7 +309,7 @@ describe('route patterns before URLPattern is available', () => {
 		const fragmentGateway = new FragmentGateway();
 		fragmentGateway.registerFragment({
 			fragmentId: 'test.f',
-			routePatterns: ['/search?q=:term'],
+			routes: { navigations: ['/search?q=:term'], assets: ['/search?q=:term'] },
 			endpoint: 'https://f.example',
 		});
 
@@ -303,7 +325,7 @@ describe('route patterns before URLPattern is available', () => {
 		const fragmentGateway = new FragmentGateway();
 		fragmentGateway.registerFragment({
 			fragmentId: 'test.f',
-			routePatterns: ['/:a([b-a])'],
+			routes: { navigations: ['/:a([b-a])'] },
 			endpoint: 'https://f.example',
 		});
 		isReady.mockRestore();
@@ -326,7 +348,11 @@ describe('registerFragment() with an endpoint that is not an origin', () => {
 	});
 
 	function register(endpoint: FragmentConfig['endpoint']) {
-		new FragmentGateway().registerFragment({ fragmentId: 'test.cart', routePatterns: ['/cart/:_*'], endpoint });
+		new FragmentGateway().registerFragment({
+			fragmentId: 'test.cart',
+			routes: { navigations: ['/cart/:_*'], assets: ['/cart/:_*'] },
+			endpoint,
+		});
 	}
 
 	test.each([
@@ -367,7 +393,7 @@ describe('registerFragment() with an endpoint that is not an origin', () => {
 		const endpoint = vi.fn(() => 'https://shop.example.com');
 		new FragmentGateway().registerFragment({
 			fragmentId: 'test.cart',
-			routePatterns: ['/cart/:_*'],
+			routes: { navigations: ['/cart/:_*'], assets: ['/cart/:_*'] },
 			get endpoint() {
 				return endpoint();
 			},

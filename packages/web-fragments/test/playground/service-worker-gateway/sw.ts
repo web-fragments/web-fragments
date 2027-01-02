@@ -9,7 +9,7 @@ throwOnWarnings(() => {
 	gateway.registerFragment({
 		fragmentId: 'test.service-worker-gateway',
 		piercing: new URL(self.location.href).searchParams.get('piercing') !== 'false',
-		routePatterns: ['/service-worker-gateway/:_*'],
+		routes: { navigations: ['/service-worker-gateway/:_*'], assets: ['/service-worker-gateway/:_*'] },
 		// the vite server serves fragment.html to requests from a gateway, see vite.config.ts
 		endpoint: self.location.origin,
 	});
@@ -17,14 +17,14 @@ throwOnWarnings(() => {
 	gateway.registerFragment({
 		fragmentId: 'test.service-worker-gateway-function',
 		piercing: false,
-		routePatterns: ['/service-worker-gateway/:_*'],
+		routes: { navigations: ['/service-worker-gateway/:_*'], assets: ['/service-worker-gateway/:_*'] },
 		endpoint: () => self.location.origin,
 	});
 	// and with one that returns a Request, which reads the body first as in the docs
 	gateway.registerFragment({
 		fragmentId: 'test.service-worker-gateway-request',
 		piercing: false,
-		routePatterns: ['/service-worker-gateway/:_*'],
+		routes: { navigations: ['/service-worker-gateway/:_*'], assets: ['/service-worker-gateway/:_*'] },
 		endpoint: async (request) => {
 			const { pathname, search } = new URL(request.url);
 			const hasBody = request.method !== 'GET' && request.method !== 'HEAD';

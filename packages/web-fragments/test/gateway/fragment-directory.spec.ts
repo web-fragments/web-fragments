@@ -22,7 +22,7 @@ gateway.registerFragment({
 	routePatterns: ['/:_*', '/__wf/com.example.cart/:_*'],
 	endpoint: answer('shop'),
 });
-gateway.registerFragment({ fragmentId: 'com.example.cart', routePatterns: [], endpoint: answer('cart') });
+gateway.registerFragment({ fragmentId: 'com.example.cart', endpoint: answer('cart') });
 const warnings = consoleWarn.mock.calls.flat().join('\n');
 consoleWarn.mockRestore();
 
@@ -141,11 +141,23 @@ describe('route patterns in a directory', () => {
 		expect(warnings).toContain('This will be an error in 1.0.');
 	});
 
+	it('should throw for such a pattern in routes, which is new API', () => {
+		expect(() =>
+			new FragmentGateway().registerFragment({
+				fragmentId: 'com.example.shop',
+				routes: { assets: ['/__wf/com.example.cart/:_*'] },
+				endpoint: 'https://shop.example.com',
+			}),
+		).toThrow(
+			'the route pattern "/__wf/com.example.cart/:_*" in `routes` of fragment "com.example.shop" has no effect',
+		);
+	});
+
 	it("should not warn about a fragment's own directory", () => {
 		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
 		new FragmentGateway().registerFragment({
 			fragmentId: 'com.example.cart',
-			routePatterns: ['/__wf/com.example.cart/:_*', '/cart/:_*'],
+			routes: { navigations: ['/cart/:_*'], assets: ['/__wf/com.example.cart/:_*'] },
 			endpoint: 'https://cart.example.com',
 		});
 		expect(warn).not.toHaveBeenCalled();
@@ -154,10 +166,14 @@ describe('route patterns in a directory', () => {
 });
 
 /** Registers a fragment in a new gateway, and returns the warnings. */
-function register(fragmentId: string, routePatterns: string[] = []): string {
+function register(fragmentId: string, navigations: string[] = []): string {
 	const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
 	try {
-		new FragmentGateway().registerFragment({ fragmentId, routePatterns, endpoint: 'https://cart.example.com' });
+		new FragmentGateway().registerFragment({
+			fragmentId,
+			routes: { navigations },
+			endpoint: 'https://cart.example.com',
+		});
 		return warn.mock.calls.flat().join('\n');
 	} finally {
 		warn.mockRestore();
@@ -169,7 +185,11 @@ describe('two fragments with the same id', () => {
 		const gateway = new FragmentGateway();
 		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
 		const register = (name: string) =>
-			gateway.registerFragment({ fragmentId: 'com.example.cart', routePatterns: [`/${name}`], endpoint: answer(name) });
+			gateway.registerFragment({
+				fragmentId: 'com.example.cart',
+				routes: { navigations: [`/${name}`] },
+				endpoint: answer(name),
+			});
 		register('first');
 		expect(warn).not.toHaveBeenCalled();
 		register('second');
@@ -189,12 +209,28 @@ describe('two fragments with the same id', () => {
 
 describe('reserved urls', () => {
 	it.each(['/__wf/client.js', '/__wf/:_*', '/__wf/_/request/:_*'])(
-		'should warn about the route pattern %s',
+		'should throw for the route pattern %s in routes',
 		(pattern) => {
-			expect(register('com.example.cart', [pattern])).toContain(
+			expect(() => register('com.example.cart', [pattern])).toThrow(
+				`the route pattern "${pattern}" in \`routes\` of fragment "com.example.cart" is for urls that are reserved for Web Fragments`,
+			);
+		},
+	);
+
+	it.each(['/__wf/client.js', '/__wf/_/request/:_*'])(
+		'should warn about the route pattern %s in the deprecated routePatterns',
+		(pattern) => {
+			const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+			new FragmentGateway().registerFragment({
+				fragmentId: 'com.example.cart',
+				routePatterns: [pattern],
+				endpoint: 'https://cart.example.com',
+			});
+			expect(warn.mock.calls.flat().join('\n')).toContain(
 				`the route pattern "${pattern}" of fragment "com.example.cart" is for urls that are reserved for Web Fragments`,
 			);
-			expect(register('com.example.cart', [pattern])).toContain('This will be an error in 1.0.');
+			expect(warn.mock.calls.flat().join('\n')).toContain('This will be an error in 1.0.');
+			warn.mockRestore();
 		},
 	);
 

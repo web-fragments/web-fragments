@@ -2,7 +2,7 @@
 'web-fragments': minor
 ---
 
-refactor(gateway): match `routePatterns` with the native `URLPattern` API instead of path-to-regexp
+refactor(gateway): match route patterns with the native `URLPattern` API instead of path-to-regexp
 
 `web-fragments/gateway` now matches route patterns with [`URLPattern`](https://developer.mozilla.org/en-US/docs/Web/API/URL_Pattern_API), the web platform's built-in URL matcher, whose syntax is based on path-to-regexp 6. Common patterns, such as `/cart`, `/cart/:_*`, `/products/:id` and `(.*)`, match the same request paths as before: still case-insensitively and with or without a trailing slash. A `*` wildcard (`/api/*`), which path-to-regexp 6 rejected, now works too.
 
@@ -28,7 +28,7 @@ For example, if you have several parameters in a path segment:
 
 ```diff
 - routePatterns: ['/flights/:from-:to'],
-+ routePatterns: ['/flights/:from([^\\/\\-]+)-:to'],
++ routes: { navigations: ['/flights/:from([^\\/\\-]+)-:to'] },
 ```
 
 The backslashes in the table are doubled, like in a JavaScript string. See [Route patterns](https://web-fragments.dev/documentation/gateway#route-patterns) for details.
