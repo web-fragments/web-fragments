@@ -20,9 +20,13 @@ export function createStyleSheetList(root: ReframedShadowRoot): StyleSheetList {
 		return index === undefined ? property : String(index + hidden());
 	};
 
-	// without an argument, this throws an error like the native function
 	const item = new Proxy(all.item, {
-		apply: (item, _, args) => Reflect.apply(item, all, args.length ? [Number(args[0]) + hidden()] : []),
+		apply(item, _, args) {
+			// without an argument, this throws an error like the native function
+			if (!args.length) return Reflect.apply(item, all, []);
+			// converts the index like the native function, so that `item(-1)` doesn't return our style sheet
+			return all[(args[0] >>> 0) + hidden()] ?? null;
+		},
 	});
 
 	return new Proxy(all, {
