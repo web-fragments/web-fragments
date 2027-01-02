@@ -86,7 +86,9 @@ export async function runCase(
 			previous = current;
 			loaded = state.loaded;
 		}
-		const quietPeriod = isExpected(toLog(entries, mode), expected) ? settle : Math.max(settle, UNEXPECTED_LOG_SETTLE);
+		const quietPeriod = isExpected(toLog(entries, mode), expected)
+			? settle
+			: Math.max(settle, testCase.maxDelay ?? UNEXPECTED_LOG_SETTLE);
 		if (loaded && Date.now() - lastChange >= quietPeriod) break;
 		if (!loaded && Date.now() - start > LOAD_TIMEOUT + settle) break;
 		await new Promise((resolve) => setTimeout(resolve, 25));
