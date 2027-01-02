@@ -13,6 +13,13 @@
 		"inserted-srcdoc": [
 			"missing (top level)",
 			"missing (top level)"
+		],
+		"event-handler-attributes": [
+			"extra (top level)",
+			"missing (top level)"
+		],
+		"uninvestigated": [
+			"extra (then)"
 		]
 	},
 	"range-script-insertion": {
@@ -20,22 +27,10 @@
 			"extra (top level)"
 		]
 	},
-	"reframed-deferred-scripts": {
-		"inline-module-marker": [
-			"missing (top level)",
-			"extra (top level)"
-		]
-	},
 	"reframed-view-transitions": {
 		"skipped-view-transitions": [
 			"replaced startViewTransition(() => …)",
 			"replaced update"
-		]
-	},
-	"script-loading": {
-		"inline-module-marker": [
-			"missing (top level)",
-			"extra (top level)"
 		]
 	},
 	"web-components": {
@@ -47,7 +42,14 @@
 		"window-event-methods": [
 			"extra getOnEventNames › filter((name) => …)"
 		],
+		"script-handler-zones": [
+			"replaced desc.set",
+			"extra s.onload"
+		],
 		"uninvestigated": [
+			"extra makeAddListener › return function () {…}",
+			"extra makeAddListener › return function () {…}",
+			"extra makeAddListener › return function () {…}",
 			"extra makeAddListener › return function () {…}"
 		]
 	},

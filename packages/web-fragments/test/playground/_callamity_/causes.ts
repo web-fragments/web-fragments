@@ -23,11 +23,6 @@ export const causes = {
 		issue: 532,
 		reason: "The document of a fragment isn't rendered, so reframed skips the animation and only runs the update.",
 	},
-	'inline-module-marker': {
-		title: 'Callamity takes an inline module script for another script',
-		status: 'false-alarm',
-		reason: 'Web Fragments adds a line of its own to these scripts. Callamity has to learn to ignore it.',
-	},
 	'late-script-text': {
 		title: "Callamity doesn't record a script that gets its code after it was inserted",
 		status: 'false-alarm',
@@ -37,6 +32,18 @@ export const causes = {
 		title: "Callamity doesn't record the scripts of a srcdoc iframe that's parsed before it's inserted",
 		status: 'false-alarm',
 		reason: 'The scripts run in both. <web-fragment> inserts the iframes of a fetched fragment this way.',
+	},
+	'event-handler-attributes': {
+		title: 'Code in event handler attributes, such as onload="…", is called by Web Fragments',
+		status: 'false-alarm',
+		reason:
+			'The browser would run it in the host realm, so reframed compiles it in the fragment realm. It runs as often, and as early, as natively.',
+	},
+	'script-handler-zones': {
+		title: 'The onload and onerror handlers of a script are called by event listeners',
+		status: 'false-alarm',
+		reason:
+			"Zone.js doesn't find these properties on a script in the fragment's DOM, so reframed adds listeners that run the handlers in the right zone. Each handler still runs once.",
 	},
 } satisfies Record<string, Cause>;
 

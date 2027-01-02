@@ -27,7 +27,8 @@ interface FunctionRef {
 interface Report {
 	verdict: 'equivalent' | 'diverged' | 'inconclusive';
 	notes: string[];
-	findings: { kind: string; a?: FunctionRef; b?: FunctionRef }[];
+	/** `a` and `b` are missing if the difference is a callback without a function of the fragment in it. */
+	findings: { kind: string; in: { label?: string }; path: { cause?: string }[]; a?: FunctionRef; b?: FunctionRef }[];
 }
 
 interface Result {
@@ -60,7 +61,7 @@ const SHELL_SCRIPTS = [
  * Scenarios with a `setInterval()`. A recording ends when the page is quiet, or after ten seconds, so these take much
  * longer than the others. They start first, so that nothing has to wait for them at the end.
  */
-const NEVER_QUIET = ['fragment-destruction', 'location-and-history'];
+const NEVER_QUIET = ['location-and-history'];
 
 /** Each comparison has one browser at a time. More of them don't help once they wait for the CPU. */
 const CONCURRENCY = process.env.CI ? 2 : Math.max(1, Math.floor(availableParallelism() / 3));
@@ -175,8 +176,14 @@ async function compare(scenario: string, mode: Mode, native: string, fragment: s
 	} else if (existsSync(`${file}.md`)) {
 		result.issues = await readFile(`${file}.md`, 'utf8');
 	}
-	for (const { kind, a, b } of report.findings) {
-		const fn = (a ?? b)!;
+	for (const { kind, in: place, path: stack, a, b } of report.findings) {
+		const fn = a ?? b;
+		if (!fn) {
+			const difference = `${kind} (${stack[0]?.cause ?? 'callback'})`;
+			result.found.push(difference);
+			result.locations.set(difference, place.label ?? 'unknown');
+			continue;
+		}
 		const { original, url, line } = fn.location;
 		// The names are from before the build, for example `missing Cart#render`: a call that only the native page makes.
 		const difference = `${kind} ${original?.name ?? fn.name}`;

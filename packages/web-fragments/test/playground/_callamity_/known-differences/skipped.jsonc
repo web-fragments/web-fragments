@@ -2,8 +2,11 @@
 //
 // Written by hand. How it works: packages/web-fragments/test/playground/_callamity_/README.md
 {
+	"destroyed-fragment-scripts": "Its scripts need its own app shell.",
 	"dom-isolation": "It has no scripts.",
 	"duplicate-fragment-ids": "It has no scripts.",
+	"fragment-destruction": "Its scripts need its own app shell.",
+	"fragment-lifetime": "Its scripts need its own app shell.",
 	"fragment-request-tagging": "It has no scripts.",
 	"fragment-x-frame-options-deny": "The fragment can't load on purpose.",
 	"layered-styles": "It has no scripts.",
