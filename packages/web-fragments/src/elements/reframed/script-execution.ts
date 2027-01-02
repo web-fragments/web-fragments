@@ -17,7 +17,7 @@ import {
 import type { ScriptElement } from './scripts';
 import type { NestedIframes } from './reframed';
 import { compileEventHandlerAttributes, patchBodyEventHandlers } from './event-handler-attributes';
-import { isHeldBackNestedIframe, loadHeldBackNestedIframe, nestedIframesReadyToLoad } from './held-back-nested-iframes';
+import { isHeldBackNestedIframe, loadHeldBackNestedIframe } from './held-back-nested-iframes';
 import { PiercedHtml, restoreLinkRel, restoreScriptType } from './pierced-html';
 import { isScriptBlockingStylesheet, isStylesheetLoading, stylesheetSettled } from './stylesheets';
 
@@ -690,8 +690,6 @@ export async function executeScriptsInPiercedFragment(
 			}
 			prepareParsedElement(element, fragmentDocument, isNew);
 			if (isHeldBackNestedIframe(element)) {
-				await nestedIframesReadyToLoad();
-				if (signal.aborted) break;
 				loadHeldBackNestedIframe(element, root);
 				// its onload attribute was held back too
 				compileEventHandlerAttributes(element, fragmentDocument);

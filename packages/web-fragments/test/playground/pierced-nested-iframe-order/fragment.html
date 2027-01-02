@@ -26,6 +26,10 @@
 			"
 			src="/pierced-nested-iframe-order/child.html?name=embed&amp;theme=dark"
 		></iframe>
+		<script>
+			// browsers keep this when the iframe loads its page
+			document.getElementById('embed').contentWindow.setByScript = true;
+		</script>
 		<iframe id="inline" srcdoc="<script>parent.postMessage({ from: 'inline' }, '*')</script>"></iframe>
 		<iframe
 			id="blank-srcdoc"

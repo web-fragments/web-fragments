@@ -179,7 +179,7 @@ The `streamed-pierced-scripts` scenario sends the HTML in parts. WebKit runs asy
 
 A browser loads an iframe in the HTML only once the parser-blocking scripts above it have run, so these can listen for the message that it sends when it's ready. But the browser has parsed a pierced fragment, with its iframes, before our copies of the scripts run. So the gateway holds back the nested iframes below the first such script: it sends their `src` and `srcdoc` as `data-inert-src` and `data-inert-srcdoc`. Until then the browser shows an empty page in them, and Firefox and WebKit fire a `load` event for it, so `onload` is held back too, as `data-inert-onload`. `executeScriptsInPiercedFragment()` puts them back when it gets to the iframe, see [held-back-nested-iframes.ts](./held-back-nested-iframes.ts).
 
-Chromium loads an empty page into an iframe that it parsed without a URL, one task later, and that cancels what we load before. So while the page is still arriving, we wait for a task first. If the library never starts, these iframes stay empty.
+When it's an iframe's turn, we insert it again together with its URL. In a document, the browser keeps what a script sets on the window of an iframe, such as an event handler, when the iframe loads its first page. But ours has already loaded the empty page, so without this its real page would be the second one, with a new window. Inserting it again also avoids a problem in Chromium, which loads the empty page one task after it parsed the iframe, and that cancels what we load before. A fragment's `MutationObserver` can see the iframe move. If the library never starts, these iframes stay empty.
 
 ### The end of the HTML
 

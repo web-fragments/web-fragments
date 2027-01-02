@@ -11,6 +11,9 @@ const heldBackAttributes = [
 	['data-inert-src', 'src'],
 ] as const;
 
+// captured before the main window prototypes are patched, because this isn't something that the fragment does
+const { insertBefore, removeChild } = Node.prototype;
+
 const loadingNestedIframes = new WeakMap<ShadowRoot, Set<HTMLIFrameElement>>();
 
 export function isHeldBackNestedIframe(element: Element): element is HTMLIFrameElement {
@@ -34,9 +37,17 @@ export function loadHeldBackNestedIframe(iframe: HTMLIFrameElement, root: Shadow
 	const loading = loadingNestedIframes.get(root) ?? new Set();
 	loadingNestedIframes.set(root, loading.add(iframe));
 	iframe.addEventListener('load', () => loading.delete(iframe), { once: true });
+
+	// Insert the iframe again, so that it's as new as if the browser had just parsed it. By now, it may have loaded an empty
+	// page, because it had no url. Then the browser wouldn't keep what the next script sets on its window, such as an event
+	// handler, when it loads the real page. Or Chromium may be about to load the empty page, which would cancel the real one.
+	const parent = iframe.parentNode;
+	const nextSibling = iframe.nextSibling;
+	if (parent) removeChild.call(parent, iframe);
 	for (const { name, value } of attributes) {
 		if (name !== 'onload') iframe.setAttribute(name, value);
 	}
+	if (parent) insertBefore.call(parent, iframe, nextSibling);
 }
 
 /**
@@ -45,12 +56,4 @@ export function loadHeldBackNestedIframe(iframe: HTMLIFrameElement, root: Shadow
  */
 export function getLoadingHeldBackNestedIframes(root: ShadowRoot): HTMLIFrameElement[] {
 	return [...(loadingNestedIframes.get(root) ?? [])].filter((iframe) => iframe.isConnected);
-}
-
-/**
- * Waits until the nested iframes that were just parsed can be loaded. Chromium loads an empty page into an iframe one
- * task after it was parsed without a url, which cancels the load of a url that it's given before.
- */
-export async function nestedIframesReadyToLoad() {
-	if (document.readyState === 'loading') await new Promise((resolve) => setTimeout(resolve));
 }
