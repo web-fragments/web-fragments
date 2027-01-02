@@ -1,0 +1,31 @@
+<!doctype html>
+<html>
+	<head>
+		<meta charset="UTF-8" />
+		<title>WF Playground: unbound-fragment-navigation</title>
+	</head>
+	<body>
+		<h1>WF Playground: unbound-fragment-navigation</h1>
+
+		<script type="module">
+			import { initializeWebFragments } from 'web-fragments';
+
+			window.fragmentEvents = [];
+			for (const fragment of document.querySelectorAll('web-fragment')) {
+				const name = fragment.parentElement.getAttribute('aria-label');
+				fragment.addEventListener('load', () => window.fragmentEvents.push(`${name}: load`));
+				fragment.addEventListener('error', (event) => window.fragmentEvents.push(`${name}: ${event.message}`));
+			}
+
+			initializeWebFragments();
+		</script>
+
+		<!-- two copies of a checkout widget, which has pages of its own -->
+		<section aria-label="Widget">
+			<web-fragment fragment-id="unbound-fragment-navigation" src="/unbound-fragment-navigation/cart"></web-fragment>
+		</section>
+		<section aria-label="Copy">
+			<web-fragment fragment-id="unbound-fragment-navigation" src="/unbound-fragment-navigation/cart"></web-fragment>
+		</section>
+	</body>
+</html>

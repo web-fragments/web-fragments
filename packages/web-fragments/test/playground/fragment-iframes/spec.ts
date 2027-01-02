@@ -227,3 +227,144 @@ test('navigation.activation.entry of a fragment is the current history entry', a
 	expect(isCurrentEntry).toBe(true);
 	expect(url).toBe(page.url());
 });
+
+for (const [name, navigate, destination, embeddedPages] of [
+	['navigate()', () => navigation.navigate('/fragment-iframes/?next'), '/fragment-iframes/?next', []],
+	[
+		"navigate() with history: 'replace'",
+		() => navigation.navigate('/fragment-iframes/?next', { history: 'replace' }),
+		'/fragment-iframes/?next',
+		[],
+	],
+	['reload()', () => navigation.reload(), '/fragment-iframes/', ['embedded page']],
+] as const) {
+	test(`the promises of navigation.${name} stay pending while a fragment leaves its document`, async ({ page }) => {
+		const settled: string[] = [];
+		page.on('console', (message) => {
+			if (message.text().startsWith('settled: ')) settled.push(message.text());
+		});
+
+		await page.goto('/fragment-iframes/');
+		const fragment = page.locator('web-fragment[fragment-id="fragment-iframes"]');
+		await expect(fragment.getByRole('heading', { level: 2 })).toHaveText('fragment with iframes');
+		const fragmentContext = await getFragmentContext(fragment);
+
+		test.skip(!(await fragmentContext.evaluate(() => 'navigation' in window)), 'no Navigation API');
+
+		// let the fragment's iframe finish loading, because the navigation would abort its request
+		await expect(fragment.locator('iframe#staticIframe').contentFrame().getByRole('heading')).toHaveText(
+			'embedded page',
+		);
+
+		await page.evaluate(() => Object.assign(window, { isFirstPage: true }));
+
+		// Hold the destination back, so that the fragment is still there to see its promises settle.
+		const { promise: released, resolve: release } = Promise.withResolvers<void>();
+		await page.route('**/fragment-iframes/?*', async (route) => {
+			await released;
+			await route.continue();
+		});
+
+		await fragmentContext.evaluate(() => {
+			Object.assign(window, {
+				report: ({ committed, finished }: NavigationResult) => {
+					committed!.then(
+						() => console.log('settled: committed resolved'),
+						(error) => console.log(`settled: committed rejected with ${error}`),
+					);
+					finished!.then(
+						() => console.log('settled: finished resolved'),
+						(error) => console.log(`settled: finished rejected with ${error}`),
+					);
+				},
+			});
+		});
+		const belongsToFragment = await fragmentContext.evaluate(`{
+			const result = (${navigate.toString()})();
+			report(result);
+			result.committed instanceof Promise && result.finished instanceof Promise;
+		}`);
+		expect(belongsToFragment).toBe(true);
+		// a rejection would be reported in a microtask, long before this timer
+		await fragmentContext.evaluate(() => new Promise((resolve) => setTimeout(resolve, 100)));
+		expect(settled).toEqual([]);
+
+		// a bound fragment navigates the whole page, and goes away with it
+		const loaded = page.waitForEvent('load');
+		release();
+		await loaded;
+		await expect(page).toHaveURL(destination);
+		expect(await page.evaluate(() => 'isFirstPage' in window)).toBe(false);
+		expect(settled).toEqual([]);
+
+		// Let the new page's fragment finish loading too, because the end of the test would abort its request. The server
+		// of the playground doesn't return the fragment's page, which has the iframe, for a url with a query.
+		await expect(fragment.locator('iframe#staticIframe').contentFrame().getByRole('heading')).toHaveText(embeddedPages);
+	});
+}
+
+test("navigation.navigate() of a fragment still rejects when the fragment's own code cancels the navigation", async ({
+	page,
+}) => {
+	await page.goto('/fragment-iframes/');
+	const fragment = page.locator('web-fragment[fragment-id="fragment-iframes"]');
+	await expect(fragment.getByRole('heading', { level: 2 })).toHaveText('fragment with iframes');
+	const fragmentContext = await getFragmentContext(fragment);
+
+	test.skip(!(await fragmentContext.evaluate(() => 'navigation' in window)), 'no Navigation API');
+
+	const errors = await fragmentContext.evaluate(async () => {
+		const getErrors = async ({ committed, finished }: NavigationResult) =>
+			(await Promise.allSettled([committed, finished])).map((result) =>
+				result.status === 'rejected' ? (result.reason as Error).name : result.status,
+			);
+
+		navigation.addEventListener('navigate', (event) => event.preventDefault(), { once: true });
+		const prevented = await getErrors(navigation.navigate('/fragment-iframes/?next'));
+
+		// a listener starts another navigation, which replaces the first one before it's restarted with the marker
+		navigation.addEventListener(
+			'navigate',
+			() => {
+				navigation.addEventListener('navigate', (event) => event.intercept(), { once: true });
+				navigation.navigate('/fragment-iframes/second');
+			},
+			{ once: true },
+		);
+		const superseded = await getErrors(navigation.navigate('/fragment-iframes/first'));
+
+		return { prevented, superseded, invalidUrl: await getErrors(navigation.navigate('https://')) };
+	});
+
+	expect(errors).toEqual({
+		prevented: ['AbortError', 'AbortError'],
+		superseded: ['AbortError', 'AbortError'],
+		invalidUrl: ['SyntaxError', 'SyntaxError'],
+	});
+	expect(await page.evaluate(() => sessionStorage.getItem('fragmentScriptRuns'))).toBe('1');
+});
+
+test('a fragment can patch navigation.navigate()', async ({ page }) => {
+	await page.goto('/fragment-iframes/');
+	const fragment = page.locator('web-fragment[fragment-id="fragment-iframes"]');
+	await expect(fragment.getByRole('heading', { level: 2 })).toHaveText('fragment with iframes');
+	const fragmentContext = await getFragmentContext(fragment);
+
+	test.skip(!(await fragmentContext.evaluate(() => 'navigation' in window)), 'no Navigation API');
+
+	const urls = await fragmentContext.evaluate(async () => {
+		const urls: unknown[] = [];
+		const { navigate } = Navigation.prototype;
+		Navigation.prototype.navigate = function (url, options) {
+			urls.push(url);
+			return navigate.call(this, url, options);
+		};
+		await navigation.navigate('#patched').finished;
+		return urls;
+	});
+
+	expect(urls).toEqual(['#patched']);
+	expect(
+		await page.evaluate(() => 'navigation' in window && /\[native code\]/.test(String(Navigation.prototype.navigate))),
+	).toBe(true);
+});

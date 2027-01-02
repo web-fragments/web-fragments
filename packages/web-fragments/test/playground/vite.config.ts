@@ -148,6 +148,10 @@ async function configureThirdPartyOrigin(server: ViteDevServer | PreviewServer) 
 			}
 			return;
 		}
+		if (pathname === '/invoice.csv') {
+			res.writeHead(200, { 'Content-Type': 'text/csv', 'Content-Disposition': 'attachment' }).end('total\n42\n');
+			return;
+		}
 		const filePath = path.join(thirdPartyDir, path.normalize(pathname.replace(/^\/third-party-origin\//, '/')));
 		if (!filePath.startsWith(thirdPartyDir + path.sep) || !fs.existsSync(filePath)) {
 			res.writeHead(404).end();
@@ -229,6 +233,10 @@ async function getFragmentGatewayMiddleware(getServerUrl: () => string) {
 			case 'fragment-redirects':
 				// only the fragment's "app" is a fragment route, so that /fragment-redirects/ is served by the app shell
 				fragmentConfig.routePatterns = ['/fragment-redirects/app/:_*'];
+				break;
+			case 'unbound-fragment-navigation':
+				// only the pages of the widget, so that /unbound-fragment-navigation/ is served by the app shell
+				fragmentConfig.routePatterns = ['/unbound-fragment-navigation/:page(cart|payment)'];
 				break;
 			case 'nested-iframes':
 			case 'nested-iframes-portaled':

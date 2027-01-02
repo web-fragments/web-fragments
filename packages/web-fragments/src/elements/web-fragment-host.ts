@@ -1,5 +1,6 @@
 import { isBoundFragment } from '../is-bound-fragment';
 import { reframed, reattachNestedIframes } from './reframed/reframed';
+import type { UnboundNavigation } from './reframed/unbound-history';
 import { assert } from './reframed/utils/assert';
 import { WF_DOCUMENT_STYLES } from './default-styles';
 
@@ -10,7 +11,24 @@ import { WF_DOCUMENT_STYLES } from './default-styles';
  */
 export const fragmentLoaded = Symbol('web-fragments:loaded');
 
+/**
+ * Key of the navigation that an unbound fragment left its previous `<web-fragment-host>` with, if there was one.
+ */
+export const fragmentNavigation = Symbol('web-fragments:navigation');
+
+/**
+ * Key of the callbacks for when an unbound fragment leaves its document. `<web-fragment>` sets them.
+ */
+export const fragmentNavigationObserver = Symbol('web-fragments:navigation-observer');
+
 export class WebFragmentHost extends HTMLElement {
+	[fragmentNavigation]?: UnboundNavigation;
+	[fragmentNavigationObserver]?: {
+		/** The fragment's new page has to be loaded in a new `<web-fragment-host>`. */
+		navigated(navigation: UnboundNavigation): void;
+		/** The new page can't be shown as this fragment. */
+		failed(error: Error): void;
+	};
 	#iframe: HTMLIFrameElement | undefined;
 	#ready: Promise<void> | undefined;
 	#loaded = Promise.withResolvers<void>();
@@ -82,6 +100,9 @@ export class WebFragmentHost extends HTMLElement {
 				name: fragmentId,
 				// set by the gateway in a pierced fragment, see exportNamedIframes in the fragment's config
 				exportNamedIframes: parseBooleanAttribute(this.getAttribute('export-named-iframes')),
+				navigation: this[fragmentNavigation],
+				onNavigated: (navigation) => this[fragmentNavigationObserver]?.navigated(navigation),
+				onNavigationFailed: (error) => this[fragmentNavigationObserver]?.failed(error),
 			});
 
 			this.#iframe = iframe;

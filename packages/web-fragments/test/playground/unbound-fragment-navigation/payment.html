@@ -1,0 +1,18 @@
+<!doctype html>
+<html>
+	<head>
+		<meta charset="UTF-8" />
+		<title>unbound-fragment-navigation payment</title>
+	</head>
+	<body>
+		<h2>Payment</h2>
+		<p></p>
+		<script>
+			console.log('script runs: payment');
+			window.initialNavigationState = window.navigation?.currentEntry.getState();
+			window.entryChanges = 0;
+			window.navigation?.addEventListener('currententrychange', () => window.entryChanges++);
+			document.querySelector('p').textContent = location.pathname + location.search + location.hash;
+		</script>
+	</body>
+</html>

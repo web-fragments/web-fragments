@@ -49,4 +49,17 @@ To create unbound fragment, you'll need to specify it's initial location via the
 
 The `src` should map to a url that matches a `routePatterns` pattern the web fragment's registration.
 
+When an unbound fragment reloads, or navigates to a page that its own router doesn't handle, `<web-fragment>` loads that page in place, like an `<iframe>`:
+
+```js
+// in the unbound payment fragment
+location.href = '/payment/success';
+```
+
+The fragment starts over at `/payment/success` with a new JavaScript context, and can go back with `history.back()`. The page that contains it keeps its URL, and the `src` attribute doesn't change. `<web-fragment>` fires its [`load` event](/documentation/elements/#load-and-error-events) again.
+
+If the fragment navigates to a page that it doesn't serve, such as a page of the app shell or of another origin, it shows an error, and `<web-fragment>` fires `error`.
+
+Links and forms are different from an `<iframe>`: a click on `<a href="/payment/success">` that the fragment's code doesn't handle navigates the whole page.
+
 Please take a look at our official migration demo for an example of bound and unbound web-fragment, where the [catalog](https://github.com/anfibiacreativa/web-fragments-migration-demo/tree/main/packages/micro-frontend-app/nuxt-product-catalog) app is [bound](https://github.com/anfibiacreativa/web-fragments-migration-demo/blob/b6a2d8d18462cc48b738244c4211929c00b2b040/packages/micro-frontend-app/react-shell-app/src/routes/store.tsx#L22) and the [cart](https://github.com/anfibiacreativa/web-fragments-migration-demo/tree/main/packages/micro-frontend-app/qwik-shopping-cart) is [unbound](https://github.com/anfibiacreativa/web-fragments-migration-demo/blob/b6a2d8d18462cc48b738244c4211929c00b2b040/packages/micro-frontend-app/react-shell-app/src/routes/store.tsx#L24)

@@ -2,6 +2,7 @@ import { callHistoryFromFragment, onHostNavigation } from './host-navigation';
 import { initializeMainContextPatchesInFrame, registerFragmentRealm, unpatchedNodeProto } from './main-patches';
 import { ReframedShadowRoot, reframedMetadataSymbol } from './reframed';
 import { execToInertScriptMap, reframedDomInsertion } from './script-execution';
+import type { UnboundHistory } from './unbound-history';
 import { assert } from './utils/assert';
 import { rewriteQuerySelector } from './utils/selector-helpers';
 
@@ -16,6 +17,8 @@ export function initializeIFrameContext(
 	boundNavigation: boolean,
 	fragmentAbortController: AbortController,
 	fragmentId: string,
+	/** The history of an unbound fragment, and how to load its current entry if that belongs to another document. */
+	unbound?: { history: UnboundHistory; saveNavigationState: () => void; loadCurrentEntry: () => void },
 ) {
 	assert(
 		iframe.contentWindow !== null && iframe.contentDocument !== null,
@@ -338,23 +341,47 @@ export function initializeIFrameContext(
 			},
 		});
 	} else {
-		const standaloneHistoryStack: Array<{ state: any; title: string; url: string | null }> = [
-			{ state: iframeWindow.history.state, title: iframeDocument.title, url: iframeWindow.location.href },
-		];
-		let standaloneHistoryCursor = 0;
+		const { history: unboundHistory, saveNavigationState, loadCurrentEntry } = unbound!;
+		const { entries } = unboundHistory;
 		const nativeReplaceState = iframeWindow.history.replaceState.bind(iframeWindow.history);
+		const ownDocument = entries[unboundHistory.cursor].document;
 
-		// for standalone fragments we should always use replaceState instead of pushState so that we don't create unexpected history entries
-		// in order for back() and forward() to work correctly, we need to implement our own history stack with the behavior similar to window.history
+		const createEntry = (state: unknown) => ({
+			state: structuredClone(state),
+			// pushState() and replaceState() clear it
+			navigationState: undefined,
+			url: iframeWindow.location.href,
+			document: ownDocument,
+		});
+
+		let traversing = false;
+		const traverse = (delta: number) => {
+			const cursor = unboundHistory.cursor + delta;
+			if (!entries[cursor]) return;
+			saveNavigationState();
+			unboundHistory.cursor = cursor;
+
+			if (entries[cursor].document === ownDocument) {
+				nativeReplaceState(entries[cursor].state, '', entries[cursor].url);
+			} else if (!traversing) {
+				// Like in a browser, the current document goes away only after the code that called back() or forward().
+				traversing = true;
+				setTimeout(() => {
+					traversing = false;
+					const isOwnDocument = entries[unboundHistory.cursor].document === ownDocument;
+					if (!isOwnDocument && !fragmentAbortController.signal.aborted) loadCurrentEntry();
+				});
+			}
+		};
+
+		// for unbound fragments we should always use replaceState instead of pushState so that we don't create unexpected history entries
+		// in order for back() and forward() to work correctly, we keep our own history entries with the behavior similar to window.history
 		Object.defineProperties(iframeWindow.history, {
 			pushState: {
 				value: function reframedStandalonePushState(state: any, title: string, url?: string | null) {
-					if (standaloneHistoryCursor !== standaloneHistoryStack.length - 1) {
-						standaloneHistoryStack.splice(standaloneHistoryCursor + 1);
-					}
-					standaloneHistoryStack.push({ state, title, url: url ?? null });
-					standaloneHistoryCursor++;
+					saveNavigationState();
 					nativeReplaceState(state, title, url);
+					entries.splice(++unboundHistory.cursor, Infinity, createEntry(state));
 				},
 				writable: true,
 				configurable: true,
@@ -364,7 +391,7 @@ export function initializeIFrameContext(
 				value: function reframedStandaloneReplaceState(state: any, title: string, url?: string | null) {
 					nativeReplaceState(state, title, url);
 					// keep the current entry in sync so that back() and forward() restore the replaced location
-					standaloneHistoryStack[standaloneHistoryCursor] = { state, title, url: iframeWindow.location.href };
+					entries[unboundHistory.cursor] = createEntry(state);
 				},
 				writable: true,
 				configurable: true,
@@ -372,12 +399,7 @@ export function initializeIFrameContext(
 
 			back: {
 				value: function reframedStandaloneBack() {
-					if (standaloneHistoryCursor === 0) return;
-
-					standaloneHistoryCursor--;
-
-					let { state, title, url } = standaloneHistoryStack[standaloneHistoryCursor];
-					nativeReplaceState(state, title, url);
+					traverse(-1);
 				},
 				writable: true,
 				configurable: true,
@@ -385,12 +407,7 @@ export function initializeIFrameContext(
 
 			forward: {
 				value: function reframedStandaloneForward() {
-					if (standaloneHistoryCursor === standaloneHistoryStack.length - 1) return;
-
-					standaloneHistoryCursor++;
-
-					let { state, title, url } = standaloneHistoryStack[standaloneHistoryCursor];
-					nativeReplaceState(state, title, url);
+					traverse(1);
 				},
 				writable: true,
 				configurable: true,
@@ -398,7 +415,7 @@ export function initializeIFrameContext(
 
 			length: {
 				get() {
-					return standaloneHistoryStack.length;
+					return entries.length;
 				},
 				configurable: true,
 			},
