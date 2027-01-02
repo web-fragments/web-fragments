@@ -124,7 +124,7 @@ An id has lowercase letters, digits, `-` and `.`. Each part between dots starts 
 
 Many apps answer every unknown path with their html and a `200`. The browser then reports a script with a wrong MIME type, far away from the cause. The gateway knows that nobody else owns a url in `/__wf/<id>/`, so it can say what's wrong: `No fragment is registered with the id "com.example.nope"`.
 
-An unknown id in the `X-Web-Fragment-Id` header is different, and gets no `404`. A page can show a fragment a second time under another `fragment-id` that isn't registered.
+An unknown id in the `X-Web-Fragment-Id` header gets a `404` too, unless a fragment of the gateway uses the deprecated `routePatterns`, see [Request routing](request-routing.md).
 
 ### The path stays as it is
 
