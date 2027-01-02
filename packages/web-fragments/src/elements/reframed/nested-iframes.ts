@@ -293,9 +293,11 @@ function attach(projectedIframe: ProjectedIframe, root: ShadowRoot, keepState = 
  */
 function exposeByName(projectedIframe: ProjectedIframe, root: ShadowRoot) {
 	const name = projectedIframe.iframe.getAttribute('name');
-	const fragmentWindow = getFragmentWindow(root);
-	// like the browser's named access, never shadow a property of the window
-	if (!name || !fragmentWindow || name in fragmentWindow) return;
+	const fragmentWindow = getFragmentWindow(root) as (Window & typeof globalThis) | null | undefined;
+	if (!name || !fragmentWindow) return;
+	// Like the browser's named access, never shadow a property of the window. An element of the fragment with this id is on
+	// `Window.prototype` (see named-access.ts), and the iframe wins over it.
+	if (Object.hasOwn(fragmentWindow, name) || name in fragmentWindow.EventTarget.prototype) return;
 
 	const { iframe } = projectedIframe;
 	Object.defineProperty(fragmentWindow, name, {

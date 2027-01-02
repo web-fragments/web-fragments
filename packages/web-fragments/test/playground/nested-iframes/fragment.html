@@ -28,7 +28,9 @@
 		<div id="payment-element"></div>
 
 		<p>A named iframe in the fragment's html:</p>
-		<div id="static-frame-container"><iframe name="static-frame" srcdoc="static iframe"></iframe></div>
+		<div id="static-frame-container">
+			<iframe id="static-frame" name="static-frame" srcdoc="static iframe"></iframe>
+		</div>
 
 		<script>
 			// The second origin has its own free port, so ask the playground's server for it, see vite.config.ts. The request
