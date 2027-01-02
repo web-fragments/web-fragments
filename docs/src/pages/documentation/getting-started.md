@@ -60,7 +60,7 @@ We'll register this id with the fragment gateway in the next step.
 To pick an id for a fragment of your own, see [Naming fragments](/documentation/naming-fragments).
 
 For initial testing you can add the fragment to the root template of your application, or any route of your choosing.
-In either case ensure that the routable location of the web fragment in the application matches the `routePatterns` configuration in the `FragmentGateway` below.
+In either case ensure that the routable location of the web fragment in the application matches the `routes.navigations` configuration in the `FragmentGateway` below.
 
 ### d. Register your fragment with the fragment gateway
 
@@ -82,10 +82,10 @@ myGateway.registerFragment({
 	fragmentId: 'dev.web-fragments.demos.fragments.party-button',
 	piercingClassNames: [],
 	endpoint: 'https://party-button.fragments.demos.web-fragments.dev',
-	routePatterns: [
+	routes: {
 		// routable url in the final application where this fragment will be initialized (adjust as needed per step 2c):
-		'/',
-	],
+		navigations: ['/'],
+	},
 });
 ```
 

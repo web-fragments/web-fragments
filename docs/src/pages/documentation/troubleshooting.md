@@ -31,26 +31,27 @@ updateDate: 2026-12-09
 
 **Symptom**: The fragment doesn't render, or its assets (scripts, styles, images) fail to load.
 
-**Probable cause**: The `routePatterns` in the fragment's gateway registration don't match the URLs the fragment uses, or the `endpoint` is wrong or unreachable.
+**Probable cause**: The `routes` in the fragment's gateway registration don't match the URLs the fragment uses, or the `endpoint` is wrong or unreachable.
 
 **Solution**:
 
-- Check that the `routePatterns` cover the routable URLs of the fragment.
-- Check that the fragment's assets are in [its own directory](/documentation/gateway#a-fragments-own-directory), `/__wf/<fragmentId>/`, with exactly the id that is registered. Assets anywhere else need a route pattern too.
+- Check that `routes.navigations` covers the routable URLs of the fragment.
+- Check that the fragment's assets are in [its own directory](/documentation/gateway#a-fragments-own-directory), `/__wf/<fragmentId>/`, with exactly the id that is registered. Assets anywhere else need a pattern in `routes.assets`.
 - Check that the `endpoint` points to the fragment's origin and responds.
 - See [Requirements and conventions](/documentation/gateway#requirements-and-conventions) for how to configure a fragment.
 - Listen for the `error` event on the `<web-fragment>` element: its `error` property tells you why the fragment failed to load. See [Load and error events](/documentation/elements#load-and-error-events).
 
-### A fragment shows up without the application around it
+### The application shows up inside a nested iframe
 
-**Symptom**: Opening a URL of a fragment shows only the fragment, without the app shell. When a fragment loads during a navigation within the application, it fails with `Fragment realm init error!`.
+**Symptom**: A [nested iframe](/documentation/glossary#nested-iframe), an iframe in a fragment's own content, shows the whole application, with the fragment in it, instead of the fragment's own page.
 
-**Probable cause**: The application is open at a plain `http:` address other than `localhost`, such as `http://192.168.1.20:3000`. Browsers don't send the `Sec-Fetch-Dest` header there, which the gateway needs.
+**Probable cause**: The application is open at a plain `http:` address other than `localhost`, such as `http://192.168.1.20:3000`, or in Safari before 16.4. Browsers don't send the `Sec-Fetch-Dest` header there, so the gateway can't tell the nested iframe from a page load, and the nested iframe's url matches the fragment's `routes.navigations`.
 
 **Solution**:
 
 - Serve the application over `https:`, or open it at `localhost`.
 - If it's already on `https:`, check that no proxy in front of the gateway removes the `Sec-Fetch-Dest` header.
+- Or give the nested iframe a url in [the fragment's own directory](/documentation/gateway#a-fragments-own-directory), `/__wf/<fragmentId>/`.
 - See [Serve the application over https](/documentation/gateway#serve-the-application-over-https).
 
 ### Navigation doesn't update the address bar or history

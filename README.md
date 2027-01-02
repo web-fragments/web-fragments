@@ -67,7 +67,7 @@ gateway.registerFragment({
 	// where the fragment is deployed
 	endpoint: 'https://party-button.fragments.demos.web-fragments.dev',
 	// the page of your app that shows the fragment
-	routePatterns: ['/'],
+	routes: { navigations: ['/'] },
 });
 ```
 
@@ -111,7 +111,7 @@ An `endpoint` can also be a function. One registration can then serve any number
 gateway.registerFragment({
 	fragmentId: 'com.example.generated-apps',
 	piercing: false,
-	routePatterns: ['/_generated/:appId/:_*'],
+	routes: { navigations: ['/_generated/:appId/:_*'], assets: ['/_generated/:appId/:_*'] },
 	endpoint: async (request) => {
 		const appId = new URL(request.url).pathname.split('/')[2];
 		const html = await loadGeneratedApp(appId); // from your storage
@@ -122,7 +122,7 @@ gateway.registerFragment({
 ```
 
 ```html
-<web-fragment fragment-id="com.example.sales-report" src="/_generated/sales-report/"></web-fragment>
+<web-fragment fragment-id="com.example.generated-apps" src="/_generated/sales-report/"></web-fragment>
 ```
 
 Generated code needs the same trust as the rest of your app: see [what is and isn't isolated](#what-is-and-isnt-isolated).

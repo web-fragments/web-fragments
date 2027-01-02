@@ -11,7 +11,7 @@ A fragment id is a domain that you own, in reverse order, followed by the fragme
 ```js
 gateway.registerFragment({
 	fragmentId: 'com.example.checkout.cart',
-	routePatterns: ['/checkout/:_*'],
+	routes: { navigations: ['/checkout/:_*'] },
 	endpoint: 'https://cart.example.com',
 });
 ```
@@ -75,16 +75,20 @@ If you can deploy the fragment and the only app that embeds it at the same momen
 
 Otherwise, rename it in steps. If several apps embed the fragment, they can move one at a time. The gateway answers with a `404` for a directory whose id it doesn't know, so every app has to know the new id before the fragment uses it:
 
-1. In each app, register the fragment under the new id, and use that id in `<web-fragment>`. Keep the old id registered without route patterns, because the fragment's files are still in its directory:
+1. In each app, register the fragment under the new id, and use that id in `<web-fragment>`. Keep the old id registered without routes, because the fragment's files are still in its directory:
 
    ```js
    const endpoint = 'https://cart.example.com';
 
-   gateway.registerFragment({ fragmentId: 'com.example.checkout.cart', routePatterns: ['/checkout/:_*'], endpoint });
-   gateway.registerFragment({ fragmentId: 'com.example.cart', routePatterns: [], endpoint });
+   gateway.registerFragment({
+   	fragmentId: 'com.example.checkout.cart',
+   	routes: { navigations: ['/checkout/:_*'] },
+   	endpoint,
+   });
+   gateway.registerFragment({ fragmentId: 'com.example.cart', endpoint });
    ```
 
 2. Once every app has both ids, build the fragment into the new directory. Serve the old directory for a while too, for pages that are still open.
 3. Remove the old id from each app, and the old directory from the fragment.
 
-If the old files aren't under `/__wf/`, for example in `/assets/cart/`, keep their route pattern in step 1 instead of the old id.
+If the old files aren't under `/__wf/`, for example in `/assets/cart/`, list their path in the `assets` of the new id in step 1, instead of registering the old id.
