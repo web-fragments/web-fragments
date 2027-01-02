@@ -3149,6 +3149,28 @@ throw 2;`,
 				</html>`,
 			expected: ['stop'],
 		},
+		{
+			id: 'window-stop-in-external-script',
+			title: 'window.stop() in an external script ends parsing, so the scripts after it never run',
+			spec: `${HTML}nav-history-apis.html#dom-window-stop`,
+			html: `<!doctype html>
+				<html>
+					<body>
+						<script src="stop.js"></script>
+						<script>
+							log('next');
+						</script>
+						<script src="external.js"></script>
+						<script defer src="deferred.js"></script>
+					</body>
+				</html>`,
+			files: {
+				'stop.js': `log('stop'); window.stop();`,
+				'external.js': `log('external');`,
+				'deferred.js': `log('deferred');`,
+			},
+			expected: ['stop'],
+		},
 	],
 	untested: [
 		{

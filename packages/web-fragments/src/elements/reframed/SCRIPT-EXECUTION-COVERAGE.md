@@ -12,7 +12,7 @@ Each way is a page in [`test/playground/script-execution/cases`](../../../test/p
 
 | Area | Ways | ✅ the same everywhere | 🟥 host realm | ❌ other difference |
 | --- | --- | --- | --- | --- |
-| [Scripts in the HTML](#scripts-in-the-html) | 149 | 123 | 0 | 26 |
+| [Scripts in the HTML](#scripts-in-the-html) | 150 | 124 | 0 | 26 |
 | [HTML that arrives in parts](#html-that-arrives-in-parts) | 15 | 0 | 0 | 15 |
 | [Scripts created by script](#scripts-created-by-script) | 91 | 76 | 3 | 12 |
 | [DOM APIs that insert or copy scripts](#dom-apis-that-insert-or-copy-scripts) | 116 | 77 | 11 | 28 |
@@ -28,7 +28,7 @@ Each way is a page in [`test/playground/script-execution/cases`](../../../test/p
 | [Workers, worklets, WebAssembly, non-JavaScript modules and nested documents](#workers-worklets-webassembly-non-javascript-modules-and-nested-documents) | 85 | 61 | 0 | 24 |
 | [CSP, Trusted Types, integrity and fetching](#csp-trusted-types-integrity-and-fetching) | 82 | 59 | 0 | 23 |
 | [What popular libraries, build tools and services do](#what-popular-libraries-build-tools-and-services-do) | 11 | 10 | 0 | 1 |
-| **Total** | **810** | **599** | **38** | **173** |
+| **Total** | **811** | **600** | **38** | **173** |
 
 ## Scripts in the HTML
 
@@ -183,6 +183,7 @@ Each way is a page in [`test/playground/script-execution/cases`](../../../test/p
 | The page isn't rendered before the scripts in its head with blocking=render have run | [HTML](https://html.spec.whatwg.org/multipage/urls-and-fetching.html#blocking-attributes) | [❌ differs](#render-blocking) | [❌ differs](#render-blocking) | not in Firefox | `blocking-render-attribute` |
 | The page isn't rendered before the parser-blocking scripts in its head have run | [HTML](https://html.spec.whatwg.org/multipage/urls-and-fetching.html#blocking-attributes) | [❌ differs](#render-blocking) | [❌ differs](#render-blocking) |  | `blocking-render-head-script` |
 | window.stop() ends parsing, so the scripts after it never run | [HTML](https://html.spec.whatwg.org/multipage/nav-history-apis.html#dom-window-stop) | ✅ | ✅ |  | `window-stop-during-parse` |
+| window.stop() in an external script ends parsing, so the scripts after it never run | [HTML](https://html.spec.whatwg.org/multipage/nav-history-apis.html#dom-window-stop) | ✅ | ✅ |  | `window-stop-in-external-script` |
 
 Without a test:
 

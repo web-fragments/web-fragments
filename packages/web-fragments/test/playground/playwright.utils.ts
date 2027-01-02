@@ -108,6 +108,10 @@ export function failOnBrowserErrors({ page }: { page: Page }) {
 				// the tests abort requests for this fragment, or cut their responses off, to simulate network failures
 				if (/\/fragment-load-events\/fragment\?widget=(recommendations|cut-off)$/.test(request.url())) return;
 				break;
+			case 'WF Playground: window-stop':
+				// WebKit cancels the request of the script itself, although it has run already
+				if (isAborted(page, request) && request.url().endsWith('/window-stop/stop.js')) return;
+				break;
 			case 'WF Playground: reframed-deferred-scripts-errors':
 				// these scripts don't exist on purpose
 				if (/\/missing-(import|module)\.js$/.test(request.url())) return;
