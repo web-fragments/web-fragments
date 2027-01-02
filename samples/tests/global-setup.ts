@@ -36,7 +36,7 @@ function checkFragmentIds() {
 				throw new Error(`samples/${file.replace('../', '')}: ${message}`);
 			};
 			try {
-				new FragmentGateway().registerFragment({ fragmentId, routePatterns: [], endpoint: 'https://example.com' });
+				new FragmentGateway().registerFragment({ fragmentId, endpoint: 'https://example.com' });
 			} finally {
 				console.warn = warn;
 			}

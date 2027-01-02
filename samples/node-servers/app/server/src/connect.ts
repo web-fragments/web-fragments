@@ -41,7 +41,7 @@ const showNotFound = (name: string) => (request: Request, failure: Response | Er
 // Its id is the name of the directory with the scripts and styles, /__wf/<fragmentId>/, which both of them load.
 const reactRouter = {
     piercingClassNames: ['react-router'],
-    routePatterns: ['/rr-page/:_*'],
+    routes: { navigations: ['/rr-page/:_*'] },
     endpoint: process.env.REACT_ROUTER_ENDPOINT!,
     onEndpointFetchError: showNotFound('React Router'),
 };
@@ -50,7 +50,7 @@ gateway.registerFragment({ fragmentId: 'dev.web-fragments.samples.react-router-n
 
 const qwikV1 = {
     piercingClassNames: ['qwik-v1'],
-    routePatterns: ['/qwik-v1-page/:_*'],
+    routes: { navigations: ['/qwik-v1-page/:_*'] },
     endpoint: process.env.QWIK_V1_ENDPOINT!,
     forwardFragmentHeaders: ['x-fragment-name'],
     onEndpointFetchError: showNotFound('Qwik'),
@@ -61,9 +61,8 @@ gateway.registerFragment({ fragmentId: 'dev.web-fragments.samples.qwik-v1-no-pie
 // A tiny fragment deployed on its own origin, embedded on the home page via <web-fragment src>.
 // PARTY_BUTTON_ENDPOINT can point it to another server, as the samples' tests do.
 gateway.registerFragment({
-    // the gateway sends everything under /__wf/<fragmentId>/ to the fragment, so it needs no route patterns
+    // the gateway sends everything under /__wf/<fragmentId>/ to the fragment, so it needs no routes
     fragmentId: 'dev.web-fragments.demos.fragments.party-button',
-    routePatterns: [],
     endpoint: process.env.PARTY_BUTTON_ENDPOINT ?? 'https://party-button.fragments.demos.web-fragments.dev',
 });
 
