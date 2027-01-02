@@ -1,0 +1,61 @@
+// Known differences of the playground's scenarios: what their fragments do differently from the same page without Web
+// Fragments, when the fragment is fetched by <web-fragment>, without piercing.
+//
+// Each scenario has its differences by cause (see causes.ts):
+// - missing: a function call that only happens without Web Fragments
+// - extra: a function call that only happens with Web Fragments
+// - replaced: another function is called instead
+//
+// Compare them with `PIERCING=false pnpm compare-executions`. Generated with `--update`, which also writes this
+// comment. By hand, only change a cause. How it works: packages/web-fragments/test/playground/_callamity_/README.md
+{
+	"pierced-nested-iframe-order": {
+		"inserted-srcdoc": [
+			"missing (top level)",
+			"missing (top level)"
+		],
+		"event-handler-attributes": [
+			"extra (top level)",
+			"missing (top level)"
+		],
+		"uninvestigated": [
+			"extra (then)"
+		]
+	},
+	"range-script-insertion": {
+		"late-script-text": [
+			"extra (top level)"
+		]
+	},
+	"reframed-view-transitions": {
+		"skipped-view-transitions": [
+			"replaced startViewTransition(() => …)",
+			"replaced update"
+		]
+	},
+	"web-components": {
+		"custom-element-registry": [
+			"missing (anonymous class)#connectedCallback"
+		]
+	},
+	"zone-js": {
+		"window-event-methods": [
+			"extra getOnEventNames › filter((name) => …)"
+		],
+		"script-handler-zones": [
+			"replaced desc.set",
+			"extra s.onload"
+		],
+		"uninvestigated": [
+			"extra makeAddListener › return function () {…}",
+			"extra makeAddListener › return function () {…}",
+			"extra makeAddListener › return function () {…}",
+			"extra makeAddListener › return function () {…}"
+		]
+	},
+	"zone-js-host": {
+		"window-event-methods": [
+			"extra getOnEventNames › filter((name) => …)"
+		]
+	}
+}

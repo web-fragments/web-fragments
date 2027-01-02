@@ -33,6 +33,14 @@ Start the (vite) preview server (no HMR):
 pnpm preview
 ```
 
+### Compare fragments with their native execution
+
+[`_callamity_/`](./_callamity_/README.md) isn't a scenario. It checks that the fragment of each scenario executes as it does without Web Fragments:
+
+```sh
+pnpm compare-executions
+```
+
 ### VSCode development support
 
 Playwright which is used for authoring and running all tests has a very good [VSCode extension](https://marketplace.visualstudio.com/items?itemName=ms-playwright.playwright) which allows you to run and rerun (individual) tests, which is handy during development.
