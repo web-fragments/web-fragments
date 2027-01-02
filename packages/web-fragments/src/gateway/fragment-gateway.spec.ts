@@ -451,7 +451,7 @@ describe('nestedIframeLoadTimeout', () => {
 	const register = (nestedIframeLoadTimeout: unknown) =>
 		new FragmentGateway().registerFragment({
 			fragmentId: 'test.reports',
-			routePatterns: ['/reports/:_*'],
+			routes: { navigations: ['/reports/:_*'] },
 			endpoint: 'https://reports.example.com',
 			nestedIframeLoadTimeout: nestedIframeLoadTimeout as number,
 		});
