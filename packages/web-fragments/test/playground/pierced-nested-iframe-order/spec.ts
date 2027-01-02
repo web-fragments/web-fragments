@@ -65,6 +65,15 @@ test('the onload attribute of an iframe runs once, for the page that it loads', 
 	await expect(getFragment(page).locator('#embed')).toHaveAttribute('data-realm', 'fragment');
 });
 
+test('an iframe keeps what the script below it sets on its window', async ({ page }) => {
+	await page.goto('/pierced-nested-iframe-order/');
+	await expect.poll(() => getEvents(page)).toEqual(expect.arrayContaining(['embed-dark message', 'window load']));
+	const setByScript = await getFragment(page)
+		.locator('#embed')
+		.evaluate((iframe: HTMLIFrameElement) => (iframe.contentWindow as Window & { setByScript?: boolean }).setByScript);
+	expect(setByScript).toBe(true);
+});
+
 test("the fragment's load event waits for its iframes, but not for lazy ones", async ({ page }) => {
 	const slow = await holdRequests(page, '**/slow.html');
 	await page.goto('/pierced-nested-iframe-order/', { waitUntil: 'commit' });
