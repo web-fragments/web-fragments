@@ -601,6 +601,26 @@ export function initializeIFrameContext(
 				return wfDocumentElement.querySelector('wf-html') ?? wfDocumentElement.firstElementChild;
 			},
 		},
+		forms: {
+			get() {
+				return wfDocumentElement.getElementsByTagName('form');
+			},
+		},
+		images: {
+			get() {
+				return wfDocumentElement.getElementsByTagName('img');
+			},
+		},
+		links: {
+			get() {
+				return wfDocumentElement.querySelectorAll('a[href], area[href]');
+			},
+		},
+		scripts: {
+			get() {
+				return wfDocumentElement.getElementsByTagName('script');
+			},
+		},
 		head: {
 			get() {
 				return wfDocumentElement.querySelector('wf-head') ?? wfDocumentElement.firstElementChild;
