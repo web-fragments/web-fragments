@@ -8,7 +8,7 @@ A pierced page was sometimes served with an empty fragment, or without its app s
 
 ```js
 gateway.registerFragment({
-	fragmentId: 'cart',
+	fragmentId: 'com.example.cart',
 	// ...
 	endpoint: (request) => fetch(request), // its html is now always complete
 });
