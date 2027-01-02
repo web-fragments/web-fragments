@@ -150,6 +150,27 @@ export const policiesAndFetching: CaseGroup = {
 			expected: ['a.js', 'b.js'],
 		},
 		{
+			id: 'csp-deferred-script-and-slow-image',
+			title: 'With a policy, the load event waits for an image that is slower than the deferred scripts',
+			spec: `${HTML}parsing.html#the-end`,
+			...csp("script-src 'self' 'unsafe-inline'"),
+			html: `<!doctype html>
+			<html>
+				<body>
+					<script>
+						addEventListener('load', () => log('load, image complete: ' + document.querySelector('img').complete));
+					</script>
+					<img src="slow.svg" alt="" />
+					<script type="module" src="a.js"></script>
+				</body>
+			</html>`,
+			files: {
+				'a.js': `log('module');`,
+				'slow.svg': { body: '<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1" />', delay: 400 },
+			},
+			expected: ['module', 'load, image complete: true'],
+		},
+		{
 			id: 'csp-script-src-elem',
 			title:
 				'script-src-elem overrides script-src for script elements; a blocked script fires error, and parsing goes on',
