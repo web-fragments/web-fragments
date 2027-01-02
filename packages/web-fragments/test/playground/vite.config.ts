@@ -200,6 +200,52 @@ async function configureGatewayMiddleware(server: ViteDevServer | PreviewServer)
 	server.middlewares.use((req, res, next) => void fragmentGatewayMiddleware(req, res, next));
 }
 
+/** sibling-fragments: a path that the host and both fragments answer, each with its own name */
+const SIBLING_FRAGMENTS_API = '/sibling-fragments-api/items';
+
+/**
+ * sibling-fragments: a products fragment and a footer that every page shows, next to each other on the host's page.
+ * A footer has no pages of its own, so it's registered without routes, and serves everything from its own directory.
+ * Each of them answers SIBLING_FRAGMENTS_API itself, and so does the host, so the test can tell whose server a call
+ * reached. The answers may be cached, so that the test also finds out whether the browser keeps them apart.
+ */
+function configureSiblingFragments(gateway: FragmentGateway, products: FragmentConfig) {
+	const api = (name: string) =>
+		new Response(name, { headers: { 'content-type': 'text/plain', 'cache-control': 'max-age=60' } });
+
+	const productsServer = Object.getOwnPropertyDescriptor(products, 'endpoint')!.get!;
+	Object.defineProperty(products, 'endpoint', {
+		value: (request: Request) =>
+			new URL(request.url).pathname === SIBLING_FRAGMENTS_API ? api('products') : productsServer(),
+	});
+
+	const footerDirectory = '/__wf/test.sibling-fragments-footer/';
+	throwOnWarnings(() =>
+		gateway.registerFragment({
+			fragmentId: 'test.sibling-fragments-footer',
+			piercing: false,
+			endpoint: (request: Request) => {
+				switch (new URL(request.url).pathname) {
+					case SIBLING_FRAGMENTS_API:
+						return api('footer');
+					case `${footerDirectory}footer.js`:
+						return new Response("document.querySelector('output').textContent = 'footer script ran';", {
+							headers: { 'content-type': 'text/javascript' },
+						});
+					case footerDirectory:
+						return new Response(
+							'<!doctype html><html><head><title>footer</title></head><body>' +
+								`<h2>footer</h2><output></output><script src="${footerDirectory}footer.js"></script></body></html>`,
+							{ headers: { 'content-type': 'text/html; charset=utf-8' } },
+						);
+					default:
+						return new Response('Not found', { status: 404 });
+				}
+			},
+		}),
+	);
+}
+
 async function getFragmentGatewayMiddleware(getServerUrl: () => string) {
 	const fragmentGateway = new FragmentGateway();
 	(await glob('**/', { ignore: ['dist/**', 'public/**', 'node_modules/**'] })).forEach((appDir) => {
@@ -240,6 +286,9 @@ async function getFragmentGatewayMiddleware(getServerUrl: () => string) {
 			case 'nested-iframes-portaled':
 			case 'pierced-nested-iframe-order':
 				fragmentConfig.exportNamedIframes = true;
+				break;
+			case 'sibling-fragments':
+				configureSiblingFragments(fragmentGateway, fragmentConfig);
 				break;
 			case 'fragment-csp':
 				fragmentConfig.fragmentRealmHeaders = {
@@ -402,6 +451,14 @@ async function getFragmentGatewayMiddleware(getServerUrl: () => string) {
 		}
 
 		// If the request is coming straight from the browser, then service it via the gateway.
-		return fragmentGatewayMiddleware(req, res, next);
+		return fragmentGatewayMiddleware(req, res, () => {
+			// sibling-fragments: the host's own answer to the path that both of its fragments have too
+			if (req.url === SIBLING_FRAGMENTS_API) {
+				res.writeHead(200, { 'content-type': 'text/plain', 'cache-control': 'max-age=60' });
+				res.end('host');
+				return;
+			}
+			next();
+		});
 	};
 }

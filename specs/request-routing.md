@@ -158,16 +158,17 @@ Anyone can send `X-Web-Fragment-Id`, so **every path of a fragment's server that
 
 ## Code map
 
-| File                                        | What it does                                                                                        |
-| ------------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| `src/gateway/fragment-gateway.ts`           | `FragmentConfig#routes`, `checkRoutes()`, `isCatchAllPattern()`, `routeTypeOf()`, `#findFragment()` |
-| `src/gateway/request-type.ts`               | `identifyRequestType()` and `identifyRequestTypeFromHeaders()`, with the `Sec-Fetch-Dest` fallback  |
-| `src/gateway/middleware/web.ts`             | computes the type before it matches, adds `Vary`                                                    |
-| `src/gateway/middleware/node.ts`            | `matchNodeRequestToFragment()` computes the same type from Node.js headers                          |
-| `src/elements/reframed/`                    | tags same-origin `fetch()` and XHR calls with `X-Web-Fragment-Id`                                   |
-| `test/gateway/routes.spec.ts`               | the rules above, on Node.js and with `getWebMiddleware()`                                           |
-| `src/gateway/request-type.spec.ts`          | the type of each request, also without `Sec-Fetch-Dest`                                             |
-| `test/playground/fragment-request-tagging/` | a fragment's call to a path outside its routes reaches it, in every browser                         |
+| File                                        | What it does                                                                                                                                 |
+| ------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/gateway/fragment-gateway.ts`           | `FragmentConfig#routes`, `checkRoutes()`, `isCatchAllPattern()`, `routeTypeOf()`, `#findFragment()`                                          |
+| `src/gateway/request-type.ts`               | `identifyRequestType()` and `identifyRequestTypeFromHeaders()`, with the `Sec-Fetch-Dest` fallback                                           |
+| `src/gateway/middleware/web.ts`             | computes the type before it matches, adds `Vary`                                                                                             |
+| `src/gateway/middleware/node.ts`            | `matchNodeRequestToFragment()` computes the same type from Node.js headers                                                                   |
+| `src/elements/reframed/`                    | tags same-origin `fetch()` and XHR calls with `X-Web-Fragment-Id`                                                                            |
+| `test/gateway/routes.spec.ts`               | the rules above, on Node.js and with `getWebMiddleware()`                                                                                    |
+| `src/gateway/request-type.spec.ts`          | the type of each request, also without `Sec-Fetch-Dest`                                                                                      |
+| `test/playground/fragment-request-tagging/` | a fragment's call to a path outside its routes reaches it, in every browser                                                                  |
+| `test/playground/sibling-fragments/`        | the host, a fragment and a footer without routes share a page and an api path: each reaches its own server, also through the browser's cache |
 
 ## Changing it
 
