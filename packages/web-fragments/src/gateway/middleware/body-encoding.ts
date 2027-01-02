@@ -15,11 +15,15 @@ export const SIGNATURES: Record<string, (head: Uint8Array) => boolean> = {
  * Reads at least `length` bytes of a stream, and returns them together with a stream of all of its bytes.
  *
  * @param clientSignal aborted once the client leaves. That cancels the stream, which may never get to its first bytes,
- * and ends the wait for them, as if the stream had ended.
+ * and ends the wait for them. The returned stream then fails, so that nobody takes the part that arrived for all of it.
  */
 export async function peek(body: ReadableStream<Uint8Array>, length: number, clientSignal?: AbortSignal) {
 	const reader = body.getReader();
-	const cancel = () => void reader.cancel(clientSignal?.reason).catch(() => {});
+	let clientLeft = false;
+	const cancel = () => {
+		clientLeft = true;
+		reader.cancel(clientSignal?.reason).catch(() => {});
+	};
 	if (clientSignal?.aborted) cancel();
 	clientSignal?.addEventListener('abort', cancel);
 	const chunks: Uint8Array[] = [];
@@ -40,8 +44,13 @@ export async function peek(body: ReadableStream<Uint8Array>, length: number, cli
 	}
 	return {
 		head: new Uint8Array(await new Blob(chunks as BlobPart[]).arrayBuffer()),
-		body: prepend(chunks, done ? undefined : reader),
+		body: clientLeft ? fail(clientSignal?.reason) : prepend(chunks, done ? undefined : reader),
 	};
+}
+
+/** A stream that fails as soon as it's read. */
+function fail(reason: unknown) {
+	return new ReadableStream<Uint8Array>({ pull: (controller) => controller.error(reason) }, { highWaterMark: 0 });
 }
 
 /** A stream of the chunks, followed by what is left to read. */

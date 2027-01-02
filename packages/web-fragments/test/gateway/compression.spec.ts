@@ -1605,6 +1605,32 @@ describe('web middleware: content encoding', () => {
 			await vi.waitFor(() => expect(cancelled).toBe(true), { timeout: 2000 });
 		});
 
+		it('should not return a part of a response as if it were complete when the client leaves', async () => {
+			vi.stubGlobal('Deno', {});
+			const gateway = new FragmentGateway();
+			gateway.registerFragment({
+				fragmentId: 'test.function',
+				routePatterns: ['/function/:_*'],
+				endpoint: async () =>
+					new Response(new ReadableStream({ start: (controller) => controller.enqueue(new Uint8Array([0x1f])) }), {
+						headers: { 'content-type': 'text/javascript', 'content-encoding': 'gzip' },
+					}),
+			});
+			const client = new AbortController();
+			const responding = getWebMiddleware(gateway)(
+				new Request('http://localhost/function/app.js', {
+					headers: { 'sec-fetch-dest': 'script' },
+					signal: client.signal,
+				}),
+				async () => new Response(null, { status: 404 }),
+			);
+			await new Promise((resolve) => setTimeout(resolve, 50));
+			client.abort();
+
+			const response = await responding;
+			await expect(response.arrayBuffer()).rejects.toThrow('aborted');
+		});
+
 		it('should pass an asset through in an encoding that Deno leaves alone', async () => {
 			const { middleware } = stubDeno('deflate', SCRIPT, 'text/javascript');
 
