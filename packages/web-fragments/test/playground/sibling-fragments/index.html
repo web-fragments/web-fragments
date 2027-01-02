@@ -1,0 +1,19 @@
+<!doctype html>
+<html>
+	<head>
+		<meta charset="UTF-8" />
+		<title>WF Playground: sibling-fragments</title>
+	</head>
+	<body>
+		<h1>WF Playground: sibling-fragments</h1>
+
+		<script type="module">
+			import { initializeWebFragments } from 'web-fragments';
+			initializeWebFragments();
+		</script>
+
+		<!-- the page's own fragment, and a footer that every page shows, from its own directory -->
+		<web-fragment fragment-id="test.sibling-fragments"></web-fragment>
+		<web-fragment fragment-id="test.sibling-fragments-footer" src="/__wf/test.sibling-fragments-footer/"></web-fragment>
+	</body>
+</html>
