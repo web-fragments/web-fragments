@@ -10,7 +10,7 @@ Scaffold a new web-fragment end-to-end. Work through the following steps:
 
    - `fragmentId` — a domain the user controls in reverse order, plus the fragment's name, e.g. `com.example.user-profile`. Derive it from the ids of fragments that the gateway already has, or ask for the domain. Without a domain, use `test.<name>`, e.g. `test.user-profile`, and tell the user to rename it before other teams use the fragment. Only lowercase letters, digits, `-` and `.`. See https://web-fragments.dev/documentation/naming-fragments
    - `name` — the last part of the id, e.g. `user-profile`
-   - `routePatterns` — one or more URL Pattern route patterns, e.g. `/profile/:userId`, `/profile/:_*`
+   - `routes.navigations` — the pages that show the fragment, as URL Pattern route patterns, e.g. `/profile/:userId`, `/profile/:_*`. Files and apis under `/__wf/<fragmentId>/` and the fragment's own `fetch()` calls need no pattern
    - Deployment target: `cloudflare` (Cloudflare Workers / Pages) or `node` (Express / Connect)
    - Whether SSR piercing should be enabled (default: yes)
    - `endpoint` — the fragment's origin URL, e.g. `http://127.0.0.1:3001`
@@ -36,7 +36,7 @@ const gateway = new FragmentGateway({
 
 gateway.registerFragment({
 	fragmentId: '<fragmentId>',
-	routePatterns: ['<routePattern>'],
+	routes: { navigations: ['<routePattern>'] },
 	endpoint: '<endpoint>',
 	piercing: true,
 	piercingClassNames: ['<name>'],
@@ -67,7 +67,7 @@ const gateway = new FragmentGateway({ piercingStyles: '' });
 
 gateway.registerFragment({
 	fragmentId: '<fragmentId>',
-	routePatterns: ['<routePattern>'],
+	routes: { navigations: ['<routePattern>'] },
 	endpoint: '<endpoint>',
 	piercing: true,
 	onEndpointFetchError: () => ({

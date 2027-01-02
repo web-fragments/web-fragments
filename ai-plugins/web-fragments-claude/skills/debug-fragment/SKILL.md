@@ -14,7 +14,7 @@ Work through each category below. For each check, inspect actual project files â
 
 **Gateway routing:**
 
-- Does the request URL match any `routePatterns`? Patterns use the URL Pattern syntax. A common mistake: `/products` does NOT match `/products/123` â€” use `/products/:_*` to match sub-paths.
+- Does the request URL match the fragment's `routes`? Page loads, iframes and the fragment's html are matched with `routes.navigations`; files and calls without the `X-Web-Fragment-Id` header with `routes.assets`. The fragment's own `fetch()` and XHR calls reach it whatever their path. Everything under `/__wf/<fragmentId>/` goes to the fragment without a pattern. Patterns use the URL Pattern syntax. A common mistake: `/products` does NOT match `/products/123` â€” use `/products/:_*` to match sub-paths.
 - Is `matchRequestToFragment` being reached? Add `console.log` to the middleware to verify.
 - Is the middleware placed before static file serving? If Express/Connect serves `index.html` before the fragment middleware runs, the gateway never sees the request.
 
@@ -22,7 +22,7 @@ Work through each category below. For each check, inspect actual project files â
 
 - Is the `endpoint` URL accessible from the gateway? In local dev, check the port is running.
 - Does the fragment endpoint return a 200 for the route? A 404 or 500 triggers `onEndpointFetchError` (or a default error response if that handler is missing).
-- Does the browser console show `Fragment realm init error!`? The reframed iframe (the hidden iframe that runs the fragment's JS) loaded something other than the gateway's stub document. Usually the route isn't covered by `routePatterns`, or the host origin sends `X-Frame-Options: DENY` for it (see section 5).
+- Does the browser console show `Fragment realm init error!`? The reframed iframe (the hidden iframe that runs the fragment's JS) loaded something other than the gateway's stub document. Usually the route isn't covered by `routes.navigations`, or the host origin sends `X-Frame-Options: DENY` for it (see section 5).
 
 **Client-side initialization:**
 

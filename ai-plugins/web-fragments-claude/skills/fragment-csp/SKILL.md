@@ -16,13 +16,13 @@ Two kinds of iframes are involved. Always say which one you mean:
 The reframed iframe:
 
 - Its `src` is the fragment's URL on the **host app's own origin**, so it is same-origin with the host page.
-- `<web-fragment>` adds `?__wf=reframed` to that URL. The gateway recognizes the request by this marker, its `Sec-Fetch-Dest: iframe` header and a matching `routePatterns` entry, and answers with a tiny stub document (`<title>Web Fragments: reframed</title>`) instead of forwarding to the fragment endpoint. The fragment endpoint's own response headers never apply to it.
+- `<web-fragment>` adds `?__wf=reframed` to that URL. The gateway recognizes the request by this marker, its `Sec-Fetch-Dest: iframe` header and a matching `routes.navigations` entry, and answers with a tiny stub document (`<title>Web Fragments: reframed</title>`) instead of forwarding to the fragment endpoint. The fragment endpoint's own response headers never apply to it.
 - `fragmentRealmHeaders` in `registerFragment()` (`iframeHeaders` before it was renamed, which still works until 1.0) adds or overrides headers on that stub response.
 - If the stub can't be framed, or a different document loads, reframed throws `Fragment realm init error!` in the browser console and names the likely cause (missing route pattern, or `X-Frame-Options: DENY`).
 
 So what matters is what the **host app's origin** sends for the request of the reframed iframe, and what the **host page's** CSP allows.
 
-The requests of nested iframes don't have the marker. If one matches `routePatterns`, the gateway passes it on to the fragment endpoint, whose headers apply. `fragmentRealmHeaders` doesn't.
+The requests of nested iframes don't have the marker. If one matches `routes.navigations`, the gateway passes it on to the fragment endpoint, whose headers apply. `fragmentRealmHeaders` doesn't.
 
 ## Step 1 — Find existing CSP configuration
 
@@ -63,7 +63,7 @@ For the **stub document of the reframed iframe**, if an app-wide policy is stric
 ```ts
 gateway.registerFragment({
 	fragmentId: 'com.example.products',
-	routePatterns: ['/products/:_*'],
+	routes: { navigations: ['/products/:_*'] },
 	endpoint: 'https://products.example.com',
 	fragmentRealmHeaders: {
 		'X-Frame-Options': 'SAMEORIGIN',
