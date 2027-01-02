@@ -1,3 +1,4 @@
+import { imitate } from './realm-patches';
 import { type NestedIframes, ReframedShadowRoot, reframedMetadataSymbol } from './reframed';
 import type { FragmentDocument } from './fragment-document';
 import { DESTROYED_FRAGMENT, reframedDomInsertion } from './script-execution';
@@ -38,29 +39,30 @@ const patchedCharacterDataMembers = ['replaceWith', 'before', 'after'] as const;
  *
  * The patched members are generic: for nodes outside of a fragment (such as the iframe's own document) they behave
  * like the unpatched ones.
+ *
+ * Each fragment gets functions of its own that call the main window's. Libraries mark a function that they already
+ * wrapped with a property, and one fragment's mark must not be on the function of the app shell or of another fragment.
  */
 export function initializeMainContextPatchesInFrame(iframeWindow: Window & typeof globalThis) {
-	for (const member of patchedNodeMembers) {
-		Object.defineProperty(
-			iframeWindow.Node.prototype,
-			member,
-			Object.getOwnPropertyDescriptor(Node.prototype, member)!,
-		);
-	}
-	for (const member of patchedElementMembers) {
-		Object.defineProperty(
-			iframeWindow.Element.prototype,
-			member,
-			Object.getOwnPropertyDescriptor(Element.prototype, member)!,
-		);
-	}
-	for (const member of patchedCharacterDataMembers) {
-		Object.defineProperty(
-			iframeWindow.CharacterData.prototype,
-			member,
-			Object.getOwnPropertyDescriptor(CharacterData.prototype, member)!,
-		);
-	}
+	const copyMembers = (prototype: object, mainPrototype: object, members: readonly string[]) => {
+		for (const member of members) {
+			const { value, get, ...descriptor } = Object.getOwnPropertyDescriptor(mainPrototype, member)!;
+			if (value) {
+				const method = function (this: unknown, ...args: unknown[]) {
+					return Reflect.apply(value, this, args);
+				};
+				Object.defineProperty(prototype, member, { ...descriptor, value: imitate(method, value) });
+			} else {
+				const getter = function (this: unknown) {
+					return get!.call(this);
+				};
+				Object.defineProperty(prototype, member, { ...descriptor, get: imitate(getter, get!) });
+			}
+		}
+	};
+	copyMembers(iframeWindow.Node.prototype, Node.prototype, patchedNodeMembers);
+	copyMembers(iframeWindow.Element.prototype, Element.prototype, patchedElementMembers);
+	copyMembers(iframeWindow.CharacterData.prototype, CharacterData.prototype, patchedCharacterDataMembers);
 }
 
 /**
@@ -72,7 +74,7 @@ export function patchRangeInFrame(iframeWindow: Window & typeof globalThis) {
 	const { prototype } = iframeWindow.Range;
 	for (const method of ['insertNode', 'surroundContents'] as const) {
 		const unpatchedMethod = prototype[method];
-		prototype[method] = function (this: Range, node: Node) {
+		prototype[method] = imitate(function (this: Range, node: Node) {
 			const { fragmentDocument, nestedIframes } = getFragmentInsertion(this.startContainer);
 			reframedDomInsertion(
 				[node],
@@ -81,7 +83,7 @@ export function patchRangeInFrame(iframeWindow: Window & typeof globalThis) {
 				this.startContainer,
 				nestedIframes,
 			);
-		};
+		}, unpatchedMethod);
 	}
 }
 
@@ -98,7 +100,7 @@ export function patchDocumentFragmentInFrame(iframeWindow: Window & typeof globa
 	const { prototype } = iframeWindow.DocumentFragment;
 	for (const method of ['append', 'prepend', 'replaceChildren'] as const) {
 		const unpatchedMethod = prototype[method];
-		prototype[method] = function (this: DocumentFragment, ...nodes: (Node | string)[]) {
+		prototype[method] = imitate(function (this: DocumentFragment, ...nodes: (Node | string)[]) {
 			// A document fragment that isn't a shadow root is never part of a fragment's DOM, and it's the usual receiver.
 			if (!(this as ShadowRoot | undefined)?.host) return unpatchedMethod.apply(this, nodes);
 			const { fragmentDocument, nestedIframes } = getFragmentInsertion(this);
@@ -111,7 +113,7 @@ export function patchDocumentFragmentInFrame(iframeWindow: Window & typeof globa
 				this,
 				nestedIframes,
 			);
-		};
+		}, unpatchedMethod);
 	}
 }
 
@@ -348,7 +350,7 @@ export function registerFragmentRealm(iframeWindow: Window & typeof globalThis) 
  * The listener can be a proxy, whose prototype can't be read once it's revoked, or whose prototype chain never ends. The
  * browser accepts such listeners, so they count as the host page's instead of making addEventListener() throw or hang.
  */
-function getListenerFragmentWindow(listener: unknown) {
+export function getListenerFragmentWindow(listener: unknown) {
 	if (typeof listener !== 'function' && (typeof listener !== 'object' || listener === null)) return undefined;
 	let lastPrototype: object = listener;
 	try {

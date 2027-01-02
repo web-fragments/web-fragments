@@ -43,6 +43,8 @@ type ProjectedIframe = {
 	home: Element | null;
 	/** The fragment window on which the iframe's name is defined, see exposeByName(). */
 	exposedOn: Window | null;
+	/** The getter of that property, unless the fragment replaced it */
+	exposedGetter?: () => Window | null;
 };
 
 type FragmentIframes = {
@@ -298,14 +300,20 @@ function exposeByName(projectedIframe: ProjectedIframe, root: ShadowRoot) {
 	if (!name || !fragmentWindow || name in fragmentWindow) return;
 
 	const { iframe } = projectedIframe;
+	const getIframeWindow = () => {
+		const iframeWindow = iframe.contentWindow;
+		return iframeWindow && windowWithPostMessageFromMain(iframeWindow);
+	};
 	Object.defineProperty(fragmentWindow, name, {
 		configurable: true,
-		get() {
-			const iframeWindow = iframe.contentWindow;
-			return iframeWindow && windowWithPostMessageFromMain(iframeWindow);
+		get: getIframeWindow,
+		// like the browser's named access, the fragment can replace it with a property of its own
+		set(value: unknown) {
+			Object.defineProperty(fragmentWindow, name, { value, configurable: true, enumerable: true, writable: true });
 		},
 	});
 	projectedIframe.exposedOn = fragmentWindow;
+	projectedIframe.exposedGetter = getIframeWindow;
 }
 
 function hideName(projectedIframe: ProjectedIframe) {
@@ -313,7 +321,8 @@ function hideName(projectedIframe: ProjectedIframe) {
 	const name = projectedIframe.iframe.getAttribute('name');
 	if (fragmentWindow && name) {
 		try {
-			Reflect.deleteProperty(fragmentWindow, name);
+			const isExposed = Object.getOwnPropertyDescriptor(fragmentWindow, name)?.get === projectedIframe.exposedGetter;
+			if (isExposed) Reflect.deleteProperty(fragmentWindow, name);
 		} catch {
 			// the fragment's window is gone
 		}

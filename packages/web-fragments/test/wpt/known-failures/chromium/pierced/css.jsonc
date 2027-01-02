@@ -508,9 +508,7 @@
 					"CSSPageRule must be primary interface of sheet.cssRules[2]",
 					"CSSMarginRule must be primary interface of sheet.cssRules[2].cssRules[0]",
 					"CSSNamespaceRule must be primary interface of sheet.cssRules[1]",
-					"Window interface: operation getComputedStyle(Element, optional CSSOMString?)",
-					"Document interface: document must inherit property \"styleSheets\" with the proper type",
-					"Document interface: document must inherit property \"adoptedStyleSheets\" with the proper type"
+					"Window interface: operation getComputedStyle(Element, optional CSSOMString?)"
 				]
 			}
 		},
@@ -709,7 +707,6 @@
 			"fails": {
 				"host-realm-objects": [
 					"IntersectionObserver interface: existence and properties of interface object",
-					"IntersectionObserver interface object length",
 					"IntersectionObserver interface: existence and properties of interface prototype object",
 					"IntersectionObserver interface: attribute root",
 					"IntersectionObserver interface: attribute rootMargin",

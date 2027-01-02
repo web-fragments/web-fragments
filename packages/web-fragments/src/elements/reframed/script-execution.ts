@@ -8,8 +8,12 @@ import {
 	isScript,
 	markScriptAsStarted,
 	nativeAppendChild,
+	nativeCreateElementNS,
+	nativeImportNode,
 	nativeInsertBefore,
+	nativeRemoveAttribute,
 	nativeRemoveChild,
+	nativeSetAttribute,
 	updateScriptAttribute,
 	updateScriptAttributes,
 	updateScriptCopy,
@@ -210,7 +214,7 @@ export function prepareScript(script: ScriptElement, fragmentDocument: FragmentD
 	// The copy must be made before the script is marked as started, because cloning copies that flag. For the same
 	// reason, a script the browser has already marked as started produces a copy that doesn't run: scripts parsed by
 	// innerHTML, insertAdjacentHTML() or outerHTML never run, exactly as they wouldn't outside of a fragment.
-	copies.set(script, fragmentDocument.document.importNode(script, false));
+	copies.set(script, nativeImportNode.call(fragmentDocument.document, script, false) as ScriptElement);
 	markScriptAsStarted(script);
 }
 
@@ -303,7 +307,7 @@ function watchScript(script: ScriptElement, fragmentDocument: FragmentDocument) 
 		} else {
 			// The browser doesn't run a data block when its type changes, but only at the next change.
 			updateScriptAttributes(copy, script);
-			copy.setAttribute('type', 'inert');
+			nativeSetAttribute.call(copy, 'type', 'inert');
 			updateChildren();
 			insertCopy();
 			updateScriptAttribute(copy, script, 'type', null);
@@ -417,9 +421,8 @@ function watchScript(script: ScriptElement, fragmentDocument: FragmentDocument) 
 export function handleEmptyParserScript(script: ScriptElement, fragmentDocument: FragmentDocument) {
 	handledScripts.delete(script);
 	// The script is marked as started already, so copying it would result in a script that doesn't run.
-	const { document, window } = fragmentDocument;
-	const { createElementNS } = window.Document.prototype;
-	copies.set(script, createElementNS.call(document, script.namespaceURI, script.localName) as unknown as ScriptElement);
+	const copy = nativeCreateElementNS.call(fragmentDocument.document, script.namespaceURI, script.localName);
+	copies.set(script, copy as ScriptElement);
 	runScript(script, fragmentDocument);
 }
 
@@ -492,10 +495,8 @@ export function executeInertPreloadLink(inertLink: HTMLLinkElement, fragmentDocu
 	}
 	executedLinks.add(inertLink);
 
-	const link = fragmentDocument.document.importNode(inertLink, true);
-	link.removeAttribute('id');
-	link.removeAttribute('onload');
-	link.removeAttribute('onerror');
+	const link = nativeImportNode.call(fragmentDocument.document, inertLink, true) as HTMLLinkElement;
+	for (const name of ['id', 'onload', 'onerror']) nativeRemoveAttribute.call(link, name);
 	if (inertLink.nonce) link.nonce = inertLink.nonce;
 	restoreLinkRel(link);
 	compileEventHandlerAttributes(inertLink, fragmentDocument);
@@ -752,13 +753,6 @@ export function patchSpecialHtmlElement(node: Element, fragmentDocument: Fragmen
 			tagName: { get: () => name, configurable: true },
 		});
 
-		// if the node is WF-HEAD, we are done
-		if (name === 'HEAD') return;
-
-		// otherwise we need to patch addEventListener and removeEventListener to support retargeting to main <html> and <body> elements
-		const { document } = fragmentDocument;
-		node.addEventListener = document.addEventListener;
-		node.removeEventListener = document.removeEventListener;
 		if (name === 'BODY') patchBodyEventHandlers(node, fragmentDocument);
 	}
 }

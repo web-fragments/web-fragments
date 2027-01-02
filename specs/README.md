@@ -8,6 +8,7 @@ Each file here describes how a significant part of Web Fragments works today, an
 | [Request routing](request-routing.md)                                                   | Which fragment serves a request, and `routes`                  |
 | [Gateway compression](gateway-compression.md)                                           | How the gateway treats `Content-Encoding`, per runtime         |
 | [Script execution](../packages/web-fragments/src/elements/reframed/SCRIPT-EXECUTION.md) | How and when the scripts of a fragment run                     |
+| [Patches made by fragments](fragment-patches.md)                                        | How a fragment's patches to browser APIs stay in the fragment  |
 
 - **Read the spec before you change what it covers.** It lists the rules that have to stay true, and solutions that were tried and didn't work.
 - **Update the spec in the same pull request as the code**, so that it always describes the code next to it. If the two disagree, that's a bug.

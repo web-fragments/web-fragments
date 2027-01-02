@@ -1,4 +1,5 @@
 import { getPosition, HtmlMirror } from './html-mirror';
+import { adoptStyleSheets } from './iframe-patches';
 import { handleEmptyParserScript, prepareParsedElement } from './script-execution';
 import {
 	canRun,
@@ -9,6 +10,12 @@ import {
 	isHtmlElement,
 	isParserBlocking,
 	isScript,
+	nativeCreateElement,
+	nativeCreateElementNS,
+	nativeDispatchEvent,
+	nativeImportNode,
+	nativeRemoveAttribute,
+	nativeSetAttribute,
 	serializeScript,
 } from './scripts';
 import type { ScriptElement } from './scripts';
@@ -35,7 +42,8 @@ export class FragmentDocument {
 	readonly #native: Pick<Document, 'open' | 'write' | 'close' | 'getElementById'>;
 	readonly #getCurrentScript: () => ScriptElement | null;
 	readonly #setTimeout: (callback: () => void) => void;
-	readonly #addEventListener: EventTarget['addEventListener'];
+	/** The method of the fragment realm's EventTarget.prototype, as long as the fragment doesn't patch it, as zone.js does. */
+	reframedAddEventListener: EventTarget['addEventListener'] | undefined;
 	#trustedHtml: (html: string) => string = (html) => html;
 	#trustedScript: (code: string) => string = (code) => code;
 
@@ -108,7 +116,6 @@ export class FragmentDocument {
 		)!.get!.bind(this.document);
 
 		this.#setTimeout = this.window.setTimeout.bind(this.window);
-		this.#addEventListener = this.window.EventTarget.prototype.addEventListener;
 		// added by the gateway, see middleware/web.ts
 		this.#hasContentSecurityPolicy = this.document.querySelector('meta[name="web-fragments:csp"]') !== null;
 
@@ -172,7 +179,7 @@ export class FragmentDocument {
 			// A listener of the load event can make the app shell remove the fragment, and a window that left its iframe has
 			// no `PageTransitionEvent` in Chromium.
 			if (isShown || !this.document.defaultView) return;
-			window.dispatchEvent(new window.PageTransitionEvent('pageshow', { persisted: false }));
+			nativeDispatchEvent.call(window, new window.PageTransitionEvent('pageshow', { persisted: false }));
 		};
 		nativeAddEventListener.call(window, 'load', (event) => void onLoad(event));
 		this.onOpen?.();
@@ -341,6 +348,8 @@ export class FragmentDocument {
 		input: HtmlInput,
 		{ startTag, endTag } = serializeScript(script),
 	): Promise<void> | undefined {
+		// the script can patch CSSStyleSheet.prototype, which must apply to the style sheets that are there already
+		adoptStyleSheets(this.document);
 		const external = getScriptUrl(script) !== null;
 		const { body } = this.#elements;
 		const previousElement = body.lastElementChild;
@@ -371,7 +380,7 @@ export class FragmentDocument {
 			this.#originals.set(copy, script);
 			// The browser has read the attribute already. WebKit makes async scripts wait for the end of the html until the page
 			// was painted, which never happens in a hidden iframe. It checks the attribute again for that.
-			copy.removeAttribute('async');
+			nativeRemoveAttribute.call(copy, 'async');
 		}
 
 		if (script.nonce) this.#nonce = script.nonce;
@@ -451,6 +460,7 @@ export class FragmentDocument {
 		copy: ScriptElement,
 		run = () => void nativeAppendChild.call(this.#elements.head, copy),
 	) {
+		adoptStyleSheets(this.document);
 		if (!this.#originals.has(copy)) this.#keepZone(copy);
 		this.#originals.set(copy, script);
 		// If the inserting script can write, then so can an inline script that it inserts.
@@ -470,7 +480,7 @@ export class FragmentDocument {
 	 */
 	#keepZone(copy: ScriptElement) {
 		const { addEventListener } = this.window.EventTarget.prototype;
-		if (addEventListener === this.#addEventListener) return;
+		if (addEventListener === this.reframedAddEventListener) return;
 		this.#copiesInZones.add(copy);
 		for (const type of ['load', 'error']) {
 			addEventListener.call(copy, type, () => this.#dispatchSettled(copy, type));
@@ -522,7 +532,8 @@ export class FragmentDocument {
 		if (blockingScript) this.#settlingCopy = copy;
 		this.#ranCopy = undefined;
 		try {
-			this.getOriginal(copy)?.dispatchEvent(new this.window.Event(type));
+			const original = this.getOriginal(copy);
+			if (original) nativeDispatchEvent.call(original, new this.window.Event(type));
 		} finally {
 			this.#settlingCopy = undefined;
 		}
@@ -538,7 +549,7 @@ export class FragmentDocument {
 		if (!original?.isConnected) return;
 		event.stopImmediatePropagation();
 		// the event has all the properties that its constructor takes
-		original.dispatchEvent(new this.window.SecurityPolicyViolationEvent(event.type, event));
+		nativeDispatchEvent.call(original, new this.window.SecurityPolicyViolationEvent(event.type, event));
 	}
 
 	get currentScript(): ScriptElement | null {
@@ -576,14 +587,14 @@ export class FragmentDocument {
 		// The DOM of a fragment outlives its iframe, and nothing runs for a fragment that is gone. Its window has no
 		// policy for Trusted Types in WebKit, which throws, and the browser would then run the attribute in the host realm.
 		if (!this.document.defaultView) return null;
-		const { Document, Object: FragmentObject } = this.window as Window & typeof globalThis;
+		const { Object: FragmentObject } = this.window as Window & typeof globalThis;
 		const create = ({ namespaceURI, localName }: Element) =>
-			Document.prototype.createElementNS.call(this.document, namespaceURI, localName);
+			nativeCreateElementNS.call(this.document, namespaceURI, localName);
 		const copy = create(element);
 		const form = (element as HTMLInputElement).form;
 		const formCopy = form && copy.localName !== 'form' ? create(form) : null;
 		if (formCopy) nativeAppendChild.call(formCopy, copy);
-		copy.setAttribute(attribute, this.#trustedScript(code));
+		nativeSetAttribute.call(copy, attribute, this.#trustedScript(code));
 
 		const getHandler = findGetter(copy, attribute);
 		if (formCopy) Object.setPrototypeOf(formCopy, forwardTo(form!, FragmentObject));
@@ -599,7 +610,7 @@ export class FragmentDocument {
 		if (this.#originalsInHead.has(element)) return;
 		this.#originalsInHead.add(element);
 		if (element.localName === 'meta') this.#hasContentSecurityPolicy = true;
-		nativeAppendChild.call(this.#elements.head, this.document.importNode(element, true));
+		nativeAppendChild.call(this.#elements.head, nativeImportNode.call(this.document, element, true));
 	}
 
 	readonly #originalsInHead = new WeakSet<Element>();
@@ -607,11 +618,11 @@ export class FragmentDocument {
 	/** Sets a handler of the window, from an attribute of the fragment's body element. */
 	setWindowEventHandler(attribute: string, code: string) {
 		const { body } = this.#elements;
-		body.setAttribute(attribute, this.#trustedScript(code));
+		nativeSetAttribute.call(body, attribute, this.#trustedScript(code));
 		if (!Object.hasOwn(this.retargetedWindowHandlers, attribute)) return;
 		// The main window has the events of this one, so the patched property of the window must have the handler.
 		const handler = Reflect.get(body, attribute);
-		body.removeAttribute(attribute);
+		nativeRemoveAttribute.call(body, attribute);
 		// Firefox keeps the handler of an attribute that is removed
 		Reflect.set(body, attribute, null);
 		Reflect.set(this.window, attribute, handler);
@@ -650,10 +661,7 @@ export class FragmentDocument {
 		const html = strings.map(String).join('');
 		if (!TrustedHTML || strings.every((value) => value instanceof TrustedHTML)) return html;
 		// This attribute is checked in the same way, and isn't parsed until the iframe is connected.
-		this.#uncheckedHtml ??= this.window.Document.prototype.createElement.call(
-			this.document,
-			'iframe',
-		) as HTMLIFrameElement;
+		this.#uncheckedHtml ??= nativeCreateElement.call(this.document, 'iframe') as HTMLIFrameElement;
 		this.#uncheckedHtml.srcdoc = html;
 		return this.#uncheckedHtml.srcdoc;
 	}

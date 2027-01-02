@@ -2,7 +2,7 @@ import type { FragmentDocument } from './fragment-document';
 import { getLoadingHeldBackNestedIframes } from './held-back-nested-iframes';
 import { reframedMetadataSymbol, type ReframedShadowRoot } from './reframed';
 import { onSettled } from './resource-events';
-import { isHtmlElement, isScript, nativeAppendChild } from './scripts';
+import { isHtmlElement, isScript, nativeAppendChild, nativeCreateElement } from './scripts';
 import { isStylesheetLoading, loadsStylesheet, stylesheetSettled } from './stylesheets';
 
 /**
@@ -20,10 +20,9 @@ export function delayLoadEvent(
 	signal: AbortSignal,
 ) {
 	const createBlocker = () => {
-		const createElement = window.Document.prototype.createElement;
 		// Iframes in a shadow root aren't in `window.frames`, where the fragment's code would find the blocker.
-		const host = createElement.call(document, 'div');
-		const blocker = createElement.call(document, 'iframe') as HTMLIFrameElement;
+		const host = nativeCreateElement.call(document, 'div');
+		const blocker = nativeCreateElement.call(document, 'iframe') as HTMLIFrameElement;
 		nativeAppendChild.call(nativeAttachShadow.call(host, { mode: 'closed' }), blocker);
 		nativeAppendChild.call(getNativeDocumentElement.call(document)!, host);
 		// close the same document that was opened, even if the iframe is gone
