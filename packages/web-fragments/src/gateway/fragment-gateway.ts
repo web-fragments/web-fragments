@@ -629,6 +629,22 @@ export interface FragmentMiddlewareOptions {
 	 */
 	mode?: 'production' | 'development';
 	/**
+	 * Report in the standard `Server-Timing` response header how long the app shell and the fragment took to answer, to
+	 * find out why a page is slow. The browser's devtools show it in the Network panel, and scripts can read it from
+	 * `performance.getEntriesByType('navigation')`.
+	 *
+	 * Every visitor can see the header. It has the ids of fragments and durations, but no urls and no error details. So
+	 * by default it's only sent in development mode.
+	 *
+	 * See https://web-fragments.dev/documentation/gateway#server-timing for the metrics.
+	 *
+	 * @example
+	 * getWebMiddleware(gateway, { serverTiming: true });
+	 *
+	 * @default true in development mode, false in production mode
+	 */
+	serverTiming?: boolean;
+	/**
 	 * Serve the reframed stub document to every iframe request that matches a fragment, as older gateways did,
 	 * instead of only to the hidden iframe of `<web-fragment>`, which marks its request with `?__wf=reframed`.
 	 *
