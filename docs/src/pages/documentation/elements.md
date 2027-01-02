@@ -101,7 +101,7 @@ The gateway also logs an error if it finds a second bound element in the app she
 To show a bound fragment a second time, register it with the gateway again, with the same config and under another `fragmentId`, and give the second element that id. Register it after the first one: the request for a page doesn't name a fragment, so the gateway pierces the first registered fragment that matches. Set `piercing: false` if the second copy should always load in the browser:
 
 ```js
-const cart = { endpoint: 'https://cart.example.com', routePatterns: ['/cart/:_*'] };
+const cart = { endpoint: 'https://cart.example.com', routes: { navigations: ['/cart/:_*'] } };
 
 gateway.registerFragment({ fragmentId: 'com.example.cart', ...cart });
 gateway.registerFragment({ fragmentId: 'com.example.cart-sidebar', ...cart, piercing: false });

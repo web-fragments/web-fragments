@@ -48,10 +48,12 @@ For example a shopping cart application fragment hosted remotely and being fetch
 gateway.registerFragment({
 	fragmentId: 'com.example.cart',
 	piercingClassNames: ['cart'],
-	routePatterns: ['/shop/:_*'],
+	routes: { navigations: ['/shop/:_*'] }, // pages that show the cart; its files are in /__wf/com.example.cart/
 	endpoint: 'https://mycart.example.com',
 });
 ```
+
+[Routes](#routes) explains which requests need a pattern.
 
 The `endpoint` is the origin of the fragment's server: an `http:` or `https:` URL without a path, query, hash, username or password. The gateway adds the path and query of each request itself, and logs a warning if the `endpoint` contains anything else. This will be an error in 1.0. To send requests to a different path, or to choose the origin for each request, use an [endpoint function](#endpoint-functions).
 
@@ -64,7 +66,7 @@ The `endpoint` can also be a function. The gateway calls it with each request fo
 ```js
 gateway.registerFragment({
 	fragmentId: 'com.example.generated-apps',
-	routePatterns: ['/_generated/:appId/:_*'],
+	routes: { navigations: ['/_generated/:appId/:_*'], assets: ['/_generated/:appId/:_*'] },
 	endpoint: (request) => lookUpAppOrigin(request), // 'https://app-42.example.com'
 });
 ```
@@ -117,7 +119,7 @@ A few things to know when the function returns a string or a `Request`:
 ```js
 gateway.registerFragment({
 	fragmentId: 'com.example.weather',
-	routePatterns: ['/weather/:_*'],
+	routes: { navigations: ['/weather/:_*'] },
 	endpoint: (request) => {
 		request.headers.delete('cookie'); // someone else runs this server
 		return 'https://widgets.example.com';
@@ -190,23 +192,78 @@ Don't deploy an app in development mode, because every visitor can see these det
 
 ### Serve the application over https
 
-Browsers must load the application over `https:`, or from `localhost` during development. The gateway uses the [`Sec-Fetch-Dest`](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Sec-Fetch-Dest) request header to tell a page navigation from a request for an asset, and browsers don't send it to other `http:` addresses:
+Serve the application over `https:`, or from `localhost` during development. Browsers send the [`Sec-Fetch-Dest`](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Sec-Fetch-Dest) request header only to such addresses, and the gateway uses it to tell a page load from an iframe, a file or a call. At another plain `http:` address, such as `http://192.168.1.20:3000` when you test with a phone, and in Safari before 16.4, the header is missing, and the gateway goes by the other headers of the request:
 
-| Address                    | Works                                      |
-| -------------------------- | ------------------------------------------ |
-| `https://app.example.com`  | Yes                                        |
-| `http://localhost:3000`    | Yes                                        |
-| `http://app.example.com`   | No, the fragment shows up without the app  |
-| `http://192.168.1.20:3000` | No, for example when you test with a phone |
+| Request                                                      | Without `Sec-Fetch-Dest`                                                                                                                                                                           |
+| ------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Page loads                                                   | Work: a `GET` that accepts `text/html` is a page load                                                                                                                                              |
+| The html, `fetch()` and `XMLHttpRequest` calls of a fragment | Work: `<web-fragment>` marks them with headers of its own                                                                                                                                          |
+| Files, such as scripts, styles and images                    | Work                                                                                                                                                                                               |
+| [Nested iframes](/documentation/glossary#nested-iframe)      | Count as page loads: a nested iframe whose url is in the fragment's `navigations` shows the whole application. Give it a url in [the fragment's own directory](#a-fragments-own-directory) instead |
+
+Caches don't keep page loads and other requests to the same url apart there, so don't put a shared cache in front of such an address.
 
 If a proxy or load balancer in front of the gateway handles `https:`, it can connect to the gateway over plain `http:`, as long as it forwards the `Sec-Fetch-Dest` header.
 
-### URL patterns of a fragment
+### Routes
 
-A typical fragment has two kinds of urls:
+**A request belongs to the fragment that made it, whatever its path.** A fragment works the same on its own server and inside your app: when it calls `fetch('/api/items')`, the call reaches the fragment's server, as it would without the app shell. Two fragments on one page can both call `/api/items`, and each one reaches its own server.
 
-- **Pages**, such as `/shop/shoes`: navigating to one of them with the browser shows the fragment. List their patterns in `routePatterns`.
-- **Assets and APIs**, such as scripts, styles and the urls that the fragment calls with `fetch()`. Put them in [the fragment's own directory](#a-fragments-own-directory), `/__wf/<fragmentId>/`, which needs no pattern. A fragment that can't do that needs a pattern for them too, one that no other fragment and no page of the app uses.
+A fragment keeps its files and apis in [its own directory](#a-fragments-own-directory), `/__wf/<fragmentId>/`, which needs no pattern. So its `routes` only list the pages of your app that show it:
+
+```js
+gateway.registerFragment({
+	fragmentId: 'com.example.shop',
+	endpoint: 'https://shop.example.com',
+	// its files and apis are in /__wf/com.example.shop/, which needs no pattern
+	routes: { navigations: ['/shop/:_*'] },
+});
+```
+
+| Request                                                                          | Goes to the fragment when                                          |
+| -------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| Anything under `/__wf/com.example.shop/`                                         | always, see [the fragment's directory](#a-fragments-own-directory) |
+| The fragment's own `fetch()` and `XMLHttpRequest` calls                          | always, whatever the path                                          |
+| A page load, and `<web-fragment>` loading the fragment's html                    | a `navigations` pattern matches                                    |
+| Scripts, styles, images and fonts, and `fetch()` calls from outside the fragment | an `assets` pattern matches                                        |
+
+A fragment that shows up on no page of its own needs no `routes` at all. If some of its files can't move into its directory yet, list their path in `assets`, for example while you migrate:
+
+```js
+routes: { navigations: ['/shop/:_*'], assets: ['/shop-static/:_*'] },
+```
+
+- **An `assets` pattern can't match every path**, such as `/:_*`: nothing says who requested a file, so the fragment would get the files of your app and of all other fragments. `registerFragment()` throws an error for it. A `navigations` pattern can, for a fragment that's on every page.
+- **There's no list for data requests.** The gateway doesn't need one, because a fragment's calls say which fragment made them: `<web-fragment>` adds the `X-Web-Fragment-Id` header to the fragment's `fetch()` and `XMLHttpRequest` calls. WebSockets, `EventSource` and `sendBeacon()` can't carry a header, so for now give them urls in the fragment's directory, which needs no pattern.
+- **Calls that can't say which fragment made them** go by the `assets` patterns, like files: for example a `fetch()` in a Web Worker. Serve them from the fragment's directory, which needs no pattern.
+- **Register every `fragment-id` that a page uses.** A `fetch()` call or soft navigation that names an id that isn't registered gets a `404`, and the `<web-fragment>` fires an `error` event. While a fragment of the gateway still uses the deprecated `routePatterns`, such a request is routed by its path instead, with a warning, so that nothing breaks when you upgrade. To show a fragment twice, use the same `fragment-id` for an unbound copy, or register the second id too, see [Showing a fragment more than once](/documentation/elements/#showing-a-fragment-more-than-once).
+- **Fragments shouldn't send requests to each other.** A fragment's call into another fragment's directory still reaches it, but the gateway warns, and it will be a `400` in 1.0. One app that's registered under two ids, with the same `endpoint`, isn't affected, and neither are files that a `<script>` or `<link>` loads.
+- **Every path of the fragment's server can be reached through your app**, not only the listed ones, because any client can name a fragment in the `X-Web-Fragment-Id` header that `<web-fragment>` sends. That's the same as deploying the fragment on its own. If a fragment's server has paths that only your app should reach, protect them as you would on a public server.
+- **Caches have to keep fragments apart.** A fragment's call to `/api/items` and your app's call to the same url can get different answers. The gateway adds `Vary: X-Web-Fragment-Id` to both answers, which browsers honor, but many CDNs don't. Don't cache such urls in a shared cache, or serve the fragment's calls from its directory.
+
+#### Migrating from `routePatterns`
+
+`routePatterns` is deprecated and will be removed in 1.0. It still works, and `registerFragment()` warns about it. With `routes`, the fragment's own `fetch()` and `XMLHttpRequest` calls reach the fragment whatever their path, also calls to urls of your app, and files are matched only with `assets`. A config can't have both.
+
+1. If the fragment calls urls of your app, for example for the signed-in user, get that data through the fragment's own server instead, or from the host page. A fragment that relies on your app can't run on its own.
+2. Replace `routePatterns` with `routes`. Pages go in `navigations`. A pattern that matches every path, such as `/:_*`, goes only in `navigations`: in `assets` it would take every file of your app. Api paths that only the fragment calls need no pattern anymore.
+3. Move the fragment's files into its own directory, `/__wf/<fragmentId>/`, where they need no pattern, and give the fragment an id that starts with your domain. Files that can't move yet can keep their old path in `assets` for a while, such as `assets: ['/_fragment/cart/:_*']`. [Rename a fragment](/documentation/naming-fragments#rename-a-fragment) has the steps for changing the id while the files move, also when several apps embed the fragment.
+
+```js
+// before
+gateway.registerFragment({
+	fragmentId: 'cart',
+	routePatterns: ['/shop/:_*', '/_fragment/cart/:_*', '/api/cart/:_*'],
+	endpoint: 'https://mycart.example.com',
+});
+
+// after: its files and apis are in /__wf/com.example.cart/
+gateway.registerFragment({
+	fragmentId: 'com.example.cart',
+	routes: { navigations: ['/shop/:_*'] },
+	endpoint: 'https://mycart.example.com',
+});
+```
 
 ### A fragment's own directory
 
@@ -215,7 +272,7 @@ Everything under `/__wf/<fragmentId>/` belongs to the fragment with that id: ass
 ```js
 gateway.registerFragment({
 	fragmentId: 'com.example.cart',
-	routePatterns: ['/shop/:_*'], // /__wf/com.example.cart/ is included
+	routes: { navigations: ['/shop/:_*'] }, // /__wf/com.example.cart/ is included
 	endpoint: 'https://mycart.example.com',
 });
 ```
@@ -223,8 +280,8 @@ gateway.registerFragment({
 - The fragment's server gets the path unchanged, so it has to serve its files under `/__wf/com.example.cart/` too.
 - A page or file that's opened by itself, for example with a link to `/__wf/com.example.cart/invoice.pdf`, comes from the fragment unchanged. It isn't pierced into the app shell.
 - The id has to match the directory exactly, including upper and lower case. If the gateway doesn't know the id, it answers with a `404`.
-- Route patterns don't apply there. `registerFragment()` warns about a pattern that names the directory of another id.
-- Files directly in `/__wf/`, and everything under `/__wf/_/`, are reserved for Web Fragments. `registerFragment()` warns about patterns for them too.
+- Route patterns don't apply there. `registerFragment()` throws an error for a pattern in `routes` that names the directory of another id, and warns about one in the deprecated `routePatterns`.
+- Files directly in `/__wf/`, and everything under `/__wf/_/`, are reserved for Web Fragments. `registerFragment()` treats patterns for them the same way.
 - If you run several gateways one after the other, for example a Service Worker in front of a server, the first one has to know every fragment, because it doesn't pass on requests for unknown ids.
 
 A fragment id follows the rules of domain names:
@@ -237,7 +294,7 @@ A fragment id follows the rules of domain names:
 
 ### Route patterns
 
-Each entry of `routePatterns` is a pattern for the path, optionally followed by `?` and search params whose values are patterns too. Patterns match case-insensitively, and a path matches with or without a trailing slash.
+Each entry of `routes.navigations` and `routes.assets` is a pattern for the path, optionally followed by `?` and search params whose values are patterns too. Patterns match case-insensitively, and a path matches with or without a trailing slash.
 
 | Pattern                     | Matches                                          |
 | --------------------------- | ------------------------------------------------ |
@@ -278,11 +335,15 @@ If you write such a regular expression yourself, it also has to exclude the text
 
 ### How requests are matched to fragments
 
-A request under `/__wf/<fragmentId>/` goes to [the fragment with that id](#a-fragments-own-directory). The gateway serves any other request from the first registered fragment whose `routePatterns` match the request's path and search params. A request that matches no fragment is served by the app shell.
+1. A request under `/__wf/<fragmentId>/` goes to [the fragment with that id](#a-fragments-own-directory).
+2. A `fetch()` or `XMLHttpRequest` call that names a registered fragment in the `X-Web-Fragment-Id` header goes to that fragment, whatever its path. `<web-fragment>` sends its `fragment-id` in this header with the fragment's own same-origin calls. For a fragment that still uses the deprecated `routePatterns`, the call is matched by its path instead, as before.
+3. Any other request goes to the first registered fragment whose patterns match its path and search params: `navigations` for page loads, iframes and the fragment's html, `assets` for everything else, and `routePatterns` for both. A request that matches no fragment is served by the app shell.
 
-When the patterns of several fragments match, a request can pick one of them by naming it in the `X-Web-Fragment-Id` header. `<web-fragment>` sends its `fragment-id` in this header with the soft navigation requests it makes, and with the fragment's own same-origin `fetch()` and `XMLHttpRequest` calls. If the header names none of the matching fragments, the gateway serves the request from the first one registered and logs a warning, since the request may be served by the wrong fragment. To fix it, make the route patterns of these fragments not overlap.
+When the patterns of several fragments match, the header picks the one it names. If it names none of them, the gateway serves the request from the first one registered and logs a warning, since the request may be served by the wrong fragment. To fix it, make the route patterns of these fragments not overlap.
 
-The header only chooses among the fragments whose patterns match: it never routes a request to a fragment on its own. It is a routing hint, not authentication. Any client can send it, so fragment endpoints must authenticate and authorize requests themselves, as for any other request. Fragment endpoints receive the header, so an endpoint on another origin that browsers fetch directly must allow `X-Web-Fragment-Id` in its CORS configuration (`Access-Control-Allow-Headers`).
+Without the `Sec-Fetch-Dest` request header, the gateway tells page loads from other requests as described in [Serve the application over https](#serve-the-application-over-https).
+
+The header is a routing hint, not authentication. Any client can send it, so fragment endpoints must authenticate and authorize requests themselves, as for any other request. Fragment endpoints receive the header, so an endpoint on another origin that browsers fetch directly must allow `X-Web-Fragment-Id` in its CORS configuration (`Access-Control-Allow-Headers`).
 
 ### Reserved response headers
 
@@ -359,11 +420,11 @@ If apps need fragment forms that work without JavaScript, the gateway could supp
 
 ### Requests that a fragment makes with `fetch()`
 
-Requests that a fragment's JavaScript makes with `fetch()`, `XMLHttpRequest` or `EventSource` are data requests. The gateway sends them to the fragment whose [directory](#a-fragments-own-directory) they're in, or whose `routePatterns` match, and passes the response body back unchanged, whatever its `Content-Type`: JSON, a stream of Server-Sent Events, or html. Their headers are handled like those of the fragment's assets.
+Requests that a fragment's JavaScript makes with `fetch()`, `XMLHttpRequest` or `EventSource` are data requests. The gateway sends them to the fragment that made them, whatever their path (see [Routes](#routes)), and passes the response body back unchanged, whatever its `Content-Type`: JSON, a stream of Server-Sent Events, or html. Their headers are handled like those of the fragment's assets.
 
 ```js
-// in the fragment com.example.products
-const response = await fetch('/__wf/com.example.products/api/list');
+// in the fragment com.example.products: its own calls need no route pattern
+const response = await fetch('/api/products');
 const products = await response.json(); // the body that the fragment endpoint sent
 ```
 
@@ -479,7 +540,7 @@ For anything else, such as other timeouts or a mocked `fetch()` in tests, use an
 ```js
 gateway.registerFragment({
 	fragmentId: 'com.example.cart',
-	routePatterns: ['/cart/:_*'],
+	routes: { navigations: ['/cart/:_*'] },
 	endpoint: (request, init) => {
 		const { pathname, search } = new URL(request.url);
 		// init tells fetch() not to follow redirects, so that they reach the browser
@@ -501,7 +562,7 @@ The stub document provides the [fragment realm](/documentation/glossary#fragment
 ```js
 gateway.registerFragment({
 	fragmentId: 'com.example.cart',
-	routePatterns: ['/shop/cart/:_*'],
+	routes: { navigations: ['/shop/cart/:_*'] },
 	endpoint: 'https://mycart.example.com',
 	fragmentRealmHeaders: { 'Content-Security-Policy': "script-src 'self'" },
 });
@@ -511,7 +572,7 @@ Don't confuse it with `forwardFragmentHeaders`, which passes headers of the frag
 
 #### Nested iframes
 
-A request of a [nested iframe](/documentation/glossary#nested-iframe) that matches the fragment's `routePatterns` is passed on to the fragment's endpoint, like its assets, so a fragment can embed its own pages:
+A request of a [nested iframe](/documentation/glossary#nested-iframe) that matches the fragment's `navigations` patterns is passed on to the fragment's endpoint, like its assets, so a fragment can embed its own pages:
 
 ```html
 <!-- in the cart fragment, served at /shop/cart -->

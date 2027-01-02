@@ -50,7 +50,7 @@ A fragment that uses such a script opts in with `exportNamedIframes` in its gate
 ```ts
 gateway.registerFragment({
 	fragmentId: 'com.example.checkout',
-	routePatterns: ['/checkout/:_*'],
+	routes: { navigations: ['/checkout/:_*'] },
 	endpoint: 'https://checkout.example.com',
 	exportNamedIframes: true, // the checkout uses Stripe.js
 });

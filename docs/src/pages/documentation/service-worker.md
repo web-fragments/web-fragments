@@ -26,7 +26,7 @@ import { FragmentGateway, getWebMiddleware } from 'web-fragments/gateway';
 const gateway = new FragmentGateway();
 gateway.registerFragment({
 	fragmentId: 'com.example.cart',
-	routePatterns: ['/shop/:_*'],
+	routes: { navigations: ['/shop/:_*'] },
 	endpoint: 'https://mycart.example.com',
 });
 
@@ -147,7 +147,7 @@ import { FragmentGateway, getWebMiddleware } from 'web-fragments/gateway';
 const gateway = new FragmentGateway();
 gateway.registerFragment({
 	fragmentId: 'com.example.cart',
-	routePatterns: ['/shop/:_*'],
+	routes: { navigations: ['/shop/:_*'] },
 	endpoint: 'https://mycart.example.com',
 });
 
