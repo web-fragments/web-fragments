@@ -28,7 +28,7 @@ A good fragment candidate:
 List each candidate with:
 
 - Proposed `fragmentId`
-- Proposed `routePatterns` (URL Pattern syntax, e.g. `/account/:_*`)
+- Proposed `routes.navigations` (URL Pattern syntax, e.g. `/account/:_*`), and `routes.assets` only for files that can't move to `/__wf/<fragmentId>/`
 - Current location in the monolith
 - Extraction complexity: low / medium / high
 - Key dependencies to untangle
@@ -93,7 +93,7 @@ List any global client-side state (Redux, Zustand, `window.*` globals, global CS
 Produce a markdown document with:
 
 - Architecture summary (2-3 sentences)
-- Fragment candidate table: fragmentId | routePatterns | complexity | owner
+- Fragment candidate table: fragmentId | routes | complexity | owner
 - Gateway placement recommendation with code
 - Phased plan as a numbered checklist
 - Shared state risks section

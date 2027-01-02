@@ -11,7 +11,7 @@ If the scenario name or what to test is missing, ask. Before writing, look at on
 ## How the playground works
 
 - Each directory in `packages/web-fragments/test/playground/` is one scenario, and its fragment's id is **`test.` followed by the directory name**.
-- `vite.config.ts` registers every scenario directory with a `FragmentGateway`: `fragmentId: 'test.<dir>'`, `routePatterns: ['/<dir>/:_*']`, endpoint = the Vite server itself, `piercing` on unless `PIERCING=false`. Per-scenario gateway options (such as `fragmentRealmHeaders`) go in the `switch (name)` block there. A warning about the config is an error.
+- `vite.config.ts` registers every scenario directory with a `FragmentGateway`: `fragmentId: 'test.<dir>'`, `routes: { navigations: ['/<dir>/:_*'], assets: ['/<dir>/:_*'] }` (the scenario's files are in its folder, not in `/__wf/test.<dir>/`), endpoint = the Vite server itself, `piercing` on unless `PIERCING=false`. Per-scenario gateway options (such as `fragmentRealmHeaders`) go in the `switch (name)` block there. A warning about the config is an error.
 - A browser request to `/<dir>/` goes through the gateway and serves `index.html` (the host page). The gateway's own request for the fragment serves `fragment.html` from the same directory.
 - Both pages import from `'web-fragments'`, which resolves to the package source.
 - The whole suite runs twice, with `PIERCING=true` and `PIERCING=false` (`pnpm test:playground:pierced` / `:nonpierced`), on Chromium, Firefox and WebKit.

@@ -30,7 +30,7 @@ Piercing embeds fragment HTML into the app shell response server-side, eliminati
 
 ## 4. Route pattern specificity
 
-- [ ] Are any `routePatterns` overly broad (e.g. `/:_*` catching everything)? This causes the gateway to attempt fragment fetches for routes that should fall through to the app shell.
+- [ ] Are any `routes.navigations` patterns overly broad (e.g. `/:_*` catching everything)? This causes the gateway to attempt fragment fetches for routes that should fall through to the app shell.
 - [ ] If multiple fragments are registered, do their patterns overlap? The gateway matches the first pattern found. More specific patterns should be listed first. (This is a known TODO in `fragment-gateway.ts`.)
 
 ## 5. Production mode
