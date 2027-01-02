@@ -199,7 +199,7 @@ export function updateScriptAttributes(copy: ScriptElement, script: ScriptElemen
 		updateScriptAttribute(copy, script, name, namespaceURI);
 	}
 	if (script.nonce) copy.nonce = script.nonce;
-	if (hasDanglingMarkup(script)) copy.setAttribute('data-markup', '<script');
+	if (hasDanglingMarkup(script)) nativeSetAttribute.call(copy, 'data-markup', '<script');
 	// Scripts created by code are async unless the code set `async` to false, which no attribute shows.
 	if ((script as HTMLScriptElement).async === false) (copy as HTMLScriptElement).async = false;
 }
@@ -212,8 +212,8 @@ export function updateScriptAttribute(
 ) {
 	const value = SCRIPT_ATTRIBUTES.has(name) ? script.getAttribute(name) : null;
 	if (name === 'nonce') return;
-	if (value === null) copy.removeAttribute(name);
-	else if (copy.getAttribute(name) !== value) copy.setAttributeNS(namespace, name, value);
+	if (value === null) nativeRemoveAttribute.call(copy, name);
+	else if (nativeGetAttribute.call(copy, name) !== value) nativeSetAttributeNS.call(copy, namespace, name, value);
 }
 
 /**
@@ -224,6 +224,21 @@ export function updateScriptAttribute(
  */
 const scriptlessDocument = document.implementation.createHTMLDocument('');
 // captured before the main window prototypes are patched, so moving a script doesn't go through the patches
+export const nativeDispatchEvent = EventTarget.prototype.dispatchEvent;
+export const nativeImportNode = Document.prototype.importNode as <T extends Node>(
+	this: Document,
+	node: T,
+	deep?: boolean,
+) => T;
+// The patched methods of the fragment's document are on its prototype, so create elements in its document with these.
+export const nativeCreateElement: (this: Document, localName: string) => HTMLElement = Document.prototype.createElement;
+export const nativeCreateElementNS: (this: Document, namespace: string | null, qualifiedName: string) => Element =
+	Document.prototype.createElementNS;
+export const nativeSetAttribute = Element.prototype.setAttribute;
+export const nativeRemoveAttribute = Element.prototype.removeAttribute;
+export const nativeSetAttributeNode = Element.prototype.setAttributeNode;
+const nativeGetAttribute = Element.prototype.getAttribute;
+const nativeSetAttributeNS = Element.prototype.setAttributeNS;
 export const nativeAppendChild = Node.prototype.appendChild;
 export const nativeInsertBefore = Node.prototype.insertBefore;
 export const nativeRemoveChild = Node.prototype.removeChild;

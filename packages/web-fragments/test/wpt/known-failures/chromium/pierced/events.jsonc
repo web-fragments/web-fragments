@@ -144,12 +144,10 @@
 			"timesOut": true
 		},
 		"/dom/events/EventListenerOptions-capture.html": {
-			"of": 5,
+			"of": 4,
 			"fails": {
 				"patched-function-bugs": [
-					"Capture boolean should be honored correctly",
-					"Supports capture option",
-					"The page finishes without a timeout or an error"
+					"Capture boolean should be honored correctly"
 				]
 			}
 		},

@@ -1,54 +1,50 @@
 import { createCleanup } from './utils/cleanup';
 
-type Listener = EventListenerOrEventListenerObject | null;
+type ListenerArguments = [
+	type: string,
+	listener: EventListenerOrEventListenerObject | null,
+	options?: boolean | EventListenerOptions,
+];
 
 /**
- * Returns `matchMedia()` of the main window, whose listeners are removed when the signal is aborted. The browser keeps a
- * media query list with listeners for as long as the page, and with it all that the listeners use.
+ * Removes the listeners of the fragment's media query lists when the signal is aborted. The lists belong to the main
+ * window, because that's where the fragment is rendered, and the browser keeps a list with listeners for as long as the
+ * page, and with it all that the listeners use.
+ *
+ * `onAdd()` and `onRemove()` must be called with what reframed registers. The methods of the lists stay the browser's, so
+ * that the fragment can patch them on the prototypes.
  */
-export function createMatchMedia(mainWindow: Window, signal: AbortSignal): Window['matchMedia'] {
-	const removeListeners = new WeakMap<MediaQueryList, () => void>();
-	const removeWhenDestroyed = createCleanup<MediaQueryList>(signal, (list) => removeListeners.get(list)!());
-
-	return (query) => {
-		const list = mainWindow.matchMedia(query);
-		const { addEventListener, removeEventListener } = list;
-		const onchange = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(list), 'onchange')!;
-
-		/** The listeners by event type and phase. */
-		const listeners = new Map<string, Set<Listener>>();
-		const getListeners = (type: string, options?: boolean | EventListenerOptions) => {
-			const key = `${typeof options === 'object' ? !!options?.capture : !!options} ${type}`;
-			let registered = listeners.get(key);
-			if (!registered) listeners.set(key, (registered = new Set()));
-			return registered;
-		};
-		const add = (type: string, listener: Listener, options?: boolean | AddEventListenerOptions) => {
-			addEventListener.call(list, type, listener as EventListener, options);
-			if (listener) getListeners(type, options).add(listener);
-		};
-		const remove = (type: string, listener: Listener, options?: boolean | EventListenerOptions) => {
-			removeEventListener.call(list, type, listener as EventListener, options);
-			getListeners(type, options).delete(listener);
-		};
-		const methods = {
-			addEventListener: add,
-			removeEventListener: remove,
-			addListener: (listener: Listener) => add('change', listener),
-			removeListener: (listener: Listener) => remove('change', listener),
-		};
-		for (const [name, value] of Object.entries(methods)) {
-			Object.defineProperty(list, name, { value, configurable: true, writable: true });
+export function trackMediaQueryLists(signal: AbortSignal) {
+	/** The listeners of each list, by phase and event type. */
+	const listenersOfLists = new WeakMap<EventTarget, Map<string, Set<EventListenerOrEventListenerObject>>>();
+	const removeWhenDestroyed = createCleanup<MediaQueryList>(signal, (list) => {
+		setOnchange.call(list, null);
+		for (const [key, listeners] of listenersOfLists.get(list)!) {
+			const [capture, type] = key.split(' ');
+			for (const listener of listeners) nativeRemoveEventListener.call(list, type, listener, capture === 'true');
 		}
+	});
+	const getKey = ([type, , options]: ListenerArguments) =>
+		`${typeof options === 'object' ? !!options?.capture : !!options} ${type}`;
 
-		removeListeners.set(list, () => {
-			onchange.set!.call(list, null);
-			for (const [key, registered] of listeners) {
-				const [capture, type] = key.split(' ');
-				for (const listener of registered) removeEventListener.call(list, type, listener!, capture === 'true');
-			}
-		});
-		removeWhenDestroyed(list);
-		return list;
+	return {
+		track(list: MediaQueryList): MediaQueryList {
+			listenersOfLists.set(list, new Map());
+			removeWhenDestroyed(list);
+			return list;
+		},
+		onAdd(target: EventTarget, args: ListenerArguments) {
+			const listenersByKey = listenersOfLists.get(target);
+			if (!listenersByKey || !args[1]) return;
+			const key = getKey(args);
+			const listeners = listenersByKey.get(key) ?? new Set();
+			listenersByKey.set(key, listeners.add(args[1]));
+		},
+		onRemove(target: EventTarget, args: ListenerArguments) {
+			if (args[1]) listenersOfLists.get(target)?.get(getKey(args))?.delete(args[1]);
+		},
 	};
 }
+
+const setOnchange = Object.getOwnPropertyDescriptor(MediaQueryList.prototype, 'onchange')!.set!;
+const nativeRemoveEventListener = EventTarget.prototype.removeEventListener;

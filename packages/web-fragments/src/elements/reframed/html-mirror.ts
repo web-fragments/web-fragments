@@ -10,6 +10,8 @@ import {
 	isScript,
 	markScriptAsStarted,
 	nativeAppendChild,
+	nativeCreateElement,
+	nativeSetAttributeNode,
 } from './scripts';
 
 // cspell:ignore shadowrootreferencetarget shadowrootslotassignment
@@ -387,12 +389,12 @@ export class HtmlMirror {
 		if (definition) {
 			// Its constructor runs before it gets its attributes, and can use what comes before it in the page.
 			this.#flush();
-			const element = this.#fragmentWindow.document.createElement(node.localName);
+			const element = nativeCreateElement.call(this.#fragmentWindow.document, node.localName);
 			// The parser sets all attributes before it reports the observed ones.
 			const { observedAttributes = [] } = definition as { observedAttributes?: string[] };
 			const isObserved = ({ name }: Attr) => +observedAttributes.includes(name);
 			const attributes = [...node.attributes].sort((a, b) => isObserved(a) - isObserved(b));
-			for (const attribute of attributes) element.setAttributeNode(attribute.cloneNode() as Attr);
+			for (const attribute of attributes) nativeSetAttributeNode.call(element, attribute.cloneNode() as Attr);
 			return element;
 		}
 		if (isElement(node) && node.localName.includes('-') && this.#waitsForRegistry(node)) {

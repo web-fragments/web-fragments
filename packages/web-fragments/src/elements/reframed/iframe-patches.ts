@@ -1,3 +1,4 @@
+import { getNativeComposedPath, getNativeTarget, isFromFragment, isolateEventPatches } from './event-patches';
 import { callHistoryFromFragment, onHostNavigation } from './host-navigation';
 import {
 	initializeMainContextPatchesInFrame,
@@ -6,8 +7,10 @@ import {
 	registerFragmentRealm,
 } from './main-patches';
 import type { FragmentDocument } from './fragment-document';
-import { createMatchMedia } from './match-media';
+import { trackMediaQueryLists } from './match-media';
+import { adopt, delegateMembers, findNative, imitate, patchMembers, subclassHostConstructor } from './realm-patches';
 import type { ReframedShadowRoot } from './reframed';
+import { nativeDispatchEvent } from './scripts';
 import { createStyleSheetList } from './style-sheets';
 import { assert } from './utils/assert';
 import { createCleanup } from './utils/cleanup';
@@ -48,6 +51,7 @@ export function initializeIFrameContext(
 	registerFragmentRealm(iframeWindow);
 	patchRangeInFrame(iframeWindow);
 	patchDocumentFragmentInFrame(iframeWindow);
+	const isolateListener = isolateEventPatches(iframeWindow);
 
 	/** ---------------------------------------------- Window Patches ------------------------------------------------ */
 
@@ -79,6 +83,7 @@ export function initializeIFrameContext(
 		try {
 			Object.defineProperty(constructor, Symbol.hasInstance, {
 				value: hasInstance,
+				configurable: true,
 			});
 		} catch (e) {
 			console.warn(
@@ -97,7 +102,7 @@ export function initializeIFrameContext(
 	 */
 	// The nodes of the fragment's document are in the shadow root. Scripts that block other scripts, such as those of cookie
 	// consent tools, observe the document for them.
-	iframeWindow.MutationObserver = class MutationObserver extends mainWindow.MutationObserver {
+	const DocumentMutationObserver = class MutationObserver extends mainWindow.MutationObserver {
 		observe(target: Node, options?: MutationObserverInit) {
 			super.observe(target === iframeDocument ? reframedShadowRoot : target, options);
 		}
@@ -105,7 +110,7 @@ export function initializeIFrameContext(
 	const disconnectWhenDestroyed = createCleanup<IntersectionObserver>(fragmentAbortController.signal, (observer) =>
 		observer.disconnect(),
 	);
-	iframeWindow.IntersectionObserver = class IntersectionObserver extends mainWindow.IntersectionObserver {
+	const DocumentIntersectionObserver = class IntersectionObserver extends mainWindow.IntersectionObserver {
 		constructor(callback: IntersectionObserverCallback, options?: IntersectionObserverInit) {
 			const observesDocument = options?.root === iframeDocument;
 			super(callback, observesDocument ? { ...options, root: mainWindow.document } : options);
@@ -117,14 +122,29 @@ export function initializeIFrameContext(
 			return root === mainWindow.document ? iframeDocument : root;
 		}
 	};
-	copyMembers(mainWindow.MutationObserver, iframeWindow.MutationObserver);
-	copyMembers(mainWindow.IntersectionObserver, iframeWindow.IntersectionObserver);
-	iframeWindow.ResizeObserver = mainWindow.ResizeObserver;
+	copyMembers(mainWindow.MutationObserver, DocumentMutationObserver);
+	copyMembers(mainWindow.IntersectionObserver, DocumentIntersectionObserver);
+	iframeWindow.MutationObserver = subclassHostConstructor(DocumentMutationObserver);
+	iframeWindow.IntersectionObserver = subclassHostConstructor(DocumentIntersectionObserver);
+	iframeWindow.ResizeObserver = subclassHostConstructor(mainWindow.ResizeObserver);
 
 	// CSSStyleSheet don't work across documents, so we need to use the constructor from the main context
-	iframeWindow.CSSStyleSheet = mainWindow.CSSStyleSheet;
+	iframeWindow.CSSStyleSheet = subclassHostConstructor(mainWindow.CSSStyleSheet);
 
-	iframeWindow.matchMedia = createMatchMedia(mainWindow, fragmentAbortController.signal);
+	// The browser creates the style sheets of <style> and <link> elements with the host realm's prototype. Tools such as
+	// session recorders patch the prototype to see the rules that CSS-in-JS libraries insert.
+	const styleSheetPrototype = iframeWindow.CSSStyleSheet.prototype;
+	const adoptAllStyleSheets = () => {
+		for (const styleSheet of reframedShadowRoot.styleSheets) adopt(styleSheet, styleSheetPrototype);
+	};
+	styleSheetAdopters.set(iframeDocument, adoptAllStyleSheets);
+
+	const mediaQueryLists = trackMediaQueryLists(fragmentAbortController.signal);
+	const { prototype: mediaQueryListPrototype } = iframeWindow.MediaQueryList;
+	iframeWindow.matchMedia = imitate(
+		(query: string) => mediaQueryLists.track(adopt(mainWindow.matchMedia(query), mediaQueryListPrototype)),
+		iframeWindow.matchMedia,
+	);
 
 	// Firefox doesn't render a hidden iframe, and computes no styles through its window: every computed style is empty
 	// there. The fragment's elements are in the app shell's document, whose window computes their styles in every browser.
@@ -155,7 +175,7 @@ export function initializeIFrameContext(
 	if (!isRendered(iframeWindow)) {
 		let timeline: DocumentTimeline | undefined;
 		const getTimeline = () => (timeline ??= new mainWindow.DocumentTimeline({ originTime: timeOriginOffset }));
-		defineReplaceableProperties(iframeDocument, { timeline: { get: getTimeline, enumerable: true } });
+		patchMembers(iframeDocument, { timeline: { get: getTimeline } });
 
 		// `new Animation(effect)` uses the timeline of the iframe's document. A proxy leaves `Animation.prototype`, and with
 		// it the prototype of the animations and of the subclasses of Animation, as they are.
@@ -190,31 +210,31 @@ export function initializeIFrameContext(
 	// transition there can't animate anything in any browser. Skip it the way browsers skip transitions in hidden
 	// documents: the update callback still runs, `ready` rejects and `finished` settles once the update is done.
 	if (typeof iframeDocument.startViewTransition === 'function') {
-		Object.defineProperty(iframeDocument, 'startViewTransition', {
-			value: function startViewTransition(
-				callbackOptions?: ViewTransitionUpdateCallback | StartViewTransitionOptions,
-			): ViewTransition {
-				const update = typeof callbackOptions === 'function' ? callbackOptions : callbackOptions?.update;
-				const types = typeof callbackOptions === 'object' ? callbackOptions?.types : undefined;
-				const updateCallbackDone = Promise.resolve().then(() => update?.());
-				const ready = Promise.reject(
-					new DOMException(
-						'Skipping view transition because the fragment is not rendered by its own document.',
-						'InvalidStateError',
-					),
-				);
-				// like in browsers, the skipped transition's rejected ready promise is not an unhandled rejection
-				ready.catch(() => {});
-				return {
-					updateCallbackDone,
-					ready,
-					finished: updateCallbackDone.then(() => {}),
-					types: new Set(types ?? []),
-					skipTransition() {},
-				} as unknown as ViewTransition;
+		patchMembers(iframeDocument, {
+			startViewTransition: {
+				value: function startViewTransition(
+					callbackOptions?: ViewTransitionUpdateCallback | StartViewTransitionOptions,
+				): ViewTransition {
+					const update = typeof callbackOptions === 'function' ? callbackOptions : callbackOptions?.update;
+					const types = typeof callbackOptions === 'object' ? callbackOptions?.types : undefined;
+					const updateCallbackDone = Promise.resolve().then(() => update?.());
+					const ready = Promise.reject(
+						new DOMException(
+							'Skipping view transition because the fragment is not rendered by its own document.',
+							'InvalidStateError',
+						),
+					);
+					// like in browsers, the skipped transition's rejected ready promise is not an unhandled rejection
+					ready.catch(() => {});
+					return {
+						updateCallbackDone,
+						ready,
+						finished: updateCallbackDone.then(() => {}),
+						types: new Set(types ?? []),
+						skipTransition() {},
+					} as unknown as ViewTransition;
+				},
 			},
-			configurable: true,
-			writable: true,
 		});
 	}
 
@@ -231,35 +251,49 @@ export function initializeIFrameContext(
 		});
 	}
 
-	// the navigator API is defined as enumerable and configurable property with a getter and an undefined setter
-	Object.defineProperty(iframeWindow, 'navigator', {
-		set: undefined,
-		get: () => mainWindow.navigator,
-		configurable: true,
-		enumerable: true,
-	});
+	// Some APIs, such as the clipboard, only work in the window that the user interacts with
+	delegateMembers(iframeWindow.navigator, mainWindow.navigator);
 
 	// dispatch events onto the shadowRoot if the event is not one of the special iframe events
-	const originalDispatchEvent = iframeWindow.dispatchEvent.bind(iframeWindow);
-	const originalDocumentDispatchEvent = iframeDocument.dispatchEvent.bind(iframeDocument);
-	iframeWindow.dispatchEvent = function reframedDispatchEvent(event: Event): boolean {
-		if (iframeWindowEvents.has(event?.type)) {
-			return originalDispatchEvent(event);
-		} else {
-			return reframedShadowRoot.dispatchEvent(event);
-		}
-	};
+	patchMembers(iframeWindow, {
+		dispatchEvent: {
+			value(event: Event): boolean {
+				return iframeWindowEvents.has(event?.type)
+					? nativeDispatchEvent.call(iframeWindow, event)
+					: reframedShadowRoot.dispatchEvent(event);
+			},
+		},
+	});
 
-	const windowSizeProperties: (keyof Pick<
-		Window,
-		'innerHeight' | 'innerWidth' | 'outerHeight' | 'outerWidth' | 'visualViewport'
-	>)[] = ['innerHeight', 'innerWidth', 'outerHeight', 'outerWidth', 'visualViewport'];
+	const windowSizeProperties: (keyof Pick<Window, 'innerHeight' | 'innerWidth' | 'outerHeight' | 'outerWidth'>)[] = [
+		'innerHeight',
+		'innerWidth',
+		'outerHeight',
+		'outerWidth',
+	];
 	for (const windowSizeProperty of windowSizeProperties) {
+		// keep the browser's setter, which replaces the property with the assigned value
 		Object.defineProperty(iframeWindow, windowSizeProperty, {
+			...Object.getOwnPropertyDescriptor(iframeWindow, windowSizeProperty),
 			get: function reframedWindowSizeGetter() {
 				return mainWindow[windowSizeProperty];
 			},
 		});
+	}
+
+	const { visualViewport } = iframeWindow;
+	const mainVisualViewport = mainWindow.visualViewport;
+	if (visualViewport && mainVisualViewport) {
+		const eventHandlers = /^on/;
+		delegateMembers(visualViewport, mainVisualViewport, eventHandlers);
+		// the iframe isn't rendered, so its own viewport never changes
+		for (const eventName of ['resize', 'scroll', 'scrollend']) {
+			mainVisualViewport.addEventListener(
+				eventName,
+				() => nativeDispatchEvent.call(visualViewport, new Event(eventName)),
+				{ signal: fragmentAbortController.signal },
+			);
+		}
 	}
 	// END> WINDOW: MISC PATCHES
 
@@ -286,11 +320,14 @@ export function initializeIFrameContext(
 		}
 	};
 
-	const originalFetch = iframeWindow.fetch;
+	// the fragment can patch these, and must not see what reframed does with them
+	const { fetch: originalFetch, Request: OriginalRequest } = iframeWindow;
+	const { clone: cloneRequest } = OriginalRequest.prototype;
+	const { set: setHeader } = iframeWindow.Headers.prototype;
 	iframeWindow.fetch = function reframedFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
 		let request: Request;
 		try {
-			request = new iframeWindow.Request(input, init);
+			request = new OriginalRequest(input, init);
 		} catch {
 			// invalid input: let the original fetch() reject with its own error
 			return originalFetch.call(iframeWindow, input, init);
@@ -307,10 +344,10 @@ export function initializeIFrameContext(
 		// browser send a CORS preflight request there, which many such hosts reject. The browser can't drop the header
 		// after the redirect, so a GET or HEAD request that fails is sent again once without it, as it would be sent
 		// without reframed. A retry is safe for these methods, and costs one extra request only when a request fails.
-		const untaggedRequest = request.method === 'GET' || request.method === 'HEAD' ? request.clone() : null;
+		const untaggedRequest = request.method === 'GET' || request.method === 'HEAD' ? cloneRequest.call(request) : null;
 
 		// a no-cors request silently drops custom headers, which is fine
-		request.headers.set(fragmentIdHeader, fragmentId);
+		setHeader.call(request.headers, fragmentIdHeader, fragmentId);
 		const response = originalFetch.call(iframeWindow, request, options);
 		if (!untaggedRequest) {
 			return response;
@@ -518,7 +555,7 @@ export function initializeIFrameContext(
 				return;
 			}
 
-			iframeWindow.dispatchEvent(new PopStateEvent('popstate', e instanceof PopStateEvent ? e : undefined));
+			nativeDispatchEvent.call(iframeWindow, new PopStateEvent('popstate', e instanceof PopStateEvent ? e : undefined));
 		};
 
 		onHostNavigation(handleNavigate, fragmentAbortController.signal);
@@ -538,7 +575,7 @@ export function initializeIFrameContext(
 
 	const styleSheets = createStyleSheetList(reframedShadowRoot);
 
-	defineReplaceableProperties(iframeDocument, {
+	patchMembers(iframeDocument, {
 		title: {
 			get: function () {
 				return (
@@ -625,7 +662,10 @@ export function initializeIFrameContext(
 		},
 
 		styleSheets: {
-			get: () => styleSheets,
+			get: () => {
+				adoptAllStyleSheets();
+				return styleSheets;
+			},
 		},
 
 		adoptedStyleSheets: {
@@ -640,7 +680,7 @@ export function initializeIFrameContext(
 		dispatchEvent: {
 			value(event: Event) {
 				return iframeDocumentEvents.has(event?.type)
-					? originalDocumentDispatchEvent(event)
+					? nativeDispatchEvent.call(iframeDocument, event)
 					: wfDocumentElement.dispatchEvent(event);
 			},
 		},
@@ -780,7 +820,7 @@ export function initializeIFrameContext(
 		'createTextNode',
 	];
 	for (const createProperty of domCreateProperties) {
-		defineReplaceableProperties(iframeDocument, {
+		patchMembers(iframeDocument, {
 			[createProperty]: {
 				value: function reframedCreateFn() {
 					// @ts-expect-error WTD?!?
@@ -797,63 +837,73 @@ export function initializeIFrameContext(
 	 * Root these traversals at wf-document, which stands in for the Document node in the fragment's DOM, so that its
 	 * first child is `document.documentElement` (wf-html), just like for a real document.
 	 */
-	defineReplaceableProperties(iframeDocument, {
+	const {
+		TreeWalker: { prototype: treeWalkerPrototype },
+		NodeIterator: { prototype: nodeIteratorPrototype },
+	} = iframeWindow;
+	patchMembers(iframeDocument, {
 		createTreeWalker: {
 			value: function createTreeWalker(...[root, ...rest]: Parameters<Document['createTreeWalker']>) {
 				// A TreeWalker never returns its root, so wf-document stays invisible like the Document node would.
-				return mainDocument.createTreeWalker(root === iframeDocument ? wfDocumentElement : root, ...rest);
+				const walker = mainDocument.createTreeWalker(root === iframeDocument ? wfDocumentElement : root, ...rest);
+				return adopt(walker, treeWalkerPrototype);
 			},
 		},
 		createNodeIterator: {
 			value: function createNodeIterator(...[root, whatToShow, filter]: Parameters<Document['createNodeIterator']>) {
 				if (root !== iframeDocument) {
-					return mainDocument.createNodeIterator(root, whatToShow, filter);
+					return adopt(mainDocument.createNodeIterator(root, whatToShow, filter), nodeIteratorPrototype);
 				}
 
 				// A NodeIterator returns its root first if it's accepted. A document root is never an element, so skip
 				// wf-document to keep it out of the results.
-				return mainDocument.createNodeIterator(wfDocumentElement, whatToShow, (node: Node) => {
+				const iterator = mainDocument.createNodeIterator(wfDocumentElement, whatToShow, (node: Node) => {
 					if (node === wfDocumentElement) return NodeFilter.FILTER_SKIP;
 					if (!filter) return NodeFilter.FILTER_ACCEPT;
 					return typeof filter === 'function' ? filter(node) : filter.acceptNode(node);
 				});
+				return adopt(iterator, nodeIteratorPrototype);
 			},
 		},
 	});
 
-	// The fragment's zone.js (Angular uses it for change detection) patches the iframe realm's EventTarget.prototype, and it
-	// does so after reframed initializes. A zone can't span two realms, so a listener that reframed registers for the
-	// fragment through any other addEventListener runs outside the fragment's zone. With Angular, such (click) handlers
-	// update component state, but change detection never runs and the view stays stale (issue #272).
-	//
-	// So every listener that reframed registers for the fragment goes through the iframe realm's add/removeEventListener,
-	// read from the prototype at call time to pick up zone.js's patches. Without zone.js this is a plain passthrough:
-	// native DOM methods work on objects from any realm.
-	const iframeEventTargetPrototype = iframeWindow.EventTarget.prototype;
-	const iframeRealmAddEventListener = (target: EventTarget, ...args: Parameters<EventTarget['addEventListener']>) =>
-		iframeEventTargetPrototype.addEventListener.apply(target, args);
-	const iframeRealmRemoveEventListener = (
-		target: EventTarget,
-		...args: Parameters<EventTarget['removeEventListener']>
-	) => iframeEventTargetPrototype.removeEventListener.apply(target, args);
+	// The browser creates the style sheet of an element when the element is connected, or loaded, and with the host realm's
+	// prototype. So elements that the fragment creates return it with the fragment's.
+	const adoptStyleSheetOf = (element: Element) => {
+		if (!('sheet' in element)) return element;
+		const getSheet = findNative(element, 'sheet')!.descriptor.get!;
+		return Object.defineProperty(element, 'sheet', {
+			configurable: true,
+			enumerable: true,
+			get() {
+				const sheet = getSheet.call(element);
+				return sheet && adopt(sheet, styleSheetPrototype);
+			},
+		});
+	};
 
 	// Create an element within iframeDocument if it could be a custom element defined only in the iframe context: its name
 	// contains a dash, or the `is` option names the definition of a customized built-in element.
 	const getDocumentToCreateElement = (tagName: string, options?: string | ElementCreationOptions | null) =>
 		tagName.includes('-') || (typeof options === 'object' && options?.is) ? iframeDocument : mainDocument;
 
-	defineReplaceableProperties(iframeDocument, {
+	patchMembers(iframeDocument, {
 		createElement: {
 			value: function createElement(...[tagName, options]: Parameters<Document['createElement']>) {
-				return Document.prototype.createElement.apply(getDocumentToCreateElement(tagName, options), arguments as any);
+				const element = Document.prototype.createElement.apply(
+					getDocumentToCreateElement(tagName, options),
+					arguments as any,
+				);
+				return adoptStyleSheetOf(element);
 			},
 		},
 		createElementNS: {
 			value: function createElementNS(...[namespaceURI, tagName, options]: Parameters<Document['createElementNS']>) {
-				return Document.prototype.createElementNS.apply(
+				const element = Document.prototype.createElementNS.apply(
 					namespaceURI === 'http://www.w3.org/1999/xhtml' ? getDocumentToCreateElement(tagName, options) : mainDocument,
 					arguments as any,
 				);
+				return adoptStyleSheetOf(element);
 			},
 		},
 	});
@@ -923,17 +973,69 @@ export function initializeIFrameContext(
 		return windowOnlyListener;
 	};
 
-	// Maps iframe EventTargets (window and document) to a target in the main context
-	const iframeTargetToReframedTarget = (target: EventTarget): EventTarget => {
-		switch (target) {
-			case iframeWindow:
-				return reframedShadowRoot;
-			case iframeDocument:
-				return wfDocumentElement;
-			default:
-				return target;
-		}
+	// The browser's own methods. The patched ones are on the fragment realm's EventTarget.prototype, like the native ones, so
+	// that the fragment's patches go on top. They get the fragment's own window, document and listeners, and never see the
+	// app shell's window or document, on which reframed registers listeners too.
+	//
+	// The fragment's zone.js (Angular uses it for change detection) is such a patch, and a zone can't span two realms. With
+	// Angular, a listener that runs outside of the fragment's zone updates component state, but change detection never runs
+	// and the view stays stale (issue #272).
+	const { addEventListener, removeEventListener } = iframeWindow.EventTarget.prototype;
+
+	/** An event target of the fragment that stands for one in the main context, and the listeners registered for it. */
+	type RetargetedTarget = {
+		/** the target within the reframed DOM tree */
+		reframedTarget: EventTarget;
+		mainTarget: EventTarget;
+		/**
+		 * Maps app provided listeners to listeners actually registered with the DOM. The main purpose of this map is to
+		 * facilitate deregistration of event listeners.
+		 */
+		listeners: WeakMap<
+			EventListenerOrEventListenerObject,
+			{ reframedListener: EventListenerObject; mainProxyListener: EventListenerObject }
+		>;
 	};
+	const retargetedTargets = new WeakMap<EventTarget, RetargetedTarget>();
+
+	const getWfHtml = () => wfDocumentElement.querySelector('wf-html');
+	const getWfBody = () => wfDocumentElement.querySelector('wf-body');
+
+	/**
+	 * Returns undefined for every target except the fragment's window, document, <html> and <body>.
+	 */
+	const getRetargetedTarget = (target: EventTarget, listener: unknown): RetargetedTarget | undefined => {
+		const isWindowOrDocument = target === iframeWindow || target === iframeDocument;
+		// The app shell's code can listen on the fragment's elements too, and gets the same events as on any other element.
+		if (!isWindowOrDocument && !isFromFragment(listener, iframeWindow)) return undefined;
+
+		const retargetedTarget = retargetedTargets.get(target);
+		if (retargetedTarget) return retargetedTarget;
+
+		const targets = (): [reframedTarget: EventTarget, mainTarget: EventTarget] | undefined => {
+			if (target === iframeWindow) return [reframedShadowRoot, mainWindow];
+			if (target === iframeDocument) return [wfDocumentElement, mainDocument];
+			// this runs for every listener on any element, so look at the name before looking for the element
+			const { localName } = target as Element;
+			if (localName === 'wf-html' && target === getWfHtml()) return [target, mainDocument.documentElement];
+			if (localName === 'wf-body' && target === getWfBody()) return [target, mainDocument.body];
+			return undefined;
+		};
+		const [reframedTarget, mainTarget] = targets() ?? [];
+		if (!reframedTarget || !mainTarget) return undefined;
+		const newRetargetedTarget = { reframedTarget, mainTarget, listeners: new WeakMap() };
+		retargetedTargets.set(target, newRetargetedTarget);
+		return newRetargetedTarget;
+	};
+
+	/**
+	 * Returns whether other listeners of the event, those of the app shell, could see what this listener patches on it.
+	 *
+	 * Only the fragment can listen on objects of its own realm, such as an XMLHttpRequest or its window's `load` event, so
+	 * their events stay native. Its nodes are in the app shell's document, whichever realm they belong to.
+	 */
+	const needsIsolation = (target: EventTarget, listener: unknown): listener is EventListenerOrEventListenerObject =>
+		isFromFragment(listener, iframeWindow) && ('nodeType' in target || !isFromFragment(target, iframeWindow));
 
 	const mainTargetToReframedTarget = (target: EventTarget): EventTarget => {
 		switch (target) {
@@ -942,30 +1044,116 @@ export function initializeIFrameContext(
 			case mainDocument:
 				return iframeDocument;
 			case mainDocument.documentElement:
-				return iframeDocument.documentElement;
+				return getWfHtml() ?? target;
 			case mainDocument.body:
-				return iframeDocument.body;
+				return getWfBody() ?? target;
 			default:
 				console.warn('reframed events: Unknown main context target: ', target);
 				return target;
 		}
 	};
 
-	const reframedTargetToMainTarget = (target: EventTarget): EventTarget => {
-		switch (target) {
-			case reframedShadowRoot:
-				return mainWindow;
-			case wfDocumentElement:
-				return mainDocument;
-			case iframeDocument.documentElement:
-				return mainDocument.documentElement;
-			case iframeDocument.body:
-				return mainDocument.body;
-			default:
-				console.warn('reframed events: Unknown reframed context target: ', target);
-				return target;
+	/**
+	 * Calls a listener with an event that looks like the event that the app receives in a standalone mode.
+	 */
+	const callWithRetargetedEvent = (
+		listener: EventListenerOrEventListenerObject,
+		event: Event,
+		{
+			currentTarget,
+			target,
+			composedPath,
+		}: { currentTarget: EventTarget; target: EventTarget; composedPath: EventTarget[] },
+	) => {
+		const originalEventPrototype = Object.getPrototypeOf(event);
+		const eventPatch = Object.create(originalEventPrototype, {
+			currentTarget: { get: () => currentTarget },
+			target: { get: () => target },
+			// like the native method, the app can replace it
+			composedPath: { value: () => composedPath, configurable: true, writable: true },
+		});
+
+		if (event instanceof UIEvent) {
+			Object.defineProperty(eventPatch, 'view', { get: () => iframeWindow });
+		}
+
+		// splice the patched event object into the prototype chain, this ensures that:
+		// - the instanceof checks keep on working
+		// - the isTrusted property is preserved
+		// - the properties need to patch get overshadowed in the prototypical lookup with our patched version
+		// - unpatching the event is as simple as re-splicing the prototype chain later and removing this object
+		Object.setPrototypeOf(event, eventPatch);
+
+		try {
+			if (typeof listener === 'function') listener.call(currentTarget, event);
+			else listener.handleEvent(event);
+		} finally {
+			// unpatch the event
+			Object.setPrototypeOf(event, originalEventPrototype);
 		}
 	};
+
+	const createListeners = (currentTarget: EventTarget, listener: EventListenerOrEventListenerObject) => {
+		// the listener for the events within the reframed DOM
+		const reframedListener = (event: Event) => {
+			const target = getNativeTarget(event);
+			// TODO(perf): could we defer the composedPath() call until we actually need it
+			const originalComposedPath = getNativeComposedPath(event);
+
+			// rewrite the composedPath by removing any references to the main or reframed objects
+			let composedPath = [...originalComposedPath];
+			if (composedPath.length === 1 && composedPath[0] === reframedShadowRoot) {
+				composedPath = [iframeWindow];
+			} else {
+				composedPath.splice(
+					// remove wfDocumentElement and everything above it
+					originalComposedPath.indexOf(wfDocumentElement),
+					Infinity,
+					// and add the iframeDocument and iframeWindow to the list
+					iframeDocument,
+					iframeWindow,
+				);
+			}
+
+			callWithRetargetedEvent(listener, event, {
+				currentTarget,
+				target: target === reframedShadowRoot ? iframeWindow : target,
+				composedPath,
+			});
+		};
+
+		// the proxy listener retargeting the events from the main context
+		const mainProxyListener = (event: Event) => {
+			const target = getNativeTarget(event);
+			if (
+				target !== mainWindow &&
+				target !== mainDocument &&
+				target !== mainDocument.documentElement &&
+				target !== mainDocument.body
+			) {
+				// if the event doesn't target any of the main top level EvenTargets then we can ignore it
+				// it is either not relevant for us or it targets an element in the reframed DOM and we'll handle it once it trickles down there
+				// TODO: Do we want to allow list a few events such as click, pointerdown, mousedown, etc. and pass those along if they target an element outside of the fragment?
+				// 			 This would allow us to handle modal dialog dismissals, without full page overlays.
+				return;
+			}
+
+			callWithRetargetedEvent(listener, event, {
+				currentTarget,
+				target: mainTargetToReframedTarget(target),
+				// rewrite the composedPath by removing any references to the main or reframed objects
+				composedPath: getNativeComposedPath(event).map(mainTargetToReframedTarget),
+			});
+		};
+
+		return {
+			reframedListener: isolateListener(reframedListener),
+			mainProxyListener: isolateListener(mainProxyListener),
+		};
+	};
+
+	const isListener = (listener: unknown): listener is EventListenerOrEventListenerObject =>
+		typeof listener === 'function' || (typeof listener === 'object' && listener !== null);
 
 	// A listener of the window or the document is registered on more than one target: the fragment's shadow root, and
 	// the main window or the iframe's window. With `once: true` the browser would run it once on each of them. So such a
@@ -990,355 +1178,183 @@ export function initializeIFrameContext(
 				registration.target === target && registration.eventName === eventName && registration.capture === capture,
 		);
 
-	// Weak map that maps app provided listeners to listeners actually registered with the DOM.
-	// The main purpose of this map is to facilitate deregistration of event listeners
-	const appToReframedListenerMap = new WeakMap<
-		EventListenerOrEventListenerObject,
-		Map<EventTarget, { reframedListener: EventListenerObject; mainProxyListener: EventListenerObject }>
-	>();
+	// assigned, so that they stay writable, configurable and enumerable like the native methods
+	const reframedAddEventListener = imitate(function (
+		this: EventTarget | undefined,
+		...args: Parameters<EventTarget['addEventListener']>
+	) {
+		const [eventName, listener, optionsOrCapture] = args;
+		// it can be called unbound, in which case the target is the iframe window
+		const target = this ?? iframeWindow;
 
-	// Redirect event listeners (except for `iframeEvents` defined above)
-	// from the iframe window or document to the shadow root.
-	const reframedAddEventListener = new Proxy(iframeWindow.EventTarget.prototype.addEventListener, {
-		apply(
-			_originalAddEventListener,
-			originalListenerTarget,
-			argumentsList: Parameters<typeof iframeWindow.EventTarget.prototype.addEventListener>,
-		) {
-			const [eventName, listenerOfApp] = argumentsList;
-			let optionsOrCapture = argumentsList[2];
+		// the browser ignores a missing listener, and throws for anything else that isn't one
+		if (!isListener(listener)) return addEventListener.apply(target, args);
 
-			// if the app didn't pass a listener, ignore the call
-			if (!listenerOfApp) return;
+		const listensInIframe = isIframeEvent(target, eventName);
+		// The window also gets the error events of elements, if it captures them or if a script dispatched one that bubbles.
+		// Load events never reach the window: https://dom.spec.whatwg.org/#document-get-the-parent
+		const listensOnlyInIframe = listensInIframe && !mainDocumentEventsToo.has(eventName) && eventName !== 'error';
+		const retargetedTarget = listensOnlyInIframe ? undefined : getRetargetedTarget(target, listener);
 
-			if (!originalListenerTarget) {
-				// addEventListener call be call unbound, in which case the target is the iframe window
-				originalListenerTarget = iframeWindow;
-			}
+		if (!listensOnlyInIframe && !retargetedTarget) {
+			if (needsIsolation(target, listener)) args[1] = isolateListener(listener);
+			mediaQueryLists.onAdd(target, args);
+			return addEventListener.apply(target, args);
+		}
 
-			// if the event is an iframe event, then skip everything and register the listener directly on the iframe window
-			const listensInIframe = isIframeEvent(originalListenerTarget, eventName);
-			// The window also gets the error events of elements, if it captures them or if a script dispatched one that bubbles.
-			// Load events never reach the window: https://dom.spec.whatwg.org/#document-get-the-parent
-			const listensOnlyInIframe = listensInIframe && !mainDocumentEventsToo.has(eventName) && eventName !== 'error';
+		// normalize the options object
+		let options: AddEventListenerOptions =
+			typeof optionsOrCapture === 'boolean' ? { capture: optionsOrCapture } : (optionsOrCapture ?? {});
 
-			// what is registered on the targets for the app's listener
-			let appListenerOrObject = listenerOfApp;
+		// what is registered on the targets for the app's listener
+		let appListener = listener;
 
-			// A listener on a single target is the browser's alone, with its options.
-			if (!listensOnlyInIframe) {
-				const target = originalListenerTarget;
-				const options = typeof optionsOrCapture === 'object' ? optionsOrCapture : undefined;
-				const capture = typeof optionsOrCapture === 'boolean' ? optionsOrCapture : !!options?.capture;
-				let listeners = registrations.get(listenerOfApp);
-				if (listeners) {
-					const index = findRegistration(listeners, target, eventName, capture);
-					// like the browser, ignore a listener that is registered already for this event and phase
-					if (index !== -1 && !listeners[index].signal?.aborted) return;
-					if (index !== -1) listeners.splice(index, 1);
-				} else {
-					registrations.set(listenerOfApp, (listeners = []));
-				}
-				const registration: Registration = { target, eventName, capture, signal: options?.signal };
-				listeners.push(registration);
-
-				if (options?.once) {
-					appListenerOrObject = registration.onceListener = toFragmentRealmListener((event) => {
-						reframedRemoveEventListener.call(target, eventName, listenerOfApp, capture);
-						if (typeof listenerOfApp === 'function') listenerOfApp.call(target, event);
-						else listenerOfApp.handleEvent(event);
-					});
-					optionsOrCapture = { ...options, once: false };
-				}
-			}
-
-			if (listensInIframe) {
-				if (/^(DOMContentLoaded|load|readystatechange)$/.test(eventName)) fragmentDocument.observesEnd = true;
-				const isElementEvent = eventName === 'load' || eventName === 'error';
-				iframeRealmAddEventListener(
-					originalListenerTarget,
-					eventName,
-					isElementEvent ? getWindowOnlyListener(appListenerOrObject) : appListenerOrObject,
-					optionsOrCapture,
-				);
-				if (listensOnlyInIframe) return;
-			} else if (eventName === 'securitypolicyviolation') {
-				iframeRealmAddEventListener(originalListenerTarget, eventName, appListenerOrObject, optionsOrCapture);
-			}
-
-			// normalize the options object
-			const options =
-				typeof optionsOrCapture === 'boolean'
-					? { capture: optionsOrCapture }
-					: typeof optionsOrCapture === 'object'
-						? (optionsOrCapture ?? {})
-						: {};
-
-			// browsers default to passive events for the following events
-			// https://dom.spec.whatwg.org/#default-passive-value
-			if (
-				!('passive' in options) &&
-				(eventName === 'mousewheel' ||
-					eventName === 'touchstart' ||
-					eventName === 'touchmove' ||
-					eventName === 'wheel') &&
-				(originalListenerTarget === iframeWindow ||
-					originalListenerTarget === iframeDocument ||
-					originalListenerTarget === iframeDocument.documentElement ||
-					originalListenerTarget === iframeDocument.body)
-			) {
-				options.passive = true;
-			}
-
-			// like the browser, look up handleEvent() only when the event happens
-			const callAppListener = (event: Event) => {
-				if (typeof appListenerOrObject === 'function') appListenerOrObject.call(originalListenerTarget, event);
-				else appListenerOrObject.handleEvent(event);
-			};
-
-			// reuse or create if needed a wrapper around the appListener that will patch the event to make it look an event the app receives in a standalone mode.
-			let listenersByTarget = appToReframedListenerMap.get(appListenerOrObject);
-			if (!listenersByTarget) appToReframedListenerMap.set(appListenerOrObject, (listenersByTarget = new Map()));
-			let { reframedListener, mainProxyListener } = listenersByTarget.get(originalListenerTarget) ?? {};
-
-			if (!reframedListener || !mainProxyListener) {
-				// create the reframed listener
-				reframedListener = toFragmentRealmListener(function reframedListener(event: Event) {
-					// capture properties of the original event
-					const originalEventProps = {
-						target: event.target,
-						currentTarget: event.currentTarget,
-						// TODO(perf): could we defer the composedPath() call until we actually need it
-						composedPath: event.composedPath(),
-					};
-
-					// rewrite the composedPath by removing any references to the main or reframed objects
-					let reframedComposedPath = [...originalEventProps.composedPath];
-
-					if (reframedComposedPath.length === 1 && reframedComposedPath[0] === reframedShadowRoot) {
-						reframedComposedPath = [iframeWindow];
-					} else {
-						reframedComposedPath.splice(
-							// remove wfDocumentElement and everything above it
-							originalEventProps.composedPath.indexOf(wfDocumentElement),
-							Infinity,
-							// and add the iframeDocument and iframeWindow to the list
-							iframeDocument,
-							iframeWindow,
-						);
-					}
-
-					// patch the event
-					const originalEventPrototype = Object.getPrototypeOf(event);
-					const eventPatch = Object.create(originalEventPrototype, {
-						currentTarget: {
-							get() {
-								return originalListenerTarget;
-							},
-						},
-
-						composedPath: {
-							value: () => {
-								return reframedComposedPath;
-							},
-						},
-
-						target: {
-							get() {
-								return originalEventProps.target === reframedShadowRoot ? iframeWindow : originalEventProps.target;
-							},
-						},
-					});
-
-					if (event instanceof UIEvent) {
-						Object.defineProperty(eventPatch, 'view', {
-							get() {
-								return iframeWindow;
-							},
-						});
-					}
-
-					// splice the patched event object into the prototype chain, this ensures that:
-					// - the instanceof checks keep on working
-					// - the isTrusted property is preserved
-					// - the properties need to patch get overshadowed in the prototypical lookup with our patched version
-					// - unpatching the event is as simple as re-splicing the prototype chain later and removing this object
-					Object.setPrototypeOf(event, eventPatch);
-
-					try {
-						callAppListener(event);
-					} finally {
-						// unpatch the event
-						Object.setPrototypeOf(event, originalEventPrototype);
-					}
-				});
-
-				// create the proxy listener retargeting the events from the main context
-				mainProxyListener = toFragmentRealmListener(function reframedProxyListener(event) {
-					if (
-						event.target !== mainWindow &&
-						event.target !== mainDocument &&
-						event.target !== mainDocument.documentElement &&
-						event.target !== mainDocument.body
-					) {
-						// if the event doesn't target any of the main top level EvenTargets then we can ignore it
-						// it is either not relevant for us or it targets an element in the reframed DOM and we'll handle it once it trickles down there
-						// TODO: Do we want to allow list a few events such as click, pointerdown, mousedown, etc. and pass those along if they target an element outside of the fragment?
-						// 			 This would allow us to handle modal dialog dismissals, without full page overlays.
-						return;
-					}
-
-					// capture properties of the original event
-					const originalEventProps = {
-						target: event.target,
-						currentTarget: event.currentTarget,
-					};
-
-					// rewrite the composedPath by removing any references to the main or reframed objects
-					const reframedComposedPath = event.composedPath().map(mainTargetToReframedTarget);
-
-					// patch the event
-					const originalEventPrototype = Object.getPrototypeOf(event);
-					const eventPatch = Object.create(originalEventPrototype, {
-						currentTarget: {
-							get() {
-								return originalListenerTarget;
-							},
-						},
-
-						target: {
-							get() {
-								return mainTargetToReframedTarget(originalEventProps.target);
-							},
-						},
-
-						composedPath: {
-							value: () => {
-								return reframedComposedPath;
-							},
-						},
-					});
-
-					if (event instanceof UIEvent) {
-						Object.defineProperty(eventPatch, 'view', {
-							get() {
-								return iframeWindow;
-							},
-						});
-					}
-
-					// splice the patched event object into the prototype chain, this ensures that:
-					// - the instanceof checks keep on working
-					// - the isTrusted property is preserved
-					// - the properties need to patch get overshadowed in the prototypical lookup with our patched version
-					// - unpatching the event is as simple as re-splicing the prototype chain later and removing this object
-					Object.setPrototypeOf(event, eventPatch);
-
-					try {
-						callAppListener(event);
-					} finally {
-						// unpatch the event
-						Object.setPrototypeOf(event, originalEventPrototype);
-					}
-				});
-
-				listenersByTarget.set(originalListenerTarget, { reframedListener, mainProxyListener });
-			}
-
-			// determine the actual registration target within the reframed DOM tree
-			const reframedListenerTarget = iframeTargetToReframedTarget(originalListenerTarget);
-			iframeRealmAddEventListener(reframedListenerTarget, eventName, reframedListener, options);
-
-			// the load and error events of the host page's elements aren't the fragment's
-			if (listensInIframe && !mainDocumentEventsToo.has(eventName)) return;
-
-			// and now let's register the shadow listener onto the main window
-			const mainProxyListenerTarget = reframedTargetToMainTarget(reframedListenerTarget);
-
-			// Remove this listener when the fragment is destroyed, or when the app aborts the signal it passed in.
-			// The fragment is destroyed when fragmentAbortController is aborted, which happens:
-			// - when the <web-fragment-host> is removed from the DOM (except while portaling), before its iframe is removed;
-			// - when the fragment iframe reloads or hard-navigates. This is detected only when the new document loads,
-			//   so until then the old document's listeners can still fire here even though its JS context is gone.
-			// We don't listen for the iframe's "unload" event for this, because Chromium can block it.
-			// Code that calls reframed() without <web-fragment-host> must call the abort() that reframed() returns.
-			//
-			// We don't use AbortSignal.any() to combine the two signals: WebKit garbage-collects the combined signal
-			// while the listener is still registered, after which aborting either signal no longer removes the listener.
-			let mainProxyListenerAbortSignal = fragmentAbortController.signal;
-			const appSignal = (options as AddEventListenerOptions).signal;
-			if (appSignal) {
-				// Abort a per-listener controller from either signal. Its abort listeners are registered on the source
-				// signals, which keeps it alive for as long as the main proxy listener needs it.
-				const listenerAbortController = new AbortController();
-				const abortListener = () => listenerAbortController.abort();
-				const abortListenerOptions = { once: true, signal: listenerAbortController.signal };
-				fragmentAbortController.signal.addEventListener('abort', abortListener, abortListenerOptions);
-				appSignal.addEventListener('abort', abortListener, abortListenerOptions);
-				if (fragmentAbortController.signal.aborted || appSignal.aborted) {
-					listenerAbortController.abort();
-				}
-				mainProxyListenerAbortSignal = listenerAbortController.signal;
-			}
-			const mainProxyListenerOptions = {
-				...options,
-				signal: mainProxyListenerAbortSignal,
-			} as AddEventListenerOptions;
-
-			// register the listener on the main window, document, <html>, or <body> target
-			iframeRealmAddEventListener(mainProxyListenerTarget, eventName, mainProxyListener, mainProxyListenerOptions);
-		},
-	});
-
-	const reframedRemoveEventListener = new Proxy(iframeWindow.EventTarget.prototype.removeEventListener, {
-		apply(_originalRemoveEventListener, originalListenerTarget, argumentsList) {
-			const [eventName, listenerOfApp, optionsOrCapture] = argumentsList as Parameters<
-				EventTarget['removeEventListener']
-			>;
-
-			if (!listenerOfApp) return;
-
-			if (!originalListenerTarget) {
-				// removeEventListener call be call unbound, in which case the target is the iframe window
-				originalListenerTarget = iframeWindow;
-			}
-
-			// what is registered on the targets for the app's listener
-			let appListenerOrObject = listenerOfApp;
-			const listeners = registrations.get(listenerOfApp);
+		// A listener on a single target is the browser's alone, with its options.
+		if (retargetedTarget) {
+			const capture = !!options.capture;
+			let listeners = registrations.get(listener);
 			if (listeners) {
-				const capture = typeof optionsOrCapture === 'boolean' ? optionsOrCapture : !!optionsOrCapture?.capture;
-				const index = findRegistration(listeners, originalListenerTarget, eventName, capture);
-				if (index !== -1) appListenerOrObject = listeners.splice(index, 1)[0].onceListener ?? listenerOfApp;
+				const index = findRegistration(listeners, target, eventName, capture);
+				// like the browser, ignore a listener that is registered already for this event and phase
+				if (index !== -1 && !listeners[index].signal?.aborted) return;
+				if (index !== -1) listeners.splice(index, 1);
+			} else {
+				registrations.set(listener, (listeners = []));
 			}
+			const registration: Registration = { target, eventName, capture, signal: options.signal };
+			listeners.push(registration);
 
-			// if the event is an iframe event, then skip everything and register the listener directly on the iframe window
-			if (isIframeEvent(originalListenerTarget, eventName) || eventName === 'securitypolicyviolation') {
-				const listener =
-					eventName === 'load' || eventName === 'error'
-						? (windowOnlyListeners.get(appListenerOrObject) ?? appListenerOrObject)
-						: appListenerOrObject;
-				iframeRealmRemoveEventListener(originalListenerTarget, eventName, listener, optionsOrCapture);
+			if (options.once) {
+				appListener = registration.onceListener = toFragmentRealmListener((event) => {
+					reframedRemoveEventListener.call(target, eventName, listener, capture);
+					if (typeof listener === 'function') listener.call(target, event);
+					else listener.handleEvent(event);
+				});
+				options = { ...options, once: false };
 			}
+		}
 
-			const reframedListenerTarget = iframeTargetToReframedTarget(originalListenerTarget);
-			const reframedListeners = appToReframedListenerMap.get(appListenerOrObject)?.get(originalListenerTarget);
+		if (listensInIframe) {
+			if (/^(DOMContentLoaded|load|readystatechange)$/.test(eventName)) fragmentDocument.observesEnd = true;
+			const isElementEvent = eventName === 'load' || eventName === 'error';
+			const iframeListener = isElementEvent ? getWindowOnlyListener(appListener) : appListener;
+			addEventListener.call(target, eventName, iframeListener, options);
+		} else if (eventName === 'securitypolicyviolation' && (target === iframeWindow || target === iframeDocument)) {
+			addEventListener.call(target, eventName, appListener, options);
+		}
+		if (!retargetedTarget) return;
 
-			if (!reframedListeners) {
-				// we never added this listener, so it likely isn't registered, pass it through just in case
-				iframeRealmRemoveEventListener(originalListenerTarget, eventName, appListenerOrObject, optionsOrCapture);
-				return;
+		// browsers default to passive events for the following events
+		// https://dom.spec.whatwg.org/#default-passive-value
+		if (
+			!('passive' in options) &&
+			(eventName === 'mousewheel' || eventName === 'touchstart' || eventName === 'touchmove' || eventName === 'wheel')
+		) {
+			options = { ...options, passive: true };
+		}
+
+		const { reframedTarget, mainTarget, listeners } = retargetedTarget;
+		let registered = listeners.get(appListener);
+		if (!registered) {
+			registered = createListeners(target, appListener);
+			listeners.set(appListener, registered);
+		}
+
+		addEventListener.call(reframedTarget, eventName, registered.reframedListener, options);
+
+		// the load and error events of the host page's elements aren't the fragment's
+		if (listensInIframe && !mainDocumentEventsToo.has(eventName)) return;
+
+		// and now let's register the shadow listener onto the main window, document, <html>, or <body>
+
+		// Remove this listener when the fragment is destroyed, or when the app aborts the signal it passed in.
+		// The fragment is destroyed when fragmentAbortController is aborted, which happens:
+		// - when the <web-fragment-host> is removed from the DOM (except while portaling), before its iframe is removed;
+		// - when the fragment iframe reloads or hard-navigates. This is detected only when the new document loads,
+		//   so until then the old document's listeners can still fire here even though its JS context is gone.
+		// We don't listen for the iframe's "unload" event for this, because Chromium can block it.
+		// Code that calls reframed() without <web-fragment-host> must call the abort() that reframed() returns.
+		//
+		// We don't use AbortSignal.any() to combine the two signals: WebKit garbage-collects the combined signal
+		// while the listener is still registered, after which aborting either signal no longer removes the listener.
+		let mainProxyListenerAbortSignal = fragmentAbortController.signal;
+		const appSignal = options.signal;
+		if (appSignal) {
+			// Abort a per-listener controller from either signal. Its abort listeners are registered on the source
+			// signals, which keeps it alive for as long as the main proxy listener needs it.
+			const listenerAbortController = new AbortController();
+			const abortListener = () => listenerAbortController.abort();
+			const abortListenerOptions = { once: true, signal: listenerAbortController.signal };
+			fragmentAbortController.signal.addEventListener('abort', abortListener, abortListenerOptions);
+			addEventListener.call(appSignal, 'abort', abortListener, abortListenerOptions);
+			if (fragmentAbortController.signal.aborted || appSignal.aborted) {
+				listenerAbortController.abort();
 			}
-			const { reframedListener, mainProxyListener } = reframedListeners;
-			iframeRealmRemoveEventListener(reframedListenerTarget, eventName, reframedListener, optionsOrCapture);
-			// remove the main proxy listener from the main target it was registered on
-			const mainProxyListenerTarget = reframedTargetToMainTarget(reframedListenerTarget);
-			iframeRealmRemoveEventListener(mainProxyListenerTarget, eventName, mainProxyListener, optionsOrCapture);
-		},
-	});
+			mainProxyListenerAbortSignal = listenerAbortController.signal;
+		}
+		addEventListener.call(mainTarget, eventName, registered.mainProxyListener, {
+			...options,
+			signal: mainProxyListenerAbortSignal,
+		});
+	}, addEventListener);
 
-	iframeWindow.addEventListener = iframeDocument.addEventListener = reframedAddEventListener;
-	iframeWindow.removeEventListener = iframeDocument.removeEventListener = reframedRemoveEventListener;
+	const reframedRemoveEventListener = imitate(function (
+		this: EventTarget | undefined,
+		...args: Parameters<EventTarget['removeEventListener']>
+	) {
+		const [eventName, listener, optionsOrCapture] = args;
+		// it can be called unbound, in which case the target is the iframe window
+		const target = this ?? iframeWindow;
+
+		if (!isListener(listener)) return removeEventListener.apply(target, args);
+
+		const retargetedTarget = getRetargetedTarget(target, listener);
+		if (!retargetedTarget) {
+			if (needsIsolation(target, listener)) args[1] = isolateListener(listener);
+			mediaQueryLists.onRemove(target, args);
+			return removeEventListener.apply(target, args);
+		}
+
+		// what is registered on the targets for the app's listener
+		let appListener = listener;
+		const appRegistrations = registrations.get(listener);
+		if (appRegistrations) {
+			const capture = typeof optionsOrCapture === 'boolean' ? optionsOrCapture : !!optionsOrCapture?.capture;
+			const index = findRegistration(appRegistrations, target, eventName, capture);
+			if (index !== -1) appListener = appRegistrations.splice(index, 1)[0].onceListener ?? listener;
+		}
+
+		if (target === iframeWindow || target === iframeDocument) {
+			const isElementEvent = isIframeEvent(target, eventName) && (eventName === 'load' || eventName === 'error');
+			const iframeListener = (isElementEvent && windowOnlyListeners.get(appListener)) || appListener;
+			removeEventListener.call(target, eventName, iframeListener, optionsOrCapture);
+		}
+
+		const { reframedTarget, mainTarget, listeners } = retargetedTarget;
+		const registered = listeners.get(appListener);
+		// we never added this listener
+		if (!registered) return;
+		removeEventListener.call(reframedTarget, eventName, registered.reframedListener, optionsOrCapture);
+		// remove the main proxy listener from the main target it was registered on
+		removeEventListener.call(mainTarget, eventName, registered.mainProxyListener, optionsOrCapture);
+	}, removeEventListener);
+
+	iframeWindow.EventTarget.prototype.addEventListener = reframedAddEventListener;
+	iframeWindow.EventTarget.prototype.removeEventListener = reframedRemoveEventListener;
+	fragmentDocument.reframedAddEventListener = reframedAddEventListener;
+
+	// the same listeners as those of addEventListener('change')
+	for (const [method, replacement] of [
+		['addListener', reframedAddEventListener],
+		['removeListener', reframedRemoveEventListener],
+	] as const) {
+		mediaQueryListPrototype[method] = imitate(function (
+			this: MediaQueryList,
+			listener: Parameters<MediaQueryList['addListener']>[0],
+		) {
+			replacement.call(this, 'change', listener as EventListener | null);
+		}, mediaQueryListPrototype[method]);
+	}
 
 	// when() of the window and the document adds its listener to the iframe's window or document itself, where the events
 	// of the fragment's elements never arrive. So here it adds the listener like addEventListener() above does, with the
@@ -1354,8 +1370,8 @@ export function initializeIFrameContext(
 				reframedAddEventListener.call(target, type, (event) => subscriber.next(event), listenerOptions);
 			});
 		};
-		Object.assign(iframeWindow, { when });
-		Object.assign(iframeDocument, { when });
+		patchMembers(iframeWindow, { when: { value: when } });
+		patchMembers(iframeDocument, { when: { value: when } });
 	}
 
 	patchEventHandlerProperties();
@@ -1456,23 +1472,23 @@ function isRendered(window: Window) {
 	return window.getSelection() !== null;
 }
 
+const styleSheetAdopters = new WeakMap<Document, () => void>();
+
 /**
- * Defines properties that the fragment's code can replace or redefine, like the browser's own.
+ * Makes the style sheets that are in the fragment's DOM inherit from the fragment's CSSStyleSheet.prototype.
  */
-function defineReplaceableProperties(target: object, descriptors: PropertyDescriptorMap) {
-	for (const [property, descriptor] of Object.entries(descriptors)) {
-		Object.defineProperty(target, property, {
-			...descriptor,
-			configurable: true,
-			...('value' in descriptor && { writable: true }),
-		});
-	}
+export function adoptStyleSheets(iframeDocument: Document) {
+	styleSheetAdopters.get(iframeDocument)?.();
 }
 
 const reframedReferencesSymbol = Symbol('reframed:references');
 
 /** Makes the members of a subclass look like native ones. For example, zone.js finds only enumerable members. */
-function copyMembers(base: { prototype: object }, subclass: { prototype: object }) {
+function copyMembers(base: Function, subclass: Function) {
+	// the build shortens the names of our classes
+	for (const key of ['name', 'length'] as const) {
+		Object.defineProperty(subclass, key, { value: base[key], configurable: true });
+	}
 	for (const [name, descriptor] of Object.entries(Object.getOwnPropertyDescriptors(base.prototype))) {
 		if (name === 'constructor') continue;
 		const override = Object.getOwnPropertyDescriptor(subclass.prototype, name);

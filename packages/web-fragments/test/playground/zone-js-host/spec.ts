@@ -132,6 +132,58 @@ for (const { order, openHostPage } of [
 	});
 }
 
+for (const { order, seenByFragment } of [
+	// like on a page without fragments, whoever comes later sees the host's patch
+	{ order: ['host', 'fragment'], seenByFragment: 'patchedByHost' },
+	{ order: ['fragment', 'host'], seenByFragment: 'stopPropagation' },
+] as const) {
+	test(`event patches stay in the realm that made them when the ${order[0]} listens first`, async ({ page }) => {
+		await page.goto('/zone-js-host/');
+		const fragment = page.locator('web-fragment');
+		await expect(fragment.getByRole('heading')).toBeVisible();
+		const fragmentContext = await getFragmentContext(fragment);
+		await expect.poll(() => page.evaluate(() => Array.isArray(window.hostZoneLog))).toBe(true);
+		await expect.poll(() => fragmentContext.evaluate(() => Array.isArray(window.zoneLog))).toBe(true);
+
+		const patchEvents = (name: string) => {
+			const log: string[] = [];
+			Object.assign(window, { patchLog: log });
+			window.addEventListener('keydown', (event) => {
+				log.push(event.stopPropagation.name);
+				Object.defineProperty(event, 'stopPropagation', { value: { [name]() {} }[name], configurable: true });
+			});
+			window.addEventListener('keydown', (event) => log.push(event.stopPropagation.name));
+		};
+		const patches = {
+			host: () => page.evaluate(patchEvents, 'patchedByHost'),
+			fragment: () => fragmentContext.evaluate(patchEvents, 'patchedByFragment'),
+		};
+		for (const patch of order) await patches[patch]();
+		// the focus is on the host's body
+		await page.keyboard.press('x');
+		const patchLog = () => (window as unknown as { patchLog: string[] }).patchLog;
+		expect(await fragmentContext.evaluate(patchLog)).toEqual([seenByFragment, 'patchedByFragment']);
+		expect(await page.evaluate(patchLog)).toEqual(['stopPropagation', 'patchedByHost']);
+	});
+}
+
+test("the fragment's zone.js can patch the constructors that the host's zone.js patched", async ({ page }) => {
+	await page.goto('/zone-js-host/');
+	const fragment = page.locator('web-fragment');
+	await expect(fragment.getByRole('heading')).toBeVisible();
+	const fragmentContext = await getFragmentContext(fragment);
+	await expect.poll(() => fragmentContext.evaluate(() => Array.isArray(window.zoneLog))).toBe(true);
+	expect(
+		await fragmentContext.evaluate(
+			() =>
+				new Promise((resolve) => {
+					new MutationObserver((mutations) => resolve(mutations.length)).observe(document.body, { attributes: true });
+					document.body.setAttribute('data-test', '');
+				}),
+		),
+	).toBe(1);
+});
+
 test('the host page can replace addEventListener() and removeEventListener() after a fragment is created', async ({
 	page,
 }) => {

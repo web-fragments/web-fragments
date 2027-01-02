@@ -14,7 +14,7 @@ pnpm workspace monorepo.
 
 - `packages/web-fragments/` — the published package
   - `src/elements/` — `<web-fragment>`, `<web-fragment-host>`, `initializeWebFragments()` (export `.`)
-  - `src/elements/reframed/` — JS isolation: `reframed.ts`, `main-patches.ts` (main window), `iframe-patches.ts` (fragment context), `fragment-document.ts` and `script-execution.ts` (how scripts run)
+  - `src/elements/reframed/` — JS isolation: `reframed.ts`, `main-patches.ts` (main window), `iframe-patches.ts` (fragment context), `realm-patches.ts` and `event-patches.ts` (keep a fragment's own patches in the fragment), `fragment-document.ts` and `script-execution.ts` (how scripts run)
   - `src/gateway/` — `FragmentGateway` and `registerFragment()` (export `./gateway`); `middleware/web.ts` for fetch-API runtimes such as Cloudflare Workers (`getWebMiddleware`), `middleware/node.ts` for Express/Connect (`getNodeMiddleware`, export `./gateway/node`)
   - `test/playground/` — Playwright browser tests, one scenario per directory (see `.claude/skills/fragment-test/SKILL.md`)
   - `test/gateway/` — gateway integration tests (vitest)
@@ -94,6 +94,8 @@ CI: `pull-request.yml` runs build, Oxfmt, lint, types, cspell, and the docs' ESL
   ```
 
   Turning an existing runtime warning into an error is a breaking change, see [Guardrails for agents](#guardrails-for-agents).
+
+- Apps in fragments must be able to monkey-patch browser APIs themselves, and we expect them to do it correctly. Their patches must work for them, and must never affect the host realm (the app shell) or other fragments. This applies to everything that Web Fragments itself patches: neither silently ignore a fragment's patch, nor let it through to the host realm. In reframed, install patches with the helpers in `realm-patches.ts`, which keep them as patchable as the native members, and cover new ones in the `fragment-monkey-patching` playground scenario. `specs/fragment-patches.md` explains how and why.
 
 ## Commits, changesets and pull requests
 

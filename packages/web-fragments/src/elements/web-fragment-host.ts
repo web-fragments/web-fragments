@@ -329,11 +329,13 @@ function redirectSheetMutations(source: CSSStyleSheet, target: CSSStyleSheet) {
 	}
 	Object.defineProperties(source, {
 		cssRules: {
+			configurable: true,
 			get() {
 				return target.cssRules;
 			},
 		},
 		rules: {
+			configurable: true,
 			get() {
 				return target.rules;
 			},

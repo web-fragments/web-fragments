@@ -398,6 +398,7 @@ async function getFragmentGatewayMiddleware(getServerUrl: () => string) {
 		'test.script-isolation2': 'script-isolation',
 		'test.script-isolation3': 'script-isolation',
 		'test.web-components2': 'web-components',
+		'test.fragment-monkey-patching2': 'fragment-monkey-patching',
 		'test.unbound': 'location-and-history',
 		'test.recommendations': 'fragment-load-events',
 	};
