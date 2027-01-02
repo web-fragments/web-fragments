@@ -26,9 +26,9 @@ Each way is a page in [`test/playground/script-execution/cases`](../../../test/p
 | [Content Security Policy and Trusted Types for handler attributes, javascript: URLs and code in strings](#content-security-policy-and-trusted-types-for-handler-attributes-javascript-urls-and-code-in-strings) | 8 | 5 | 0 | 3 |
 | [Callbacks, custom elements and window events](#callbacks-custom-elements-and-window-events) | 76 | 56 | 0 | 20 |
 | [Workers, worklets, WebAssembly, non-JavaScript modules and nested documents](#workers-worklets-webassembly-non-javascript-modules-and-nested-documents) | 85 | 61 | 0 | 24 |
-| [CSP, Trusted Types, integrity and fetching](#csp-trusted-types-integrity-and-fetching) | 81 | 58 | 0 | 23 |
+| [CSP, Trusted Types, integrity and fetching](#csp-trusted-types-integrity-and-fetching) | 82 | 59 | 0 | 23 |
 | [What popular libraries, build tools and services do](#what-popular-libraries-build-tools-and-services-do) | 11 | 10 | 0 | 1 |
-| **Total** | **809** | **598** | **38** | **173** |
+| **Total** | **810** | **599** | **38** | **173** |
 
 ## Scripts in the HTML
 
@@ -896,6 +896,7 @@ Without a test:
 | The Content-Security-Policy header of the page's own response decides which scripts run | [HTML](https://html.spec.whatwg.org/multipage/browsers.html#creating-a-policy-container-from-a-fetch-response) | [❌ differs](#response-headers) | [❌ differs](#response-headers) |  | `csp-response-header` |
 | Referrer-Policy, Integrity-Policy and trusted-types come from the headers of the page's own response | [HTML](https://html.spec.whatwg.org/multipage/browsers.html#creating-a-policy-container-from-a-fetch-response) | [❌ differs](#response-headers) | [❌ differs](#response-headers) |  | `policies-from-response-headers` |
 | default-src governs scripts if the policy has no script-src: inline scripts are blocked, too | [CSP](https://w3c.github.io/webappsec-csp/#directive-default-src) | ✅ | ✅ |  | `csp-default-src` |
+| With a policy, the load event waits for an image that is slower than the deferred scripts | [HTML](https://html.spec.whatwg.org/multipage/parsing.html#the-end) | ✅ | ✅ |  | `csp-deferred-script-and-slow-image` |
 | script-src-elem overrides script-src for script elements; a blocked script fires error, and parsing goes on | [CSP](https://w3c.github.io/webappsec-csp/#directive-script-src-elem) | ✅ | ✅ | WebKit differs | `csp-script-src-elem` |
 | frame-ancestors 'none' doesn't affect a page that isn't framed | [CSP](https://w3c.github.io/webappsec-csp/#directive-frame-ancestors) | [❌ differs](#framing-headers) | [❌ differs](#framing-headers) |  | `csp-frame-ancestors` |
 | X-Frame-Options: DENY doesn't affect a page that isn't framed | [HTML](https://html.spec.whatwg.org/multipage/speculative-loading.html#the-x-frame-options-header) | [❌ differs](#framing-headers) | [❌ differs](#framing-headers) |  | `x-frame-options-deny` |

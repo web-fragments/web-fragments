@@ -430,7 +430,9 @@ export class FragmentDocument {
 	/** The real elements of the iframe's document, as `document.head` and `document.body` are patched. */
 	get #elements(): { body: HTMLElement; head: HTMLElement } {
 		const root = nativeFirstElementChild.call(this.document) as HTMLElement;
-		return { head: root.firstElementChild as HTMLElement, body: root.lastElementChild as HTMLElement };
+		const head = root.firstElementChild as HTMLElement;
+		// not the last child, because delayLoadEvent() can have added an element after the body
+		return { head, body: head.nextElementSibling as HTMLElement };
 	}
 
 	#removeMark(id: string): boolean {

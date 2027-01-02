@@ -47,6 +47,14 @@ export async function runCase(
 					},
 					true,
 				);
+				// app shells replace a fragment that fails, so a page that works must not fire it
+				document.addEventListener(
+					'error',
+					({ target }) => {
+						if ((target as Element).localName === 'web-fragment') window.log('<web-fragment> fired an error event');
+					},
+					true,
+				);
 			}
 		}
 		const realm = window === window.top ? 'top' : window.name.startsWith('wf:') ? 'fragment' : 'child';
