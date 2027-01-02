@@ -504,3 +504,27 @@ describe('requests that name an unknown fragment, in a gateway whose fragments a
 		});
 	});
 });
+
+describe("the app's headers on Node.js", () => {
+	it.each([
+		['an object', Object.freeze({ Vary: 'Accept' })],
+		['a list', Object.freeze(['Vary', 'Accept'])],
+	])('should not be changed when writeHead() gets them as %s', async (_, headers) => {
+		const webFragments = getNodeMiddleware(gateway);
+		const ownServer = http
+			.createServer((request, response) => {
+				void webFragments(request, response, () =>
+					response.writeHead(200, headers as http.OutgoingHttpHeaders).end('host'),
+				);
+			})
+			.listen(0, '127.0.0.1');
+		await once(ownServer, 'listening');
+		try {
+			const { port } = ownServer.address() as AddressInfo;
+			const response = await fetch(`http://127.0.0.1:${port}/app`, { headers: { 'sec-fetch-dest': 'empty' } });
+			expect(response.headers.get('vary')).toBe('Accept, x-web-fragment-id');
+		} finally {
+			ownServer.close();
+		}
+	});
+});

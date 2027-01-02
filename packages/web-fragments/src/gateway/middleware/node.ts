@@ -145,17 +145,19 @@ function appendVaryWhenHeadIsWritten(nodeResponse: http.ServerResponse, name: st
 	};
 	const writeHead = nodeResponse.writeHead.bind(nodeResponse) as (...args: unknown[]) => http.ServerResponse;
 	nodeResponse.writeHead = function (this: http.ServerResponse, ...args: unknown[]) {
-		const headers = args.find((arg) => typeof arg === 'object' && arg !== null);
+		const headersIndex = args.findIndex((arg) => typeof arg === 'object' && arg !== null);
+		const headers = args[headersIndex];
 		if (Array.isArray(headers)) {
 			// a flat list of names and values
 			const index = headers.findIndex((value, i) => i % 2 === 0 && String(value).toLowerCase() === 'vary');
 			if (index === -1) this.setHeader('vary', merge(this.getHeader('vary')));
-			else headers[index + 1] = merge(headers[index + 1]);
+			// a copy, because the app may use the same headers for other responses, or have frozen them
+			else args[headersIndex] = headers.with(index + 1, merge(headers[index + 1]));
 		} else if (headers) {
 			const record = headers as Record<string, unknown>;
 			const key = Object.keys(record).find((k) => k.toLowerCase() === 'vary');
 			if (key === undefined) this.setHeader('vary', merge(this.getHeader('vary')));
-			else record[key] = merge(record[key]);
+			else args[headersIndex] = { ...record, [key]: merge(record[key]) };
 		} else {
 			this.setHeader('vary', merge(this.getHeader('vary')));
 		}
