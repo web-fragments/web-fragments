@@ -19,6 +19,7 @@ As a contributor, here are the guidelines we would like you to follow:
     - [Merging a pull request](#merging-a-pull-request)
     - [After your pull request is merged](#after-your-pull-request-is-merged)
 - [Coding Rules](#coding-rules)
+- [Impact of a Change](#impact-of-a-change)
 - [Commit Message Guidelines](#commit-message-guidelines)
   - [Commit Message Format](#commit-message-format)
     - [Commit Message Header](#commit-message-header)
@@ -207,7 +208,7 @@ git push --force-with-lease=<branch>:@{1}            # rejected if somebody push
 
 `--keep-base` squashes the commits without moving them to a newer `main`, so the approved code doesn't change. If the pull request also needs a rebase, do that first as a separate push, as described in [Force pushes](#force-pushes).
 
-Check that the commit messages and the pull request's description describe the final state, wait for CI to pass, and add the pull request to the merge queue.
+Check that the commit messages and the pull request's description describe the final state, wait for CI to pass, and add the pull request to the merge queue. Its [impact level](#impact-of-a-change) says which approvals are necessary.
 
 To let committers do this on your fork, keep [Allow edits by maintainers](https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/working-with-forks/allowing-changes-to-a-pull-request-branch-created-from-a-fork) enabled on your pull request. GitHub doesn't offer it for forks owned by an organization; in that case we'll ask you to do the final rebase.
 
@@ -248,6 +249,25 @@ To ensure consistency throughout the source code, keep these rules in mind as yo
 - Checks **fail or stay silent**: a lint rule, test or other CI check is either an error or off, never a warning, because nobody reads warnings in CI. At runtime, throw an error for a mistake, and use warnings mainly for deprecations.
 - Servers for development, samples and tests **listen on `127.0.0.1`**, and URLs use it, never `localhost`: `localhost` can be `127.0.0.1` or `::1`, and each has its own ports, so a server and its client could mean different addresses.
 - New public API, changes to existing public API, and new or changed terms in the [glossary](https://web-fragments.dev/documentation/glossary) **must be signed off** by both Igor Minar (@IgorMinar) and Natalia Venditto (@anfibiacreativa). Public API is any observable behavior that users, apps, libraries and tools might reasonably depend on, not only exported functions and types. We keep the API surface as small and self-consistent as possible, and follow the design of native web APIs.
+
+## Impact of a Change
+
+Every pull request has an impact level. It says how much existing apps can notice, and what has to happen before the change lands. Rate what happens to an app that updates `web-fragments` and changes nothing else. If a pull request has several changes, the highest level counts. In doubt, pick the higher one.
+
+| Level      | What existing apps notice                                                                                                                 | Examples                                                           | Needed before it lands                                               |
+| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ | -------------------------------------------------------------------- |
+| **None**   | Nothing                                                                                                                                   | Tests, docs, CI, refactoring                                       | An approval                                                          |
+| **Low**    | Production apps keep working without changes. Only error details, logs or local development differ, or a default that one option restores | Production mode as the default of the gateway                      | Sign-off from both maintainers                                       |
+| **Medium** | Some apps must change their code or configuration, or get different headers, status codes or network behavior                             | A renamed option, another status code for a failed fragment        | Sign-off from both maintainers                                       |
+| **High**   | Many apps can notice, or it's hard to find out why an app broke                                                                           | Script order, the timing of `load`, the DOM structure of fragments | A discussion in an issue or RFC, then sign-off from both maintainers |
+
+New public API is at least medium, because we have to support it from then on.
+
+The two maintainers are Igor Minar (@IgorMinar) and Natalia Venditto (@anfibiacreativa). They sign off a pull request by approving it. GitHub doesn't let them approve their own, so there they add the label `ready-for-queue` instead. With the approval of the other one, the sign-off is complete, and the pull request goes to the merge queue, whatever its level.
+
+Only the maintainer who owns the pull request adds the label. An agent never adds it by itself, because it may use the maintainer's account, and nobody could tell the difference. If the public API or the behavior changes after a sign-off, remove the label and ask for a new approval.
+
+A breaking change needs a changeset with migration steps, even if its impact is low.
 
 ## Commit Message Guidelines
 
