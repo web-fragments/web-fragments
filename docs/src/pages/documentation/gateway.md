@@ -290,6 +290,16 @@ The `X-Web-Fragment` response header, and every response header that starts with
 
 ### Errors of a fragment endpoint
 
+`timeoutMs` gives a fragment's `endpoint` request a time budget in milliseconds. When the endpoint does not answer in time, the gateway aborts the fetch and treats the timeout as a failed fragment fetch: `onEndpointFetchError` is called with an `Error` whose `name` is `TimeoutError`, or the default error response is used when there is no handler.
+
+```js
+gateway.registerFragment({
+	fragmentId: 'cart',
+	// ...
+	timeoutMs: 1500,
+});
+```
+
 When a fragment endpoint answers with a 4xx or 5xx status, `onEndpointFetchError` can replace its response, both on a page that the fragment is pierced into and on a soft navigation of `<web-fragment>`:
 
 ```js
@@ -308,6 +318,8 @@ gateway.registerFragment({
 ```
 
 The fragment shows the html of `onEndpointFetchError` as is, whether it's pierced or fetched by `<web-fragment>`. After a soft navigation, `<web-fragment>` also dispatches an [`error` event](/documentation/elements#load-and-error-events) if the status isn't `200`, so answer with a `200` status, as above, if the app doesn't need to know about the failure.
+
+The deprecated `onSsrFetchError` is an alias of `onEndpointFetchError`, kept until 1.0 for existing apps.
 
 `<web-fragment>` makes soft navigations with `fetch()`, so [CORS](https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/CORS) usually blocks a redirect to a login page on another origin, and the fragment stays empty. If your `onEndpointFetchError` redirects a `401`, check for the `X-Fragment-Mode: embedded` request header, which only soft navigations send to it, and answer with html instead, for example a link to the login page.
 

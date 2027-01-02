@@ -699,10 +699,6 @@ export function createGatewayMiddleware(
 			fragmentReq.headers.delete('if-range');
 		}
 
-		// TODO: add timeout handling
-		//const abortController = new AbortController();
-		//const timeoutTimer = abortIfSlow && setTimeout(() => abortController.abort(), 1_500);
-
 		// forward the original protocol and host info to the fragment endpoint
 		fragmentReq.headers.set(
 			'x-forwarded-proto',
@@ -751,10 +747,48 @@ export function createGatewayMiddleware(
 			else requestToSend.headers.set('accept-encoding', acceptEncoding);
 		}
 
-		const fetchedResponse =
-			requestOrResponse instanceof Request
-				? await runtime.sendRequest(requestOrResponse, { ...intent, redirect, clientSignal: originalRequest.signal })
-				: await runtime.receiveAppResponse(requestOrResponse, intent);
+		// An optional per-fragment timeout bounds the request. A timeout aborts it with a TimeoutError, which then
+		// goes through the same onEndpointFetchError path as a fetch error.
+		const { timeoutMs } = fragmentConfig;
+		let timeoutTimer: ReturnType<typeof setTimeout> | undefined;
+		let timeoutController: AbortController | undefined;
+		let timeoutError: Error | undefined;
+		if (timeoutMs !== undefined) {
+			timeoutError = new Error(
+				`Web Fragments: the request to fragment "${fragmentConfig.fragmentId}" timed out after ${timeoutMs} ms`,
+			);
+			timeoutError.name = 'TimeoutError';
+			timeoutController = new AbortController();
+			const controller = timeoutController;
+			const error = timeoutError;
+			timeoutTimer = setTimeout(() => controller.abort(error), timeoutMs);
+		}
+
+		const requestSignal = timeoutController
+			? AbortSignal.any([originalRequest.signal, timeoutController.signal])
+			: originalRequest.signal;
+		const requestToFetch =
+			requestOrResponse instanceof Request && timeoutController
+				? new Request(requestOrResponse, { signal: requestSignal })
+				: requestOrResponse;
+
+		let fetchedResponse: Response;
+		try {
+			fetchedResponse =
+				requestToFetch instanceof Request
+					? await runtime.sendRequest(requestToFetch, {
+							...intent,
+							redirect,
+							clientSignal: requestSignal,
+						})
+					: await runtime.receiveAppResponse(requestToFetch, intent);
+		} catch (error) {
+			// Make sure a timeout always surfaces as the TimeoutError, whatever the runtime rejected with.
+			if (timeoutController?.signal.aborted && timeoutError) throw timeoutError;
+			throw error;
+		} finally {
+			if (timeoutTimer !== undefined) clearTimeout(timeoutTimer);
+		}
 
 		if (inServiceWorker && fetchedResponse.redirected) {
 			const sentUrl = requestToSend ? new URL(requestToSend.url) : requestUrl;
@@ -762,11 +796,6 @@ export function createGatewayMiddleware(
 		}
 
 		return dropReservedHeaders(fetchedResponse);
-
-		// TODO: add timeout handling
-		// return fetch(fragmentReq, { signal: abortController.signal }).finally(
-		// 	() => timeoutTimer && clearTimeout(timeoutTimer),
-		// );
 	}
 
 	/**
