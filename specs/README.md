@@ -6,6 +6,8 @@ Each file here describes how a significant part of Web Fragments works today, an
 | --------------------------------------------- | -------------------------------------------------------------- |
 | [Fragment ids and urls](fragment-urls.md)     | How fragments are named, and who owns which url under `/__wf/` |
 | [Gateway compression](gateway-compression.md) | How the gateway treats `Content-Encoding`, per runtime         |
+| [Request routing](request-routing.md)         | Which fragment serves a request, and `routes`                  |
+| [Request routing](request-routing.md)         | Which fragment serves a request, and `routes`                  |
 
 - **Read the spec before you change what it covers.** It lists the rules that have to stay true, and solutions that were tried and didn't work.
 - **Update the spec in the same pull request as the code**, so that it always describes the code next to it. If the two disagree, that's a bug.

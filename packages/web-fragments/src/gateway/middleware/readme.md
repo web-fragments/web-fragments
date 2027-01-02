@@ -26,7 +26,7 @@ const gateway = new FragmentGateway({
 gateway.registerFragment({
 	fragmentId: 'com.example.remix',
 	piercingClassNames: ['remix'],
-	routePatterns: ['/remix-page/:_*'],
+	routes: { navigations: ['/remix-page/:_*'] },
 	endpoint: 'http://127.0.0.1:3000',
 	onEndpointFetchError: () => ({
 		response: new Response('<p>Remix fragment not found</p>', {
@@ -88,7 +88,7 @@ const gateway = new FragmentGateway({
 gateway.registerFragment({
 	fragmentId: 'com.example.fragment',
 	piercingClassNames: ['example-class'],
-	routePatterns: ['/example-path'],
+	routes: { navigations: ['/example-path'] },
 	endpoint: 'http://127.0.0.1:3001',
 	onEndpointFetchError: () => ({
 		response: new Response('<p>Fragment not found</p>', {

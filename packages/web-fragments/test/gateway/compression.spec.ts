@@ -242,19 +242,19 @@ for (const environment of ['connect', 'express'] as const) {
 			for (const endpointKind of ENDPOINT_KINDS) {
 				gateway.registerFragment({
 					fragmentId: `test.${prefixOf(endpointKind).slice(1)}`,
-					routePatterns: [`${prefixOf(endpointKind)}/:_*`],
+					routes: { navigations: [`${prefixOf(endpointKind)}/:_*`], assets: [`${prefixOf(endpointKind)}/:_*`] },
 					endpoint: ENDPOINTS[endpointKind](),
 				});
 			}
 			gateway.registerFragment({
 				fragmentId: 'test.unpierced',
 				piercing: false,
-				routePatterns: ['/unpierced/:_*'],
+				routes: { navigations: ['/unpierced/:_*'], assets: ['/unpierced/:_*'] },
 				endpoint: originUrl,
 			});
 			gateway.registerFragment({
 				fragmentId: 'test.fallback',
-				routePatterns: ['/fallback/:_*'],
+				routes: { navigations: ['/fallback/:_*'], assets: ['/fallback/:_*'] },
 				endpoint: (async () => {
 					throw new Error('the fragment is down');
 				}) as typeof fetch,
@@ -262,18 +262,18 @@ for (const environment of ['connect', 'express'] as const) {
 			});
 			gateway.registerFragment({
 				fragmentId: 'test.own-error-page',
-				routePatterns: ['/own-error-page/:_*'],
+				routes: { navigations: ['/own-error-page/:_*'], assets: ['/own-error-page/:_*'] },
 				endpoint: (request) => customEndpoint(request),
 				onEndpointFetchError: (_request, response) => ({ response: response as Response }),
 			});
 			gateway.registerFragment({
 				fragmentId: 'test.custom',
-				routePatterns: ['/custom/:_*'],
+				routes: { navigations: ['/custom/:_*'], assets: ['/custom/:_*'] },
 				endpoint: (request) => customEndpoint(request),
 			});
 			gateway.registerFragment({
 				fragmentId: 'test.no-forwarding',
-				routePatterns: ['/no-forwarding/:_*'],
+				routes: { navigations: ['/no-forwarding/:_*'], assets: ['/no-forwarding/:_*'] },
 				// like a function that builds its own request, and so doesn't forward the gateway's Accept-Encoding
 				endpoint: ((request: Request) => fetch(originUrl + new URL(request.url).pathname)) as typeof fetch,
 			});
@@ -1402,7 +1402,7 @@ describe('web middleware: content encoding', () => {
 		const gateway = new FragmentGateway();
 		gateway.registerFragment({
 			fragmentId: 'test.fragment',
-			routePatterns: ['/fragment/:_*'],
+			routes: { navigations: ['/fragment/:_*'], assets: ['/fragment/:_*'] },
 			endpoint: (async (request: Request) => {
 				fragmentRequest = request;
 				// on workerd a body that the runtime decoded still has the headers of the encoded payload
@@ -1465,7 +1465,11 @@ describe('web middleware: content encoding', () => {
 			});
 			const gateway = new FragmentGateway();
 			const register = (name: string, endpoint: string | typeof fetch) =>
-				gateway.registerFragment({ fragmentId: `test.${name}`, routePatterns: [`/${name}/:_*`], endpoint });
+				gateway.registerFragment({
+					fragmentId: `test.${name}`,
+					routes: { navigations: [`/${name}/:_*`], assets: [`/${name}/:_*`] },
+					endpoint,
+				});
 			register('url', 'http://fragment.test');
 			register('function', ((request: Request) => fetch(request)) as typeof fetch);
 			return { middleware: getWebMiddleware(gateway), requests };
@@ -1501,7 +1505,7 @@ describe('web middleware: content encoding', () => {
 				const gateway = new FragmentGateway();
 				gateway.registerFragment({
 					fragmentId: 'test.function',
-					routePatterns: ['/function/:_*'],
+					routes: { navigations: ['/function/:_*'], assets: ['/function/:_*'] },
 					// a response that the app built has no url, so only the body tells if it's still encoded
 					endpoint: async () =>
 						new Response(isEncoded ? new Uint8Array(zlib.gzipSync(SCRIPT)) : SCRIPT, {
@@ -1560,7 +1564,7 @@ describe('web middleware: content encoding', () => {
 			const gateway = new FragmentGateway();
 			gateway.registerFragment({
 				fragmentId: 'test.app',
-				routePatterns: ['/app/:_*'],
+				routes: { navigations: ['/app/:_*'], assets: ['/app/:_*'] },
 				endpoint: compressingApp('<p>fragment</p>'),
 			});
 			const request = new Request('http://localhost/app/page', {
@@ -1602,7 +1606,7 @@ describe('web middleware: content encoding', () => {
 			const gateway = new FragmentGateway();
 			gateway.registerFragment({
 				fragmentId: 'test.fragment',
-				routePatterns: ['/fragment/:_*'],
+				routes: { navigations: ['/fragment/:_*'], assets: ['/fragment/:_*'] },
 				endpoint: 'http://fragment.test',
 			});
 
@@ -1633,7 +1637,11 @@ describe('web middleware: content encoding', () => {
 				servers.push(server);
 				const origin = await listen(server);
 				const gateway = new FragmentGateway();
-				gateway.registerFragment({ fragmentId: 'test.fragment', routePatterns: ['/fragment/:_*'], endpoint: origin });
+				gateway.registerFragment({
+					fragmentId: 'test.fragment',
+					routes: { navigations: ['/fragment/:_*'], assets: ['/fragment/:_*'] },
+					endpoint: origin,
+				});
 				const middleware = getWebMiddleware(gateway);
 				const get = (path: string, headers: Record<string, string>) => {
 					const request = new Request(`http://localhost${path}`, {
@@ -1667,7 +1675,7 @@ describe('web middleware: content encoding', () => {
 		const endpoint = vi.fn(async () => new Response('<p>fragment</p>', { headers: { 'content-type': 'text/html' } }));
 		gateway.registerFragment({
 			fragmentId: 'test.fragment',
-			routePatterns: ['/fragment/:_*'],
+			routes: { navigations: ['/fragment/:_*'], assets: ['/fragment/:_*'] },
 			endpoint: endpoint as unknown as typeof fetch,
 		});
 

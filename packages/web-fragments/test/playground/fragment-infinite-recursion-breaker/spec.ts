@@ -39,7 +39,7 @@ test('fragment infinite recursion breaker', async ({ page }) => {
 			'Fragment realm init error!\n' +
 				`Loading fragment "test.fragment-infinite-recursion-breaker" failed. The reframed iframe loaded unexpected content for http://127.0.0.1:${new URL(page.url()).port}/fragment-infinite-recursion-breaker/!\n` +
 				'Expected document title to be "Web Fragments: reframed" but was "WF Playground: fragment-infinite-recursion-breaker"\n' +
-				'Ensure that the Web Fragment gateway contains a fragment registration with "routePatterns" matching path: /fragment-infinite-recursion-breaker/',
+				'Ensure that the Web Fragment gateway contains a fragment registration with "routes.navigations" matching path: /fragment-infinite-recursion-breaker/',
 		);
 	});
 

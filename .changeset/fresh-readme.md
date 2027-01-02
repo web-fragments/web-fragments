@@ -10,7 +10,7 @@ The README on npm now has a quick start, explains how Web Fragments works and wh
 gateway.registerFragment({
 	fragmentId: 'com.example.generated-apps',
 	piercing: false,
-	routePatterns: ['/_generated/:appId/:_*'],
+	routes: { navigations: ['/_generated/:appId/:_*'], assets: ['/_generated/:appId/:_*'] },
 	endpoint: async (request) => {
 		const appId = new URL(request.url).pathname.split('/')[2];
 		return new Response(await loadGeneratedApp(appId), { headers: { 'content-type': 'text/html' } });

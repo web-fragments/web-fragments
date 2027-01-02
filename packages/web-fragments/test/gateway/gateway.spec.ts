@@ -53,7 +53,7 @@ describe('deprecated onSsrFetchError', () => {
 		const gateway = new FragmentGateway();
 		gateway.registerFragment({
 			fragmentId: 'test.cart',
-			routePatterns: ['/cart/:_*'],
+			routes: { navigations: ['/cart/:_*'], assets: ['/cart/:_*'] },
 			endpoint: async () => new Response('broken', { status: 500 }),
 			...handlers,
 		});
@@ -114,7 +114,7 @@ describe('deprecated iframeHeaders', () => {
 		const gateway = new FragmentGateway();
 		gateway.registerFragment({
 			fragmentId: 'test.cart',
-			routePatterns: ['/cart/:_*'],
+			routes: { navigations: ['/cart/:_*'] },
 			endpoint: 'http://cart.test:1234',
 			...headers,
 		});
@@ -186,7 +186,11 @@ describe('stubAllIframes middleware option (deprecated)', () => {
 
 	function middleware(options: { stubAllIframes?: boolean }) {
 		const gateway = new FragmentGateway();
-		gateway.registerFragment({ fragmentId: 'test.foo', routePatterns: ['/foo/:_*'], endpoint: 'http://foo.test:1234' });
+		gateway.registerFragment({
+			fragmentId: 'test.foo',
+			routes: { navigations: ['/foo/:_*'], assets: ['/foo/:_*'] },
+			endpoint: 'http://foo.test:1234',
+		});
 		const webMiddleware = getWebMiddleware(gateway, options);
 		return (request: Request) =>
 			webMiddleware(request, () => Promise.reject(new Error('unexpected app shell request')));
@@ -654,7 +658,7 @@ for (const environment of environments) {
 					productionGateway.registerFragment({
 						fragmentId: 'test.fragment-foo',
 						piercingClassNames: ['foo'],
-						routePatterns: ['/foo'],
+						routes: { navigations: ['/foo'], assets: ['/foo'] },
 						endpoint: 'http://foo.test:1234',
 					});
 					const middleware = getWebMiddleware(productionGateway, { mode: 'production' });
@@ -1133,7 +1137,7 @@ for (const environment of environments) {
 						gateway.registerFragment({
 							fragmentId: 'test.fragment-foo',
 							piercingClassNames: ['foo'],
-							routePatterns: ['/foo/:_*'],
+							routes: { navigations: ['/foo/:_*'], assets: ['/foo/:_*'] },
 							endpoint: 'http://foo.test:1234',
 						});
 						const middleware = getWebMiddleware(gateway);
@@ -1410,7 +1414,7 @@ for (const environment of environments) {
 					productionGateway.registerFragment({
 						fragmentId: 'test.fragment-error',
 						piercingClassNames: [],
-						routePatterns: ['/error'],
+						routes: { navigations: ['/error'], assets: ['/error'] },
 						endpoint: async () =>
 							new Response('{}', {
 								status: 500,
@@ -1808,7 +1812,7 @@ for (const environment of environments) {
 				});
 
 				it('should handle non-document fragment fetch errors through onEndpointFetchError', async () => {
-					fetchMock.doMockIf('http://bar.test:4321/_fragment/bar/image.jpg', () => {
+					fetchMock.doMockIf('http://bar.test:4321/bar-static/image.jpg', () => {
 						throw new Error('fragment server unavailable');
 					});
 
@@ -1820,7 +1824,7 @@ for (const environment of environments) {
 					});
 
 					const response = await testRequest(
-						new Request('http://localhost/_fragment/bar/image.jpg', { headers: { 'sec-fetch-dest': 'image' } }),
+						new Request('http://localhost/bar-static/image.jpg', { headers: { 'sec-fetch-dest': 'image' } }),
 					);
 
 					expect(response.status).toBe(503);
@@ -1871,7 +1875,7 @@ for (const environment of environments) {
 					productionGateway.registerFragment({
 						fragmentId: 'test.fragment-slow-error',
 						piercingClassNames: [],
-						routePatterns: ['/slow-error'],
+						routes: { navigations: ['/slow-error'], assets: ['/slow-error'] },
 						// the body of this response never ends
 						endpoint: async () => new Response(new ReadableStream(), { status: 500 }),
 					});
@@ -1932,7 +1936,7 @@ for (const environment of environments) {
 						productionGateway.registerFragment({
 							fragmentId: 'test.fragment-secret',
 							piercingClassNames: [],
-							routePatterns: ['/secret'],
+							routes: { navigations: ['/secret'], assets: ['/secret'] },
 							endpoint,
 						});
 						const middleware = getWebMiddleware(productionGateway, { mode: 'production' });
@@ -1970,7 +1974,7 @@ for (const environment of environments) {
 				}
 
 				it('should serve an overriding onEndpointFetchError response for non-document fragment fetch errors', async () => {
-					fetchMock.doMockIf('http://bar.test:4321/_fragment/bar/image.jpg', () => {
+					fetchMock.doMockIf('http://bar.test:4321/bar-static/image.jpg', () => {
 						throw new Error('fragment server unavailable');
 					});
 					customFragmentBarOnEndpointFetchError = async () => ({
@@ -1978,7 +1982,7 @@ for (const environment of environments) {
 						overrideResponse: true,
 					});
 					const response = await testRequest(
-						new Request('http://localhost/_fragment/bar/image.jpg', { headers: { 'sec-fetch-dest': 'image' } }),
+						new Request('http://localhost/bar-static/image.jpg', { headers: { 'sec-fetch-dest': 'image' } }),
 					);
 					expect(response.status).toBe(503);
 					expect(await response.text()).toBe('override unavailable');
@@ -2037,7 +2041,7 @@ for (const environment of environments) {
 							const gateway = new FragmentGateway();
 							gateway.registerFragment({
 								fragmentId: 'test.fragment-foo',
-								routePatterns: ['/foo/:_*'],
+								routes: { navigations: ['/foo/:_*'], assets: ['/foo/:_*'] },
 								endpoint: 'http://foo.test:1234',
 							});
 							const webMiddleware = getWebMiddleware(gateway);
@@ -2565,7 +2569,7 @@ for (const environment of environments) {
 					);
 
 				const response = await testRequest(
-					new Request('http://localhost/_fragment/configurable-fetcher/events', {
+					new Request('http://localhost/__wf/test.fragment-configurable-fetcher/events', {
 						headers: { ...DATA_HEADERS, accept: 'text/event-stream' },
 					}),
 				);
@@ -2659,50 +2663,21 @@ for (const environment of environments) {
 				expect(response.headers.get('vary')).toBe('sec-fetch-dest, x-fragment-mode, x-web-fragment-id');
 			});
 
-			it(`should warn once and serve the first match when several fragments match and none is the named one`, async () => {
-				const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-				fetchMock.doMockIf('http://dupe-a.test:1234/dupe/', () => new Response('{"from":"A"}'));
-
-				for (let i = 0; i < 2; i++) {
+			it(`should answer a call that names an unregistered fragment with a 404, whatever its path`, async () => {
+				// for example a second <web-fragment> of a registered fragment, under an id that isn't registered. No fragment
+				// of this gateway uses routePatterns, see test/gateway/routes.spec.ts for one that does
+				for (const url of ['http://localhost/dupe/', 'http://localhost/search-page?fragment=search']) {
 					const response = await testRequest(
-						new Request('http://localhost/dupe/', {
-							headers: { 'sec-fetch-dest': 'empty', 'x-web-fragment-id': 'test.fragment-search' },
+						new Request(url, {
+							headers: { 'sec-fetch-dest': 'empty', 'x-web-fragment-id': 'test.fragment-search-2' },
 						}),
 					);
-					expect(await response.json()).toEqual({ from: 'A' });
-					expect(response.headers.get('x-web-fragment-id')).toBe('test.dupe-fragment-a');
+					expect(response.status).toBe(404);
+					expect(await response.text()).toBe(
+						'No fragment is registered with the id "test.fragment-search-2", which the X-Web-Fragment-Id header of' +
+							' this request names. Register a fragment for every `fragment-id` that is used in a page.',
+					);
 				}
-
-				expect(warn).toHaveBeenCalledTimes(1);
-				expect(warn.mock.calls[0][0]).toContain(
-					'a request for "/dupe/" names fragment "test.fragment-search" in its X-Web-Fragment-Id header, but the route' +
-						' patterns of fragments "test.dupe-fragment-a", "test.dupe-fragment-b" match its path, and none of them has that id.' +
-						' It\'s served by "test.dupe-fragment-a", the first one registered.',
-				);
-			});
-
-			it(`should serve a request that names an unregistered fragment by its path, without a warning`, async () => {
-				// for example a second <web-fragment> instance of a registered fragment, under another fragment-id
-				const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-				fetchMock.doMockIf('http://search.test:1234/search-page?fragment=search', () => new Response('search data'));
-
-				const fragmentResponse = await testRequest(
-					new Request('http://localhost/search-page?fragment=search', {
-						headers: { 'sec-fetch-dest': 'empty', 'x-web-fragment-id': 'fragmentSearch2' },
-					}),
-				);
-				expect(await fragmentResponse.text()).toBe('search data');
-				expect(fragmentResponse.headers.get('x-web-fragment-id')).toBe('test.fragment-search');
-
-				mockShellAppResponse(new Response('<p>app shell</p>'));
-				const appShellResponse = await testRequest(
-					new Request('http://localhost/api/user', {
-						headers: { 'sec-fetch-dest': 'empty', 'x-web-fragment-id': 'fragmentSearch2' },
-					}),
-				);
-				expect(await appShellResponse.text()).toBe('<p>app shell</p>');
-
-				expect(warn).not.toHaveBeenCalled();
 			});
 		});
 
@@ -2710,12 +2685,14 @@ for (const environment of environments) {
 			it(`should add Sec-Fetch-Dest to the Vary header of the fragment endpoint, for every kind of asset request`, async () => {
 				for (const destination of ['image', 'script', 'style', 'font']) {
 					mockFragmentFooResponse(
-						'/_fragment/foo/asset',
+						'/__wf/test.fragment-foo/asset',
 						new Response('asset', { headers: { 'cache-control': 'public, max-age=3600', vary: 'Accept-Language' } }),
 					);
 
 					const response = await testRequest(
-						new Request('http://localhost/_fragment/foo/asset', { headers: { 'sec-fetch-dest': destination } }),
+						new Request('http://localhost/__wf/test.fragment-foo/asset', {
+							headers: { 'sec-fetch-dest': destination },
+						}),
 					);
 
 					expect(await response.text()).toBe('asset');
@@ -2727,14 +2704,14 @@ for (const environment of environments) {
 			it(`should serve a fragment asset`, async () => {
 				// fetch an image from the fooFragment
 				mockFragmentFooResponse(
-					'/_fragment/foo/image.jpg',
+					'/__wf/test.fragment-foo/image.jpg',
 					new Response('lol cat img', {
 						headers: { 'content-type': 'image/jpeg', 'cache-control': 'max-age=333', 'custom-header': 'my value' },
 					}),
 				);
 
 				const imgResponse = await testRequest(
-					new Request('http://localhost/_fragment/foo/image.jpg', { headers: { 'sec-fetch-dest': 'image' } }),
+					new Request('http://localhost/__wf/test.fragment-foo/image.jpg', { headers: { 'sec-fetch-dest': 'image' } }),
 				);
 
 				expect(imgResponse.status).toBe(200);
@@ -2749,12 +2726,12 @@ for (const environment of environments) {
 
 				// fetch a js file from the fooFragment
 				mockFragmentFooResponse(
-					'/_fragment/foo/jquery.js',
+					'/__wf/test.fragment-foo/jquery.js',
 					new Response('globalThis.$ = () => {};', { headers: { 'content-type': 'text/javascript' } }),
 				);
 
 				const jsResponse = await testRequest(
-					new Request('http://localhost/_fragment/foo/jquery.js', {
+					new Request('http://localhost/__wf/test.fragment-foo/jquery.js', {
 						// let's also set the sec-fetch-dest as the browser would
 						headers: { 'sec-fetch-dest': 'script' },
 					}),
@@ -2766,14 +2743,14 @@ for (const environment of environments) {
 
 				// fetch a barFragment path
 				mockFragmentBarResponse(
-					'/_fragment/bar/image.jpg',
+					'/bar-static/image.jpg',
 					new Response('bar cat img', {
 						headers: { 'content-type': 'image/jpeg', 'x-web-fragment-id': 'spoofed', 'x-web-fragment-foo': 'bar' },
 					}),
 				);
 
 				const barImgResponse = await testRequest(
-					new Request('http://localhost/_fragment/bar/image.jpg', {
+					new Request('http://localhost/bar-static/image.jpg', {
 						// let's also set the sec-fetch-dest as the browser would
 						headers: { 'sec-fetch-dest': 'image' },
 					}),
@@ -2790,29 +2767,29 @@ for (const environment of environments) {
 			it(`should serve unmodified redirect responses`, async () => {
 				// fetch an image from the fooFragment
 				mockFragmentFooResponse(
-					'/_fragment/foo/image.jpg',
+					'/__wf/test.fragment-foo/image.jpg',
 					new Response(null, {
 						status: 302,
 						headers: {
-							Location: '/_fragment/foo/image2.jpg',
+							Location: '/__wf/test.fragment-foo/image2.jpg',
 						},
 					}),
 				);
 
-				const imgResponse = await testRequest(new Request('http://localhost/_fragment/foo/image.jpg'));
+				const imgResponse = await testRequest(new Request('http://localhost/__wf/test.fragment-foo/image.jpg'));
 
 				expect(imgResponse.status).toBe(302);
-				expect(imgResponse.headers.get('location')).toBe('/_fragment/foo/image2.jpg');
+				expect(imgResponse.headers.get('location')).toBe('/__wf/test.fragment-foo/image2.jpg');
 				// node.js always returns a body equal to an empty string rather than null, is this a bug in the adapter?
 				expect(imgResponse.body === null || (await imgResponse.text()) === '').toBe(true);
 			});
 
 			it(`should handle 304 responses`, async () => {
 				// fetch an image from the fooFragment
-				mockFragmentFooResponse('/_fragment/foo/image.jpg', new Response(null, { status: 304 }));
+				mockFragmentFooResponse('/__wf/test.fragment-foo/image.jpg', new Response(null, { status: 304 }));
 
 				const imgResponse = await testRequest(
-					new Request('http://localhost/_fragment/foo/image.jpg', {
+					new Request('http://localhost/__wf/test.fragment-foo/image.jpg', {
 						headers: {
 							'if-modified-since': 'Mon, 10 Mar 2025 23:55:13 GMT',
 							'if-none-match': 'W/"a2fd-195827be9b2"',
@@ -2827,7 +2804,7 @@ for (const environment of environments) {
 			it(`should append x-forwarded-host and x-forwarded-proto headers to the asset request`, async () => {
 				fetchMock.doMockIf(
 					(request) => {
-						if (request.url.toString() === 'http://foo.test:1234/_fragment/foo/image.jpg') {
+						if (request.url.toString() === 'http://foo.test:1234/__wf/test.fragment-foo/image.jpg') {
 							expect(request.headers.get('x-forwarded-host')).toBe(testHost());
 							expect(request.headers.get('x-forwarded-proto')).toBe('http');
 							return true;
@@ -2837,7 +2814,7 @@ for (const environment of environments) {
 					new Response('lol cat img', { headers: { 'content-type': 'image/jpeg' } }),
 				);
 
-				const imgResponse = await testRequest(new Request('http://localhost/_fragment/foo/image.jpg'));
+				const imgResponse = await testRequest(new Request('http://localhost/__wf/test.fragment-foo/image.jpg'));
 
 				expect(imgResponse.status).toBe(200);
 			});
@@ -2846,14 +2823,16 @@ for (const environment of environments) {
 			// https://github.com/web-fragments/web-fragments/issues/293
 			it(`should keep content-length when the asset response is explicitly identity-encoded`, async () => {
 				mockFragmentFooResponse(
-					'/_fragment/foo/identity.js',
+					'/__wf/test.fragment-foo/identity.js',
 					new Response('globalThis.identity = true;', {
 						headers: { 'content-type': 'text/javascript', 'content-encoding': 'identity', 'content-length': '27' },
 					}),
 				);
 
 				const jsResponse = await testRequest(
-					new Request('http://localhost/_fragment/foo/identity.js', { headers: { 'sec-fetch-dest': 'script' } }),
+					new Request('http://localhost/__wf/test.fragment-foo/identity.js', {
+						headers: { 'sec-fetch-dest': 'script' },
+					}),
 				);
 
 				expect(jsResponse.status).toBe(200);
@@ -2864,14 +2843,14 @@ for (const environment of environments) {
 			// data requests pass through like assets (see #405)
 			it(`should pass through asset responses without a content-encoding unchanged`, async () => {
 				mockFragmentFooResponse(
-					'/_fragment/foo/plain.js',
+					'/__wf/test.fragment-foo/plain.js',
 					new Response('globalThis.plain = true;', {
 						headers: { 'content-type': 'text/javascript', 'content-length': '24' },
 					}),
 				);
 
 				const jsResponse = await testRequest(
-					new Request('http://localhost/_fragment/foo/plain.js', { headers: { 'sec-fetch-dest': 'script' } }),
+					new Request('http://localhost/__wf/test.fragment-foo/plain.js', { headers: { 'sec-fetch-dest': 'script' } }),
 				);
 
 				expect(jsResponse.status).toBe(200);
@@ -3065,13 +3044,16 @@ for (const environment of environments) {
 					const catchAllGateway = new FragmentGateway();
 					catchAllGateway.registerFragment({
 						fragmentId: 'test.catch-all',
-						routePatterns: ['/:_(.*)'],
+						routes: {},
 						endpoint: () => APP_ORIGIN,
 					});
 					const requests = mockApp();
 
+					// the fragment's own fetch() call reaches it whatever the path
 					const response = await getWebMiddleware(catchAllGateway)(
-						new Request('http://localhost//assets/app.js?v=1', { headers: { 'sec-fetch-dest': 'script' } }),
+						new Request('http://localhost//assets/app.js?v=1', {
+							headers: { 'sec-fetch-dest': 'empty', 'x-web-fragment-id': 'test.catch-all' },
+						}),
 						() => Promise.reject(new Error('the app shell should not be called')),
 					);
 
@@ -3345,7 +3327,9 @@ for (const environment of environments) {
 			fragmentGateway.registerFragment({
 				fragmentId: 'test.fragment-foo',
 				piercingClassNames: ['foo'],
-				routePatterns: ['/foo/:_*', '/_fragment/foo/:_*'],
+				// its files are in /__wf/test.fragment-foo/, which needs no pattern. Some tests request other urls under /foo/
+				// without a header
+				routes: { navigations: ['/foo/:_*'], assets: ['/foo/:_*'] },
 				endpoint: endpointOf('http://foo.test:1234'),
 				upstream: endpointOf('http://foo.test:1234'),
 				forwardFragmentHeaders: ['x-fragment-version', 'set-cookie'],
@@ -3354,7 +3338,8 @@ for (const environment of environments) {
 			fragmentGateway.registerFragment({
 				fragmentId: 'test.fragment-bar',
 				piercingClassNames: ['bar'],
-				routePatterns: ['/bar/:_*', '/_fragment/bar/:_*'],
+				// some of its files are at a path that it can't move to its directory yet, /bar-static/
+				routes: { navigations: ['/bar/:_*'], assets: ['/bar/:_*', '/bar-static/:_*'] },
 				endpoint: endpointOf('http://bar.test:4321'),
 				upstream: endpointOf('http://bar.test:4321'),
 				// the x-web-fragment headers are reserved, so they aren't forwarded
@@ -3376,7 +3361,7 @@ for (const environment of environments) {
 			fragmentGateway.registerFragment({
 				fragmentId: 'test.fragment-baz-fetcher',
 				piercingClassNames: ['baz'],
-				routePatterns: ['/baz/:_*', '/_fragment/baz/:_*'],
+				routes: { navigations: ['/baz/:_*'], assets: ['/baz/:_*'] },
 				endpoint: async function bazFetcher(request: Request) {
 					return new Response(`baz fetcher response to (${request.method} ${new URL(request.url).pathname})`, {
 						status: 200,
@@ -3392,7 +3377,7 @@ for (const environment of environments) {
 
 			fragmentGateway.registerFragment({
 				fragmentId: 'test.fragment-endpoint-function',
-				routePatterns: ['/endpoint-function/:_*'],
+				routes: { navigations: ['/endpoint-function/:_*'], assets: ['/endpoint-function/:_*'] },
 				endpoint: (request, init) => endpointFunction(request, init),
 				onEndpointFetchError: (_request, responseOrError) => {
 					endpointFunctionError = responseOrError;
@@ -3402,7 +3387,6 @@ for (const environment of environments) {
 
 			fragmentGateway.registerFragment({
 				fragmentId: 'test.fragment-configurable-fetcher',
-				routePatterns: ['/_fragment/configurable-fetcher/:_*'],
 				endpoint: async function configurableFetcher(request: Request) {
 					return configurableFetcherResponse(request);
 				} as typeof fetch,
@@ -3412,26 +3396,26 @@ for (const environment of environments) {
 				fragmentId: 'test.unpierced-fragment',
 				piercing: false,
 				piercingClassNames: [],
-				routePatterns: ['/unpierced/:_*', '/_fragment/unpierced/:_*'],
+				routes: { navigations: ['/unpierced/:_*'], assets: ['/unpierced/:_*'] },
 				endpoint: endpointOf('http://unpierced.test:1234'),
 				upstream: endpointOf('http://unpierced.test:1234'),
 			});
 
 			fragmentGateway.registerFragment({
 				fragmentId: 'test.fragment-search',
-				routePatterns: ['/search-page?fragment=search'],
+				routes: { navigations: ['/search-page?fragment=search'], assets: ['/search-page?fragment=search'] },
 				endpoint: endpointOf('http://search.test:1234'),
 			});
 
 			fragmentGateway.registerFragment({
 				fragmentId: 'test.dupe-fragment-a',
-				routePatterns: ['/dupe/'],
+				routes: { navigations: ['/dupe/'], assets: ['/dupe/'] },
 				endpoint: endpointOf('http://dupe-a.test:1234'),
 			});
 
 			fragmentGateway.registerFragment({
 				fragmentId: 'test.dupe-fragment-b',
-				routePatterns: ['/dupe/'],
+				routes: { navigations: ['/dupe/'], assets: ['/dupe/'] },
 				endpoint: endpointOf('http://dupe-b.test:1234'),
 			});
 

@@ -15,7 +15,7 @@ A page or file in the directory that's opened by itself, for example with a link
 - 	fragmentId: 'cart',
 - 	routePatterns: ['/__wf/com.example.cart/:_*', '/shop/:_*'],
 + 	fragmentId: 'com.example.cart',
-+ 	routePatterns: ['/shop/:_*'],
++ 	routes: { navigations: ['/shop/:_*'] },
 ```
 
 ```diff

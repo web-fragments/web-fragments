@@ -13,6 +13,7 @@ Fastly
 FOUC
 htmlrewriter
 importmap
+Jefftopia
 JSCFTP
 Minar
 miniflare

@@ -12,6 +12,7 @@ import {
 	toURLPatternInput,
 } from './route-pattern';
 import { urlPatternLoader } from './url-pattern';
+import type { FragmentRequestType } from './request-type';
 
 /**
  * Compiles a route pattern (or a search param value pattern) into a function that tests a string against it.
@@ -117,8 +118,16 @@ function checkFragmentId(fragmentId: string) {
 	}
 }
 
-/** Warns about a route pattern under `/__wf/`, unless it's in the fragment's own directory. */
-function warnAboutPatternInWfDirectory(fragmentId: string, routePattern: string, pathnamePattern: string) {
+/**
+ * Warns about a route pattern under `/__wf/`, unless it's in the fragment's own directory. A pattern in `routes` is new
+ * API with nothing to stay compatible with, so it throws instead.
+ */
+function warnAboutPatternInWfDirectory(
+	fragmentId: string,
+	routePattern: string,
+	pathnamePattern: string,
+	throwError: boolean,
+) {
 	if (!pathnamePattern.startsWith(WF_DIRECTORY)) return;
 
 	let problem: string;
@@ -133,20 +142,135 @@ function warnAboutPatternInWfDirectory(fragmentId: string, routePattern: string,
 	} else {
 		return;
 	}
+	if (throwError) {
+		throw new TypeError(
+			`Web Fragments gateway: the route pattern ${quote(routePattern)} in \`routes\` of fragment ${quote(fragmentId)}` +
+				` ${problem}`,
+		);
+	}
 	console.warn(
 		`\x1b[33m Web Fragments gateway warning: the route pattern ${quote(routePattern)} of fragment` +
 			` ${quote(fragmentId)} ${problem} This will be an error in 1.0. \x1b[0m`,
 	);
 }
 
+/** The keys of `FragmentConfig#routes`. */
+const ROUTE_TYPES = ['navigations', 'assets'] as const;
+type RouteType = (typeof ROUTE_TYPES)[number];
+
+const ROUTES_DOCS = 'https://web-fragments.dev/documentation/gateway/#routes';
+
+/**
+ * Which patterns a request of each type is matched with. See specs/request-routing.md.
+ *
+ * Page loads and the fragment's html use `routes.navigations`; everything else uses `routes.assets`. A fragment that
+ * still uses `routePatterns` matches every type with them, as before `routes` existed.
+ */
+function routeTypeOf(requestType: FragmentRequestType | undefined): RouteType | undefined {
+	switch (requestType) {
+		case undefined:
+			return undefined;
+		case 'navigation':
+		case 'iframe':
+		case 'soft-navigation':
+		case 'fragment-page':
+			return 'navigations';
+		case 'data':
+		case 'asset':
+			return 'assets';
+	}
+}
+
+/**
+ * Whether a pathname pattern matches every path, such as `/:_*`, `/*` or `/:path+`.
+ *
+ * Nothing says who made an asset request, so such a pattern in `routes.assets` would take the files of the app shell and
+ * of every other fragment.
+ */
+function isCatchAllPattern(pathnamePattern: string): boolean {
+	return /^\/?(\*|\(\.\*\)|:[\p{L}\p{N}_$]+(\(\.\*\)[*+]?|[*+]))\/?$/u.test(pathnamePattern);
+}
+
+/**
+ * Checks the `routes` and `routePatterns` of a fragment's config, and warns that `routePatterns` is deprecated.
+ *
+ * @throws a `TypeError` if the config has both, if `routes` has an unknown key or isn't a list of strings, or if an
+ *   `assets` pattern matches every path
+ */
+function checkRoutes(fragmentConfig: FragmentConfig) {
+	const { fragmentId, routes, routePatterns } = fragmentConfig;
+
+	if (routes !== undefined && routePatterns !== undefined) {
+		throw new TypeError(
+			`Web Fragments gateway: the config of fragment ${quote(fragmentId)} has both \`routes\` and the deprecated` +
+				` \`routePatterns\`. Use only \`routes\`. See ${ROUTES_DOCS}`,
+		);
+	}
+
+	if (routes !== undefined) {
+		if (typeof routes !== 'object' || routes === null || Array.isArray(routes)) {
+			throw new TypeError(
+				`Web Fragments gateway: \`routes\` in the config of fragment ${quote(fragmentId)} must be an object,` +
+					` such as \`{ navigations: ['/shop/:_*'] }\`. See ${ROUTES_DOCS}`,
+			);
+		}
+		for (const [key, patterns] of Object.entries(routes)) {
+			if (!(ROUTE_TYPES as readonly string[]).includes(key)) {
+				throw new TypeError(
+					`Web Fragments gateway: \`routes\` in the config of fragment ${quote(fragmentId)} has an unknown key` +
+						` ${quote(key)}. It can have \`navigations\` and \`assets\`. See ${ROUTES_DOCS}`,
+				);
+			}
+			if (patterns !== undefined && (!Array.isArray(patterns) || patterns.some((p) => typeof p !== 'string'))) {
+				throw new TypeError(
+					`Web Fragments gateway: \`routes.${key}\` in the config of fragment ${quote(fragmentId)} must be a list of` +
+						` route patterns, such as \`['/shop/:_*']\`. See ${ROUTES_DOCS}`,
+				);
+			}
+		}
+		for (const pattern of routes.assets ?? []) {
+			// a search pattern narrows the pattern down, whatever its path
+			const [pathnamePattern, searchPattern] = pattern.split('?');
+			if (searchPattern === undefined && isCatchAllPattern(pathnamePattern)) {
+				throw new TypeError(
+					`Web Fragments gateway: the pattern ${quote(pattern)} in \`routes.assets\` of fragment ${quote(fragmentId)}` +
+						' matches every path, so it would take the files of the app shell and of all other fragments. Serve the' +
+						` fragment's files from its own directory, "/__wf/${fragmentId}/", which needs no pattern. See ${ROUTES_DOCS}`,
+				);
+			}
+		}
+	}
+
+	if (routePatterns !== undefined) {
+		console.warn(
+			`\x1b[33m Web Fragments gateway warning: the \`routePatterns\` property in the config of fragment` +
+				` ${quote(fragmentId)} is deprecated and will be removed in 1.0. Use \`routes\` instead, see` +
+				' https://web-fragments.dev/documentation/gateway#migrating-from-routepatterns \x1b[0m',
+		);
+	}
+}
+
+/** A compiled route pattern, and which requests it applies to. */
+interface Route {
+	matches: (url: RequestUrl) => boolean;
+	fragment: FragmentConfig;
+	/** The lists of `routes` that the pattern is in, or `undefined` for a `routePatterns` entry, which applies to all. */
+	routeTypes?: Set<RouteType>;
+}
+
 export class FragmentGateway {
 	private fragmentConfigs: Map<string, FragmentConfig> = new Map();
-	private routeMap: Map<(url: RequestUrl) => boolean, FragmentConfig> = new Map();
+	#routes: Route[] = [];
 	#piercingStyles?: string;
 	#routingWarnings = new Set<string>();
 	// The last lookup. The Node middleware matches a request before handing it to the web middleware, which matches it
 	// again right away, so remembering one result saves matching every fragment request twice.
-	#lastMatch?: { urlPath: string; requestFragmentId?: string; fragment: FragmentConfig | null };
+	#lastMatch?: {
+		urlPath: string;
+		requestFragmentId?: string;
+		requestType?: FragmentRequestType;
+		fragment: FragmentConfig | null;
+	};
 
 	constructor(config?: FragmentGatewayConfig) {
 		if (config?.prePiercingStyles) {
@@ -172,6 +296,7 @@ export class FragmentGateway {
 	 */
 	registerFragment(fragmentConfig: FragmentConfig) {
 		checkFragmentId(fragmentConfig.fragmentId);
+		checkRoutes(fragmentConfig);
 
 		if (this.fragmentConfigs.has(fragmentConfig.fragmentId)) {
 			console.warn(
@@ -251,10 +376,22 @@ export class FragmentGateway {
 
 		// create a reverse mapping of route patterns to fragment configs
 		// used for lookup when finding a route match.
-		fragmentConfig.routePatterns.forEach((routePattern) => {
+		// Each pattern is compiled once, also when it's in more than one list of `routes`
+		const patterns = new Map<string, Set<RouteType> | undefined>();
+		if (fragmentConfig.routes) {
+			for (const routeType of ROUTE_TYPES) {
+				for (const pattern of fragmentConfig.routes[routeType] ?? []) {
+					patterns.set(pattern, (patterns.get(pattern) ?? new Set()).add(routeType));
+				}
+			}
+		} else {
+			for (const pattern of fragmentConfig.routePatterns ?? []) patterns.set(pattern, undefined);
+		}
+
+		patterns.forEach((routeTypes, routePattern) => {
 			const [pathnamePattern, searchPattern] = routePattern.split('?');
 
-			warnAboutPatternInWfDirectory(fragmentConfig.fragmentId, routePattern, pathnamePattern);
+			warnAboutPatternInWfDirectory(fragmentConfig.fragmentId, routePattern, pathnamePattern, routeTypes !== undefined);
 
 			const source = { fragmentId: fragmentConfig.fragmentId, routePattern };
 
@@ -275,14 +412,35 @@ export class FragmentGateway {
 				return searchParamMatchers.every(([key, matches]) => matches(searchParams.get(key) || ''));
 			};
 
-			const matcher = ({ pathname, comparablePathname, search }: RequestUrl) => {
+			const matches = ({ pathname, comparablePathname, search }: RequestUrl) => {
 				// Most patterns don't match a request, and comparing text is many times faster than URLPattern
 				if (comparablePathname !== undefined && !comparablePathname.startsWith(literalPrefix)) return false;
 				return pathMatcher(pathname) && searchMatcher(search);
 			};
 
-			this.routeMap.set(matcher, fragmentConfig);
+			this.#routes.push({ matches, fragment: fragmentConfig, routeTypes });
 		});
+	}
+
+	/**
+	 * Whether a request names a fragment id in its `X-Web-Fragment-Id` header that isn't registered, and gets a `404`
+	 * for it. `matchRequestToFragment()` returns null for such a request, as for one that the app shell serves, so the
+	 * middleware asks this to tell the two apart. See specs/request-routing.md, rule 9.
+	 *
+	 * Only calls and soft navigations carry the header, and requests under `/__wf/<fragmentId>/` go by their path. While a
+	 * fragment uses the deprecated `routePatterns`, such requests are routed by their path instead, with a warning, as
+	 * before `routes` existed, so that no app breaks on upgrade.
+	 *
+	 * @internal
+	 */
+	isUnknownFragmentRequest(pathname: string, requestFragmentId?: string, requestType?: FragmentRequestType): boolean {
+		return (
+			requestFragmentId !== undefined &&
+			(requestType === 'data' || requestType === 'soft-navigation') &&
+			!isInFragmentDirectory(pathname) &&
+			!this.fragmentConfigs.has(requestFragmentId) &&
+			![...this.fragmentConfigs.values()].some((fragment) => fragment.routePatterns !== undefined)
+		);
 	}
 
 	/**
@@ -295,51 +453,102 @@ export class FragmentGateway {
 	}
 
 	/**
-	 * Finds the fragment that should serve a request.
+	 * Finds the fragment that should serve a request. The rules, and the reasons for them, are in
+	 * specs/request-routing.md.
 	 *
-	 * Under `/__wf/<fragmentId>/`, that's the fragment with this id. Any other request is matched by its path and search
-	 * params. When several fragments match, the one named by the request's `X-Web-Fragment-Id` header wins, otherwise the
-	 * one registered first. If the header names none of them, a warning is logged once.
+	 * 1. Under `/__wf/<fragmentId>/`, that's the fragment with this id.
+	 * 2. A `fetch()` or `XMLHttpRequest` call (`requestType` is `'data'`) whose `X-Web-Fragment-Id` header names a fragment
+	 *    that doesn't use the deprecated `routePatterns` goes to that fragment, whatever its path.
+	 * 3. Any other request is matched by its path and search params: page loads, iframes and the fragment's html with
+	 *    `routes.navigations`, everything else with `routes.assets`, and with `routePatterns` for both. When several
+	 *    fragments match, the one named by the `X-Web-Fragment-Id` header wins, otherwise the one registered first. If
+	 *    the header names none of them, a warning is logged once.
 	 *
 	 * @param urlPath the request's pathname and search, for example `/foo?bar=baz`
 	 * @param requestFragmentId the value of the request's `X-Web-Fragment-Id` header, if any
-	 * @returns the config of the matched fragment, or null if the request should be served by the app shell
+	 * @param requestType the type of the request, see `identifyRequestType()`. Without it, the request is matched with
+	 *   all patterns of a fragment, and the header only breaks ties.
+	 * @returns the config of the matched fragment, or null if the request should be served by the app shell, or if it
+	 *   names a fragment that isn't registered, which the middleware answers with a 404
 	 */
-	matchRequestToFragment(urlPath: string, requestFragmentId?: string): FragmentConfig | null {
+	matchRequestToFragment(
+		urlPath: string,
+		requestFragmentId?: string,
+		requestType?: FragmentRequestType,
+	): FragmentConfig | null {
 		const last = this.#lastMatch;
-		if (last && last.urlPath === urlPath && last.requestFragmentId === requestFragmentId) return last.fragment;
+		if (
+			last &&
+			last.urlPath === urlPath &&
+			last.requestFragmentId === requestFragmentId &&
+			last.requestType === requestType
+		) {
+			return last.fragment;
+		}
 
-		const fragment = this.#findFragment(urlPath, requestFragmentId);
-		this.#lastMatch = { urlPath, requestFragmentId, fragment };
+		const fragment = this.#findFragment(urlPath, requestFragmentId, requestType);
+		this.#lastMatch = { urlPath, requestFragmentId, requestType, fragment };
 		return fragment;
 	}
 
-	#findFragment(urlPath: string, requestFragmentId?: string): FragmentConfig | null {
+	#findFragment(urlPath: string, requestFragmentId?: string, requestType?: FragmentRequestType): FragmentConfig | null {
 		// TODO: path matching needs to take pattern specificity into account
 		// such that more specific patterns are matched before less specific ones
 		//   e.g. given route patterns `['/:accountId', '/:accountId/workers']` and a request path of `/abc123/workers/foo`,
 		//   the matched pattern should be `/:accountId/workers` since it is the more specific pattern.
 		const [pathname, search = ''] = urlPath.split('?');
-		// No route pattern applies in a fragment's directory, so that no fragment can serve the files of another one
-		if (isInFragmentDirectory(pathname)) return this.getFragment(fragmentIdOfDirectory(pathname) ?? '') ?? null;
+		const namedFragment = requestFragmentId === undefined ? undefined : this.getFragment(requestFragmentId);
 
+		// No route pattern applies in a fragment's directory, so that no fragment can serve the files of another one
+		if (isInFragmentDirectory(pathname)) {
+			const owner = this.getFragment(fragmentIdOfDirectory(pathname) ?? '') ?? null;
+			if (requestType === 'data' && owner && namedFragment) this.#warnAboutSiblingCall(namedFragment, owner, pathname);
+			return owner;
+		}
+
+		// A request that names an unknown fragment gets a 404 from the middleware, see isUnknownFragmentRequest(). While a
+		// fragment uses routePatterns, it's routed by its path instead, with a warning. Only calls and soft navigations
+		// carry the header
+		if (this.isUnknownFragmentRequest(pathname, requestFragmentId, requestType)) return null;
+		const requestTypeWithHeader = requestType === 'data' || requestType === 'soft-navigation';
+		const unknownId = requestFragmentId !== undefined && !namedFragment && requestTypeWithHeader;
+		if (unknownId) {
+			this.#warnOnce(
+				`unknown:${requestFragmentId}`,
+				`a request for ${quote(pathname)} names fragment ${quote(requestFragmentId)} in its X-Web-Fragment-Id header,` +
+					" but no fragment is registered with this id. It's routed by its path instead, and may not reach the" +
+					' fragment. Register a fragment for every `fragment-id` that is used in a page. Once no fragment uses' +
+					' `routePatterns`, and in 1.0, it will be a 404.',
+			);
+		}
+
+		// A fragment's own fetch() and XMLHttpRequest calls belong to it, whatever their path, as on its own server.
+		// Fragments with the deprecated routePatterns keep routing their calls by path
+		if (requestType === 'data' && namedFragment && namedFragment.routePatterns === undefined) return namedFragment;
+
+		const routeType = routeTypeOf(requestType);
 		const url = { pathname, comparablePathname: toComparablePathname(pathname), search };
-		const matches = [...this.routeMap.keys()].filter((matcher) => matcher(url));
-		const matchedFragments = [...new Set(matches.map((matcher) => this.routeMap.get(matcher)!))];
+		const matchedFragments = [
+			...new Set(
+				this.#routes
+					.filter((route) => (!routeType || !route.routeTypes || route.routeTypes.has(routeType)) && route.matches(url))
+					.map((route) => route.fragment),
+			),
+		];
 
 		if (!matchedFragments.length) return null;
 
 		// if the request doesn't name a fragment, return the first matching fragment config
 		if (requestFragmentId === undefined) return matchedFragments[0];
 
-		const namedFragment = matchedFragments.find((fragment) => fragment.fragmentId === requestFragmentId);
-		if (namedFragment) return namedFragment;
+		const namedMatch = matchedFragments.find((fragment) => fragment.fragmentId === requestFragmentId);
+		if (namedMatch) return namedMatch;
 
 		// The request names a fragment that doesn't match its path. That's expected when the id isn't registered with the
 		// gateway, for example a second <web-fragment> instance of a fragment, so with a single match there's no doubt.
 		// With several matches, fall back to the first one for backwards compatibility, but warn, since the request
 		// may well be served by the wrong fragment.
-		if (matchedFragments.length > 1) {
+		if (matchedFragments.length > 1 && !unknownId) {
 			const candidates = matchedFragments.map((fragment) => `"${fragment.fragmentId}"`).join(', ');
 			this.#warnOnce(
 				`ambiguous:${requestFragmentId}:${candidates}`,
@@ -349,6 +558,20 @@ export class FragmentGateway {
 			);
 		}
 		return matchedFragments[0];
+	}
+
+	/**
+	 * Warns, once per pair, about a fragment's call into another fragment's directory: fragments should not send
+	 * requests to each other. One app that's registered under two ids, with the same endpoint, knows only one directory,
+	 * so its calls are fine. Files that `<script>` and `<link>` load carry no header, so they never get here.
+	 */
+	#warnAboutSiblingCall(caller: FragmentConfig, owner: FragmentConfig, pathname: string) {
+		if (caller === owner || caller.endpoint === owner.endpoint) return;
+		this.#warnOnce(
+			`sibling:${caller.fragmentId}:${owner.fragmentId}`,
+			`the fragment ${quote(caller.fragmentId)} requested ${quote(pathname)}, which belongs to the fragment` +
+				` ${quote(owner.fragmentId)}. Fragments should not send requests to each other. This will be a 400 in 1.0.`,
+		);
 	}
 
 	/**
@@ -412,8 +635,18 @@ export interface FragmentConfig {
 	prePiercingClassNames?: string[];
 
 	/**
-	 * An array of route patterns this fragment should handle serving, for example `/products/:_*`. Requests under
-	 * `/__wf/<fragmentId>/` need no pattern, and patterns don't apply to the directories of other ids.
+	 * The urls that this fragment serves outside its own directory, `/__wf/<fragmentId>/`, by the type of request. Every
+	 * request under that directory goes to the fragment without a pattern, and so do the fragment's own `fetch()` and
+	 * `XMLHttpRequest` calls, whatever their path, because `<web-fragment>` tags them with the fragment's id.
+	 *
+	 * - `navigations`: pages that show the fragment. A page load of one of these urls gets the app shell with the fragment
+	 *   pierced into it, and `<web-fragment>` loads the fragment's html from them.
+	 * - `assets`: the fragment's scripts, styles, images, fonts and other files outside its directory, whoever requests
+	 *   them. Requests that can't say which fragment made them, such as a Web Worker's `fetch()`, use these patterns too.
+	 *
+	 * There's no list for data requests, because a fragment's calls say which fragment made them, in the
+	 * `X-Web-Fragment-Id` header. A config without `routes` is valid too: the fragment then gets only the requests for
+	 * its directory and its own `fetch()` and `XMLHttpRequest` calls.
 	 *
 	 * A pattern uses the [URL Pattern syntax](https://developer.mozilla.org/en-US/docs/Web/API/URL_Pattern_API#pattern_syntax)
 	 * for the path, optionally followed by `?` and search params whose values are patterns too, for example
@@ -425,20 +658,43 @@ export interface FragmentConfig {
 	 * text, keep the first one from matching the text between them:
 	 *
 	 * ```ts
-	 * routePatterns: ['/flights/:from([^\\/\\-]+)-:to'], // instead of '/flights/:from-:to'
+	 * routes: { navigations: ['/flights/:from([^\\/\\-]+)-:to'] }, // instead of '/flights/:from-:to'
 	 * ```
 	 *
 	 * See https://web-fragments.dev/documentation/gateway#route-patterns for all of them, why they need it, and how
-	 * to write them.
+	 * to write them. An `assets` pattern that matches every path, such as `/:_*`, throws too: it would take the files of
+	 * the app shell and of all other fragments.
 	 *
 	 * Patterns are matched with the built-in `URLPattern` API. Node.js 22 doesn't have it, so there the gateway middleware
 	 * loads the optional `urlpattern-polyfill` peer dependency, which must be installed (`npm install urlpattern-polyfill`).
 	 * Node.js 24+, Cloudflare Workers, Deno and Bun don't need it.
+	 *
+	 * @example
+	 * ```ts
+	 * gateway.registerFragment({
+	 * 	fragmentId: 'com.example.shop',
+	 * 	endpoint: 'https://shop.example.com',
+	 * 	// its files and apis are in /__wf/com.example.shop/, so only its pages need a pattern
+	 * 	routes: { navigations: ['/shop/:_*'] },
+	 * });
+	 * ```
 	 */
-	routePatterns: string[];
+	routes?: {
+		navigations?: string[];
+		assets?: string[];
+	};
 
 	/**
-	 * Where the fragment is served from. The gateway uses it for every request that matches the `routePatterns`.
+	 * @deprecated Use `routes` instead. `routePatterns` will be removed in 1.0.
+	 *
+	 * `routePatterns: X` routes the same requests as `routes: { navigations: X, assets: X }`, except that with `routes`,
+	 * the fragment's own `fetch()` and `XMLHttpRequest` calls reach the fragment whatever their path. A config can't have
+	 * both.
+	 */
+	routePatterns?: string[];
+
+	/**
+	 * Where the fragment is served from. The gateway uses it for every request that it routes to this fragment.
 	 *
 	 * Either the origin of the fragment application, such as `https://shop.example.com`, without a path, query, hash or
 	 * credentials. The gateway adds the path and query of each request.

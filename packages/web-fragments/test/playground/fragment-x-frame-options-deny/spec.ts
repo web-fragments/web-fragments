@@ -41,7 +41,7 @@ test('fragment with iframe delivered with the x-frame-options=deny response head
 			'Fragment realm init error!\n' +
 				`Loading fragment "test.fragment-x-frame-options-deny" failed. The reframed iframe loaded unexpected content for http://127.0.0.1:${new URL(page.url()).port}/fragment-x-frame-options-deny/!\n` +
 				'Expected document title to be "Web Fragments: reframed" but was "undefined"\n' +
-				'Ensure that the Web Fragment gateway contains a fragment registration with "routePatterns" matching path: /fragment-x-frame-options-deny/\n' +
+				'Ensure that the Web Fragment gateway contains a fragment registration with "routes.navigations" matching path: /fragment-x-frame-options-deny/\n' +
 				'Additionally, ensure that the response for the reframed iframe is not delivered with the "X-Frame-Options" response header set to "deny".',
 		);
 	});
