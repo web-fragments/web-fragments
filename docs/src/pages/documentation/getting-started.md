@@ -113,8 +113,8 @@ const middleware = getWebMiddleware(myGateway);
 //
 // Now follow a platform / router specific guide:
 //
-// - Cloudflare Pages: https://developers.cloudflare.com/pages/functions/middleware/
-// - Vercel: https://vercel.com/docs/edge-middleware
+// - Cloudflare Workers: see the example below
+// - Netlify and Vercel: see below
 // - Hono: https://hono.dev/docs/guides/middleware
 ```
 
@@ -134,6 +134,52 @@ export const config = { path: '/*' };
 ```
 
 The [Netlify sample](https://github.com/web-fragments/web-fragments/tree/main/samples/netlify) shows how to bundle the gateway with Vite to include the HTML rewriter's WebAssembly and pierce a React Router fragment into a static page.
+
+#### Vercel
+
+In [Routing Middleware](https://vercel.com/docs/routing-middleware), `next()` tells Vercel to go on, but it doesn't return the page.
+To pierce a fragment into a page, the gateway needs the page's html, so fetch it from your own deployment.
+Mark that request with a header, so that your middleware lets it through:
+
+```js
+// middleware.js
+import { next } from '@vercel/functions';
+
+// myGateway and middleware from above
+
+export default function (request) {
+	// the gateway's own request for the app shell
+	if (request.headers.has('x-app-shell')) return next();
+
+	return middleware(request, (shellRequest) => (shellRequest ? fetchAppShell(shellRequest) : next()));
+}
+
+function fetchAppShell(request) {
+	const headers = new Headers(request.headers);
+	headers.set('x-app-shell', '1');
+	return fetch(new Request(request, { headers }), { redirect: 'manual' });
+}
+
+// leave out the assets of your app shell, which don't need the gateway
+export const config = { matcher: '/((?!assets/).*)' };
+```
+
+If you return `next()` for the app shell too, the page is served without its fragment, and nothing reports an error.
+
+##### Routing Middleware or a Vercel Function?
+
+Vercel can run the gateway in two places. Use Routing Middleware unless your fragments keep responses open for a long time.
+
+|                                | Routing Middleware                                                            | Vercel Function                                                                                                                                                               |
+| ------------------------------ | ----------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Gateway middleware             | `getWebMiddleware()`                                                          | `getNodeMiddleware()`                                                                                                                                                         |
+| Where it runs                  | Near the visitor: Vercel deploys it to all regions (fewer on the Hobby plan)  | In one region, unless you [configure more](https://vercel.com/docs/functions/configuring-functions/region)                                                                    |
+| Vercel's CDN cache             | Runs before the cache, so it runs for every request that its `matcher` allows | Runs after the cache, so a cached response doesn't reach it                                                                                                                   |
+| When a visitor leaves mid-page | The fragment server keeps sending until its response is done                  | The gateway can stop the fragment server, if you turn on [`supportsCancellation`](https://vercel.com/docs/functions/functions-api-reference#cancel-requests) in `vercel.json` |
+
+Both stream equally well. The last row matters when a fragment keeps a response open for long, for example for server-sent events or an AI answer: a Function can stop that work when nobody is reading it anymore.
+
+Vercel describes the whole path of a request in [How requests flow through Vercel](https://vercel.com/docs/fundamentals/infrastructure) and [Routing](https://vercel.com/docs/routing#routing-order).
 
 #### Node.js
 

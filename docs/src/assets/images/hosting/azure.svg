@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 472" role="img" aria-labelledby="azure-title azure-desc">
+<title id="azure-title">How a request travels through Azure Front Door and Container Apps</title>
+<desc id="azure-desc">A request reaches Azure Front Door, which is optional, at an edge location near the visitor. It answers requests for static files of the app shell from its cache, and passes pages and fragment requests on. They reach your Express server with the gateway, which runs in Azure Container Apps in one region. Pages are streamed, compressed if your server does that, and never cached.</desc>
+<defs><marker id="azure-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+<path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.5" stroke-linecap="round"/></marker></defs>
+<g class="c-gray">
+<rect x="70" y="40" width="360" height="56" rx="8" stroke-width="0.5"/>
+<text class="th" x="250" y="60" text-anchor="middle" dominant-baseline="central">Visitor</text>
+<text class="ts" x="250" y="79" text-anchor="middle" dominant-baseline="central">Your domain or azurefd.net</text></g>
+<path d="M250 96 L250 168" class="arr" fill="none" marker-end="url(#azure-arrow)"/>
+<rect x="40" y="126" width="420" height="130" rx="16" class="zone" stroke-dasharray="4 4"/>
+<text class="th" x="60" y="150" text-anchor="start" dominant-baseline="central">Edge location near the visitor</text>
+<text class="th" x="494" y="150" text-anchor="start" dominant-baseline="central">Can answer here</text>
+<g class="c-teal">
+<rect x="70" y="170" width="360" height="56" rx="8" stroke-width="0.5"/>
+<text class="th" x="250" y="190" text-anchor="middle" dominant-baseline="central">Azure Front Door, optional</text>
+<text class="ts" x="250" y="209" text-anchor="middle" dominant-baseline="central">Caches only the paths that you choose</text></g>
+<path d="M430 198 L486 198" class="arr" fill="none" marker-end="url(#azure-arrow)"/>
+<text class="ts" x="494" y="198" text-anchor="start" dominant-baseline="central">Cached static file</text>
+<path d="M250 226 L250 288" class="arr" fill="none" marker-end="url(#azure-arrow)"/>
+<g class="c-coral">
+<rect x="70" y="290" width="360" height="56" rx="8" stroke-width="0.5"/>
+<text class="th" x="250" y="310" text-anchor="middle" dominant-baseline="central">Azure Container Apps</text>
+<text class="ts" x="250" y="329" text-anchor="middle" dominant-baseline="central">Express with the gateway, one region</text></g>
+<path d="M430 318 L486 318" class="arr" fill="none" marker-end="url(#azure-arrow)"/>
+<text class="ts" x="494" y="318" text-anchor="start" dominant-baseline="central">Server response</text>
+<text class="th" x="40" y="380" text-anchor="start" dominant-baseline="central">What happens to pages from the gateway</text>
+<g class="c-teal">
+<rect x="40" y="396" width="190" height="36" rx="8" stroke-width="0.5"/>
+<text class="ts" x="135" y="414" text-anchor="middle" dominant-baseline="central">Streamed as they arrive</text></g>
+<g class="c-teal">
+<rect x="245" y="396" width="190" height="36" rx="8" stroke-width="0.5"/>
+<text class="ts" x="340" y="414" text-anchor="middle" dominant-baseline="central">Compressed by your server</text></g>
+<g class="c-gray">
+<rect x="450" y="396" width="190" height="36" rx="8" stroke-width="0.5"/>
+<text class="ts" x="545" y="414" text-anchor="middle" dominant-baseline="central">Never cached</text></g></svg>

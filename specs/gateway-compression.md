@@ -82,7 +82,7 @@ The core gives its `DecompressIntent` (`{ wfDecompress?: boolean }`) to `next()`
 
 | Function             | When                                                                                               | Cloudflare Workers, Service Workers | `getNodeMiddleware()`                               | `getWebMiddleware()` on Deno and Node.js                                        |
 | -------------------- | -------------------------------------------------------------------------------------------------- | ----------------------------------- | --------------------------------------------------- | ------------------------------------------------------------------------------- |
-| `prepareRequest`     | Before the request goes to the fragment, or to its `endpoint` function                             | nothing                             | If `wfDecompress`: narrows `Accept-Encoding`        | If `wfDecompress`: asks for `identity`                                          |
+| `prepareRequest`     | Before the request goes to the fragment, or to its `endpoint` function                             | nothing                             | If `wfDecompress`: narrows `Accept-Encoding`        | If `wfDecompress`, or for a range: asks for `identity`                          |
 | `sendRequest`        | For a string `endpoint`, and for the origin or `Request` that an `endpoint` function returned      | `fetch()`                           | `fetchUndecoded()`, then decodes if `wfDecompress`  | `fetch()`, then drops the stale headers. If `wfDecompress`: asks for `gzip, br` |
 | `receiveAppResponse` | For a `Response` that the app made, in an `endpoint` function or an `onEndpointFetchError` handler | nothing                             | Finds out if the body is encoded, decodes if needed | Drops the stale headers of a `fetch()` response                                 |
 
@@ -139,7 +139,15 @@ The encoding that was removed is noted in an internal header, `x-wf-decoded-enco
 
 Netlify Edge Functions run on Deno, and Vercel Routing Middleware on Node.js. On both, `fetch()` decodes a body and keeps the stale headers, and the gateway can't replace `fetch()`, because `web.ts` has to run everywhere. So it drops the headers of what `fetch()` decoded (`getStaleEncodings()` has the list), and responses leave the gateway uncompressed. A response without a `url` can be one that a function rebuilt, so its first bytes tell if it's still encoded, as on Node.js above.
 
+The CDNs of both platforms compress what leaves the gateway, with `br` or `gzip`, and don't hold a stream back while they do. Netlify's leaves a response with `Cache-Control: no-transform` as it is.
+
+**Ranges are requested uncompressed.** A part of a compressed body can't be decoded by itself, but `fetch()` tries to: Deno fails, and Node.js returns an empty body.
+
 For html that it rewrites, it asks for `gzip, br` when it sends the request itself. It asks an `endpoint` function and the app shell for `identity`, because they may answer without `fetch()`, and then nothing decodes the html.
+
+### Keep the bodies of `fetch()` alive on Node.js
+
+On Node.js, `fetch()` cancels the body of a response that is garbage collected, unless somebody reads the body by then. `new Response(response.body)` doesn't keep the original response in memory, and the gateway reads a pierced page only once both of its parts have arrived. The part that came first could be empty, without an error. So everything that may come from `fetch()` goes through `keepBodyReadable()`: it holds on to a response with a `url` for as long as its body is in use, and starts to read one without a `url`, which a function may have rebuilt from a response that the gateway never sees.
 
 ### Headers of rewritten html
 
@@ -167,6 +175,8 @@ A `Request` made from another one follows its signal through a weak reference. I
 - **A function that calls `fetch()`** gets decoded responses, so its assets and data leave uncompressed. Returning an origin or a `Request` avoids that. A function that builds a new response from a fetched `br` response has to drop the stale headers itself.
 - **On Node.js 22**, cancelling the response of `fetch()` doesn't close its connection. A function that calls `fetch()` itself can hold one open after a visitor left. Node.js 24 closes it.
 - **A function that returns a `206` from its own `fetch()`** passes on stale headers if the range is encoded. Return an origin or a `Request` if ranges matter.
+- **Vercel doesn't tell Routing Middleware that a client left**, so the fragment's response is read to its end. `supportsCancellation` in `vercel.json` has no effect there. It works in Vercel Functions, with `getNodeMiddleware()`.
+- **`next()` of Vercel Routing Middleware** returns an empty response that tells Vercel to go on, and not the page. An app has to fetch its app shell itself, see [Getting started](https://web-fragments.dev/documentation/getting-started/#vercel). If it doesn't, the page is served without its fragment, and nothing reports it.
 - **Bun** isn't supported, and nobody has checked what its `fetch()` does.
 - **`setGlobalDispatcher()`** and a mocked `fetch()` don't apply to requests that the gateway sends on Node.js.
 
@@ -180,6 +190,7 @@ All in `packages/web-fragments/src/gateway/middleware/`:
 | `node.ts`                | `getNodeMiddleware()`, the `recompressHtml` option, `nodeRuntime`                                                                  |
 | `node-fetch.ts`          | `fetchUndecoded()`, the http client                                                                                                |
 | `node-encoding.ts`       | `narrowAcceptEncoding()`, `receiveResponse()`, `createEncoder()`: everything about encodings on Node.js                            |
+| `body-encoding.ts`       | `keepBodyReadable()`, and what tells if a body is encoded: `SIGNATURES`, `peek()`                                                  |
 | `web-to-node-adapter.ts` | Runs the core as Express/Connect middleware: requests and decodes the app shell, compresses rewritten html again                   |
 
 A pierced page on Node.js, step by step:
@@ -207,7 +218,7 @@ client ◄── Content-Encoding: br ◄── adapter compresses again ◄─�
 
 - **Test with a client that doesn't decode**, such as `node:http`. `fetch()` hides wrong headers, because it decodes for you.
 - **Test streaming with html that arrives in parts, on a deployed Worker too.** A local one doesn't show what the edge does.
-- **Test aborts with a garbage collection in between**, see `collectGarbage()`. Without one, they pass by luck.
+- **Test bodies and aborts with a garbage collection in between**, see `collectGarbage()`. Without one, they pass by luck.
 
 **To add an encoding on Node.js**, add it to `ADVERTISED_ENCODINGS`, `createDecoder()`, `createZlibEncoder()` and, if it has one, `SIGNATURES`.
 
@@ -216,6 +227,10 @@ client ◄── Content-Encoding: br ◄── adapter compresses again ◄─�
 ## Design log
 
 The newest entry comes first. Add one when the design changes.
+
+### 2026-12: Tested on Netlify and Vercel ([#529](https://github.com/web-fragments/web-fragments/issues/529))
+
+About 80 kinds of requests, sent to deployed test sites on both platforms, confirmed the design, and found three bugs in it: bodies that Node.js lost to garbage collection (2 of 12 pierced pages on Vercel), ranges of compressed files, and stale headers in responses to `HEAD`. `getNodeMiddleware()` also crashed in Vercel Functions, whose `writeHead()` calls `flushHeaders()`, which the gateway took for the app shell's. Local tests had found none of these, so test a new platform on a real deployment.
 
 ### 2026-12: One design for all runtimes ([RFC 435](https://github.com/web-fragments/web-fragments/discussions/435), [#434](https://github.com/web-fragments/web-fragments/pull/434))
 

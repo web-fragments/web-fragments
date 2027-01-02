@@ -23,7 +23,7 @@ import {
 import { isBoundFragment } from '../../is-bound-fragment';
 import { fragmentIdOfDirectory, isInFragmentDirectory } from '../../fragment-directory';
 import { urlPatternLoader } from '../url-pattern';
-import { SIGNATURES, peek } from './body-encoding';
+import { SIGNATURES, keepBodyReadable, peek } from './body-encoding';
 
 /**
  * What the gateway needs from whoever fetches a response for it. Internal, not public API.
@@ -103,15 +103,16 @@ function createDecodingFetchRuntime(staleEncodings: string[]): GatewayRuntime {
 		response: Response,
 		{ clientSignal }: { clientSignal: AbortSignal },
 	): Promise<Response> => {
+		response = keepBodyReadable(response);
 		const encoding = response.headers.get('content-encoding')?.toLowerCase();
-		if (!response.body || !encoding || !staleEncodings.includes(encoding)) return response;
+		if (!encoding || !staleEncodings.includes(encoding)) return response;
 
-		let body: ReadableStream = response.body;
+		let body: ReadableStream | null = response.body;
 		// Only a response that comes from fetch() has a url. One that an app built can be encoded, or be rebuilt from a
 		// decoded one: its first bytes tell, except for br.
 		if (!response.url) {
 			const isEncoded = SIGNATURES[encoding];
-			if (!isEncoded || response.status === 206) return response;
+			if (!body || !isEncoded || response.status === 206) return response;
 			const peeked = await peek(body, 4, clientSignal);
 			if (isEncoded(peeked.head)) return new Response(peeked.body, response);
 			body = peeked.body;
@@ -126,7 +127,9 @@ function createDecodingFetchRuntime(staleEncodings: string[]): GatewayRuntime {
 		prepareRequest(request, { wfDecompress }) {
 			// The app may answer this request itself, and then nothing decodes html that it compressed. So ask it for
 			// uncompressed html.
-			if (wfDecompress) request.headers.set('accept-encoding', 'identity');
+			// A range of a compressed body can't be decoded by itself, but fetch() tries to: Deno fails, and Node.js returns an
+			// empty body.
+			if (wfDecompress || request.headers.has('range')) request.headers.set('accept-encoding', 'identity');
 		},
 		async sendRequest(request, init) {
 			// fetch() decodes these, whatever the client accepts
@@ -224,14 +227,16 @@ export function getWebMiddleware(
 	const middleware = createGatewayMiddleware(gateway, options, runtime);
 
 	return (request, next) =>
-		middleware(request, (shellRequest, intent = {}) => {
+		middleware(request, async (shellRequest, intent = {}) => {
 			// A request with a body can't be copied, because its body can be read only once.
 			if (intent.wfDecompress && runtime !== webRuntime && isBodilessMethod(request.method)) {
 				shellRequest = new Request(shellRequest ?? request);
 				runtime.prepareRequest(shellRequest, intent);
 			}
 			// next() is the user's function, so it never gets the gateway's intent
-			return shellRequest ? next(shellRequest) : next();
+			const response = await (shellRequest ? next(shellRequest) : next());
+			// what isn't rewritten is passed on as it is
+			return intent.wfDecompress && runtime !== webRuntime ? keepBodyReadable(response) : response;
 		});
 }
 

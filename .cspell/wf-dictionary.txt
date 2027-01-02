@@ -215,3 +215,8 @@ backpressure
 undecoded
 vercel
 yaabed
+maxage
+apphosting
+containerapp
+eastus
+fdid

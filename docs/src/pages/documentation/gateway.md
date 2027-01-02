@@ -155,6 +155,8 @@ const middleware = getWebMiddleware(gateway);
 const response = await middleware(request, next);
 ```
 
+On Vercel, `next()` doesn't return your application's response, so it needs [a few more lines](/documentation/getting-started#vercel).
+
 In Node.js servers, such as Express or Connect, use `getNodeMiddleware()`:
 
 ```javascript
@@ -464,13 +466,19 @@ In local development, use wrangler 4.176.2 or later, or `@cloudflare/vite-plugin
 
 Nothing to do. Netlify runs edge functions on Deno, whose `fetch()` decodes `gzip` and `br` responses. The gateway drops the headers that still describe the compressed payload, so responses leave the gateway uncompressed. It asks the app shell and `endpoint` functions for uncompressed html where it's going to rewrite it.
 
+Netlify's CDN then compresses text for the client with `br` or `gzip`, and still streams it. It doesn't do that for a response with `Cache-Control: no-transform`, so a fragment's assets with that header reach the client uncompressed.
+
+#### Vercel Routing Middleware
+
+Nothing to do. Routing Middleware runs on Node.js, whose `fetch()` decodes every compressed response, so responses leave the gateway uncompressed, as on Netlify. Vercel's CDN then compresses text for the client with `br` or `gzip`, also with `Cache-Control: no-transform`, and still streams it.
+
 #### Service Workers
 
 Nothing to do. The browser decodes what the gateway fetches, and nothing is compressed between a Service Worker and its page.
 
 #### Node.js
 
-On a Node.js server, use `getNodeMiddleware()` from `web-fragments/gateway/node`. `getWebMiddleware()` works on Node.js too, for platforms that need a function with the signature of the fetch API, such as Vercel Routing Middleware. But `fetch()` on Node.js decodes every compressed response, so everything leaves `getWebMiddleware()` uncompressed, as on Netlify Edge Functions. Bun isn't supported.
+On a Node.js server, use `getNodeMiddleware()` from `web-fragments/gateway/node`. `getWebMiddleware()` works on Node.js too, for platforms that need a function with the signature of the fetch API, such as Vercel Routing Middleware. But `fetch()` on Node.js decodes every compressed response, so everything leaves `getWebMiddleware()` uncompressed. Bun isn't supported.
 
 `getNodeMiddleware()` doesn't use `fetch()`. It decodes only the html that it rewrites:
 
@@ -481,19 +489,25 @@ On a Node.js server, use `getNodeMiddleware()` from `web-fragments/gateway/node`
 
 If the app shell answers a page that the gateway pierces in an encoding it wasn't asked for and the gateway can't decode, the gateway logs an error and responds with `502 Bad Gateway`. A fragment endpoint that does so is treated as an endpoint that failed, see `onEndpointFetchError`.
 
-The gateway never compresses a response that arrived uncompressed. To compress those, mount compression middleware in front of the gateway, or leave it to a reverse proxy or CDN. Such a layer doesn't compress a response that has a `Content-Encoding` already, so it works side by side with the gateway. Make sure it streams the response instead of buffering it, or pierced pages lose their streaming.
+The gateway never compresses a response that arrived uncompressed. To compress those, mount compression middleware in front of the gateway, or leave it to a reverse proxy or CDN. Such a layer doesn't compress a response that has a `Content-Encoding` already, so it works side by side with the gateway. Make sure it streams the response instead of buffering it, or pierced pages lose their streaming. The `compression` package needs these options for that:
 
 ```js
+import { constants } from 'node:zlib';
 import compression from 'compression';
 
-app.use(compression());
+app.use(
+	compression({
+		flush: constants.Z_SYNC_FLUSH,
+		brotli: { flush: constants.BROTLI_OPERATION_FLUSH },
+	}),
+);
 app.use(getNodeMiddleware(gateway));
 ```
 
 If that layer does a better job than the gateway, for example with a higher compression level, stop the gateway from compressing rewritten html again with `recompressHtml: false`. Rewritten html then leaves the gateway uncompressed, for the layer in front to compress:
 
 ```js
-app.use(compression());
+app.use(compression({ flush: constants.Z_SYNC_FLUSH /* ... */ }));
 app.use(getNodeMiddleware(gateway, { recompressHtml: false }));
 ```
 

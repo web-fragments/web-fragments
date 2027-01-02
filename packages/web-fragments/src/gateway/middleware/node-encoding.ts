@@ -9,7 +9,7 @@
 import stream from 'node:stream';
 import zlib from 'node:zlib';
 
-import { SIGNATURES, peek } from './body-encoding';
+import { SIGNATURES, keepBodyReadable, peek } from './body-encoding';
 
 /**
  * Names the encoding that was removed from a response the gateway is going to rewrite, so that the rewritten response
@@ -143,6 +143,7 @@ export async function receiveResponse(
 	clientSignal?: AbortSignal,
 ): Promise<Response> {
 	const fetchedFrom = response.url;
+	if (bodyState === 'unknown') response = keepBodyReadable(response);
 	// an upstream doesn't get to set the internal header, and the headers have to be mutable
 	response = new Response(response.body, response);
 	response.headers.delete(DECODED_ENCODING_HEADER);

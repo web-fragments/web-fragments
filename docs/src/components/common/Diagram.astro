@@ -1,0 +1,101 @@
+---
+// Shows an inline SVG diagram in the colors of the page, in light and dark mode. The SVG uses these classes:
+// th, ts: a label and its details. arr: an arrow. zone: a dashed frame. c-*: a box and the text in it.
+---
+
+<figure class="diagram not-prose my-8 overflow-x-auto"><slot /></figure>
+
+<style is:global>
+	.diagram {
+		--text: #1f2937;
+		--muted: #4b5563;
+		--line: #6b7280;
+		--gray: #f3f4f6;
+		--purple: #ede9fe;
+		--teal: #ccfbf1;
+		--coral: #ffe4d6;
+		--amber: #fef3c7;
+		--purple-line: #7c3aed;
+		--teal-line: #0d9488;
+		--coral-line: #c2410c;
+		--amber-line: #b45309;
+	}
+
+	.dark .diagram {
+		--text: #f1f5f9;
+		--muted: #cbd5e1;
+		--line: #94a3b8;
+		--gray: #1e293b;
+		--purple: #3b2a6e;
+		--teal: #134e4a;
+		--coral: #6b2a12;
+		--amber: #5c3a0a;
+		--purple-line: #a78bfa;
+		--teal-line: #2dd4bf;
+		--coral-line: #fb923c;
+		--amber-line: #fbbf24;
+	}
+
+	.diagram svg {
+		display: block;
+		width: 100%;
+		/* keeps the text readable on a phone, where the diagram scrolls sideways */
+		min-width: 34rem;
+		max-width: 42rem;
+		height: auto;
+		margin: 0 auto;
+	}
+
+	.diagram text {
+		fill: var(--text);
+		font-size: 14px;
+	}
+
+	.diagram .ts {
+		fill: var(--muted);
+		font-size: 12px;
+	}
+
+	.diagram .th {
+		font-weight: 600;
+	}
+
+	.diagram g .ts {
+		fill: var(--text);
+	}
+
+	.diagram .arr {
+		stroke: var(--line);
+		stroke-width: 1.5;
+	}
+
+	.diagram .zone {
+		fill: none;
+		stroke: var(--line);
+	}
+
+	.diagram :is(rect.c-gray, .c-gray rect) {
+		fill: var(--gray);
+		stroke: var(--line);
+	}
+
+	.diagram :is(rect.c-purple, .c-purple rect) {
+		fill: var(--purple);
+		stroke: var(--purple-line);
+	}
+
+	.diagram :is(rect.c-teal, .c-teal rect) {
+		fill: var(--teal);
+		stroke: var(--teal-line);
+	}
+
+	.diagram :is(rect.c-coral, .c-coral rect) {
+		fill: var(--coral);
+		stroke: var(--coral-line);
+	}
+
+	.diagram :is(rect.c-amber, .c-amber rect) {
+		fill: var(--amber);
+		stroke: var(--amber-line);
+	}
+</style>
