@@ -420,7 +420,7 @@ If apps need fragment forms that work without JavaScript, the gateway could supp
 
 ### Requests that a fragment makes with `fetch()`
 
-Requests that a fragment's JavaScript makes with `fetch()`, `XMLHttpRequest` or `EventSource` are data requests. The gateway sends them to the fragment that made them, whatever their path (see [Routes](#routes)), and passes the response body back unchanged, whatever its `Content-Type`: JSON, a stream of Server-Sent Events, or html. Their headers are handled like those of the fragment's assets.
+Requests that a fragment's JavaScript makes with `fetch()`, `XMLHttpRequest` or `EventSource` are data requests. The gateway sends `fetch()` and `XMLHttpRequest` calls to the fragment that made them, whatever their path (see [Routes](#routes)). An `EventSource` can't say which fragment made it, so give it a url in [the fragment's own directory](#a-fragments-own-directory). The gateway passes the response body back unchanged, whatever its `Content-Type`: JSON, a stream of Server-Sent Events, or html. Their headers are handled like those of the fragment's assets.
 
 ```js
 // in the fragment com.example.products: its own calls need no route pattern
