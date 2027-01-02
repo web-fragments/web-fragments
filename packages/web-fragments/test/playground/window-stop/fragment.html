@@ -1,0 +1,14 @@
+<!doctype html>
+<html>
+	<head>
+		<title>window-stop fragment</title>
+	</head>
+	<body>
+		<h2>window-stop fragment</h2>
+		<!-- a classic script that the parser waits for -->
+		<script src="/window-stop/stop.js"></script>
+		<script>
+			document.querySelector('h2').textContent += ', and this script must not run';
+		</script>
+	</body>
+</html>

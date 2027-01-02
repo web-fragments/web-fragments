@@ -384,8 +384,8 @@ export class FragmentDocument {
 		return new Promise((resolve) => {
 			const continueParsing = async () => {
 				// the parser continues after the event
-				do await nextTask();
-				while (isBlocking && !this.#removeMark(mark) && !this.#signal.aborted);
+				await nextTask();
+				if (isBlocking && !this.#removeMark(mark)) await this.#markParsed(mark);
 				resolve();
 			};
 			writing.onSettled = () => void continueParsing();
@@ -433,6 +433,30 @@ export class FragmentDocument {
 		const head = root.firstElementChild as HTMLElement;
 		// not the last child, because delayLoadEvent() can have added an element after the body
 		return { head, body: head.nextElementSibling as HTMLElement };
+	}
+
+	/**
+	 * Resolves in a task after the parser has reached the mark, and removes it, or when the fragment is removed.
+	 *
+	 * The parser never gets there if `window.stop()` has ended it, and browsers don't agree on how to tell: `readyState` is
+	 * `complete` in Chromium then, `interactive` in Firefox, and still `loading` in WebKit. So this doesn't look again and
+	 * again, which would keep the browser busy until the fragment is removed.
+	 */
+	async #markParsed(id: string): Promise<void> {
+		await new Promise<void>((resolve) => {
+			const done = () => {
+				observer.disconnect();
+				this.#signal.removeEventListener('abort', done);
+				resolve();
+			};
+			const observer = new MutationObserver(() => {
+				if (this.#removeMark(id)) done();
+			});
+			observer.observe(this.document, { childList: true, subtree: true });
+			this.#signal.addEventListener('abort', done);
+			if (this.#signal.aborted) done();
+		});
+		await nextTask();
 	}
 
 	#removeMark(id: string): boolean {

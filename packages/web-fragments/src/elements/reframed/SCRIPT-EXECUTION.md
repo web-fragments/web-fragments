@@ -111,7 +111,7 @@ This is the center of the design. A browser's HTML parser decides when a script 
 
 1. `FragmentDocument.open()` calls `document.open()` on the iframe's document, whose parser now waits for HTML from `document.write()`.
 2. When it's a script's turn, `runParserScript()` writes a copy of its tag, `<script defer src="...">`, into the iframe's document. The parser handles it like any other: it runs an inline script right away, waits for an external one, and adds deferred scripts and modules to its list.
-3. After an external script we also write a marker element. If the marker is in the document when `document.write()` returns, then the parser didn't stop at the script. If it isn't, the parser waits for the script, so we stop too, until the script's `load` or `error` event.
+3. After an external script we also write a marker element. If the marker is in the document when `document.write()` returns, then the parser didn't stop at the script. If it isn't, the parser waits for the script, so we stop too, until the script's `load` or `error` event. If the parser hasn't reached the marker in the task after that, a `MutationObserver` waits for it, and not a loop: `window.stop()` ends the parser, so the marker can stay away for good.
 4. At the end of the HTML we close the parser. The browser then runs the deferred scripts and modules in order, and fires `DOMContentLoaded` and `load`.
 
 So blocking, `defer`, `async`, modules with top-level await, import maps, `nomodule`, integrity, nonces, `'strict-dynamic'`, `document.readyState` and the order of all of it are the browser's own.
@@ -286,23 +286,24 @@ The `fragment-lifetime` scenario removes, inserts and moves elements, also in ra
 
 The code has workarounds for these. Remove them when the browsers have changed.
 
-| Browser          | Behavior                                                                                                         | Where                                            |
-| ---------------- | ---------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
-| All              | A document that is opened by code of another one gets the URL of that one                                        | `FragmentDocument.open()`                        |
-| All              | A parser-blocking script that is loaded already runs within `document.write()`, before its `load` event          | `WrittenScript`                                  |
-| WebKit           | Scans written HTML for preloads as soon as the parser waits, and could load a script twice                       | two calls of `#write()` in `runParserScript()`   |
-| WebKit           | Async scripts wait until the page is painted, which never happens in a hidden iframe                             | `copy.removeAttribute('async')`                  |
-| WebKit           | Garbage-collects the functions of a Trusted Types policy once their iframe is gone                               | `HtmlInput` stops when the fragment is destroyed |
-| WebKit           | Loads an image as soon as it has a url, before it's in its `<picture>` or has its other attributes               | `importWithoutLoading()`, `preloadImage()`       |
-| Firefox          | Chooses the file of an image for the wrong screen density if it's created in a document without a window         | `importWithoutLoading()` imports it              |
-| Firefox          | Its parser isn't running during the `load` event of a script, only during that of an iframe                      | `#closeInParserTask()`                           |
-| Firefox          | Cancels prefetches when any document starts to load, such as the iframe above                                    | `insertCopy()`                                   |
-| WebKit           | Can render between any two tasks, even if nothing is visible yet                                                 | `endOfMicrotasks()`                              |
-| Firefox, WebKit  | `pageshow` isn't fired for a document that was opened by a script                                                | `#start()`                                       |
-| Chromium, WebKit | `readyState` is `complete` too early if the parser is closed while it's idle                                     | `#closeInThisTask()`                             |
-| Firefox          | Ignores whitespace around `type="module"`, unlike [the specification](https://github.com/whatwg/html/pull/13031) | `canRun()`                                       |
-| Firefox          | Computes no styles through the window of a hidden iframe: every computed style is empty                          | `iframeWindow.getComputedStyle`                  |
-| Firefox          | Doesn't advance the timelines of the document of a hidden iframe, so an animation on one never starts            | `isRendered()`                                   |
+| Browser          | Behavior                                                                                                          | Where                                            |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
+| All              | A document that is opened by code of another one gets the URL of that one                                         | `FragmentDocument.open()`                        |
+| All              | A parser-blocking script that is loaded already runs within `document.write()`, before its `load` event           | `WrittenScript`                                  |
+| WebKit           | Scans written HTML for preloads as soon as the parser waits, and could load a script twice                        | two calls of `#write()` in `runParserScript()`   |
+| WebKit           | Async scripts wait until the page is painted, which never happens in a hidden iframe                              | `copy.removeAttribute('async')`                  |
+| WebKit           | Garbage-collects the functions of a Trusted Types policy once their iframe is gone                                | `HtmlInput` stops when the fragment is destroyed |
+| WebKit           | Loads an image as soon as it has a url, before it's in its `<picture>` or has its other attributes                | `importWithoutLoading()`, `preloadImage()`       |
+| Firefox          | Chooses the file of an image for the wrong screen density if it's created in a document without a window          | `importWithoutLoading()` imports it              |
+| Firefox          | Its parser isn't running during the `load` event of a script, only during that of an iframe                       | `#closeInParserTask()`                           |
+| Firefox          | Cancels prefetches when any document starts to load, such as the iframe above                                     | `insertCopy()`                                   |
+| WebKit           | Can render between any two tasks, even if nothing is visible yet                                                  | `endOfMicrotasks()`                              |
+| Firefox, WebKit  | `pageshow` isn't fired for a document that was opened by a script                                                 | `#start()`                                       |
+| Chromium, WebKit | `readyState` is `complete` too early if the parser is closed while it's idle                                      | `#closeInThisTask()`                             |
+| All              | `readyState` after `window.stop()` differs: `complete` in Chromium, `interactive` in Firefox, `loading` in WebKit | `#markParsed()`                                  |
+| Firefox          | Ignores whitespace around `type="module"`, unlike [the specification](https://github.com/whatwg/html/pull/13031)  | `canRun()`                                       |
+| Firefox          | Computes no styles through the window of a hidden iframe: every computed style is empty                           | `iframeWindow.getComputedStyle`                  |
+| Firefox          | Doesn't advance the timelines of the document of a hidden iframe, so an animation on one never starts             | `isRendered()`                                   |
 
 ## What it costs
 
