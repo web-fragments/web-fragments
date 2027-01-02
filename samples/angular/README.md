@@ -39,13 +39,14 @@ fragments. They run on free ports, and the script passes their URLs to the host 
 
 ## How the host embeds the fragments
 
-The gateway routes each fragment's pages and its scripts and styles to the fragment's server:
+The gateway routes each fragment's pages, scripts, styles and calls to the fragment's server:
 
 ```ts
 gateway.registerFragment({
 	// also routes /__wf/dev.web-fragments.samples.angular-v21/, where the scripts and styles are
 	fragmentId: 'dev.web-fragments.samples.angular-v21',
-	routePatterns: ['/angular-v21-page/:_*'],
+	// its pages. Its own fetch() calls reach it whatever their path
+	routes: { navigations: ['/angular-v21-page/:_*'] },
 	endpoint: process.env['ANGULAR_V21_ENDPOINT']!,
 });
 ```

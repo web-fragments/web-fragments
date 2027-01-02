@@ -29,7 +29,7 @@ const showUnavailable = (name: string) => (request: Request, failure: Response |
 
 // Angular 21 with Zone.js: rendered on the server, hydrated in the browser
 const angularV21 = {
-	routePatterns: ['/angular-v21-page/:_*'],
+	routes: { navigations: ['/angular-v21-page/:_*'] },
 	endpoint: process.env['ANGULAR_V21_ENDPOINT']!,
 	onEndpointFetchError: showUnavailable('Angular 21'),
 };
@@ -42,7 +42,7 @@ gateway.registerFragment({
 
 // Angular 20: Zone.js, rendered in the browser
 const angularV20 = {
-	routePatterns: ['/angular-v20-page/:_*'],
+	routes: { navigations: ['/angular-v20-page/:_*'] },
 	endpoint: process.env['ANGULAR_V20_ENDPOINT']!,
 	onEndpointFetchError: showUnavailable('Angular 20'),
 };

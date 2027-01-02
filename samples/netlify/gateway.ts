@@ -4,7 +4,7 @@ import { FragmentGateway, getWebMiddleware } from 'web-fragments/gateway';
 const gateway = new FragmentGateway();
 gateway.registerFragment({
 	fragmentId: 'dev.web-fragments.samples.react-router',
-	routePatterns: ['/rr-page/:_*'],
+	routes: { navigations: ['/rr-page/:_*'] },
 	endpoint: import.meta.env.REACT_ROUTER_ENDPOINT,
 });
 
